@@ -624,19 +624,7 @@ void OXTPlatformUpdateWindow(OXTPlatformWindowRef p_window)
 {
 	p_window -> Update();
 }
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 
-#ifndef _MAC_DESKTOP
-// On non-Mac platforms, this is a no-op (Mac implementation is in platform-window-mac.mm)
-void OXTPlatformFlushWindowPendingDraws(OXTPlatformWindowRef p_window)
-{
-	// No-op on platforms without async draws
-}
-#endif
-
-#else /* OXT-TOM: Windows */
-
-#endif /* OXT-TOM */
 void OXTPlatformInvalidateWindow(OXTPlatformWindowRef p_window, OXTRegionRef p_region)
 {
 	p_window -> Invalidate(p_region);

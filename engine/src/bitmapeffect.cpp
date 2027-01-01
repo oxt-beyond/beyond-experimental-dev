@@ -35,7 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "packed.h"
 
 #include "bitmapeffect.h"
-#include "bitmapeffectblur.h"
 #include "exec.h"
 #include "exec-interface-types.h"
 

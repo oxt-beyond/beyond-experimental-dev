@@ -7,22 +7,22 @@ script "stack_App_Browser_field_id_4164"
 local lTypeText, lClearTimerID
 
 on mouseDown pButton
-  revSelectInListField the long id of me, pButton
+  oxtSelectInListField the long id of me, pButton
   if the num of words in the text of me > 0 \
-      and the platform is "MacOS" and pButton is 3 then revvideoclipFieldPopup
+      and the platform is "MacOS" and pButton is 3 then oxtvideoclipFieldPopup
 end mouseDown
 
 on mouseUp pButton
   global gREVvideoclips, gREVStackName
   if the platform is not "MacOS" and pButton is 3 \
-  and the num of words in the text of me > 0 then revvideoclipFieldPopup
+  and the num of words in the text of me > 0 then oxtvideoclipFieldPopup
 end mouseUp
 
 on mouseDoubleUp
   local tvideoclips, tAction
   global gREVStackName, gREVvideoclips
-  put revSelvideoClips() into tvideoclips
-  put revShortCutAction("videoclips") into tAction
+  put oxtSelvideoClips() into tvideoclips
+  put oxtShortCutAction("videoclips") into tAction
   switch tAction
   case "Property Inspector"
     repeat for each line l in tvideoclips
@@ -43,30 +43,33 @@ on mouseDoubleUp
   end switch
 end mouseDoubleUp
 
-on revvideoclipFieldPopup
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtvideoclipFieldPopup
   global gREVStackName
-  if the hilitedLine of me is empty then exit revvideoclipFieldPopup
+  if the hilitedLine of me is empty then exit oxtvideoclipFieldPopup
   if the mode of stack gREVStackName is 0
   then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "videoclip popup"
   else put "Play" & cr & "Stop" into line 4 to 5 of btn "videoclip popup"
   popup btn "videoclip popup" at the clickLoc
-end revvideoclipFieldPopup
+end oxtvideoclipFieldPopup
 
 on mouseEnter
   mouseMove
 end mouseEnter
 
 on mouseMove
-  if "revShowvideoclipTips" is not among the items of the pendingMessages
-  then send "revShowvideoclipTips" to me in 500 milliseconds
+  if "oxtShowvideoclipTips" is not among the items of the pendingMessages
+  then send "oxtShowvideoclipTips" to me in 500 milliseconds
 end mouseMove
 
-on revShowvideoclipTips
+on oxtShowvideoclipTips
   local tLine, tNum
   global gREVvideoclips, gREVStackName
   lock screen
   set the tooltip of me to empty
-  put revFieldMouseLine(the long id of me) into tLine
+  put oxtFieldMouseLine(the long id of me) into tLine
   if tLine is not empty then
     put item 1 of line tLine of gREVvideoclips into tNum
     if tNum is not empty then
@@ -75,7 +78,7 @@ on revShowvideoclipTips
     end if
   end if
   unlock screen
-end revShowvideoclipTips
+end oxtShowvideoclipTips
 
 on scrollbarDrag
   local tHScroll
@@ -92,13 +95,13 @@ on keyDown pKey
   if lClearTimerID is not empty then cancel lClearTimerID
   put pKey after lTypeText
   put lTypeText into fld "videoclip Info"
-  if "revSelectTyped" is not among the items of the pendingMessages
-  then send "revSelectTyped" to me in 500 milliseconds
+  if "oxtSelectTyped" is not among the items of the pendingMessages
+  then send "oxtSelectTyped" to me in 500 milliseconds
 end keyDown
 
-on revSelectTyped
+on oxtSelectTyped
   local tLine, tvideoclips, tNumChars
-  if the short name of this cd is not "VideoClips" then exit revSelectTyped
+  if the short name of this cd is not "VideoClips" then exit oxtSelectTyped
   put 0 into tLine
   put the text of me into tvideoclips
   set the itemDel to tab
@@ -110,16 +113,16 @@ on revSelectTyped
       exit repeat
     end if
   end repeat
-  send "revClearTyped" to me in 1500 milliseconds
+  send "oxtClearTyped" to me in 1500 milliseconds
   put the result into lClearTimerID
-end revSelectTyped
+end oxtSelectTyped
 
-on revClearTyped
+on oxtClearTyped
   global gREVStackName, gREVvideoclips
-  if the short name of this cd is not "VideoClips" then exit revClearTyped
+  if the short name of this cd is not "VideoClips" then exit oxtClearTyped
   
   put empty into lTypeText
   put empty into fld "videoclip info"  
-end revClearTyped
+end oxtClearTyped
 
 -----------------------------------------------

@@ -61,7 +61,6 @@ void OXTStack::createmenu(OXTControl *nc, uint2 width, uint2 height)
 		curcard->setsprop(P_BORDER_WIDTH, OXTSTR("0"));
 		uint2 i;
 		OXTObject *tparent = getparent();
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 		if  (!tparent->getcindex(DI_BACK, i) && !tparent->getpindex(DI_BACK,i))
 		{
 			// tperry 7-12-2025 -- Use dark background for menu windows in dark mode
@@ -74,10 +73,6 @@ void OXTStack::createmenu(OXTControl *nc, uint2 width, uint2 height)
 #endif
 				setsprop(P_BACK_COLOR,  OXTSTR("255,255,255"));  // White for light mode
 		}
-#else /* OXT-TOM: Windows */
-		if  (!tparent->getcindex(DI_BACK, i) && !tparent->getpindex(DI_BACK,i))
-			setsprop(P_BACK_COLOR,  OXTSTR("255,255,255"));
-#endif /* OXT-TOM */
 	}
 	else
 		if ((nc->gettype() == CT_FIELD && OXTThemeGetLook() != LF_MOTIF)
@@ -163,7 +158,7 @@ void OXTStack::menumup(uint2 which, OXTStringRef &r_string, uint2 &selline)
                                 || (focused->gettype() == CT_BUTTON
                                     && bptr->getmenumode() != WM_CASCADE)))
         {
-            bool t_has_tags = bptr->getmenuhastags();
+            bool t_has_tags = focused->gettype() == CT_BUTTON && bptr->getmenuhastags();
             
             OXTExecContext ctxt(this, nil, nil);
             OXTAutoStringRef t_label;
@@ -210,7 +205,16 @@ void OXTStack::menukdown(OXTStringRef p_string, KeySym key, OXTStringRef &r_stri
         {
             // OK-2010-03-08: [[Bug 8650]] - Check its actually a button before casting,
             // with combo boxes on OS X this will be a field.
-            if (kfocused ->gettype() == CT_BUTTON && ((OXTButton*)kfocused)->getmenuhastags())
+            if (kfocused->gettype() == CT_FIELD)
+            {
+                // OXT-Beyond: the lines of an option menu or a combo box are a list, which has the line that
+                //   is picked. The label of the list was taken, which is empty, and its layer as the number
+                //   of the line: the Return key picked nothing (inherited from LiveCode).
+                OXTField *t_list = static_cast<OXTField *>(kfocused);
+                if (t_list->selectedtext(r_string))
+                    selline = t_list->hilitedline();
+            }
+            else if (kfocused ->gettype() == CT_BUTTON && ((OXTButton*)kfocused)->getmenuhastags())
             {
                 r_string = OXTValueRetain(OXTNameGetString(kfocused->getname()));
             }
@@ -222,7 +226,8 @@ void OXTStack::menukdown(OXTStringRef p_string, KeySym key, OXTStringRef &r_stri
                 r_string = OXTValueRetain(*t_string);
                 
 			}
-			curcard->count(CT_LAYER, CT_UNDEFINED, kfocused, selline, True);
+			if (kfocused->gettype() != CT_FIELD)
+				curcard->count(CT_LAYER, CT_UNDEFINED, kfocused, selline, True);
         }
         
         curcard->kdown(p_string, key);

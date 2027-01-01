@@ -56,8 +56,8 @@ OXTEPS::OXTEPS()
 	xscale = yscale = 0.5;
 	xf = (OXTscreen->getwidthmm() * 72.0) / (OXTscreen->getwidth() * 25.4);
 	yf = (OXTscreen->getheightmm() * 72.0)  / (OXTscreen->getheight() * 25.4);
-	rect.width = (uint2)(ex * xscale / xf);
-	rect.height = (uint2)(ey * yscale / yf);
+	rect.width = OXTRealToInteger<uint2>(ex * xscale / xf);
+	rect.height = OXTRealToInteger<uint2>(ey * yscale / yf);
 	if (flags & F_SHOW_BORDER)
 	{
 		rect.width += borderwidth << 1;
@@ -71,8 +71,11 @@ OXTEPS::OXTEPS()
 
 OXTEPS::OXTEPS(const OXTEPS &sref) : OXTControl(sref)
 {
+	// OXT-Beyond: (all of it, and the zero behind it: a copy ended at the
+	//   first zero in it, though size still said how long the whole one is)
 	size = sref.size;
-	postscript = strclone(sref.postscript);
+	postscript = new (nothrow) char[size + 1];
+	memcpy(postscript, sref.postscript, size + 1);
 	prolog = strclone(sref.prolog);
 	xscale = sref.xscale;
 	yscale = sref.yscale;
@@ -239,38 +242,6 @@ void OXTEPS::draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_
 		dc->setbackground(OXTscreen->zero_pixel);
 	}
 
-#ifdef HAVE_EPS
-	else
-	{
-		const char *psprolog = postscript;
-		uint4 psprologlength = 0;
-		const char *ps;
-		uint4 length;
-		if ((pagecount == 0) || (pagecount == 1))
-		{
-			ps = postscript;
-			length = strlen(postscript);
-		}
-		else
-		{
-			psprologlength = pageIndex[0];
-			ps = &postscript[pageIndex[curpage - 1] - 1];
-			if (curpage != pagecount)
-				length = pageIndex[curpage] - pageIndex[curpage - 1];
-			else
-				length = size - pageIndex[curpage - 1];
-		}
-		setforeground(dc, DI_FORE, False);
-		const char *fontname;
-		uint2 fheight, fontsize, fontstyle;
-		OXTFontStruct *font;
-		getfontatts(fontname, fheight, fontsize, fontstyle, font);
-		dc->draweps(trect.x * xf, -(trect.y * yf), angle, xscale, yscale,
-		            tx, ty, prolog, psprolog, psprologlength, ps, length,
-		            fontname, fontsize, fontstyle, font, trect);
-	}
-#endif
-
 	if (flags & F_SHOW_BORDER)
 		trect = OXTU_reduce_rect(trect, -borderwidth);
 	if (flags & F_SHOW_BORDER)
@@ -284,7 +255,9 @@ void OXTEPS::draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_
 		drawfocus(dc, dirty);
 }
 
-void OXTEPS::setextents()
+// OXT-Beyond: postscript has size bytes and a zero behind them, here and after
+//   this. What the file says of itself is held to that. False when it can't be.
+bool OXTEPS::setextents()
 {
 	tx = 0;
 	ty = 0;
@@ -295,32 +268,39 @@ void OXTEPS::setextents()
 	uint1 *bptr = (uint1 *)postscript;
 	if (*bptr == 0xC5)
 	{
-		uint4 *uint4ptr = (uint4 *)postscript;
-		uint4 t_offset = OXTSwapIntLittleToHost(uint4ptr[1]);
-		size = OXTSwapIntLittleToHost(uint4ptr[2]);
-		char *newps = new (nothrow) char[size];
-		memcpy(newps, &postscript[t_offset], size);
-		delete[] postscript;
-		postscript = newps;
+		// The header of DOS says where the PostScript is, and how long
+		uint4 t_header[3];
+		if (size < sizeof(t_header))
+			return false;
+		memcpy(t_header, postscript, sizeof(t_header));
+		uint4 t_offset = OXTSwapIntLittleToHost(t_header[1]);
+		uint4 t_length = OXTSwapIntLittleToHost(t_header[2]);
+		if (t_offset > size || t_length > size - t_offset)
+			return false;
+		memmove(postscript, &postscript[t_offset], t_length);
+		size = t_length;
+		postscript[size] = '\0';
 	}
 	if (OXTU_offset("\n%%BeginPreview:", postscript, offset))
 	{
 		uint4 eoffset;
-		if (OXTU_offset("\n%%EndPreview", postscript, eoffset))
+		if (OXTU_offset("\n%%EndPreview", &postscript[offset], eoffset))
 		{
-			eoffset += 13;
-			memmove(&postscript[offset], &postscript[eoffset], size - eoffset);
+			eoffset += offset + 13;
+			memmove(&postscript[offset], &postscript[eoffset], size - eoffset + 1);
 			size -= eoffset - offset;
 		}
 	}
-	if (OXTU_offset("\n%%BoundingBox:", postscript, offset))
+	bool t_has_box;
+	t_has_box = OXTU_offset("\n%%BoundingBox:", postscript, offset) == True;
+	if (t_has_box && postscript[offset + 15] != '\0' && strnequal(&postscript[offset + 16], "(atend)", 7))
 	{
-		if (strnequal(&postscript[offset + 16], "(atend)", 7))
-		{
-			uint4 newoffset;
-			OXTU_offset("\n%%BoundingBox:", &postscript[offset + 24], newoffset);
-			offset += newoffset + 24;
-		}
+		uint4 newoffset;
+		t_has_box = OXTU_offset("\n%%BoundingBox:", &postscript[offset + 23], newoffset) == True;
+		offset += newoffset + 23;
+	}
+	if (t_has_box)
+	{
 		real8 llx, lly, urx, ury;
 		const char *sptr = &postscript[offset + 14];
 		
@@ -341,10 +321,10 @@ void OXTEPS::setextents()
 					ury = strtod(sptr, &newptr);
 					if (newptr != sptr)
 					{
-						tx = (int2)llx;
-						ty = (int2)lly;
-						ex = (uint2)(urx - llx);
-						ey = (uint2)(ury - lly);
+						tx = OXTRealToInteger<int2>(llx);
+						ty = OXTRealToInteger<int2>(lly);
+						ex = OXTRealToInteger<uint2>(urx - llx);
+						ey = OXTRealToInteger<uint2>(ury - lly);
 					}
 				}
 			}
@@ -360,6 +340,7 @@ void OXTEPS::setextents()
 		pageIndex[pagecount] = offset;
 		pagecount++;
 	}
+	return true;
 }
 
 void OXTEPS::resetscale()
@@ -384,10 +365,13 @@ void OXTEPS::resetscale()
 
 Boolean OXTEPS::import(OXTStringRef fname, IO_handle stream)
 {
-	size = (uint4)OXTS_fsize(stream);
+	int64_t t_file_size = OXTS_fsize(stream);
+	if (t_file_size < 0 || t_file_size >= MAXUINT4)
+		return False;
+	size = (uint4)t_file_size;
 	delete[] postscript;
 	postscript = new (nothrow) char[size + 1];
-	if (IO_read(postscript, size, stream) != IO_NORMAL)
+	if (postscript == nil || IO_read(postscript, size, stream) != IO_NORMAL)
 		return False;
 	postscript[size] = '\0';
 	uindex_t t_sep;
@@ -401,9 +385,10 @@ Boolean OXTEPS::import(OXTStringRef fname, IO_handle stream)
     if (!OXTNameCreateAndRelease(t_fname, &t_name))
         return False;
     setname(*t_name);
-	setextents();
-	rect.width = (uint2)(ex * xscale / xf);
-	rect.height = (uint2)(ey * yscale / yf);
+	if (!setextents())
+		return False;
+	rect.width = OXTRealToInteger<uint2>(ex * xscale / xf);
+	rect.height = OXTRealToInteger<uint2>(ey * yscale / yf);
 	if (flags & F_SHOW_BORDER)
 	{
 		rect.width += borderwidth << 1;

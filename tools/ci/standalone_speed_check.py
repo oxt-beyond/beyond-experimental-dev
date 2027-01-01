@@ -29,7 +29,7 @@ looked for a symbolic link, with three shell commands of its own
 the IDE: a build with revBrowser copies some 230 CEF files into each
 Windows and Linux standalone, so it started about 700 for each. Since
 then a folder copy, and the copy of the CEF files, run those commands
-together (revSBBeginShellBatch).
+together (oxtSBBeginShellBatch).
 
 This starts the installed IDE with tools/ci/standalone-speed-check
 .livecodescript (through tools/ci/ui_tour.py --script), which builds a

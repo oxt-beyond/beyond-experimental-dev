@@ -31,6 +31,10 @@ ffi_closure_trampoline_table_page  # where libffi copies its callbacks from on a
 cairo_*   # Windows: cairo's functions inside revpdfprinter, which nothing else calls
 pixman_*  # Linux: what draws for that cairo; hidden, or it would get those of GTK's own pixman
 
+# The server had a function of this name of its own, for Windows, which has
+# none. macOS and Linux have one, and an external is given the system's.
+server-community:strndup  # the C library's does the same
+
 # The engine's names, which begin with OXT now and began with MC until 0.2.10
 # (docs/development/engine-names.md). The engine and lc-run offer the old ones
 # too (engine/old-names.txt), but not these, which nothing can have used. First

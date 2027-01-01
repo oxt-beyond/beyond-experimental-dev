@@ -64,19 +64,9 @@ public:
 	virtual void platform_boundrect(OXTRectangle &rect, Boolean title, Window_mode m, Boolean resizable);
 	
 	virtual void resetcursors();
-	virtual void setcursor(Window w, OXTCursorRef c);
 	virtual OXTCursorRef createcursor(OXTImageBitmap *image, int2 xhot, int2 yhot);
 	virtual void freecursor(OXTCursorRef c);
 	
-	virtual bool platform_getwindowgeometry(Window w, OXTRectangle &drect);
-	virtual void openwindow(Window w, Boolean override);
-	virtual void closewindow(Window window);
-	virtual void destroywindow(Window &window);
-	virtual void raisewindow(Window window);
-	virtual void iconifywindow(Window window);
-	virtual void uniconifywindow(Window window);
-	virtual void setname(Window window, OXTStringRef newname);
-	virtual void setinputfocus(Window window);
 	virtual uintptr_t dtouint(Drawable d);
 	virtual Boolean uinttowindow(uintptr_t, Window &w);
 	

@@ -200,6 +200,28 @@ on TestTextOfAVariable
    TestAssert "the text and no more", tBytes is tWanted
 end TestTextOfAVariable
 
+on TestNoRecords
+   -- A query that finds nothing has its columns and no value for them
+   local tCursor, tValue
+   put revQueryDatabase(sDatabaseID, "SELECT id, t FROM oxt_values WHERE id = 99") into tCursor
+   TestAssert "a cursor", tCursor is an integer
+   TestAssert "its columns", revDatabaseColumnNames(tCursor) is "id,t"
+   TestAssert "no records", revNumberOfRecords(tCursor) is 0
+   TestAssert "a column by its number", revDatabaseColumnNumbered(tCursor, 2) is empty
+   TestAssert "a column by its name", revDatabaseColumnNamed(tCursor, "t") is empty
+   put "before" into tValue
+   get revDatabaseColumnNumbered(tCursor, 2, "tValue")
+   TestAssert "a column into a variable", tValue is empty
+   revCloseCursor tCursor
+   TestAssert "the list of them", \
+         revDataFromQuery(,, sDatabaseID, "SELECT id, t FROM oxt_values WHERE id = 99") is empty
+   -- (a list can also start with a value of no length)
+   TestAssert "values without a text", \
+         revDataFromQuery(comma, "|", sDatabaseID, "SELECT '', NULL, 'x', '' UNION ALL SELECT '', '', '', ''") is ",,x,|,,,"
+   TestAssert "one value without a text", \
+         revDataFromQuery(,, sDatabaseID, "SELECT ''") is empty
+end TestNoRecords
+
 on TestPlaceholdersWithoutAValue
    -- :1 is the first value. A placeholder whose number no value has is left
    -- out of the query. (The last number is -1 for the driver, which looked it

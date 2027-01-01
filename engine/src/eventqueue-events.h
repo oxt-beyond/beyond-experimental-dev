@@ -56,10 +56,6 @@ enum OXTEventType
 
 	kOXTEventTypeTouch,
 	kOXTEventTypeMotion,
-	kOXTEventTypeAcceleration,
-	kOXTEventTypeOrientation,
-	kOXTEventTypeLocation,
-	kOXTEventTypeHeading,
 	
 	kOXTEventTypeCustom,
 };
@@ -181,16 +177,6 @@ struct OXTEvent
 		
 		struct
 		{
-			double x, y, z, t;
-		} acceleration;
-		
-		struct
-		{
-			const char *error;
-		} location;
-		
-		struct
-		{
 			OXTCustomEvent *event;
 		} custom;
 	};
@@ -208,24 +194,6 @@ OXTObjectProxy<OXTStack>* OXTEventQueueGetEventStack(OXTEvent *p_event);
 
 // The stack that a mouse event is for, nil when it has been deleted since
 OXTStack *OXTEventQueueGetMouseEventStack(OXTEvent *p_event);
-
-////////////////////////////////////////////////////////////////////////////////
-
-#ifdef _MOBILE
-
-// The touches there are now, and what each of them began on
-
-struct OXTTouch
-{
-	OXTTouch *next;
-	uint32_t id;
-	int32_t x, y;
-	OXTObjectHandle target;
-};
-
-OXTTouch *&OXTEventQueueTouches(void);
-
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

@@ -32,10 +32,6 @@
 #include <dlfcn.h>
 #endif
 
-#if defined(_MACOSX)
-#include <objc/message.h>
-#endif
-
 #include "script-execute.hpp"
 
 size_t OXTScriptExecuteContext::s_frames_size = 0;
@@ -244,108 +240,10 @@ public:
                   void *p_result_slot_ptr)
     {
 #if defined(_MACOSX)
-        /* At this point we have a argument values array which will match
-         * the LCB signature - depending on the call type we need to modify
-         * it. */
-        void *t_objc_values[kMaxArguments];
-        if (p_handler->objc.call_type == kOXTScriptForeignHandlerObjcCallTypeInstanceMethod)
-        {
-            /* In the case of an instance method call, we need to insert
-             * the method pointer as the second argument. */
-            if (m_argument_count + 1 >= kMaxArguments)
-            {
-                return OXTErrorThrowOutOfMemory();
-            }
-            t_objc_values[0] = m_argument_values[0];
-            t_objc_values[1] = &p_handler->objc.objc_selector;
-            for(uindex_t i = 1; i < m_argument_count; i++)
-                t_objc_values[i + 1] = m_argument_values[i];
-        }
-        else if (p_handler->objc.call_type == kOXTScriptForeignHandlerObjcCallTypeClassMethod)
-        {
-            /* In the case of a class method call, we need to insert both
-             * the class, and method pointer as the first two arguments. */
-            if (m_argument_count + 2 >= kMaxArguments)
-            {
-                return OXTErrorThrowOutOfMemory();
-            }
-            
-            t_objc_values[0] = &p_handler->objc.objc_class;
-            t_objc_values[1] = &p_handler->objc.objc_selector;
-            for(uindex_t i = 0; i < m_argument_count; i++)
-                t_objc_values[i + 2] = m_argument_values[i];
-        }
-        
-        /* There are different variants of objc_msgSend we need to use
-         * depending on architecture and return type:
-         *   struct return
-         *     arm64: only has objc_msgSend
-         *     arm: _stret if struct size > 4 bytes
-         *     x86-64: _stret if struct size > 16 bytes
-         *     i386: _stret if struct size >= 8 bytes or
-         *           exactly 1, 2, or 4 bytes
-         *   float return
-         *     arm: no difference
-         *     i386: _fpret
-         *     x86-64: no difference
-         *   double return
-         *     arm: no difference
-         *     i386: _fpret
-         *     x86-64: no difference
-         *   long double
-         *     arm: no difference
-         *     i386: _fpret
-         *     x86-64: _fpret
-         *   _Complex long double (TODO)
-         *     arm: no difference
-         *     i386: no difference
-         *     x86-64: _fp2ret
-         */
-         
-        ffi_cif *t_cif = (ffi_cif *)p_handler->objc.function_cif;
-        void (*t_objc_msgSend)() = nullptr;
-        size_t t_rsize __attribute__((unused)) = t_cif->rtype->size;
-#if defined(__ARM64__)
-        t_objc_msgSend = (void(*)())objc_msgSend;
-#elif defined(__ARM__)
-        if (t_cif->rtype->type == FFI_TYPE_STRUCT &&
-            t_rsize > 4)
-            t_objc_msgSend = (void(*)())objc_msgSend_stret;
-        else
-            t_objc_msgSend = (void(*)())objc_msgSend;
-#elif defined(__X86_64__)
-        /* TODO: Investigate structs containing long doubles
-         * as they will not work at the moment */
-        if (t_cif->rtype->type == FFI_TYPE_STRUCT &&
-            t_rsize > 16)
-            t_objc_msgSend = (void(*)())objc_msgSend_stret;
-        else if (t_cif->rtype->type == FFI_TYPE_LONGDOUBLE)
-            t_objc_msgSend = (void(*)())objc_msgSend_fpret;
-        else
-            t_objc_msgSend = (void(*)())objc_msgSend;
-#elif defined(__i386__)
-        if (t_cif->rtype->type == FFI_TYPE_STRUCT &&
-            (t_rsize >= 8 ||
-             (t_rsize & (t_rsize - 1)) == 0))
-            t_objc_msgSend = (void(*)())objc_msgSend_stret;
-        else if (t_cif->rtype->type == FFI_TYPE_FLOAT ||
-                 t_cif->rtype->type == FFI_TYPE_DOUBLE ||
-                 t_cif->rtype->type == FFI_TYPE_LONGDOUBLE)
-            t_objc_msgSend = (void(*)())objc_msgSend_fpret;
-        else
-            t_objc_msgSend = (void(*)())objc_msgSend;
+        return OXTScriptCallObjC(p_handler, m_argument_values, m_argument_count, p_result_slot_ptr);
 #else
-#error unknown architecture for objc_msgSend
-#endif
-        /* We must use a wrapper function written in an obj-c++ source file so that
-         * we can capture any obj-c exceptions. */
-        extern bool OXTScriptCallObjCCatchingErrors(ffi_cif*, void (*)(), void *, void **);
-        return OXTScriptCallObjCCatchingErrors(t_cif,
-                                              t_objc_msgSend,
-                                              p_result_slot_ptr,
-                                              t_objc_values);
-#else
-        return true;
+        // (Binding the handler fails with this error already)
+        return OXTScriptThrowObjCBindingNotSupported();
 #endif
     }
 
@@ -416,6 +314,8 @@ public:
 	// cleaning up the taken slot.
 	void *TakeArgument(uindex_t p_index)
 	{
+		OXTAssert(p_index < m_argument_count);
+		
 		void *t_slot_ptr;
 		t_slot_ptr = m_argument_slots[p_index];
 		m_argument_slots[p_index] = nil;
@@ -426,7 +326,7 @@ public:
 private:
 	enum
 	{
-		kMaxArguments = 32,
+		kMaxArguments = kOXTScriptForeignMaxArguments,
 		kMaxStorage = 4096,
 	};
 	
@@ -1108,8 +1008,9 @@ OXTScriptExecuteContext::BoxingConvert(const OXTResolvedTypeInfo& p_slot_type,
 			return false;
 		}
 	}
-	else if (p_slot_type.named_type == kOXTNullTypeInfo)
+	else if (p_slot_ptr == nil || p_slot_type.named_type == kOXTNullTypeInfo)
 	{
+		// (A handler that returns nothing has no slot for it)
 		r_new_value = OXTValueRetain(kOXTNull);
 	}
 	else if (OXTTypeInfoIsHandler(p_slot_type.type) &&

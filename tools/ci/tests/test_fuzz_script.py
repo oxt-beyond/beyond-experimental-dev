@@ -49,8 +49,16 @@ class Handlers(unittest.TestCase):
              'getProp cThree[pKey]\nend cThree',
              'before four\nend four'])
 
+    def test_a_line_with_other_names_goes_with_the_handler_after_it(self):
+        self.assertEqual(fuzz_script.handlers_of(
+            'alias "a*" for "b*"\n\non bOne\n   alias "no*" for "x*"\nend bOne\n  Alias "c" for "bTwo"\n'
+            'local sAlias\non bTwo\nend bTwo\non bThree\nend bThree\nalias "d" for "bTwo"\n'),
+            ['alias "a*" for "b*"\non bOne\n   alias "no*" for "x*"\nend bOne',
+             '  Alias "c" for "bTwo"\non bTwo\nend bTwo', 'on bThree\nend bThree'])
+
     def test_the_repository_has_thousands(self):
         found = fuzz_script.scripts_of(REPO)
+        self.assertGreater(len([handler for handler in found if handler.startswith('alias "')]), 20)
         self.assertGreater(len(found), 5000)
         self.assertEqual(len(found), len(set(found)))
         self.assertLess(max(map(len, found)), fuzz_script.LONGEST)

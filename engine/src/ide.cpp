@@ -86,16 +86,12 @@ private:
 
 	uint4 f_line_count;
 	int1 *f_line_properties;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-#else /* OXT-TOM: Windows */
 
 	// Cache for GetCommentNesting: stores the last queried line and its
 	// computed nesting value. f_sum_cache_line == 0 means invalid.
 	mutable uint4 f_sum_cache_line;
 	mutable uint4 f_sum_cache_value;
 
-#endif /* OXT-TOM */
 	static OXTIdeState *s_states;
 	static OXTIdeState *s_cache;
 };
@@ -103,14 +99,9 @@ private:
 OXTIdeState *OXTIdeState::s_states = NULL;
 OXTIdeState *OXTIdeState::s_cache = NULL;
 
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-OXTIdeState::OXTIdeState(void)
-	: f_next(NULL), f_field(nullptr), f_line_count(0), f_line_properties(0)
-#else /* OXT-TOM: Windows */
 OXTIdeState::OXTIdeState(void)
 	: f_next(NULL), f_field(nullptr), f_line_count(0), f_line_properties(0),
 	  f_sum_cache_line(0), f_sum_cache_value(0)
-#endif /* OXT-TOM */
 {
 }
 
@@ -173,10 +164,6 @@ void OXTIdeState::SetCommentDelta(uint4 p_line, int1 p_delta)
 		f_line_properties = (int1 *)realloc(f_line_properties, sizeof(int1) * p_line);
 		memset(f_line_properties + f_line_count, 0, p_line - f_line_count);
 		f_line_count = p_line;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-	}
-	f_line_properties[p_line - 1] = p_delta; 
-#else /* OXT-TOM: Windows */
 	}
 	f_line_properties[p_line - 1] = p_delta;
 	// Invalidate the nesting cache if the modified line falls within the
@@ -186,7 +173,6 @@ void OXTIdeState::SetCommentDelta(uint4 p_line, int1 p_delta)
 		f_sum_cache_line = 0;
 		f_sum_cache_value = 0;
 	}
-#endif /* OXT-TOM */
 }
 
 int1 OXTIdeState::GetCommentDelta(uint4 p_line) const
@@ -197,23 +183,15 @@ int1 OXTIdeState::GetCommentDelta(uint4 p_line) const
 }
 
 uint4 OXTIdeState::GetCommentNesting(uint4 p_line) const
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-{
-#else /* OXT-TOM: Windows */
 {
 	if (f_sum_cache_line == p_line)
 		return f_sum_cache_value;
-#endif /* OXT-TOM */
 	uint4 t_nesting;
 	t_nesting = 0;
 	for(uint4 t_line = 1; t_line < p_line; t_line++)
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-		t_nesting += GetCommentDelta(t_line);
-#else /* OXT-TOM: Windows */
 		t_nesting += GetCommentDelta(t_line);
 	f_sum_cache_line = p_line;
 	f_sum_cache_value = t_nesting;
-#endif /* OXT-TOM */
 	return t_nesting;
 }
 
@@ -381,16 +359,13 @@ static OXTColourizeStyle *s_script_styles = NULL;
 static uint4 s_script_style_count = 0;
 
 static uint1 *s_script_class_styles = NULL;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-static uint1 *s_script_keyword_styles = NULL;
-#else /* OXT-TOM: Windows */
 static uint1 *s_script_keyword_styles = NULL;
 
-// True if any currently-configured style class carries non-plain text attributes
-// (bold, italic, etc.). When false every token style is plain, so the
+// True if any style class carries non-plain text attributes (bold, italic,
+// etc.), or did before it was configured again: the text may still have them
+// then. When false every token style is plain, so the
 // SetTextStyleOfCharChunk call in colourize_paragraph can be skipped entirely.
 static bool s_any_script_style_has_attributes = false;
-#endif /* OXT-TOM */
 
 #define SCRIPT_STYLE_ATTRIBUTE_COUNT 7
 static const char *s_script_style_attribute_names[] =
@@ -404,15 +379,17 @@ static const char *s_script_style_attribute_names[] =
 	"strikeout"
 };
 
+// OXT-Beyond: each has the normal weight and width, as a textStyle has. Without
+// them the textStyle of an italic word began with "undefined".
 static uint2 s_script_style_attribute_bits[] =
 {
 	FA_BOLD,
-	FA_ITALIC,
-	FA_OBLIQUE,
-	FA_BOX,
-	FA_3D_BOX,
-	FA_UNDERLINE,
-	FA_STRIKEOUT
+	FA_DEFAULT_STYLE | FA_ITALIC,
+	FA_DEFAULT_STYLE | FA_OBLIQUE,
+	FA_DEFAULT_STYLE | FA_BOX,
+	FA_DEFAULT_STYLE | FA_3D_BOX,
+	FA_DEFAULT_STYLE | FA_UNDERLINE,
+	FA_DEFAULT_STYLE | FA_STRIKEOUT
 };
 
 static const char *s_script_class_names[] =
@@ -620,20 +597,15 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
 
     case TYPE_OPERATORS:
         break;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-    }
-#else /* OXT-TOM: Windows */
     }
 
-    // Recompute whether any active style uses non-plain text attributes.
-    s_any_script_style_has_attributes = false;
+    // See whether any active style uses non-plain text attributes.
     for (uint4 i = 0; i < s_script_style_count; i++)
         if (s_script_styles[i].references > 0 && s_script_styles[i].attributes != 0)
         {
             s_any_script_style_has_attributes = true;
             break;
         }
-#endif /* OXT-TOM */
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -688,11 +660,6 @@ static void colourize_paragraph(void *p_context, OXTColourizeClass p_class, uint
 
         get_interface_color(t_style -> colour, nil, t_color);
         t_textstyle . style = t_style -> attributes;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-        t_paragraph -> SetForeColorOfCharChunk(ctxt, t_start, t_end, t_color);
-        t_paragraph -> SetTextStyleOfCharChunk(ctxt, t_start, t_end, t_textstyle);
-#else /* OXT-TOM: Windows */
 
         // Single-pass combined setter: sets colour and style in one block
         // traversal.  When all styles are plain (s_any_script_style_has_attributes
@@ -702,7 +669,6 @@ static void colourize_paragraph(void *p_context, OXTColourizeClass p_class, uint
             t_paragraph -> SetForeColorAndTextStyleOfCharChunk(ctxt, t_start, t_end, t_color, t_textstyle);
         else
             t_paragraph -> SetForeColorOfCharChunk(ctxt, t_start, t_end, t_color);
-#endif /* OXT-TOM */
     }
 }
 
@@ -888,7 +854,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 		}
 
 		if (t_nesting != 0 && t_index < p_length)
-			t_char = next_valid_char(p_text, t_index);
+			next_valid_char(p_text, t_index);
 
 		p_callback(p_context, COLOURIZE_CLASS_MULTI_COMMENT, 0, 0, t_index);
 	}
@@ -900,6 +866,10 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 
 		uint4 t_start = t_index;
 		uint4 t_end = t_index;
+
+		// OXT-Beyond: (after a comment this was still the character that began it, so
+		// the first letter behind a comment was taken for an operator)
+		t_char = p_text[t_index];
 
 		OXTColourizeClass t_comment_class;
 		uint4 t_nesting_delta;
@@ -923,22 +893,22 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 			{
 				case ST_SPC:
 					t_class = COLOURIZE_CLASS_WHITESPACE;
-					while(t_index < p_length && type_table[(t_char = next_valid_char(p_text, t_index))] == ST_SPC)
+					while(t_index < p_length && type_table[next_valid_char(p_text, t_index)] == ST_SPC)
 						;
 					t_end = t_index;
 				break;
 
+				// OXT-Beyond: (this took the character after the minus with it)
 				case ST_MIN:
-					t_index++;
 					t_class = COLOURIZE_CLASS_OPERATOR;
-					while(t_index < p_length && type_table[(t_char = next_valid_char(p_text, t_index))] == ST_OP)
+					while(t_index < p_length && type_table[next_valid_char(p_text, t_index)] == ST_OP)
 						;
 					t_end = t_index;
 				break;
 
 				case ST_OP:
 					t_class = COLOURIZE_CLASS_OPERATOR;
-					while(t_index < p_length && type_table[(t_char = next_valid_char(p_text, t_index))] == ST_OP)
+					while(t_index < p_length && type_table[next_valid_char(p_text, t_index)] == ST_OP)
 						;
 					t_end = t_index;
 				break;
@@ -948,7 +918,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 				case ST_LB:
 				case ST_RB:
 				case ST_SEP:
-					t_char = next_valid_char(p_text, t_index);
+					next_valid_char(p_text, t_index);
 					t_class = COLOURIZE_CLASS_OPERATOR;
 					t_end = t_index;
 				break;
@@ -995,7 +965,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 					
 				case ST_SEMI:
 				case ST_EOL:
-					t_char = next_valid_char(p_text, t_index);
+					next_valid_char(p_text, t_index);
 					t_class = COLOURIZE_CLASS_SEPARATOR;
 					t_end = t_index;
 				break;
@@ -1004,7 +974,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
                 case ST_RC:
                 case ST_EOF:
 				case ST_ERR:
-					t_char = next_valid_char(p_text, t_index);
+					next_valid_char(p_text, t_index);
 					t_class = COLOURIZE_CLASS_ERROR;
 					t_end = t_index;
 				break;
@@ -1043,7 +1013,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 					{
 						t_keyword[t_klength] = '#';
 						t_klength++;
-						t_char = next_valid_char(p_text, t_index);
+						next_valid_char(p_text, t_index);
 					}
 					t_end = t_index;
 					if (t_class == COLOURIZE_CLASS_KEYWORD)
@@ -1067,7 +1037,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 						t_char = next_valid_char(p_text, t_index);
 					if (t_index < p_length && type_table[t_char] == ST_LIT)
 					{
-						t_char = next_valid_char(p_text, t_index);
+						next_valid_char(p_text, t_index);
 						t_class = COLOURIZE_CLASS_STRING;
 					}
 					else
@@ -1077,7 +1047,7 @@ static void tokenize(const unsigned char *p_text, uint4 p_length, uint4 p_in_nes
 
 				case ST_NUM:
 					t_class = COLOURIZE_CLASS_NUMBER;
-					while(t_index < p_length && type_table[(t_char = next_valid_char(p_text, t_index))] == ST_NUM)
+					while(t_index < p_length && type_table[next_valid_char(p_text, t_index)] == ST_NUM)
 						;
 					t_end = t_index;
 				break;
@@ -1238,12 +1208,9 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
         while(t_nesting > 0 && t_index < t_length - 1)
         {
             uindex_t t_new_index = t_index;
-            if (t_char == '/' && next_valid_unichar(p_string, t_new_index) == '*')
-			{
-				t_nesting += 1;
-				t_index = t_new_index;
-			}
-			else if (t_char == '*' && next_valid_unichar(p_string, t_new_index) == '/')
+			// OXT-Beyond: (a comment inside a comment does not count, as in the engine's
+			// own reading of a script and in the tokenizer of a line that is native)
+			if (t_char == '*' && next_valid_unichar(p_string, t_new_index) == '/')
 			{
 				t_nesting -= 1;
 				t_index = t_new_index;
@@ -1255,7 +1222,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 		}
         
 		if (t_nesting != 0 && t_index < t_length)
-			t_char = next_valid_unichar(p_string, t_index);
+			next_valid_unichar(p_string, t_index);
         
 		p_callback(p_context, COLOURIZE_CLASS_MULTI_COMMENT, 0, 0, t_index);
 	}
@@ -1268,6 +1235,9 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 		uint4 t_start = t_index;
 		uint4 t_end = t_index;
         
+		// OXT-Beyond: (as in the tokenizer of a line that is native)
+		t_char = OXTStringGetCharAtIndex(p_string, t_index);
+
 		OXTColourizeClass t_comment_class;
 		uint4 t_nesting_delta;
 		bool t_update_min_nesting;
@@ -1290,22 +1260,21 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 			{
 				case ST_SPC:
 					t_class = COLOURIZE_CLASS_WHITESPACE;
-					while(t_index < t_length && get_codepoint_type(t_char = next_valid_unichar(p_string, t_index)) == ST_SPC)
+					while(t_index < t_length && get_codepoint_type(next_valid_unichar(p_string, t_index)) == ST_SPC)
 						;
 					t_end = t_index;
                     break;
                     
 				case ST_MIN:
-					t_index++;
 					t_class = COLOURIZE_CLASS_OPERATOR;
-					while(t_index < t_length && get_codepoint_type(t_char = next_valid_unichar(p_string, t_index)) == ST_OP)
+					while(t_index < t_length && get_codepoint_type(next_valid_unichar(p_string, t_index)) == ST_OP)
 						;
 					t_end = t_index;
                     break;
                     
 				case ST_OP:
 					t_class = COLOURIZE_CLASS_OPERATOR;
-					while(t_index < t_length && get_codepoint_type(t_char = next_valid_unichar(p_string, t_index)) == ST_OP)
+					while(t_index < t_length && get_codepoint_type(next_valid_unichar(p_string, t_index)) == ST_OP)
 						;
 					t_end = t_index;
                     break;
@@ -1315,7 +1284,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 				case ST_LB:
 				case ST_RB:
 				case ST_SEP:
-					t_char = next_valid_unichar(p_string, t_index);
+					next_valid_unichar(p_string, t_index);
 					t_class = COLOURIZE_CLASS_OPERATOR;
 					t_end = t_index;
                     break;
@@ -1362,7 +1331,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 					
 				case ST_SEMI:
 				case ST_EOL:
-					t_char = next_valid_unichar(p_string, t_index);
+					next_valid_unichar(p_string, t_index);
 					t_class = COLOURIZE_CLASS_SEPARATOR;
 					t_end = t_index;
                     break;
@@ -1371,7 +1340,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
                 case ST_RC:
                 case ST_EOF:
 				case ST_ERR:
-					t_char = next_valid_unichar(p_string, t_index);
+					next_valid_unichar(p_string, t_index);
 					t_class = COLOURIZE_CLASS_ERROR;
 					t_end = t_index;
                     break;
@@ -1415,7 +1384,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 					{
 						t_keyword[t_klength] = '#';
 						t_klength++;
-						t_char = next_valid_unichar(p_string, t_index);
+						next_valid_unichar(p_string, t_index);
 					}
                     // SN-2014-03-26 [[ ComposingChars ]] We are 1 byte too far since the last char we read was not a LIT, NUM or TAG (which excludes unicode chars)
 //                    if (t_index != t_length)
@@ -1443,7 +1412,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
 						t_char = next_valid_unichar(p_string, t_index);
 					if (t_index < t_length && get_codepoint_type(t_char) == ST_LIT)
 					{
-						t_char = next_valid_unichar(p_string, t_index);
+						next_valid_unichar(p_string, t_index);
 						t_class = COLOURIZE_CLASS_STRING;
 					}
 					else
@@ -1453,7 +1422,7 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
                     
 				case ST_NUM:
 					t_class = COLOURIZE_CLASS_NUMBER;
-					while(t_index < t_length && get_codepoint_type(t_char = next_valid_unichar(p_string, t_index)) == ST_NUM)
+					while(t_index < t_length && get_codepoint_type(next_valid_unichar(p_string, t_index)) == ST_NUM)
 						;
 					t_end = t_index;
                     break;
@@ -2678,11 +2647,11 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
             case kOXTIdeFilterOperatorBeginsWith:
             {
                 OXTAutoStringRef t_whole;
-                if (m_ctxt . ConvertToString(*t_left_value, &t_whole)
+                if (!m_ctxt . ConvertToString(*t_left_value, &t_whole)
                         || OXTStringGetLength(*t_whole) < OXTStringGetLength(m_pattern))
                     t_accept = false;
                 else
-                    t_accept = OXTStringBeginsWith(*t_whole, m_pattern, kOXTStringOptionCompareCaseless) == 0;
+                    t_accept = OXTStringBeginsWith(*t_whole, m_pattern, kOXTStringOptionCompareCaseless);
             }
             break;
             case kOXTIdeFilterOperatorEndsWith:

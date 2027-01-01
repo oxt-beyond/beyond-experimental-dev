@@ -1096,7 +1096,6 @@ void OXTPlatformPlayerSetHost(OXTPlatformPlayerHost *p_host);
 
 void OXTPlatformCreatePlayer(bool dontuseqt, OXTPlatformPlayerRef& r_player);
 
-void OXTPlatformPlayerRetain(OXTPlatformPlayerRef player);
 void OXTPlatformPlayerRelease(OXTPlatformPlayerRef player);
 
 void *OXTPlatformPlayerGetNativeView(OXTPlatformPlayerRef player);
@@ -1121,16 +1120,6 @@ void OXTPlatformCountPlayerTracks(OXTPlatformPlayerRef player, uindex_t& r_track
 void OXTPlatformGetPlayerTrackProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerTrackProperty property, OXTPlatformPropertyType type, void *value);
 void OXTPlatformSetPlayerTrackProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerTrackProperty property, OXTPlatformPropertyType type, void *value);
 bool OXTPlatformFindPlayerTrackWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index);
-
-void OXTPlatformCountPlayerNodes(OXTPlatformPlayerRef player, uindex_t& r_node_count);
-void OXTPlatformGetPlayerNodeProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerNodeProperty property, OXTPlatformPropertyType type, void *value);
-void OXTPlatformSetPlayerNodeProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerNodeProperty property, OXTPlatformPropertyType type, void *value);
-void OXTPlatformFindPlayerNodeWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index);
-
-void OXTPlatformCountPlayerHotSpots(OXTPlatformPlayerRef player, uindex_t& r_node_count);
-void OXTPlatformGetPlayerHotSpotProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerHotSpotProperty property, OXTPlatformPropertyType type, void *value);
-void OXTPlatformSetPlayerHotSpotProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerHotSpotProperty property, OXTPlatformPropertyType type, void *value);
-void OXTPlatformFindPlayerHotSpotWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index);
 
 ////////////////////////////////////////////////////////////////////////////////
 

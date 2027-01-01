@@ -114,7 +114,7 @@ JAR_TIME = (1980, 1, 1, 0, 0, 0)
 # The C++ sources whose calls into the Java layer jni checks (relative to
 # the repository, glob patterns)
 NATIVE_SOURCES = ('engine/src/*.cpp', 'libbrowser/src/libbrowser_android.cpp',
-                  'libfoundation/src/foundation-java-private.cpp')
+                  'libfoundation/src/foundation-java-*.cpp')
 LCB_SOURCES = 'extensions'
 # Files that name classes of the jar for Android to load by name: the
 # manifest the builder starts from, and the builder's own Java

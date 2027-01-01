@@ -377,13 +377,13 @@ function lkColor pName
 end lkColor
 
 -- OXT-Beyond: the colour chosen in Preferences > Appearance for the
--- look's "indigo" or "violet" (revIDELookAccentColor), or pDefault, the
+-- look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault, the
 -- look's own purple, when none is chosen or the IDE's library is not
 -- there to ask (richmond62, openxtalk.org p=27245)
 private function lkAccent pName, pDefault
    local tColour
    try
-      put revIDELookAccentColor(pName) into tColour
+      put oxtIDELookAccentColor(pName) into tColour
    catch tColour
       put empty into tColour
    end try
@@ -536,7 +536,7 @@ command lkFollowAppearance
       exit lkFollowAppearance
    end if
    try
-      revIDESubscribe "ideSystemAppearanceChanged"
+      oxtIDESubscribe "ideSystemAppearanceChanged"
    catch tError
    end try
 end lkFollowAppearance
@@ -1248,7 +1248,7 @@ function lkCodeFont
       put "-" into sFont
       if "Source Code Pro" is not among the lines of the fontNames then
          try
-            start using font file (revIDESpecialFolderPath("fonts") & "/SourceCodePro-Regular.ttf")
+            start using font file (oxtIDESpecialFolderPath("fonts") & "/SourceCodePro-Regular.ttf")
          catch tError
          end try
       end if
@@ -1258,7 +1258,7 @@ function lkCodeFont
          -- (the web engine cannot load Source Code Pro's files, and it can
          -- load Droid Sans Mono, which the Dictionary's viewer carries)
          try
-            start using font file (revIDESpecialFolderPath("IDE") & \
+            start using font file (oxtIDESpecialFolderPath("IDE") & \
                   "/Documentation/html_viewer/resources/data/api/DroidSansMono.ttf")
          catch tError
          end try

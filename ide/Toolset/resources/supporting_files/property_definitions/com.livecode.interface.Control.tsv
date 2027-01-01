@@ -3,9 +3,9 @@ type	control
 title	Control Properties											
 												
 -----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----
-geometry:revIDEGetGeometry:revIDESetGeometry	Geometry	Geometry Manager	com.livecode.pi.geometry	true	false							
+geometry:oxtIDEGetGeometry:oxtIDESetGeometry	Geometry	Geometry Manager	com.livecode.pi.geometry	true	false							
 location												
-resize:revIDEGetRectProperty:revIDESetRectProperty	Resize when setting rect property	Position	com.livecode.pi.boolean	true	false							
+resize:oxtIDEGetRectProperty:oxtIDESetRectProperty	Resize when setting rect property	Position	com.livecode.pi.boolean	true	false							
 left												
 top												
 right												

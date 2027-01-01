@@ -19,7 +19,7 @@ Builder has its documentation: a /** */ block before each property, before
 each public handler of a library or module, and before the extension itself.
 The dictionary is written from them, and the build of the extensions
 (extensions/extensions.gyp, lcb-extensions) says "error: Required
-documentation not found" for one that is missing (revDocsExtractDocBlocks in
+documentation not found" for one that is missing (oxtDocsExtractDocBlocks in
 ide-support/revdocsparser.livecodescript). On Windows that word alone fails
 the build, thirteen minutes in; on Linux and macOS it does not. This finds
 it at once, on all three.

@@ -4,6 +4,9 @@
 -- Seth Morrow (2026) and Tom Perry (2024-2025); its Git history and
 -- CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is not me then
       pass "extensionInitialize"
@@ -28,20 +31,20 @@ on saveStackRequest
       send "revSaveStackRequest" to this cd of stack l
    end repeat
    
-   revIDESetUnedited the short name of revIDEStackOfObject(the long id of the target)
+   oxtIDESetUnedited the short name of oxtIDEStackOfObject(the long id of the target)
 
    if "revReshapeLibrary" is in revInternal__ListLoadedLibraries() then
       select empty
-      send "revSetMarkers true" to stack "revReshapeLibrary"
+      send "oxtSetMarkers true" to stack "revReshapeLibrary"
       revInternal__UnloadLibrary "revReshapeLibrary"
    end if
 
    # OK-2008-03-14 : Bug 5890. Added global variable to work around the problem that
-   # passing this message to metacard can prevent the revSave command finishing its
+   # passing this message to metacard can prevent the oxtSave command finishing its
    # execution, leading to stacks not being saved and the save dialog lingering.
    global gREVAllowSaveStackRequest
 
-   if (not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget())) or gREVAllowSaveStackRequest then
+   if (not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget())) or gREVAllowSaveStackRequest then
       pass saveStackRequest
    else
       pass saveStackRequest to metaCard
@@ -51,7 +54,7 @@ end saveStackRequest
 on nameChanged pOldname, pNewName, pTarget
    global gREVMessageDispatch, gREVStackName
    
-   if revTargetStack(the target) is "answer dialog" then pass nameChanged
+   if oxtTargetStack(the target) is "answer dialog" then pass nameChanged
    
    local tTarget
    lock screen
@@ -61,7 +64,7 @@ on nameChanged pOldname, pNewName, pTarget
    then replace comma with "_" in pNewName--engine seems to do this
    
    local tPalettes
-   put revPalettesList() into tPalettes
+   put oxtPalettesList() into tPalettes
    set the wholeMatches to true
    
    local tLinkedObjects
@@ -101,14 +104,14 @@ on nameChanged pOldname, pNewName, pTarget
       # It is possible that the object tObjects refers to may have been
       # deleted if messages are locked.
       if tObjects is empty or there is a tObjects then                  # LG 2008-08-13, Bug 6694
-         set the title of stack l to revPaletteTitle(tObjects)
+         set the title of stack l to oxtPaletteTitle(tObjects)
          send "revUpdatePalette" to this cd of stack l
       end if
    end repeat
    
    # OK-2008-03-11 : Update the script editor so that the object's new name is displayed.
    put the long id of the target into tTarget
-   send "revSEObjectNameChanged tTarget, pOldName, pNewName" to revScriptEditorMain()
+   send "oxtSEObjectNameChanged tTarget, pOldName, pNewName" to oxtScriptEditorMain()
    
    if pNewName is empty and word 1 of tTarget is "stack" then
       lock messages
@@ -132,21 +135,21 @@ on nameChanged pOldname, pNewName, pTarget
    end if
    
    local tTargetStack
-   put revTargetStack(tTarget) into tTargetStack
+   put oxtTargetStack(tTarget) into tTargetStack
    
    local tHCAddressing
    put the hcAddressing of stack tTargetStack into tHCAddressing
    set the hcAddressing of stack tTargetStack to false
    
-   if revIDEAppBrowserStack() is not empty then
-      send "revNameChanged the long id of tTarget, pOldName, pNewName" to stack (revIDEAppBrowserStack())
+   if oxtIDEAppBrowserStack() is not empty then
+      send "revNameChanged the long id of tTarget, pOldName, pNewName" to stack (oxtIDEAppBrowserStack())
    end if
    
    set the hcAddressing of stack tTargetStack to tHCAddressing
    
-   revSetActiveStacks
+   oxtSetActiveStacks
    unlock screen
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass nameChanged
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass nameChanged
 end nameChanged
 
 on idChanged pOldId, pNewId
@@ -157,9 +160,9 @@ on idChanged pOldId, pNewId
 
    local tObject
    put the long id of the target into tObject
-   send "revSEObjectIdChanged tObject, pOldId, pNewId" to revScriptEditorMain()
+   send "oxtSEObjectIdChanged tObject, pOldId, pNewId" to oxtScriptEditorMain()
 
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass idChanged
    end if
 end idChanged
@@ -169,7 +172,7 @@ on mainstackChanged pOldStackName, pNewStackName
    local tStack
    put the long id of the target into tStack
 
-   send "revSEMainstackChanged tStack, pOldStackName, pNewStackName" to revScriptEditorMain()
+   send "oxtSEMainstackChanged tStack, pOldStackName, pNewStackName" to oxtScriptEditorMain()
    pass mainstackChanged
 end mainstackChanged
 
@@ -187,14 +190,14 @@ end setCursorAtLoc
 
 on editScript pObject, pAt
    local tResult
-   revIDEEditScriptOfObject pObject
+   oxtIDEEditScriptOfObject pObject
    put the result into tResult
    if tResult is "pass" then
       pass editScript
    end if
    
    local tEditor
-   put revScriptEditor(pObject)  into tEditor
+   put oxtScriptEditor(pObject)  into tEditor
    send "setCursorAtLoc pAt, tEditor" to me in 0 seconds
 end editScript
 
@@ -213,7 +216,7 @@ on resumeStack
    global gREVScriptEdit
    put true into gREVScriptEdit
    
-   revSetActiveStacks
+   oxtSetActiveStacks
    
    global gREVMessageDispatch
    repeat for each line l in gREVMessageDispatch["revResumeStack"]
@@ -226,11 +229,11 @@ on resumeStack
    -- when the IDE's windows take the keyboard from each other
    if there is a stack "revMenubar" then
       local tStack
-      put revTargetStack(the long id of the target) into tStack
+      put oxtTargetStack(the long id of the target) into tStack
       send "mbFixUpRestoreState tStack" to stack "revMenubar"
    end if
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass resumeStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass resumeStack
 end resumeStack
 
 on suspendStack
@@ -257,27 +260,27 @@ on suspendStack
    --suspendStack sent during the palette building process
    --it doesn't count then for selecting the background
    if not gREVBuildingPaletteExemption then put false into gREVScriptEdit
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass suspendStack
    end if
 end suspendStack
 
 on newStack
-   revSetActiveStacks
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtSetActiveStacks
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass newStack
    end if
 end newStack
 
-on revSetActiveStacks
+on oxtSetActiveStacks
    ideMessageSend "ideActiveStacksChanged"
-end revSetActiveStacks
+end oxtSetActiveStacks
 
 
 # OK-2008-03-27 : Bug 6229. Refactored to allow a target to be passed to the
 # handler that deals with the opening of new stacks.
 on preOpenStack
-   revIDEHandleNewStack the long id of the target
+   oxtIDEHandleNewStack the long id of the target
    
    local tScaleFactor
    put the cREVGeneral["scalefactor"] of this stack into tScaleFactor
@@ -289,9 +292,9 @@ on preOpenStack
    put the long id of the target into tTarget
    
    local tStack
-   put revTargetStack(tTarget) into tStack
+   put oxtTargetStack(tTarget) into tStack
    
-   if revIDEObjectIsOnIDEStack(tTarget) then
+   if oxtIDEObjectIsOnIDEStack(tTarget) then
       # IM-2016-03-01: [[ Bug 16244 ]] IDE stacks should always hide invisible objects
       set the showInvisibles of stack tStack to false
       set the _ideoverride of stack tStack to true
@@ -301,14 +304,14 @@ on preOpenStack
       -- is moved to where it can be dragged
       local tOpening
       put ideStackOfObject(tTarget) into tOpening
-      send "revIDEKeepTitleBarOnScreen tOpening" to stack "revIDELibrary" in 0 milliseconds
+      send "oxtIDEKeepTitleBarOnScreen tOpening" to stack "revIDELibrary" in 0 milliseconds
       -- OXT-Beyond: an imported HyperCard stack whose Chicago is shown in
-      -- ChicagoFLF (revHyperCardMacFonts) loads it before it draws; the
+      -- ChicagoFLF (oxtHyperCardMacFonts) loads it before it draws; the
       -- IDE loads it for no other stack
       local tFontError
       try
          if "ChicagoFLF" is in the uHyperCard["fonts"] of tOpening then
-            revHyperCardUseMacFonts
+            oxtHyperCardUseMacFonts
          end if
       catch tFontError
       end try
@@ -319,17 +322,17 @@ on preOpenStack
       -- has nothing to add and leaves that library out (home): asking
       -- whether the stack is there loaded it, and the Project Browser and
       -- the App Browser listed it as one of the user's stacks
-      if not revEnvironmentIsWeb() and there is a stack "oxtComponents" then
+      if not oxtEnvironmentIsWeb() and there is a stack "oxtComponents" then
          send "oxtComponentsCheckStack tOpening" to stack "oxtComponents" in 300 milliseconds
       end if
    end if
 
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass preOpenStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass preOpenStack
 end preOpenStack
 
 on rawKeyUp pWhich
    if pWhich is 65386 then
-      revIDEHelpKeyPressed
+      oxtIDEHelpKeyPressed
    end if
    pass rawKeyUp
 end rawKeyUp
@@ -339,20 +342,20 @@ on openStack
 
    local tStackName
    if gREVPalettes is not empty then
-      put revTargetStack() into tStackName
+      put oxtTargetStack() into tStackName
 
-      if revIDEStackNameIsIDEStack(tStackName) and the mode of stack tStackName is 4 and the visible of stack tStackName is false then
-         revIDETogglePaletteView
+      if oxtIDEStackNameIsIDEStack(tStackName) and the mode of stack tStackName is 4 and the visible of stack tStackName is false then
+         oxtIDETogglePaletteView
          
          local tScreenRect
-         put revIDEStackScreenRect(tStackName, true) into tScreenRect
+         put oxtIDEStackScreenRect(tStackName, true) into tScreenRect
          if the bottom of stack tStackName > item 4 of tScreenRect or the right of stack tStackName > item 3 of tScreenRect then
             set the bottomRight of stack tStackName to item 3 to 4 of tScreenRect
          end if
       end if
    end if
 
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass openStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass openStack
 end openStack
 
 local lNoRecurse
@@ -366,20 +369,20 @@ on preOpenCard
    end if
 
    local tTarget
-   put revTargetStack() into tTarget
-   if not revIDEStackNameIsIDEStack(tTarget) and "cREVGeometryCache" is among the lines of the customPropertySets of the target \
+   put oxtTargetStack() into tTarget
+   if not oxtIDEStackNameIsIDEStack(tTarget) and "cREVGeometryCache" is among the lines of the customPropertySets of the target \
           and (the cREVGeometryCache["order"] of this cd is empty \
           or the cREVGeometryCache["total"] of this cd is not the number of controls \
           or the number of words in the customKeys["cREVGeometryCacheIDs"] of this cd is 0) \
           then
-      revCacheGeometry
-   else if "cREVGeometryCache" is among the lines of the customPropertySets of stack revTargetStack() and the cREVGeometryCache["stackID"] of stack revTargetStack() is not the id of stack revTargetStack() then
-      revCacheGeometry
+      oxtCacheGeometry
+   else if "cREVGeometryCache" is among the lines of the customPropertySets of stack oxtTargetStack() and the cREVGeometryCache["stackID"] of stack oxtTargetStack() is not the id of stack oxtTargetStack() then
+      oxtCacheGeometry
       repeat with i = 1 to the number of cds
          set the cREVGeometryCache["order"] of cd i to empty
       end repeat
    end if
-   if the cREVGeometry["preOpenCardUpdate"] of this cd of stack tTarget is true then revUpdateGeometry
+   if the cREVGeometry["preOpenCardUpdate"] of this cd of stack tTarget is true then oxtUpdateGeometry
 
    global gREVMessageDispatch
    repeat for each line l in gREVMessageDispatch["revPreOpenCard"]
@@ -389,7 +392,7 @@ on preOpenCard
 
 
 
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass preOpenCard
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass preOpenCard
 end preOpenCard
 
 local lPrefsSaveTime
@@ -397,25 +400,25 @@ local lPrefsSaveTime
 on closeStack
    global gREVTargetStack, gREVShowStacks, gREVShutDown
 
-   put "stack" && quote & revTargetStack() & quote into gREVTargetStack
+   put "stack" && quote & oxtTargetStack() & quote into gREVTargetStack
 
-   send "revUpdateScriptEdit" to me in 10 milliseconds
-   send "revCloseUpdate" to me in 100 milliSeconds
+   send "oxtUpdateScriptEdit" to me in 10 milliseconds
+   send "oxtCloseUpdate" to me in 100 milliSeconds
 
    local tStack
-   put revTargetStack(the long id of the target) into tStack
+   put oxtTargetStack(the long id of the target) into tStack
    put the mainStack of stack tStack into tStack
 
    local tStacks
    put tStack into tStacks
    if the substacks of stack tStack is not empty
    then put cr & the substacks of stack tStack after tStacks
-   send "revCheckStackOpen tStack,tStacks" to me in 1 second
+   send "oxtCheckStackOpen tStack,tStacks" to me in 1 second
 
    --update recent files
    local tTargetStack
-   put revTargetStack(the long id of the target) into tTargetStack
-   revUpdateRecentFiles tTargetStack
+   put oxtTargetStack(the long id of the target) into tTargetStack
+   oxtUpdateRecentFiles tTargetStack
 
    # OK-2008-09-03 : Bug 7073 - This can cause property inspector dialogs to lock up for some reason,
    # this problem is avoided by moving this line to resumeStack in the start centre.
@@ -424,7 +427,7 @@ on closeStack
    # OK-2008-08-11 : If the destroyStack property of the stack being closed is true, then the
    # stack will be removed from memory, and any script editors affected by this must be closed.
    if the destroyStack of stack tTargetStack then
-      revIDEHandleObjectDeleted the long id of stack tTargetStack
+      oxtIDEHandleObjectDeleted the long id of stack tTargetStack
    end if
 
    if gREVTargetSTack is empty or (there is not a stack gREVTargetStack) then exit closeStack
@@ -436,13 +439,13 @@ on closeStack
 
    if the seconds - lPrefsSaveTime > 20 then -- save more frequently to keep data on unexpected exit
       -- MM-2011-03-13: [[ Bug 10073]] Make sure the stack file version is maintained at 2.7 for backwards compatability reasons
-      revInternal__SavePreferences
+      oxtInternal__SavePreferences
 
       put the seconds into lPrefsSaveTime
    end if
 
    if not gREVShutDown then
-      if there is a gREVTargetStack and not (the destroyStack of gREVTargetStack) and the short name of gREVTargetStack is among the lines of revFilterstacksList(the short name of gREVtargetStack) then
+      if there is a gREVTargetStack and not (the destroyStack of gREVTargetStack) and the short name of gREVTargetStack is among the lines of oxtFilterStacksList(the short name of gREVtargetStack) then
          local tStackslist
          if the cASKDestroy of stack "revPreferences" is among the items of "ask,remove" then
             put the mainStack of gREVTargetStack & cr & the substacks of stack (the mainStack of gREVTargetStack) into tStackslist
@@ -461,7 +464,7 @@ on closeStack
             end repeat
 
             local tStackName
-            put revTargetStack() into tStackName
+            put oxtTargetStack() into tStackName
 
             local tFileName
             
@@ -471,7 +474,7 @@ on closeStack
             
             # OK-2008-08-05 : Bug 6562 - Bug where the user was being prompted to delete the home stack on startup,
             # caused by revIDEStack returning true/false instead of empty/non-empty.
-            if not tIsBuildingStandalone and tAllClosed and not revIDEStackNameIsIDEStack(tStackName) then
+            if not tIsBuildingStandalone and tAllClosed and not oxtIDEStackNameIsIDEStack(tStackName) then
                put the effective fileName of gREVTargetStack into tFileName
 
                # TH - 7689 improved wording of warning message
@@ -485,7 +488,7 @@ on closeStack
                   local tMainStack
                   # Bug 4192
                   put line 1 of tStacksList into tMainstack
-                  send "revDeleteStack tMainStack" to me in 150 milliseconds
+                  send "oxtDeleteStack tMainStack" to me in 150 milliseconds
                   exit closeStack
                end if
             end if
@@ -493,35 +496,35 @@ on closeStack
       end if
    end if
 
-   revSetActiveStacks
+   oxtSetActiveStacks
 
    global gREVMessageDispatch
    repeat for each line l in gREVMessageDispatch["revCloseStack"]
       send "revCloseStack" to this cd of stack l
    end repeat
 
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass closeStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass closeStack
 end closeStack
 
 
-on revDeleteStack pWhichStacks
+on oxtDeleteStack pWhichStacks
    repeat for each line l in pWhichStacks
       delete stack l
    end repeat
-end revDeleteStack
+end oxtDeleteStack
 
-on revCheckStackOpen pStack, pStacks
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 and there is not a stack pStack
-      then send "revAODeleteStack pStack, pStacks" to stack (revIDEAppBrowserStack())
+on oxtCheckStackOpen pStack, pStacks
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 and there is not a stack pStack
+      then send "revAODeleteStack pStack, pStacks" to stack (oxtIDEAppBrowserStack())
    end if
-end revCheckStackOpen
+end oxtCheckStackOpen
 
 # TH-2008-06-18 : Bug 6217, This is now handled in revbackscript which prevents the accidental
 # closing of unsaved new stacks when messages are suppressed
 on closeStackRequest
    local tResult
-   revIDEHandleCloseStackRequest the long id of the target
+   oxtIDEHandleCloseStackRequest the long id of the target
    put the result into tResult
    if tResult is "pass" then
       pass closeStackRequest
@@ -533,16 +536,16 @@ on closeStackRequest
 end closeStackRequest
 
 
-on revCloseUpdate
+on oxtCloseUpdate
    global gREVStacksList, gREVMessageDispatch
-   if "revCloseUpdate" is in the pendingMessages then exit revCloseUpdate
+   if "oxtCloseUpdate" is in the pendingMessages then exit oxtCloseUpdate
    put empty into gREVStacksList
    put empty into gREVMessageDispatch
 
    local tOpenList
    put the openStacks into tOpenList
    repeat for each line l in tOpenList
-      if revIDEStackNameIsIDEStack(l) then
+      if oxtIDEStackNameIsIDEStack(l) then
          if the cREVGetsUpdate of stack l is true then
             put l & cr after gREVStacksList
          end if
@@ -557,7 +560,7 @@ on revCloseUpdate
       end repeat
    end repeat
    delete last char of gREVStacksList
-end revCloseUpdate
+end oxtCloseUpdate
 
 -- **Bookmark Entry** Editing Handlers
 
@@ -630,7 +633,7 @@ on mouseDown pWhich
    end if
    
    local tResult
-   revIDEHandleMouseDown pWhich, the long id of the target
+   oxtIDEHandleMouseDown pWhich, the long id of the target
    put the result into tResult
    
    switch tResult
@@ -641,7 +644,7 @@ on mouseDown pWhich
          exit to top
          break
       default
-         if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+         if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
             pass mouseDown
          end if
    end switch
@@ -652,7 +655,7 @@ end mouseDown
   put the long id of the target into tTarget
 
   local tResult
-  revIDEHandleMouseUp pWhich, tTarget
+  oxtIDEHandleMouseUp pWhich, tTarget
   put the result into tResult
 
   switch tResult
@@ -665,32 +668,32 @@ end mouseDown
   case "exit to top"
     exit to top
   default
-    if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+    if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass mouseUp
     end if
   end switch
 end mouseUp
 
 on mouseDoubleUp pButtonNo, pTarget
-   if revCheckEdit(pTarget) then
-      revIDEOpenInspectorForObjects revIDESelectedObjects()
-   else if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if oxtCheckEdit(pTarget) then
+      oxtIDEOpenInspectorForObjects oxtIDESelectedObjects()
+   else if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass mouseDoubleUp
    end if
 end mouseDoubleUp
 
 on openField
    local tStack
-   put revIDEStackOfObject(the long id of the target) into tStack
+   put oxtIDEStackOfObject(the long id of the target) into tStack
    if the mode of tStack is 1 then
-      revIDESetEdited the short name of tStack
+      oxtIDESetEdited the short name of tStack
    end if
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass openField
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass openField
 end openField
 
 on closeField
-  if the cREVGetsUpdate of stack revTargetStack() is not empty then set the backPattern of the target to empty
-  if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass closeField
+  if the cREVGetsUpdate of stack oxtTargetStack() is not empty then set the backPattern of the target to empty
+  if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass closeField
 end closeField
 
 on scrollBarDrag
@@ -699,12 +702,12 @@ on scrollBarDrag
       put the short name of the target & "images"&the number of this cd into tGroupName
       set the scroll of group tGroupName to the scroll of the target
    end if
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass scrollBarDrag
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass scrollBarDrag
 end scrollBarDrag
 
 on menuPick
-  if the cREVGetsUpdate of stack revTargetStack() is true then set the backPattern of the target to empty
-  if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass menuPick
+  if the cREVGetsUpdate of stack oxtTargetStack() is true then set the backPattern of the target to empty
+  if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass menuPick
 end menuPick
 
 # OK-2007-07-03: Bug 4768. If Messages are supressed we need to block the dragMove message here to fix the bug.
@@ -715,7 +718,7 @@ on dragMove
 end dragMove
 
 
-function revCheckDelete
+function oxtCheckDelete
    if the selectedField is not empty then return true
 
    local tSelObj
@@ -758,18 +761,18 @@ function revCheckDelete
       end repeat
    end if
    repeat for each line l in tSelobj
-      if revIsMenuBarGroup(l) then
+      if oxtIsMenuBarGroup(l) then
          answer warning "This group is the menubar on MacOS.  Really delete it?" with "Yes" or "No"
          if it is "No" then return false
       end if
    end repeat
    return true
-end revCheckDelete
+end oxtCheckDelete
 
 on backspaceKey
    lock screen
-   if revCheckDelete() then 
-      if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then 
+   if oxtCheckDelete() then 
+      if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then 
          --PM-2015-10-30: [[ Bug 16304 ]] Balance lock screen
          unlock screen
          pass backspaceKey
@@ -782,8 +785,8 @@ end backspaceKey
 
 on deleteKey
    lock screen
-   if revCheckDelete() then 
-      if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then 
+   if oxtCheckDelete() then 
+      if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then 
          unlock screen
          pass deleteKey
       else
@@ -795,13 +798,13 @@ end deleteKey
 
 local lSeenErrors, lEmptyFile
 
-on revVerboseDebug pWhat
+on oxtVerboseDebug pWhat
    global gREVVerboseDebug
    set the cVerboseDebug of stack "revPreferences" to pWhat
 
    -- setting this 'cause its going to crash, so save now
    -- MM-2011-03-13: [[ Bug 10073]] Make sure the stack file version is maintained at 2.7 for backwards compatability reasons
-  revInternal__SavePreferences
+  oxtInternal__SavePreferences
 
    set the cVerboseDebug of stack "revPreferences" to pWhat
    set the messageMessages to pWhat
@@ -810,7 +813,7 @@ on revVerboseDebug pWhat
       delete file "verboseLog.txt"
       open file "verboseLog.txt" for text write
    end if
-end revVerboseDebug
+end oxtVerboseDebug
 
 on messageHandled t, m
   global gREVVerboseDebug
@@ -844,10 +847,10 @@ on scriptParsingError pWhich
    put MD5Digest(pWhich) into tDigest
    if tDigest is among the lines of lSeenErrors then exit scriptParsingError
    else put tDigest into line (the number of lines in lSeenErrors)+1 of lSeenErrors
-	revIDEErrorDialog "", pWhich
+	oxtIDEErrorDialog "", pWhich
 end scriptParsingError
 
-function revOKTarget pWhich
+function oxtOKTarget pWhich
    local tTarget
    if pWhich is not empty then 
       put pWhich into tTarget
@@ -855,10 +858,10 @@ function revOKTarget pWhich
       put the long id of the target into tTarget
    end if
    
-   return revIDEObjectIsOnIDEStack(tTarget)
-end revOKTarget
+   return oxtIDEObjectIsOnIDEStack(tTarget)
+end oxtOKTarget
 
-function revGetProperties pObject
+function oxtGetProperties pObject
    --return list of properties for an object, excluding all custom properties
    --also works for global and local properties
    --includes synonyms
@@ -871,19 +874,19 @@ function revGetProperties pObject
       delete line lineOffset(i,tProperties) of tProperties
    end repeat
    return tProperties
-end revGetProperties
+end oxtGetProperties
 
-on revUpdateScriptEdit
+on oxtUpdateScriptEdit
   global gREVScriptEdit
   put true into gREVScriptEdit
-end revUpdateScriptEdit
+end oxtUpdateScriptEdit
 
 on propertyChanged pObject
-	revIDEPropertyChanged pObject
+	oxtIDEPropertyChanged pObject
 end propertyChanged
 
 # OK-2008-03-27 : Bug 6229. Added ability to specify a target
-on revCheckStackCollision pStack
+on oxtCheckStackCollision pStack
   local tTarget
   if pStack is empty then
     put the long id of the target into tTarget
@@ -900,7 +903,7 @@ on revCheckStackCollision pStack
   local tStacks
   put the short name of tLongStack into tStacks
   if the mainStack of tLongStack is not tStacks
-  then exit revCheckStackCollision
+  then exit oxtCheckStackCollision
 
   local tFilePath
   put the fileName of tLongStack into tFilePath
@@ -929,7 +932,7 @@ on revCheckStackCollision pStack
          end if
       end repeat
    end repeat
-end revCheckStackCollision
+end oxtCheckStackCollision
 
 private command log pMessage
   put pMessage & return after msg

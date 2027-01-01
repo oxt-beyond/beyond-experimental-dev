@@ -6,10 +6,13 @@ script "stack_revPreferencesGUI_group_id_1024"
 
 on mouseUp  
   if the owner of the target is not me then pass mouseUp
-  revUpdateLanguageNamePref
+  oxtUpdateLanguageNamePref
 end mouseUp
 
-on revUpdateLanguageNamePref
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdateLanguageNamePref
   global gREVLanguageNames
   if the hilite of btn "Language names on properties" of cd "general" is true then
     put true into gREVLanguageNames
@@ -19,4 +22,4 @@ on revUpdateLanguageNamePref
   set the cLanguageNames of cd 1 of stack "revPreferences" to gREVLanguageNames
   send "selectedObjectChanged" to stack "revBackScriptLibrary"
   ideCorePropertyInspectorRefreshPropertyLabels
-end revUpdateLanguageNamePref
+end oxtUpdateLanguageNamePref

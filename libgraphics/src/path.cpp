@@ -38,12 +38,6 @@ static void OXTGPathDestroy(OXTGPathRef self)
 	OXTMemoryDelete(self);
 }
 
-bool OXTGPathCreate(const OXTGPathCommand *commands, const OXTGFloat *parameters, OXTGPathRef& r_path)
-{
-	// TODO: Implement
-	return false;
-}
-
 bool OXTGPathCreateMutable(OXTGPathRef& r_path)
 {
 	bool t_success;
@@ -182,13 +176,6 @@ void OXTGPathMutableCopy(OXTGPathRef self, OXTGPathRef& r_new_path)
 		OXTGPathDestroy(t_new_path);
 		r_new_path = nil;
 	}
-}
-
-void OXTGPathMutableCopyAndRelease(OXTGPathRef self, OXTGPathRef& r_new_path)
-{
-	OXTGPathMutableCopy(self, r_new_path);
-	if (OXTGPathIsValid(r_new_path))	
-		OXTGPathRelease(self);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1066,8 +1053,6 @@ void OXTGPathArcToTangent(OXTGPathRef self, const OXTGPoint &p_tangent, const OX
 		if (!OXTGPathGetCurrentPoint(self, t_start))
 			t_start = OXTGPointMake(0, 0);
 		
-		t_success = !OXTGPointIsEqual(t_start, p_tangent) && !OXTGPointIsEqual(p_tangent, p_end) && !OXTGPointIsEqual(p_end, t_start);
-		
 		OXTGPoint t_vec1, t_vec2;
 		t_vec1 = OXTGVectorMake(p_tangent, t_start);
 		t_vec2 = OXTGVectorMake(p_tangent, p_end);
@@ -1214,6 +1199,29 @@ bool OXTGPathIterate(OXTGPathRef self, OXTGPathIterateCallback p_callback, void 
 				t_points[2] = OXTGPointFromSkPoint(t_sk_points[3]);
 				t_point_count = 3;
 				break;
+				
+			case SkPath::kConic_Verb:
+			{
+				// Skia draws circles, arcs and round corners as conics, each a quarter of
+				// an ellipse or less. Nothing that reads a path knows those, so each is
+				// given as the cubic curve that is next to it. (It is the one that
+				// _OXTGPathAcuteArcTo draws, and nowhere farther from the ellipse than 3
+				// in 10,000 of its radius.)
+				OXTGFloat t_weight, t_part;
+				t_weight = OXTGFloatFromSkScalar(t_iter.conicWeight());
+				t_part = 4 * t_weight / (3 * (1 + t_weight));
+				
+				OXTGPoint t_start, t_control;
+				t_start = OXTGPointFromSkPoint(t_sk_points[0]);
+				t_control = OXTGPointFromSkPoint(t_sk_points[1]);
+				
+				t_command = kOXTGPathCommandCubicCurveTo;
+				t_points[2] = OXTGPointFromSkPoint(t_sk_points[2]);
+				t_points[0] = OXTGPointMake(t_start.x + t_part * (t_control.x - t_start.x), t_start.y + t_part * (t_control.y - t_start.y));
+				t_points[1] = OXTGPointMake(t_points[2].x + t_part * (t_control.x - t_points[2].x), t_points[2].y + t_part * (t_control.y - t_points[2].y));
+				t_point_count = 3;
+				break;
+			}
 				
 			case SkPath::kClose_Verb:
 				t_command = kOXTGPathCommandCloseSubpath;

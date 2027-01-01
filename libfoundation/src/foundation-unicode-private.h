@@ -40,9 +40,6 @@ U_NAMESPACE_END
 // Given a LocaleRef, returns the underlying ICU locale object
 const icu::Locale& OXTLocaleGetICULocale(OXTLocaleRef);
 
-// Converts from an ICU string to a StringRef
-bool OXTStringCreateWithICUString(icu::UnicodeString&, OXTStringRef &r_string);
-
 // Converts from a StringRef to an ICU string
 bool OXTStringConvertToICUString(OXTStringRef p_string, icu::UnicodeString&);
 

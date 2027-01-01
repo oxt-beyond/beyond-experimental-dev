@@ -665,14 +665,6 @@ void OXTNativeControlGetTarget(OXTExecContext& ctxt, OXTNativeControlIdentifier&
     }
 }
 
-void OXTNativeControlGetControlList(OXTExecContext& ctxt, OXTStringRef& r_list)
-{
-    if (OXTNativeControl::GetControlList(r_list))
-        return;
-    
-    ctxt . Throw();
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 static OXTPropertyInfo *lookup_control_property(const OXTObjectPropertyTable *p_table, Properties p_which)

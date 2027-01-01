@@ -255,7 +255,7 @@ after editorPopup pClickLoc
    end if
    create invisible stack tStackName
    dispatch "setAsBehavior" to stack \
-         revIDEPaletteResourcePath("behaviors/revinspectorpopupstackbehavior.livecodescript", \
+         oxtIDEPaletteResourcePath("behaviors/revinspectorpopupstackbehavior.livecodescript", \
          the long id of stack "revInspector") with the long id of stack tStackName
    set the frameHidden of stack tStackName to true
    dispatch "inspectorGenerateGroups" to stack tStackName with sPropertyInfo["popup"]
@@ -271,7 +271,7 @@ after editorPopup pClickLoc
    // OS focus, which causes the IDE to clear its selection and the PI to
    // switch context to the stack.  We restore the selection when the popup
    // is dismissed so the inspected object stays selected throughout.
-   put revIDESelectedObjects() into sSavedSelection
+   put oxtIDESelectedObjects() into sSavedSelection
    modeless stack tStackName
 end editorPopup
 
@@ -308,7 +308,7 @@ after popupDismissed
    // The modeless window stole OS focus, causing the IDE to deselect the
    // inspected object.  Re-selecting it here keeps the PI on the right context.
    if sSavedSelection is not empty then
-      revIDESelectObjects sSavedSelection
+      oxtIDESelectObjects sSavedSelection
       put empty into sSavedSelection
    end if
 end popupDismissed

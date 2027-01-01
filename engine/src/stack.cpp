@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "stack-host.h"
 #include "stacklst.h"
 #include "stacksecurity.h"
@@ -106,7 +107,8 @@ OXTStackHost *OXTStackGetHost(void)
 ////////////////////////////////////////////////////////////////////////////////
 
 OXTStack::OXTStack()
-    : savecard(),
+    : m_window(OXTStackWindow::Create(*this)),
+      savecard(),
       savecontrols(),
       wposition(WP_DEFAULT),
       walignment(OP_NONE),
@@ -114,8 +116,6 @@ OXTStack::OXTStack()
 {
 	obj_id = START_ID;
 	flags = F_VISIBLE | F_RESIZABLE | F_OPAQUE;
-	window = NULL;
-	
 	// IM-2014-07-23: [[ Bug 12930 ]] No parent window to start with
 	m_parent_stack = nil;
 	
@@ -142,8 +142,6 @@ OXTStack::OXTStack()
 	externalfiles = OXTValueRetain(kOXTEmptyString);
 	idlefunc = NULL;
 	windowshapeid = 0;
-
-	old_blendlevel = 100;
 
 	nfuncs = 0;
 	nmnemonics = 0;
@@ -173,11 +171,6 @@ OXTStack::OXTStack()
 
 	// MW-2011-09-13: [[ Effects ]] No snapshot to begin with.
 	m_snapshot = nil;
-	
-	// MW-2011-09-13: [[ Masks ]] The window mask starts off as nil.
-	m_window_shape = nil;
-
-	m_window_buffer = nil;
 	
 	// MW-2011-11-24: [[ UpdateScreen ]] Start off with defer updates false.
 	m_defer_updates = false;
@@ -219,6 +212,7 @@ OXTStack::OXTStack()
 
 OXTStack::OXTStack(const OXTStack &sref)
     : OXTObject(sref),
+      m_window(OXTStackWindow::Create(*this)),
       savecard(),
       savecontrols(),
       wposition(WP_DEFAULT),
@@ -249,8 +243,6 @@ OXTStack::OXTStack(const OXTStack &sref)
 			s_last_stack_index = 2;
 		}
 	}
-	window = NULL;
-	
 	// IM-2014-07-23: [[ Bug 12930 ]] No parent window to start with
 	m_parent_stack = nil;
 	
@@ -274,7 +266,7 @@ OXTStack::OXTStack(const OXTStack &sref)
 	idlefunc = NULL;
 	windowshapeid = sref.windowshapeid;
 
-	old_blendlevel = sref . blendlevel;
+	m_window->SetBlendLevel(sref . blendlevel);
 
 	menuwindow = sref . menuwindow;
 
@@ -402,11 +394,6 @@ OXTStack::OXTStack(const OXTStack &sref)
 	// MW-2011-09-13: [[ Effects ]] No snapshot to begin with.
 	m_snapshot = nil;
 	
-	// MW-2011-09-13: [[ Masks ]] The windowmask starts off as nil.
-	m_window_shape = nil;
-
-	m_window_buffer = nil;
-
 	// MW-2011-11-24: [[ UpdateScreen ]] Start off with defer updates false.
 	m_defer_updates = false;
 	
@@ -532,14 +519,9 @@ OXTStack::~OXTStack()
 	
 	view_destroy();
 
-	release_window_buffer();
-
-    // Make sure we destroy the window
-    if (window != nullptr)
-    {
-        OXTDebugger::ForgetWindow(window);
-        OXTscreen->destroywindow(window);
-    }
+	m_window->DestroyShape();
+	OXTDebugger::ForgetWindow(getwindowalways());
+	m_window->Destroy();
 }
 
 Chunk_term OXTStack::gettype() const
@@ -695,9 +677,9 @@ void OXTStack::finishclosing(void)
 	if (OXTFocusedStackGet() == this)
 		OXTFocusedStackSet(nil);
 	OXTOpenStacksRemove(this);
-	if (window != NULL && !(state & CS_FOREIGN_WINDOW))
+	if (haswindow())
 	{
-		OXTscreen->closewindow(window);
+		m_window->Close();
 		if (mode == WM_MODAL || mode == WM_SHEET)
 			OXTscreen->closemodal();
 		if (iconid != 0)
@@ -707,13 +689,12 @@ void OXTStack::finishclosing(void)
 				iptr->close();
 		}
 
-		OXTscreen->flush(window);
+		OXTscreen->flush(m_window->GetHandle());
 
 		if (flags & F_DESTROY_WINDOW && OXTdispatcher -> gethome() != this)
 		{
 			stop_externals();
 			destroywindow();
-			window = NULL;
 			cursor = None;
 			OXTValueAssign(titlestring, kOXTEmptyString);
 			state &= ~CS_BEEN_MOVED;
@@ -1370,7 +1351,7 @@ Boolean OXTStack::dodel()
     
     notifyattachments(kOXTStackAttachmentEventDeleting);
     
-    if (window != NULL && !(state & CS_FOREIGN_WINDOW))
+    if (haswindow())
     {
         stop_externals();
         destroywindow();
@@ -1568,7 +1549,7 @@ Exec_stat OXTStack::handle(Handler_type htype, OXTNameRef message, OXTParameter 
 {
 	if (!opened)
 	{
-		if (window == NULL && !OXTNameIsEqualToCaseless(message, OXTM_start_up)
+		if (!haswindow() && !OXTNameIsEqualToCaseless(message, OXTM_start_up)
 #ifdef _MACOSX
 		        && !(state & CS_DELETE_STACK))
 #else
@@ -1794,6 +1775,19 @@ void OXTStack::unloadexternals(void)
 	m_externals = NULL;
 }
 
+// The stack begins to use a window that was made or taken for it, and is about to give it up
+void OXTStack::start_externals(void)
+{
+	loadexternals();
+	m_window->Attach();
+}
+
+void OXTStack::stop_externals(void)
+{
+	m_window->Detach();
+	unloadexternals();
+}
+
 // MW-2011-09-20: [[ Collision ]] The stack's shape is its rect. At some point it
 //   might be need to update this to include the windowmask...
 bool OXTStack::lockshape(OXTObjectShape& r_shape)
@@ -1832,22 +1826,9 @@ bool OXTStack::changeextendedstate(bool setting, uint32_t mask)
 	return false;
 }
 
-#ifndef _MAC_DESKTOP
-// MW-2014-06-11: [[ Bug 12495 ]] Non-platform API version of updating windowshape.
-void OXTStack::updatewindowshape(OXTWindowShape *p_shape)
-{
-    destroywindowshape();
-    m_window_shape = p_shape;
-    // MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
-    dirtyall();
-}
-#endif
-
-//////////
-
 OXTRectangle OXTStack::getwindowrect(void) const
 {
-	if (window == nil)
+	if (!haswindow())
 		return rect;
 		
 	OXTRectangle t_rect;
@@ -1869,18 +1850,13 @@ void OXTStack::constrain(OXTPoint p_size, OXTPoint& r_new_size)
 
 //////////
 
-bool OXTStack::haswindow(void)
-{
-	return window != NULL;
-}
-
 void OXTStack::openwindow(Boolean p_override)
 {
-	if (window != NULL)
+	if (haswindow())
 	{
 		// IM-2014-09-23: [[ Bug 13349 ]] Sync geometry to window before opening.
 		view_update_geometry();
-		platform_openwindow(p_override);
+		m_window->Open(p_override);
 	}
 }
 

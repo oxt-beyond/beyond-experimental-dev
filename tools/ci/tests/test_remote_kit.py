@@ -1098,7 +1098,7 @@ class BuilderGuard(unittest.TestCase):
     def test_the_builder_asks_before_it_touches_anything(self):
         text = self.builder()
         entry = text[text.index('on revSaveAsStandalone pStack'):text.index('end revSaveAsStandalone')]
-        guard = entry.index('revSBServerOnlyScripts(pStack, tSettings["files"])')
+        guard = entry.index('oxtSBServerOnlyScripts(pStack, tSettings["files"])')
         # and an error in the look never stops a build
         self.assertIn('try', entry[guard - 30:guard])
         self.assertIn('catch tServerOnlyError', entry[guard:guard + 200])
@@ -1109,7 +1109,7 @@ class BuilderGuard(unittest.TestCase):
 
     def test_the_guard_changes_nothing(self):
         text = self.builder()
-        body = text[text.index('function revSBServerOnlyScripts'):text.index('-- OXT-Beyond Experimental: what a build says')]
+        body = text[text.index('function oxtSBServerOnlyScripts'):text.index('-- OXT-Beyond Experimental: what a build says')]
         for word in ('\n   set the ', 'save stack', 'delete ', 'create ', 'go stack', 'open stack', ' for write', ' for append',
                      ' for update', 'answer ', 'there is a stack', 'there is no stack (', 'url ('):
             if word == 'delete ':
@@ -2119,7 +2119,7 @@ class DeployInTheIDE(unittest.TestCase):
         return m.group(0)
 
     def test_the_file_menu_has_it_with_the_other_ways_a_stack_leaves_the_ide(self):
-        menu = self.handler(self.menubar, 'revMenubarFileMenu')
+        menu = self.handler(self.menubar, 'oxtMenubarFileMenu')
         self.assertIn('put "%s" & return after tFile' % self.ITEM, menu)
         self.assertLess(menu.index('"Save as Standalone Application..."'), menu.index(self.ITEM))
         self.assertLess(menu.index(self.ITEM), menu.index('"Share Stack..."'))
@@ -2128,16 +2128,16 @@ class DeployInTheIDE(unittest.TestCase):
         self.assertNotIn('/', self.ITEM)
 
     def test_its_pick_opens_the_window_modeless(self):
-        pick = self.handler(self.menubar, 'revMenubarFileMenuPick')
-        self.assertRegex(pick, r'case "Deploy to Server \(Experimental\)\.\.\."\n\s+revMenubarDeployToServer\n\s+break')
-        opener = self.handler(self.menubar, 'revMenubarDeployToServer')
-        self.assertIn('put revMenubarDeployToServerFile() into tFile', opener)
+        pick = self.handler(self.menubar, 'oxtMenubarFileMenuPick')
+        self.assertRegex(pick, r'case "Deploy to Server \(Experimental\)\.\.\."\n\s+oxtMenubarDeployToServer\n\s+break')
+        opener = self.handler(self.menubar, 'oxtMenubarDeployToServer')
+        self.assertIn('put oxtMenubarDeployToServerFile() into tFile', opener)
         self.assertIn('modeless stack tFile', opener)
         self.assertIn('answer error "Deploy to Server is missing from this copy of OXT-Beyond." with "OK"', opener)
 
     def test_the_window_is_the_package_s_kit_s_else_the_checkout_s(self):
         import package
-        where = self.handler(self.menubar, 'revMenubarDeployToServerFile')
+        where = self.handler(self.menubar, 'oxtMenubarDeployToServerFile')
         self.assertIn('put tToolset & "/remote-kit/ide/remote-deploy.livecodescript" into tFile', where)
         self.assertEqual(package.REMOTE_KIT, 'Toolset/remote-kit/')
         # a checkout: ide/Toolset is two folders below its top
@@ -2147,7 +2147,7 @@ class DeployInTheIDE(unittest.TestCase):
 
     def test_the_web_ide_leaves_it_out(self):
         web = repo_read('ide', 'Toolset', 'libraries', 'revwebidelibrary.livecodescript')
-        m = re.search(r'case "File"\n(.*?)break', self.handler(web, 'revWebIDEMenu'), re.S)
+        m = re.search(r'case "File"\n(.*?)break', self.handler(web, 'oxtWebIDEMenu'), re.S)
         self.assertIsNotNone(m)
         left_out = ''.join(re.findall(r'"([^"]*)"', '\n'.join(code_lines(m.group(1))))).split(',')
         self.assertIn(self.ITEM, left_out)

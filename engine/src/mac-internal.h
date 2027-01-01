@@ -554,7 +554,6 @@ public:
 	void MapOXTPointToNSPoint(OXTPoint location, NSPoint& r_ns_location);
 	void MapNSPointToOXTPoint(NSPoint location, OXTPoint& r_mc_location);
 	
-	void MapOXTRectangleToNSRect(OXTRectangle rect, NSRect& r_ns_rect);
 	void MapNSRectToOXTRectangle(NSRect rect, OXTRectangle& r_mc_rect);
 	
 	// IM-2015-01-30: [[ Bug 14140 ]] Locking the frame will prevent the window from being moved or resized

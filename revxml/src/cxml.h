@@ -70,6 +70,11 @@ bool revxml_parse_char_ref(void *p_context, const xmlChar **x_text, int *x_lengt
 void revxml_parse_note_error(void *p_context);
 bool revxml_network_url(const char *p_filename);
 
+//revxml_w32.cpp, revxml_posix.cpp: how the engine writes paths and URLs
+void revxml_url_from_resolved(char *x_url);
+const char *revxml_path_from_file_url(const char *p_path);
+bool revxml_begins_resolved_host(const char *p_url);
+
 extern void CB_startDocument();
 extern void CB_endDocument();
 extern void CB_startElement(const char *name, const char **atts);
@@ -88,16 +93,12 @@ inline Bool isinited() {return doc != NULL;}
 Bool Read(char *data, unsigned long tlength, Bool wellformed);
 Bool ReadFile(char *filename,  Bool wellformed);
 Bool Validate();
-void CopyDocument(CXMLDocument *tdocument,Bool truecopy = False);
 void New();
 unsigned int GetID() {return id;}
 void Write(char **data,  int *length,Bool isformatted);
 Bool GetElementByPath(CXMLElement *telement, char *tpath);
 Bool GetRootElement(CXMLElement *telement);
 xmlDocPtr GetDocPtr() {return doc;}
-// MDW-2013-07-09: [[ RevXmlXPath ]]
-xmlXPathContextPtr GetXPathContext() {return xpathContext;}
-// MDW-2013-09-03: [[ RevXmlXslt ]]
 xsltStylesheetPtr GetXsltContext() {return xsltID;}
 Bool AddDTD(char *data, unsigned long tlength);
 Bool ValidateDTD(char *data, unsigned long tlength);
@@ -158,7 +159,6 @@ char *GetPath();
 Bool GetFirstAttribute(CXMLAttribute *tattribute);
 Bool GetNamespace(xmlNs *&r_namespace);
 Bool GoChildByPath(char *tpath);
-int AttributeCount(char *attributename);
 int ChildCount(char *childname, int maxdepth);
 void CopyElement(CXMLElement *telement,Bool truecopy = False);
 void AddElement(CXMLElement *telement);

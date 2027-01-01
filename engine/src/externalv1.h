@@ -188,7 +188,7 @@ enum OXTExternalError
     kOXTExternalErrorNoObjectMessage = 25,
     kOXTExternalErrorNoObjectArguments = 26,
     kOXTExternalErrorMalformedObjectChunk = 27,
-    kOXTExternalErrorCouldNotResolveObject = 18,
+    kOXTExternalErrorCouldNotResolveObject = 28,
     kOXTExternalErrorObjectDoesNotExist = 29,
     
     kOXTExternalErrorNoDefaultStack = 30,
@@ -550,5 +550,20 @@ private:
 	// did not call license_fail.
 	bool m_was_licensed : 1;
 };
+
+////////////////////////////////////////////////////////////////////////////////
+
+// What each system has of its own for externals.
+
+// The Mac's kinds of values (NSString, CFNumber and so on: mac-externalv1.cpp). Where there are
+// none (externalv1-nomac.cpp), and for a kind that nobody knows, these answer
+// kOXTExternalErrorInvalidValueType.
+OXTExternalError OXTExternalVariableStoreSystemValue(OXTExternalVariableRef var, OXTExternalValueOptions p_options, void *p_value);
+OXTExternalError OXTExternalVariableFetchSystemValue(OXTExternalVariableRef var, OXTExternalValueOptions p_options, void *p_value);
+OXTExternalError OXTExternalVariableAppendSystemValue(OXTExternalVariableRef var, OXTExternalValueOptions p_options, void *p_value);
+
+// (In externalv1-android.cpp, and in externalv1-notify.cpp for the other systems.)
+OXTExternalError OXTExternalEngineRunOnMainThread(void *p_callback, void *p_callback_state, OXTExternalRunOnMainThreadOptions p_options);
+OXTExternalError OXTExternalInterfaceQuerySystem(OXTExternalInterfaceQueryTag op, void *r_value);
 
 #endif

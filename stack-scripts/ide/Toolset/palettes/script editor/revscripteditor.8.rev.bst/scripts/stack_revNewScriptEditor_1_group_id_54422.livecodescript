@@ -24,7 +24,7 @@ private command unprotectRequest
    put the result into tObject
    
    local tStack
-   put revTargetStack(tObject) into tStack
+   put oxtTargetStack(tObject) into tStack
    
    try
       set the passKey of stack tStack to the cValue of field "Password" of me

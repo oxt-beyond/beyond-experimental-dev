@@ -6,5 +6,5 @@ script "stack_revStandaloneSettings_button_id_3200"
 
 on mouseUp
    set the cRevStandaloneSettings["Windows,usePixelScaling"] of stack the cRevTargetStack of this stack to the hilite of me
-   revSetEdit
+   oxtSetEdit
 end mouseUp

@@ -209,27 +209,10 @@ bool OXTScriptIsModuleAWidget(OXTScriptModuleRef module);
 // List the module's direct dependencies.
 bool OXTScriptListDependencyNamesOfModule(OXTScriptModuleRef module, /* copy */ OXTProperListRef& r_module_names);
 
-// Returns a list of the constants defined by the module.
-bool OXTScriptListConstantNamesOfModule(OXTScriptModuleRef module, /* copy */ OXTProperListRef& r_constant_names);
-
-// Queries the value of the given constant. If the constant doesn't exist, or
-// module is not usable, false is returned.
-bool OXTScriptQueryConstantOfModule(OXTScriptModuleRef module, OXTNameRef name, /* get */ OXTValueRef& r_constant_value);
-
-// Returns a list of properties implemented by the module.
-bool OXTScriptListPropertyNamesOfModule(OXTScriptModuleRef module, /* copy */ OXTProperListRef& r_property_names);
-
 // Queries the type of the given property. If the setting type is nil, then the
 // property is read-only. If the property doesn't exist, or  module is not
 // usable, false is returned.
 bool OXTScriptQueryPropertyOfModule(OXTScriptModuleRef module, OXTNameRef property, /* get */ OXTTypeInfoRef& r_getter, /* get */ OXTTypeInfoRef& r_setter);
-
-// Returns a list of the events declared by the module.
-bool OXTScriptListEventNamesOfModule(OXTScriptModuleRef module, /* copy */ OXTProperListRef& r_event_names);
-
-// Query the signature of the given event. If the event doesn't exist, or
-// module is not usable, false is returned.
-bool OXTScriptQueryEventOfModule(OXTScriptModuleRef module, OXTNameRef event, /* get */ OXTTypeInfoRef& r_signature);
 
 // Returns a list of the handlers declared by the module.
 bool OXTScriptListHandlerNamesOfModule(OXTScriptModuleRef module, /* copy */ OXTProperListRef& r_handler_names);
@@ -237,12 +220,6 @@ bool OXTScriptListHandlerNamesOfModule(OXTScriptModuleRef module, /* copy */ OXT
 // Query the signature of the given handler. If the handler doesn't exist, or
 // module is not usable, false is returned.
 bool OXTScriptQueryHandlerSignatureOfModule(OXTScriptModuleRef module, OXTNameRef handler, /* get */ OXTTypeInfoRef& r_signature);
-
-// Copy the names of the parameters in the signature of the given handler.
-// Note: If the module has had debugging info stripped, the list will be all
-// empty names. If the handler doesn't exist, or module is not usable, false is
-// returned.
-bool OXTScriptListHandlerParameterNamesOfModule(OXTScriptModuleRef module, OXTNameRef handler, /* copy */ OXTProperListRef& r_names);
 
 // Emit an interface definition for the module.
 bool OXTScriptWriteInterfaceOfModule(OXTScriptModuleRef module, OXTStreamRef stream);
@@ -258,12 +235,6 @@ uint32_t OXTScriptGetRetainCountOfModule(OXTScriptModuleRef module);
 
 // Gets the module ptr for the most recent LCB stack frame on the current thread's stack.
 OXTScriptModuleRef OXTScriptGetCurrentModule(void);
-
-// Sets the licensed state of a module
-void OXTScriptSetModuleLicensed(OXTScriptModuleRef self, bool p_licensed);
-
-// Gets the licensed state of a module
-bool OXTScriptIsModuleLicensed(OXTScriptModuleRef self);
 
 // Attempt to load the named library using any context provided by the module
 bool OXTScriptLoadModuleLibrary(OXTScriptModuleRef self, OXTStringRef p_library, OXTSLibraryRef& r_library);
@@ -285,9 +256,6 @@ void OXTScriptReleaseInstance(OXTScriptInstanceRef instance);
 // Sets a private pointer unused by libscript, but passed to the entry/exit
 // callbacks.
 void OXTScriptSetInstanceHostPtr(OXTScriptInstanceRef instance, void *state_ptr);
-
-// Gets the host ptr.
-void *OXTScriptGetInstanceHostPtr(OXTScriptInstanceRef instance);
 
 // Get the module of an instance.
 OXTScriptModuleRef OXTScriptGetModuleOfInstance(OXTScriptInstanceRef instance);
@@ -336,7 +304,9 @@ bool OXTScriptCheckBytecodeParameterCount(uindex_t opcode, uindex_t proposed_cou
 
 typedef struct OXTScriptModuleBuilder *OXTScriptModuleBuilderRef;
 
-enum OXTScriptModuleKind
+// (The type of each enum that a module's file has is given: a damaged file can have any
+// number there, and it is compared with the last one that there is)
+enum OXTScriptModuleKind : unsigned int
 {
     kOXTScriptModuleKindNone,
     kOXTScriptModuleKindApplication,
@@ -346,7 +316,7 @@ enum OXTScriptModuleKind
     kOXTScriptModuleKind__Last,
 };
 
-enum OXTScriptDefinitionKind
+enum OXTScriptDefinitionKind : unsigned int
 {
 	kOXTScriptDefinitionKindNone,
     kOXTScriptDefinitionKindExternal,
@@ -363,7 +333,7 @@ enum OXTScriptDefinitionKind
 	kOXTScriptDefinitionKind__Last,
 };
 
-enum OXTScriptHandlerTypeParameterMode
+enum OXTScriptHandlerTypeParameterMode : unsigned int
 {
     kOXTScriptHandlerTypeParameterModeIn,
     kOXTScriptHandlerTypeParameterModeOut,

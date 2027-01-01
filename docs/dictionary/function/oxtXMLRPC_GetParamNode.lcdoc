@@ -1,0 +1,51 @@
+Name: oxtXMLRPC_GetParamNode
+
+Synonyms: revXMLRPC_GetParamNode
+
+Type: function
+
+Syntax: oxtXMLRPC_GetParamNode(<XMLRPCdocumentID>,<paramNumber>)
+
+Summary:
+Returns the node of a single parameter from an <XML-RPC document>
+structure, so you can parse the data using the <XML library>
+<command|commands> and <function|functions>.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+local tParamNode
+put oxtXMLRPC_GetParamNode(tResponse,1) into tParamNode
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the <oxtXMLRPC_CreateRequest> when you created the
+<XML-RPC> request, or the successful <oxtXMLRPC_Execute> function when you
+executed an <XML-RPC> request.
+
+paramNumber (integer):
+The number given to the parameter within the <XML-RPC> document structure.
+
+Description:
+Use the <oxtXMLRPC_GetParamNode> function to recall the node of a single
+parameter.
+
+>*Note:* The word <oxtXMLRPC_GetParamNode> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: command (glossary), function (glossary),
+XML library (library), XML-RPC library (library),
+XML-RPC document (glossary)
+oxtXMLRPC_CreateRequest (function), oxtXMLRPC_Execute (function)

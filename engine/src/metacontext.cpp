@@ -269,11 +269,6 @@ void OXTMetaContext::setorigin(int2 x, int2 y)
 	OXTUnreachable();
 }
 
-void OXTMetaContext::clearorigin(void)
-{
-	OXTUnreachable();
-}
-
 void OXTMetaContext::setquality(uint1 quality)
 {
 }
@@ -622,10 +617,6 @@ void OXTMetaContext::fillpath(OXTPath *path, bool p_evenodd)
 }
 
 
-void OXTMetaContext::draweps(real8 sx, real8 sy, int2 angle, real8 xscale, real8 yscale, int2 tx, int2 ty, const char *prolog, const char *psprolog, uint4 psprologlength, const char *ps, uint4 length, const char *fontname, uint2 fontsize, uint2 fontstyle, OXTFontStruct *font, const OXTRectangle& trect)
-{
-}
-
 void OXTMetaContext::drawimage(const OXTImageDescriptor& p_image, int2 sx, int2 sy, uint2 sw, uint2 sh, int2 dx, int2 dy)
 {
 	OXTMark *t_mark;
@@ -741,6 +732,15 @@ const OXTColor& OXTMetaContext::getbg(void) const
 	return OXTscreen -> white_pixel;
 }
 
+// OXT-Beyond: how many dots there are for a point, across and down, in the picture of what is
+// drawn through lockgcontext: as many as in that of a mark which the printer can't draw. It had
+// one for a point, so a drawing (an icon of the SVG library) was coarse on paper.
+static int32_t get_locked_scale(const OXTRectangle& p_clip)
+{
+	// (A picture of a whole page this fine has 10 million dots)
+	return int64_t(p_clip . width) * p_clip . height <= 1024 * 1024 ? 4 : 1;
+}
+
 bool OXTMetaContext::lockgcontext(OXTGContextRef& r_ctxt)
 {
     // SN-2014-08-25: [[ Bug 13187 ]] Implementation of OXTMetaContext::lockgcontext needed
@@ -750,10 +750,15 @@ bool OXTMetaContext::lockgcontext(OXTGContextRef& r_ctxt)
     
     save();
 
-    t_success = OXTGContextCreate(f_clip.width, f_clip.height, true, t_context);
+    int32_t t_scale;
+    t_scale = get_locked_scale(f_clip);
+
+    t_success = OXTGContextCreate(f_clip.width * t_scale, f_clip.height * t_scale, true, t_context);
     
     if (t_success)
     {
+        OXTGContextScaleCTM(t_context, t_scale, t_scale);
+
         // Set the origin appropriately
         OXTGContextTranslateCTM(t_context, -1.0 * f_clip.x, -1.0*f_clip.y);
         r_ctxt = t_context;
@@ -783,7 +788,7 @@ void OXTMetaContext::unlockgcontext(OXTGContextRef ctxt)
     t_desc . has_transform = false;
     t_desc . has_center = false;
     t_desc . filter = kOXTGImageFilterNone;
-    t_desc . x_scale = t_desc . y_scale = 1.0f;
+    t_desc . x_scale = t_desc . y_scale = get_locked_scale(f_clip);
     t_desc . image = t_image;
     t_desc . data_type = kOXTImageDataNone;
     

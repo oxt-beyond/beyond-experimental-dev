@@ -145,7 +145,8 @@ static bool read_exif_orientation(j_decompress_ptr cinfo, uint32_t *r_orientatio
 	memcpy(&t_offset, t_data + 10, 4);
 	t_offset = exif_swap_uint32(t_offset, t_is_little_endian);
 	
-	if (t_data_length < t_offset + 2)
+	// OXT-Beyond: the list, which begins with its count, is inside of the data
+	if (t_offset > t_data_length - 8)
 		return false;
 	
 	uint16_t t_count;
@@ -758,8 +759,10 @@ bool OXTJPEGImageLoader::LoadFrames(OXTBitmapFrame *&r_frames, uint32_t &r_count
 
     // SN-2015-07-07: [[ Bug 15569 ]] Ensure that we do not touch the image if
     //  an error occurred on decompression.
+    // OXT-Beyond: and with no memory to turn it in there is no picture, as
+    //  its width and height have been said the other way round.
     if (t_success && m_orientation != 0)
-		apply_exif_orientation(m_orientation, r_frames->image);
+		t_success = apply_exif_orientation(m_orientation, r_frames->image);
 
 	if (t_success)
 		r_count = 1;

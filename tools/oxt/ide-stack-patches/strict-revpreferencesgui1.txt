@@ -9,25 +9,25 @@ replace:
 |   send "tUpdBrowseCursors" to stack "home"|
 with:
 |   set the icon of btn "tArrowBtn" of cd "Appearance" of stack "revPreferencesGUI" to (the id of image "com.livecode.tool.Browse.icon.png" of stack "revTools")|
-|   send "revUpdBrowseCursors" to stack "home"|
+|   send "oxtUpdBrowseCursors" to stack "home"|
 object: button id 1468 of card id 1008
 replace:
 |   set the cBrowseIconIsArrow of stack "revPreferences" to true|
 |   send "tUpdBrowseCursors" to stack "home"|
 with:
 |   set the cBrowseIconIsArrow of stack "revPreferences" to true|
-|   send "revUpdBrowseCursors" to stack "home"|
+|   send "oxtUpdBrowseCursors" to stack "home"|
 object: button id 1467 of card id 1008
 replace:
 |   set the cBrowseIconIsArrow of stack "revPreferences" to false|
 |   send "tUpdBrowseCursors" to stack "home"|
 with:
 |   set the cBrowseIconIsArrow of stack "revPreferences" to false|
-|   send "revUpdBrowseCursors" to stack "home"|
+|   send "oxtUpdBrowseCursors" to stack "home"|
 object: button id 1461 of card id 1402
 replace:
 |   set the cScrnSharedMem of stack "revPreferences" to the hilite of me|
 |   send "hToggleScreenSharedMemory" to stack "home"|
 with:
 |   set the cScrnSharedMem of stack "revPreferences" to the hilite of me|
-|   send "revToggleScreenSharedMemory" to stack "home"|
+|   send "oxtToggleScreenSharedMemory" to stack "home"|

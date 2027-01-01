@@ -315,7 +315,7 @@ RELEASE_NOTES_DIR = 'Toolset/palettes/updates/notes/'
 # OXT-Beyond Experimental: Beyond Remote's kit, the files of the zip that
 # tools/remote/remote_kit.py pack writes (its kit_files), into this folder
 # of the IDE. File > Deploy to Server (Experimental)... opens the Deploy
-# window in its ide folder (revmenubar's revMenubarDeployToServer), and
+# window in its ide folder (revmenubar's oxtMenubarDeployToServer), and
 # the window fills in the kit it sits in (brdOwnKit). Not the zip's empty
 # private/state: the Deploy window makes a deployment's own in the folder
 # it writes, and nothing writes into the IDE's folder. The web IDE leaves
@@ -328,7 +328,7 @@ PACKAGED_EXTENSIONS = layout.REPO_BUILT_EXTENSIONS
 # The web runtime (--web-runtime), under the tools folder: where the IDE's
 # web builder looks when the IDE is installed (getRuntimeFolder in
 # ide-support/revsaveasemscriptenstandalone.livecodescript, and
-# revEngineCheck("Emscripten"), which offers HTML5 standalones only when
+# oxtEngineCheck("Emscripten"), which offers HTML5 standalones only when
 # the folder exists). The engine's files carry the engine's version
 # (WEB_ENGINE_FILES % version), which the builder asks for by the IDE's
 # version; the templates are the same for every version.
@@ -351,8 +351,8 @@ WEB_STARTUP_TEMPLATE = 'emscripten-startup-template.livecodescript'
 # not redistribute it (INTENDED_MISSING). mergJSON is built from its source
 # instead (mergjson/README.md) into Ext/mergJSON, where the IDE loads every
 # external of the folder that is for its platform and every stack of it
-# as a library (home.livecodescript, revInternal__SetupExternals and
-# revInternal__InitialiseLibraries). The standalone builder offers the
+# as a library (home.livecodescript, oxtInternal__SetupExternals and
+# oxtInternal__InitialiseLibraries). The standalone builder offers the
 # externals of the folder and tells their architectures apart by the end
 # of their names (revsblibrary, __ExternalArchitecture): LiveCode's
 # collection named them mergJSON-x64.dll, mergJSON-x86.so and so on, and so
@@ -559,7 +559,7 @@ WEBKIT_HELPER = 'libbrowser-webkitprocess'
 
 
 # The Linux runtime folder of each architecture under Runtime/Linux, as the
-# IDE's standalone builder names them (revsblibrary revSBEnginePath)
+# IDE's standalone builder names them (revsblibrary oxtSBEnginePath)
 LINUX_RUNTIME_FOLDERS = {'x86_64': 'x86-64', 'x86': 'x86-32', 'arm64': 'arm64'}
 
 
@@ -591,7 +591,7 @@ def _linux(arch):
     # plus Externals (which includes Externals.CEF.Linux on x86_64)
     # The WebKitGTK browser's helper (libbrowser_webkitgtk.cpp), on every
     # architecture: next to a standalone's engine, from the runtime's root
-    # (revCopyWebKitHelper in revsaveasstandalone)
+    # (oxtCopyWebKitHelper in revsaveasstandalone)
     runtimes = (dict(folder='Runtime/Linux/' + LINUX_RUNTIME_FOLDERS[arch],
                      standalone=('standalone-community', 'Standalone'),
                      files=(WEBKIT_HELPER,), support=('revpdfprinter.so', 'revsecurity.so'),
@@ -884,7 +884,7 @@ WM_CLASS_SUFFIX = '_Experimental'
 
 
 def ide_window_class(repo):
-    """The WM_CLASS of the IDE's windows on Linux (MCStack::sethints in
+    """The WM_CLASS of the IDE's windows on Linux (set_window_class in
     engine/src/lnx-window.cpp: "livecode", the edition and "_" and the
     engine's BUILD_SHORT_VERSION, with "." and "-" replaced by "_", then
     the launcher's WM_CLASS_SUFFIX), or None without a version file."""
@@ -974,17 +974,17 @@ def plan_linux_desktop(pl, repo):
 
 
 # The macOS runtime folders, as the IDE's standalone builder uses them
-# (revsblibrary revEngineCheck and revSBEnginePath, revsaveasstandalone
-# revStandalonePlatformDetails and revSaveAsMacStandalone):
+# (revsblibrary oxtEngineCheck and oxtSBEnginePath, revsaveasstandalone
+# oxtStandalonePlatformDetails and oxtSaveAsMacStandalone):
 #
 #   x86-64, x64-ARM64  the engines deployed for the Intel and the Apple
 #                      Silicon target, with their Support folders (and
 #                      Externals; see below).
 #   arm64              only an Externals folder. For the Apple Silicon
-#                      target revStandalonePlatformDetails takes Support
+#                      target oxtStandalonePlatformDetails takes Support
 #                      from "Mac OS X/x64-ARM64" but passes the
-#                      architecture "arm64", and revExternalPath and
-#                      revDBDriverPath (revbackscriptlibrary) then read
+#                      architecture "arm64", and oxtExternalPath and
+#                      oxtDBDriverPath (revbackscriptlibrary) then read
 #                      Mac OS X/arm64/Externals/Externals.txt and
 #                      .../Database Drivers/Database Drivers.txt: without
 #                      this folder an Apple Silicon standalone gets no
@@ -992,7 +992,7 @@ def plan_linux_desktop(pl, repo):
 #                      database driver, and the builder only warns (so a
 #                      test app without externals cannot catch it; see
 #                      the README). x64-ARM64/Externals stays too, because
-#                      revStandaloneDatabaseDriversPath warns when the
+#                      oxtStandaloneDatabaseDriversPath warns when the
 #                      target folder's Externals is missing. The copy costs
 #                      about 4.5 MB per architecture; a symbolic link to
 #                      x64-ARM64 would save it, but every later step
@@ -1005,7 +1005,7 @@ def plan_linux_desktop(pl, repo):
 #                      the engine has no i386 slice, so the IDE disables
 #                      the target and builds a stack still set to it for
 #                      its other Mac target or 64-bit Intel instead
-#                      (revsblibrary revSBRemove32BitMacFromSettings).
+#                      (revsblibrary oxtSBRemove32BitMacFromSettings).
 MAC_RUNTIMES = collections.OrderedDict([
     ('x86-64', dict(folder='Runtime/Mac OS X/x86-64',
                     standalone=('Standalone-Community.app', 'Standalone.app'),
@@ -2003,7 +2003,7 @@ def repository_mode_trap(path, platform):
     """The folder name in path that makes the engine run the IDE in
     repository mode, or None. The engine's environment stack
     (engine/src/environment/stackbehavior.livecodescript guessRepositoryPath)
-    and the IDE (home stack revEnvironmentGuessRepositoryPath) take the
+    and the IDE (home stack oxtEnvironmentGuessRepositoryPath) take the
     folder above the first item of the engine's path that is
     build-<platform>-<processor>, <platform>-<processor>-bin,
     <platform>-bin or _build (compared without regard to case, as

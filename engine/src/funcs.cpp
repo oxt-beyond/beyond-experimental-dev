@@ -1371,42 +1371,7 @@ void OXTWithin::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
     }
 }
 
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 // platform specific functions
-
-OXTMacSetIcon::~OXTMacSetIcon()
-{
-	delete m_icon_path;
-	delete m_file_path;
-}
-
-Parse_stat OXTMacSetIcon::parse(OXTScriptPoint &sp, Boolean the)
-{
-	if (get2params(sp, &m_icon_path, &m_file_path) != PS_NORMAL)
-	{
-		sp.adderror(PE_MACSETICON_BADPARAM);
-		return PS_ERROR;
-	}
-	return PS_NORMAL;
-}
-
-void OXTMacSetIcon::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
-{
-	OXTAutoStringRef t_icon_path;
-	if (!ctxt . EvalExprAsStringRef(m_icon_path, EE_RESOURCES_BADPARAM, &t_icon_path))
-		return;
-	
-	OXTAutoStringRef t_file_path;
-	if (!ctxt . EvalExprAsStringRef(m_file_path, EE_RESOURCES_BADPARAM, &t_file_path))
-		return;
-	
-	OXTFilesEvalMacSetIcon(ctxt, *t_icon_path, *t_file_path, r_value . stringref_value);
-	r_value . type = kOXTExecValueTypeStringRef;
-}
-
-#else /* OXT-TOM: Windows */
-// platform specific functions
-#endif /* OXT-TOM */
 OXTMCISendString::~OXTMCISendString()
 {
 	delete string;
@@ -2084,15 +2049,3 @@ OXTMessageDigestFunc::eval_ctxt(OXTExecContext &ctxt,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-
-#ifdef _TEST
-#include "test.h"
-
-static void TestIsOperator(void)
-{
-    OXTTestAssertTrue("something is correct", true);
-}
-
-TEST_DEFINE(IsOperator, TestIsOperator)
-
-#endif

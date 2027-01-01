@@ -1,0 +1,56 @@
+Name: oxtBrowserNavigate
+
+Synonyms: revBrowserNavigate, xbrowser_navigate
+
+Type: command
+
+Syntax: oxtBrowserNavigate <instanceId>, <url>
+
+Syntax: XBrowser_Navigate <url> [, <instanceId>]
+
+Summary:
+Navigates a browser to a given url.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserNavigate sBrowserId, "http://www.google.com"
+
+Parameters:
+instanceId:
+The instanceId  is an integer that identifies a browser control opened
+by the oxtBrowserOpen function.
+
+url:
+Any url that the browser supports. Eg "http://www.OpenXTalk.org",
+"https://OpenXTalk.org". 
+
+The result:
+The <oxtBrowserNavigate> command places empty into the result.
+
+Description:
+The <oxtBrowserNavigate> function navigates to the given <url> in the
+browser identified by the <instanceId>.
+
+>*Note:* For general information on using the browser library, please
+> see the notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserNavigate> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserForward (command), oxtBrowserRedraw (command),
+oxtBrowserStop (command), oxtBrowserRefresh (command),
+oxtBrowserBack (command), oxtBrowserOpen (function),
+function (glossary), queryRecordChanged (message),
+browserBeforeNavigate (message), browserNavigateComplete (message),
+browserNavigateCompleteFrame (message)
+

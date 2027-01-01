@@ -14,7 +14,7 @@ local sDataA
 local sStackIsInFront
 
 on setAsBehavior pTarget
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of this me
    set the behavior of pTarget to the long id of this me
 end setAsBehavior
 
@@ -32,7 +32,7 @@ before openStack
    local tEditorsFolder, tStackFiles
    set the itemdel to "/"
    put item 1 to -3 of the filename of this me & "/inspector/editors/" into tEditorsFolder	
-   revIDEPushDefaultFolder tEditorsFolder
+   oxtIDEPushDefaultFolder tEditorsFolder
    set the itemdel to "."
    repeat for each line tFile in the files
       if char 1 of tFile is "." then next repeat
@@ -52,7 +52,7 @@ before openStack
          -- we have to send this with a delay for it to work
       end if
    end if
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    put true into sStackIsInFront
    
    if the platform is "linux" then send "tFixUpInspector" to me in 1 millisecond
@@ -96,9 +96,9 @@ on inspectorOpenEditor pEditor
    
    # Find the file for the editor
    local tEditorStackPath, tEditorBehaviorPath
-   put revIDEPaletteResourcePath("editors/" & pEditor & ".livecode", \
+   put oxtIDEPaletteResourcePath("editors/" & pEditor & ".livecode", \
          the long id of stack "revInspector") into tEditorStackPath
-   put revIDEPaletteResourcePath("editors/" & pEditor & ".behavior.livecodescript", \
+   put oxtIDEPaletteResourcePath("editors/" & pEditor & ".behavior.livecodescript", \
          the long id of stack "revInspector") into tEditorBehaviorPath
    
    # open editor stack if it exists
@@ -108,7 +108,7 @@ on inspectorOpenEditor pEditor
       local tId, tPath
       set the itemdelimiter to "."
       put item 1 to -3 of pEditor into tId
-      put revIDEExtensionProperty(tId, "install_path") into tPath
+      put oxtIDEExtensionProperty(tId, "install_path") into tPath
       put tPath & "/editors/" & pEditor & ".livecode" into tEditorStackPath
       put tPath & "/editors/" & pEditor & ".behavior.livecodescript" into tEditorBehaviorPath
    end if
@@ -368,7 +368,7 @@ on inspectorLayoutGroups pGroupList, pForceHeight
    
    -- Make stack smaller rather than go offscreen
    local tScreenRect, tNewStackHeight
-   put revIDEStackScreenRect(the long id of me, true) into tScreenRect
+   put oxtIDEStackScreenRect(the long id of me, true) into tScreenRect
    
    if sManualHeightOfStack is not empty then
       put min(sManualHeightOfStack, tStackHeight) into tNewStackHeight
@@ -552,7 +552,7 @@ on inspectorGenerateGroups pGroupList
    lock messages
    if there is not a group "template" then
       local tBehavior
-      put the long ID of stack revIDEPaletteResourcePath( \
+      put the long ID of stack oxtIDEPaletteResourcePath( \
             "behaviors/revinspectorgroupbehavior.livecodescript", \ 
             the long ID of stack "revInspector") into tBehavior
       create group "template"
@@ -664,7 +664,7 @@ end inspectorNavigationGenerate
 on inspectorChanged
    lock screen
    # Clear any transient text field
-   revIDEDismissTransient
+   oxtIDEDismissTransient
    
    # Clear the current inspector
    inspectorClear
@@ -771,7 +771,7 @@ on ideSystemAppearanceChanged
 end ideSystemAppearanceChanged
 
 on updateFocusedEditor
-   if revIDEStackOfObject(the focusedObject) is the long name of me then
+   if oxtIDEStackOfObject(the focusedObject) is the long name of me then
       # Ensure that if the text of a field was changed, the value is set when changing sections
       # Using focus on nothing makes sure the correct message is sent (closeField / exitField)
       focus on nothing
@@ -787,7 +787,7 @@ on inspectorFill
    
    local tSelectedChunk
    if the focusedobject is not empty then
-      if revIDEStackOfObject(the focusedobject) is the long name of me then
+      if oxtIDEStackOfObject(the focusedobject) is the long name of me then
          if the selectedfield is not empty and not the listBehavior of the selectedField then
             put the selectedfield && "of stack" && quote & the short name of me & quote into tSelectedChunk
          end if

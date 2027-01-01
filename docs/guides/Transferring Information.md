@@ -174,8 +174,8 @@ folder form of the command:
 		"/Volumes/Disk/Applications/OtherApp/"
 
 Similarly, when dealing with a bundle, use the **delete folder** command
-instead of **delete file**, and the **revCopyFolder** command instead of
-**revCopyFile**.
+instead of **delete file**, and the **oxtCopyFolder** command instead of
+**oxtCopyFile**.
 
 #### Referring to files inside a bundle
 
@@ -1473,26 +1473,26 @@ Use the revBrowser commands to render a web page within a stack.
 RevBrowser uses WebKit (Safari) on Mac OS X and Internet Explorer on
 Windows. Currently RevBrowser is not supported under Linux.
 
-To create a browser object in a stack, use the **revBrowserOpen**
+To create a browser object in a stack, use the **oxtBrowserOpen**
 function. This function takes the **windowID** for the stack you want to
 open the browser in and a URL. Please note that the `windowID`is not the
 same as the stack's ID property.
 
 	put the windowid of this stack into tWinID
-	put revBrowserOpen(tWinID,"http://www.google.com") into sBrowserId
+	put oxtBrowserOpen(tWinID,"http://www.google.com") into sBrowserId
 
-To set properties on the browser, use the **revBrowserSet** command. The
+To set properties on the browser, use the **oxtBrowserSet** command. The
 following commands makes the border visible then sets the rectangle to
 be the same as an image named "browserimage":
 
-	revBrowserSet sBrowserId, "showborder","true"
-	revBrowserSet sBrowserId, "rect",rect of img "browserimage"
+	oxtBrowserSet sBrowserId, "showborder","true"
+	oxtBrowserSet sBrowserId, "rect",rect of img "browserimage"
 
 To close a browser when you finished with it, use the
-**revBrowserClose** command. This command takes the `windowID`for the
+**oxtBrowserClose** command. This command takes the `windowID`for the
 stack containing the browser:
 
-	revBrowserClose sBrowserId
+	oxtBrowserClose sBrowserId
 
 RevBrowser supports a number of settings and messages. You can intercept
 a message whenever the user navigates to a link, prevent navigation,

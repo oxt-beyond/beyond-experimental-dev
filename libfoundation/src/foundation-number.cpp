@@ -101,7 +101,7 @@ integer_t OXTNumberFetchAsInteger(OXTNumberRef self)
 {
 	if (OXTNumberIsInteger(self))
 		return self -> integer;
-	return self -> real < 0.0 ? (integer_t)(self -> real - 0.5) : (integer_t)(self -> real + 0.5);
+	return OXTRealToInteger<integer_t>(self -> real < 0.0 ? self -> real - 0.5 : self -> real + 0.5);
 }
 
 OXT_DLLEXPORT_DEF
@@ -109,7 +109,7 @@ uinteger_t OXTNumberFetchAsUnsignedInteger(OXTNumberRef self)
 {
 	if (OXTNumberIsInteger(self))
 		return self -> integer >= 0 ? self -> integer : 0;
-	return self -> real >= 0.0 ? (uinteger_t)(self -> real + 0.5) : (uinteger_t)0.0;
+	return self -> real >= 0.0 ? OXTRealToInteger<uinteger_t>(self -> real + 0.5) : 0;
 }
 
 OXT_DLLEXPORT_DEF

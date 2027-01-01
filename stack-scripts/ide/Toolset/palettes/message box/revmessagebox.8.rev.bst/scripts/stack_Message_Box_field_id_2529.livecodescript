@@ -4,11 +4,14 @@ script "stack_Message_Box_field_id_2529"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-command revDisplayProperties
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+command oxtDisplayProperties
    local tSelectedText, tPropertyRange
    
    put line (the hilitedLine of me) of me into tSelectedText
-   put revIDEGlobalPropertyRange(tSelectedText) into tPropertyRange
+   put oxtIDEGlobalPropertyRange(tSelectedText) into tPropertyRange
    
    if tPropertyRange is not empty then
       enable field "contents"
@@ -24,20 +27,20 @@ command revDisplayProperties
          enable field "contents"
          set the cREVFieldStyle of this card to"Editable"
          do "put the" && tSelectedText && "into field" && quote & "contents" & quote
-         put revIDEGlobalPropertyContinuousRange(tSelectedText) into field "values range"
+         put oxtIDEGlobalPropertyContinuousRange(tSelectedText) into field "values range"
       else
          disable field "contents"
          put empty into field "contents"
       end if
    end if
-end revDisplayProperties
+end oxtDisplayProperties
 
 on arrowKey
-  send "revDisplayProperties" to me in 10 milliseconds
+  send "oxtDisplayProperties" to me in 10 milliseconds
   pass arrowKey
 end arrowKey
 
 on mouseUp
-   revDisplayProperties
+   oxtDisplayProperties
    pass mouseUp
 end mouseUp

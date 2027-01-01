@@ -6,7 +6,7 @@ script "oxt_visual_effect_check"
 -- between the two cards. The forum's report on 0.2.7 with macOS 15
 -- (2026-11-19): visual effect transitions did not play, the card just
 -- changed; on macOS 11 and later each frame was drawn as the card already
--- was (engine/src/desktop-stack.cpp, view_platform_updatewindowwithcallback).
+-- was (engine/src/desktop-stack.cpp, OXTMacStackWindow::DrawWith).
 -- The last six name no direction: the forum's report on 0.2.8-dp.1
 -- (2026-11-19) that wipe, reveal, push and scroll crash the IDE; with none
 -- they reached an unreachable default in engine/src/stacke.cpp, which the

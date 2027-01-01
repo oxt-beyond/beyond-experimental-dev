@@ -48,9 +48,6 @@ bool    OXTLocaleCreateWithName(OXTStringRef p_locale_name, OXTLocaleRef &r_loca
 // Gets a reference to a locale using a Win32 LCID
 bool    OXTLocaleCreateWithLCID(uint32_t LCID, OXTLocaleRef &r_locale);
 
-// Increments the reference count for the given locale
-OXTLocaleRef OXTLocaleRetain(OXTLocaleRef p_locale);
-
 // Releases a reference to a locale
 void    OXTLocaleRelease(OXTLocaleRef p_locale);
 
@@ -83,32 +80,15 @@ bool OXTLocaleSetCurrentLocale(OXTLocaleRef);
 
 // Returns the identifying name of the given locale
 OXTStringRef OXTLocaleGetName(OXTLocaleRef p_locale);
-bool OXTLocaleCopyNameLocalised(OXTLocaleRef p_locale,
-                              OXTLocaleRef p_in_language,
-                              OXTStringRef &r_string);
 
 // Returns the language code of the locale
 OXTStringRef OXTLocaleGetLanguage(OXTLocaleRef);
-bool OXTLocaleCopyLanguageLocalised(OXTLocaleRef p_locale,
-                                  OXTLocaleRef p_in_language,
-                                  OXTStringRef &r_string);
 
 // Returns the country code of the locale
 OXTStringRef OXTLocaleGetCountry(OXTLocaleRef);
-bool OXTLocaleCopyCountryLocalised(OXTLocaleRef p_locale,
-                                 OXTLocaleRef p_in_language,
-                                 OXTStringRef &r_string);
 
 // Returns the writing script used by the locale
 OXTStringRef OXTLocaleGetScript(OXTLocaleRef);
-bool OXTLocaleCopyScriptLocalised(OXTLocaleRef p_locale,
-                                 OXTLocaleRef p_in_language,
-                                 OXTStringRef &r_string);
-
-// Returns the line and character orientation of the locale
-OXTLocaleTextLayout OXTLocaleGetLineDirection(OXTLocaleRef);
-OXTLocaleTextLayout OXTLocaleGetCharacterDirection(OXTLocaleRef);
-
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////

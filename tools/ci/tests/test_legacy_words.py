@@ -340,8 +340,8 @@ class TheEngine(unittest.TestCase):
                       '\t}\n\telse if (t_menu)\n\t\treturn;\n\telse\n\t{\n', body[asked:])
         self.assertLess(asked, body.index('if (!OXTObjectColorIsLight(t_back))'))
         # off a Mac a push button has no such face, and is judged as before
-        face = c_function(read('engine', 'src', 'facecolors.cpp'), 'OXTButton::getmacface')
-        self.assertTrue(face.endswith('\n#else\n\treturn false;\n#endif\n}'), face[-60:])
+        face = c_function(read('engine', 'src', 'facecolors-nomac.cpp'), 'OXTButton::getmacface')
+        self.assertTrue(face.endswith('\n\tr_from_owner = false;\n\treturn false;\n}'), face[-60:])
 
     def test_black_only_for_light_words_on_a_light_colour_in_the_dark_appearance(self):
         body = self.legacy

@@ -27,6 +27,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "theme-geometry.h"
 
+#include <limits>
 #include <string>
 
 namespace {
@@ -384,6 +385,26 @@ TEST(theme_geometry, progress_bar)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static void ExpectTurnedTheSame(const OXTRectangle& p_rect, const OXTWidgetScrollBarInfo& p_values, bool p_proportional)
+{
+	SCOPED_TRACE(Text(p_rect) + " from " + std::to_string(p_values . startvalue) + " to " + std::to_string(p_values . endvalue) +
+		" size " + std::to_string(p_values . thumbsize) + " at " + std::to_string(p_values . thumbpos));
+
+	EXPECT_EQ(Text(OXTThemeWindowsScrollbarGetParts(p_rect, false, p_values, 8, false, p_proportional)),
+		Text(Turned(OXTThemeWindowsScrollbarGetParts(Turned(p_rect), true, p_values, 8, false, p_proportional))));
+	EXPECT_EQ(Text(OXTThemeWindowsSliderGetParts(p_rect, false, p_values, 11, 21)),
+		Text(Turned(OXTThemeWindowsSliderGetParts(Turned(p_rect), true, p_values, 21, 11))));
+	EXPECT_EQ(Text(OXTThemeLookScrollbarGetThumb(p_rect, false, p_values, 8, p_proportional)),
+		Text(Turned(OXTThemeLookScrollbarGetThumb(Turned(p_rect), true, p_values, 8, p_proportional))));
+	EXPECT_EQ(Text(OXTThemeLookScaleGetThumb(p_rect, false, p_values, 11, 21)),
+		Text(Turned(OXTThemeLookScaleGetThumb(Turned(p_rect), true, p_values, 11, 21))));
+
+	EXPECT_EQ(Text(OXTThemeGtkSliderGetParts(p_rect, false, kGtkSlider, p_values)),
+		Text(Turned(OXTThemeGtkSliderGetParts(Turned(p_rect), true, kGtkSlider, p_values))));
+	EXPECT_EQ(Text(OXTThemeGtkScrollbarGetParts(p_rect, false, kGtkScrollbar, p_values, p_proportional)),
+		Text(Turned(OXTThemeGtkScrollbarGetParts(Turned(p_rect), true, kGtkScrollbar, p_values, p_proportional))));
+}
+
 TEST(theme_geometry, one_that_stands_is_as_one_that_lies)
 {
 	const OXTRectangle t_rects[] = { { 0, 0, 200, 17 }, { -30, 12, 301, 16 }, { 5, 5, 60, 19 }, { 1, 2, 33, 17 }, { 0, 0, 90, 5 } };
@@ -392,25 +413,43 @@ TEST(theme_geometry, one_that_stands_is_as_one_that_lies)
 		for (double t_size : t_sizes)
 			for (double t_at = 0; t_at <= 100; t_at += 12.5)
 				for (bool t_proportional : { true, false })
-				{
-					OXTWidgetScrollBarInfo t_values;
-					t_values = Values(0, 100, t_size, t_at);
-					SCOPED_TRACE(Text(t_rect) + " size " + std::to_string(t_size) + " at " + std::to_string(t_at));
+					ExpectTurnedTheSame(t_rect, Values(0, 100, t_size, t_at), t_proportional);
+}
 
-					EXPECT_EQ(Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, t_values, 8, false, t_proportional)),
-						Text(Turned(OXTThemeWindowsScrollbarGetParts(Turned(t_rect), true, t_values, 8, false, t_proportional))));
-					EXPECT_EQ(Text(OXTThemeWindowsSliderGetParts(t_rect, false, t_values, 11, 21)),
-						Text(Turned(OXTThemeWindowsSliderGetParts(Turned(t_rect), true, t_values, 21, 11))));
-					EXPECT_EQ(Text(OXTThemeLookScrollbarGetThumb(t_rect, false, t_values, 8, t_proportional)),
-						Text(Turned(OXTThemeLookScrollbarGetThumb(Turned(t_rect), true, t_values, 8, t_proportional))));
-					EXPECT_EQ(Text(OXTThemeLookScaleGetThumb(t_rect, false, t_values, 11, 21)),
-						Text(Turned(OXTThemeLookScaleGetThumb(Turned(t_rect), true, t_values, 11, 21))));
+// A script can set any number, also one that puts the thumb further away than there are pixels,
+// or nowhere
+TEST(theme_geometry, a_thumb_that_is_out_of_reach)
+{
+	const OXTRectangle t_rect = { 0, 0, 200, 17 };
+	const double t_endless = std::numeric_limits<double>::infinity();
 
-					EXPECT_EQ(Text(OXTThemeGtkSliderGetParts(t_rect, false, kGtkSlider, t_values)),
-						Text(Turned(OXTThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, t_values))));
-					EXPECT_EQ(Text(OXTThemeGtkScrollbarGetParts(t_rect, false, kGtkScrollbar, t_values, t_proportional)),
-						Text(Turned(OXTThemeGtkScrollbarGetParts(Turned(t_rect), true, kGtkScrollbar, t_values, t_proportional))));
-				}
+	// (What the thumb stands for is all that there is, so its way is 0 / 0)
+	EXPECT_EQ("17,0,8,17", Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 100, 0), 8, false, false) . thumb));
+
+	// (And from any other place it has no end. Intel's processors make the smallest integer
+	// of that, and the others the largest (OXTRealToInteger): a rectangle has 16 bits of it)
+	EXPECT_EQ(OXTRealToInteger<int32_t>(t_endless) < 0 ? "17,0,8,17" : "16,0,8,17",
+			Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 100, 50), 8, false, false) . thumb));
+	EXPECT_EQ("0,0,11,21", Text(OXTThemeWindowsSliderGetParts(t_rect, false, Values(0, 100, 0, -1e19), 11, 21) . thumb));
+	EXPECT_EQ("0,0,11,21", Text(OXTThemeLookScaleGetThumb(t_rect, false, Values(0, t_endless, 0, t_endless), 11, 21)));
+
+	// And none of them runs out of numbers on the way, which UndefinedBehaviorSanitizer sees
+	// (.github/workflows/asan.yml)
+	const double t_numbers[] = { 0, -1, 100, 65535, -3e9, 1e19, 1e300, t_endless, -t_endless, std::numeric_limits<double>::quiet_NaN() };
+	for (const OXTRectangle& t_one : { t_rect, OXTRectangle { -30, 12, 301, 16 }, OXTRectangle { -32768, -5, 65535, 1 }, OXTRectangle { 0, 0, 0, 0 } })
+		for (double t_start : t_numbers)
+			for (double t_end : t_numbers)
+				for (double t_size : t_numbers)
+					for (double t_at : t_numbers)
+					{
+						const OXTWidgetScrollBarInfo t_values = Values(t_start, t_end, t_size, t_at);
+						ExpectTurnedTheSame(t_one, t_values, true);
+						ExpectTurnedTheSame(t_one, t_values, false);
+						OXTThemeMacScrollbarGetTrack(t_one, t_values);
+						OXTThemeMacSliderGetTrack(t_one, t_values);
+						OXTThemeProgressBarGetDone(t_one, true, t_values, 1);
+						OXTThemeProgressBarGetDone(t_one, false, t_values, 1);
+					}
 }
 
 ////////////////////////////////////////////////////////////////////////////////

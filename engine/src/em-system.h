@@ -166,6 +166,4 @@ public:
                                    OXTStringRef message);
 };
 
-OXTSystemInterface * OXTDesktopCreateEmscriptenSystem(void);
-
 #endif /* ! __OXT_EMSCRIPTEN_SYSTEM_H__ */

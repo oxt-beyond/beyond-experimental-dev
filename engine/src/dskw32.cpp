@@ -754,7 +754,7 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
     }
 };
 
-OXTSystemInterface *OXTDesktopCreateWindowsSystem(void)
+OXTSystemInterface *OXTSystemCreate(void)
 {
 	return new OXTWindowsDesktop;
 }

@@ -1,0 +1,113 @@
+Name: oxtXMLCreateTreeFromFileWithNamespaces
+
+Synonyms: revXMLCreateTreeFromFileWithNamespaces
+
+Type: function
+
+Syntax: oxtXMLCreateTreeFromFileWithNamespaces(<filePath>, <parseBadData>, <createTree>, <sendMessages>)
+
+Summary:
+Reads an <XML> <file>, optionally creating an <XML> tree and returning
+XML namespace tags and attributes as part of the tree.
+
+Associations: xml library
+
+Introduced: 4.5.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLCreateTreeFromFileWithNamespaces("New.xml",false,true,false)
+
+Example:
+if oxtXMLCreateTreeFromFileWithNamespaces(it,true,true,false) then next repeat
+
+Parameters:
+filePath:
+The name and location of a file containing <XML> text.
+
+parseBadData (bool):
+
+
+createTree (bool):
+
+
+sendMessages (bool):
+
+
+Returns:
+The <oxtXMLCreateTreeFromFileWithNamespaces> <function(control
+structure)> returns a tree ID which can be used to refer to the tree in
+other <XML library> <command|commands> and
+<function(glossary)|functions>. The tree ID is always a positive
+<integer>. (If the <createTree> is false, the <function(control
+structure)> <return|returns> zero.) If the function encounters an error
+while parsing the file, it returns an error message beginning with
+"xmlerr". 
+
+Description:
+Use the <oxtXMLCreateTreeFromFileWithNamespaces> <function> to read the
+contents of an <XML document> and create an <XML tree (glossary)>from it
+in memory, XML namespace tags and attributes are included as part of the
+tree. 
+
+Use the <oxtXMLCreateTreeFromFileWithNamespaces> function to make and
+XML file into an XML Tree, ignoring XML Namespace related tags and
+functions. The <oxtXMLCreateTreeFromFileWithNamespaces> function returns
+namespace tags and attributes as part of the tree without doing any
+processing. 
+
+Use the <oxtXMLCreateTreeFromFileWithNamespaces> function when an
+application needs the namespace information to perform correctly.
+
+If the <parseBadData> is true, the
+<oxtXMLCreateTreeFromFileWithNamespaces> <function> tries to parse <XML>
+data even if it is not well-formed. Otherwise, the <function> stops
+executing as soon as it encounters data that is not well-formed <XML>.
+
+If the <createTree> is true, the <function> creates a tree structure in
+memory. Otherwise, the <function> simply parses the <XML> data without
+creating an <XML tree>.
+
+If the <sendMessages> is true, the <revXMLStartTree>, <revStartXMLNode>,
+<revStartXMLData>, <revEndXMLNode>, and <revXMLEndTree>
+<message|messages> are sent while the <file> is being parsed. Otherwise,
+these <message|messages> are not sent.
+
+If the <oxtXMLCreateTreeFromFileWithNamespaces> <function> encounters an
+error, it <return|returns> an error message starting with "xmlerr".
+
+>*Important:*  The <oxtXMLCreateTreeFromFileWithNamespaces> <function>
+> is part of the
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLCreateTreeFromFileWithNamespaces> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLDeleteAllTrees (command), oxtXMLAppend (command),
+function (control structure), oxtXMLValidateDTD (function),
+oxtXMLTrees (function), oxtXMLCreateTreeWithNamespaces (function),
+OpenXTalk custom library (glossary), return (glossary),
+XML tree (glossary), Standalone Application Settings (glossary),
+message (glossary), standalone application (glossary), XML (glossary),
+XML document (glossary), command (glossary), function (glossary),
+file (keyword), integer (keyword), XML library (library),
+revStartXMLData (message), revStartXMLNode (message),
+revEndXMLNode (message), revXMLStartTree (message),
+revXMLEndTree (message)
+
+Tags: text processing
+

@@ -471,20 +471,20 @@ class Run(unittest.TestCase):
 
 
 class EngineFix(unittest.TestCase):
-    """The fix itself: view_platform_updatewindowwithcallback waits for the
+    """The fix itself: the Mac's window (OXTMacStackWindow::DrawWith) waits for the
     draw it asked for (OXTPlatformFlushWindowPendingDraws) before it clears
     the callback that renders the effect's frame."""
 
     def test_the_draw_is_waited_for_before_the_callback_is_cleared(self):
         with open(os.path.join(ROOT, 'engine', 'src', 'desktop-stack.cpp'), encoding='utf-8') as f:
             text = f.read()
-        m = re.search(r'void OXTStack::view_platform_updatewindowwithcallback\(.*?\n\}', text, re.S)
+        m = re.search(r'void OXTMacStackWindow::DrawWith\(.*?\n\}', text, re.S)
         self.assertIsNotNone(m)
         body = re.sub(r'//[^\n]*', '', m.group(0))
         # (the callback paints the stack until the function ends: OXTStackPaintedBy)
-        painter = body.index('OXTStackPaintedBy t_painter(this, p_callback, p_context);')
-        update = body.index('view_platform_updatewindow(p_region);')
-        flush = body.index('OXTPlatformFlushWindowPendingDraws(window);')
+        painter = body.index('OXTStackPaintedBy t_painter(&m_stack, p_callback, p_context);')
+        update = body.index('Draw(p_region);')
+        flush = body.index('OXTPlatformFlushWindowPendingDraws(m_handle);')
         self.assertLess(painter, update)
         self.assertLess(update, flush)
         self.assertEqual(body.count('}'), 1)

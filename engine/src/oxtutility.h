@@ -63,16 +63,6 @@ inline void OXTU_skip_spaces(const char *&sptr, uint4 &l)
 	}
 }
 
-inline void OXTU_skip_char(const char *&sptr, uint4 &l)
-{
-	if (l)
-	{
-		sptr++;
-		l--;
-	}
-}
-
-
 inline Boolean OXTU_comparechar(const char *sptr, char target, Boolean isunicode)
 {
 	if (isunicode)
@@ -235,8 +225,6 @@ inline float32_t OXTU_min(float32_t one, float32_t two) {return one > two ? two 
 inline float64_t OXTU_max(float64_t one, float64_t two) {return one > two ? one : two;}
 inline float64_t OXTU_min(float64_t one, float64_t two) {return one > two ? two : one;}
 
-inline int4 OXTU_clamp(int4 v, int4 lower, int4 upper) {return v < lower ? lower : (v > upper ? upper : v);}
-
 inline real8 OXTU_fmin(real8 one, real8 two)
 {
 	return one > two ? two : one;
@@ -269,20 +257,6 @@ inline int2 swap_int2(int2 *dest)
 	return *dest = OXTSwapIntBigToHost(*dest);
 }
 
-inline uint2 get_uint2(char *source)
-{
-	uint2 result;
-    OXTMemoryCopy(&result, source, sizeof(result));
-    return swap_uint2(&result);
-}
-
-inline uint4 get_uint4(char *source)
-{
-	uint4 result;
-    OXTMemoryCopy(&result, source, sizeof(result));
-    return swap_uint4(&result);
-}
-
 inline int2 swap_int2(int2 x)
 {
 	return OXTSwapIntBigToHost(x);
@@ -291,16 +265,6 @@ inline int2 swap_int2(int2 x)
 inline int2 swap_int2(uint2 x)
 {
 	return int2(OXTSwapIntBigToHost(x));
-}
-
-inline char *OXT_strchr(const char *s, int c) // HACK for bug in GCC 2.5.x
-{
-	return strchr((char *)s, c);
-}
-
-inline Boolean OXTU_ispunct(uint1 x)
-{
-	return ispunct(x) != 0 && x != 39 && x != 212 && x != 213;
 }
 
 #endif

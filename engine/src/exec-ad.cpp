@@ -118,7 +118,13 @@ void OXTAdExecCreateAd(OXTExecContext& ctxt, OXTStringRef p_name, OXTStringRef p
             OXTValueRef t_value;
             
             if (p_metadata != nil && OXTArrayFetchValue(p_metadata, false, OXTNAME("refresh"), t_value))
-                t_timeout = OXTNumberFetchAsUnsignedInteger((OXTNumberRef)t_value);
+            {
+                // (Text that is a number, too. What is none leaves it at 0.)
+                bool t_converted;
+                uinteger_t t_refresh;
+                if (ctxt.TryToConvertToUnsignedInteger(t_value, t_converted, t_refresh) && t_converted)
+                    t_timeout = t_refresh;
+            }
             if (t_type == kOXTAdTypeFullscreen)
                 t_timeout = 0;
             else if (t_timeout < 30 || t_timeout > 500)
@@ -175,6 +181,7 @@ void OXTAdGetTopLeftOfAd(OXTExecContext& ctxt, OXTStringRef p_name, OXTAdTopLeft
     {
         ctxt.SetTheResultToStaticCString("not registered with ad service");
         ctxt.Throw();
+        return;
     }
     
     OXTAd *t_ad;
@@ -216,6 +223,7 @@ void OXTAdGetVisibleOfAd(OXTExecContext& ctxt,  OXTStringRef p_name, bool &r_vis
     {
         ctxt.SetTheResultToStaticCString("not registered with ad service");
         ctxt.Throw();
+        return;
     }
     
     OXTAd *t_ad;
@@ -241,7 +249,7 @@ void OXTAdSetVisibleOfAd(OXTExecContext& ctxt, OXTStringRef p_name, bool p_visib
     
     OXTAd *t_ad;
     t_ad = nil;
-    if (!OXTAd::FindByNameOrId(p_name, t_ad))
+    if (OXTAd::FindByNameOrId(p_name, t_ad))
     {
         t_ad->SetVisible(p_visible);
         return;

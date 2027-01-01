@@ -238,11 +238,6 @@ inline OXTCanvasFloat OXTCanvasAngleToRadians(OXTCanvasFloat p_angle)
 	return OXTCanvasDegreesToRadians(p_angle);
 }
 
-inline OXTCanvasFloat OXTCanvasAngleFromDegrees(OXTCanvasFloat p_degrees)
-{
-	return p_degrees;
-}
-
 inline OXTCanvasFloat OXTCanvasAngleFromRadians(OXTCanvasFloat p_radians)
 {
 	return OXTCanvasRadiansToDegrees(p_radians);
@@ -258,11 +253,6 @@ inline OXTCanvasFloat OXTCanvasAngleToDegrees(OXTCanvasFloat p_angle)
 inline OXTCanvasFloat OXTCanvasAngleToRadians(OXTCanvasFloat p_angle)
 {
 	return p_angle;
-}
-
-inline OXTCanvasFloat OXTCanvasAngleFromDegrees(OXTCanvasFloat p_degrees)
-{
-	return OXTCanvasDegreesToRadians(p_degrees);
 }
 
 inline OXTCanvasFloat OXTCanvasAngleFromRadians(OXTCanvasFloat p_radians)

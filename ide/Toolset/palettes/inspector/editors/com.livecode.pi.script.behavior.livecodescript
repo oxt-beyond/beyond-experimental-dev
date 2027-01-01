@@ -134,10 +134,10 @@ on editorGoToObject
    if word 1 of tObject is "stack" then
       go tObject
    else
-      go revIdeCardOfObject(tObject) 
+      go oxtIDECardOfObject(tObject) 
    end if
    
-   revIDESelectObjects tObject
+   oxtIDESelectObjects tObject
 end editorGoToObject
 
 on popupMenu
@@ -145,7 +145,7 @@ on popupMenu
    
    put the cSelectedObjects of this stack into tObject
    
-   put "Select Behavior" & return & revIDEObjectSelectionMenu("", "button,stack") into tMenu
+   put "Select Behavior" & return & oxtIDEObjectSelectionMenu("", "button,stack") into tMenu
    put return & "Create behavior from script only stack/|create behavior" after tMenu   
    put return & tab & "Create stack with empty script/|create empty behavior" & return after tMenu
    if word 1 to -1 of the script of tObject is empty then
@@ -170,10 +170,10 @@ on menuPick pObject
       local tTargetObject, tFilename, tStack
       
       put the cSelectedObjects of this stack into tTargetObject
-      put revIDEStackOfObject(tTargetObject) into tStack
+      put oxtIDEStackOfObject(tTargetObject) into tStack
       put the effective filename of tStack into tDefaultFilename
       
-      ask revIDELocalise("Please enter a name for the script only stack") with the short name of tTargetObject && "Behavior"
+      ask oxtIDELocalise("Please enter a name for the script only stack") with the short name of tTargetObject && "Behavior"
       if it is empty then exit menuPick
       put it into tStackName
       put word 1 to -1 of line 1 of tStackName into tStackName
@@ -186,7 +186,7 @@ on menuPick pObject
         put tStackName & ".livecodescript" into tDefaultFilename
       end if
       
-      ask file revIDELocalise("Please specify a location for the script only stack") with tDefaultFilename
+      ask file oxtIDELocalise("Please specify a location for the script only stack") with tDefaultFilename
       if it is empty then exit menuPick
       put it into tFilename
       
@@ -210,7 +210,7 @@ on menuPick pObject
         set the behavior of tTargetObject to the long id of stack tStackName
         put the stackFiles of tStack into tStackFiles
         put tStackName & "," & tFilename into line (the number of lines of tStackFiles + 1) of tStackFiles
-        revIDESetStackFilesProperty tStack, empty, tStackFiles
+        oxtIDESetStackFilesProperty tStack, empty, tStackFiles
         
         if tAction is "create behavior from script" then
           set the script of tTargetObject to empty

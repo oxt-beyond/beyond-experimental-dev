@@ -29,6 +29,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 
 #include "stack.h"
+#include "stack-window.h"
+#ifdef _MOBILE
+#include "mblstack.h"
+#endif
 #include "dispatch.h"
 #include "aclip.h"
 #include "vclip.h"
@@ -233,7 +237,6 @@ void OXTStack::iconify()
     {
         OXTCardGetHost() -> ClearToolTip();
 		OXTOpenStacksTop(nil);
-		redrawicon();
 		curcard->message(OXTM_iconify_stack);
 	}
 }
@@ -253,14 +256,14 @@ void OXTStack::uniconify()
 
 void OXTStack::setcursor(OXTCursorRef newcursor, Boolean force)
 {
-	if (window == NULL)
+	if (!haswindow())
 		return;
 	
 	newcursor = OXTCursorsChoose(newcursor);
 	if (force || cursor != newcursor)
 	{
 		cursor = newcursor;
-		mode_setcursor();
+		m_window->SetCursor(cursor);
 	}
 }
 
@@ -403,11 +406,6 @@ static bool _OXTStackTakeWindowCallback(OXTStack *p_stack, void *p_context)
 
 Boolean OXTStack::takewindow(OXTStack *sptr)
 {
-	// If there is no window ptr and we 'have' a window (i.e. plugin)
-	// we can't take another one's window.
-	if (window == NULL && haswindow())
-		return False;
-
 	// IM-2016-08-16: [[ Bug 18153 ]] send OnDetach to closing stack
 	sptr->OnDetach();
 	
@@ -421,7 +419,7 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 	// A handler of these has deleted this one
 	if (isdeleted())
 		return False;
-	if (window != NULL)
+	if (haswindow())
 	{
 		stop_externals();
 		destroywindow();
@@ -429,10 +427,9 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 		OXTValueAssign(titlestring, kOXTEmptyString);
 	}
 	OXTValueAssign(sptr -> titlestring, kOXTEmptyString);
-	window = sptr->window;
 	iconid = sptr->iconid;
 	sptr->stop_externals();
-	sptr->window = NULL;
+	m_window->Take(*sptr->m_window);
 	
 	// IM-2014-07-23: [[ Bug 12930 ]] Update the child stacks of sptr to be child stacks of this.
 	OXTdispatcher->foreachchildstack(sptr, _OXTStackTakeWindowCallback, this);
@@ -477,15 +474,13 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 #ifdef _MOBILE
     // MW-2014-03-14: [[ Bug 11813 ]] Make sure we tell OXTScreenDC that the top window
     //   has changed, and mark our stack as its own window.
-	// IM-2014-09-23: [[ Bug 13349 ]] Reset mobile window back to this stack, then call openwindow()
-	//   to perform any shared window initialisation.
-    window = (Window)this;
+	// IM-2014-09-23: [[ Bug 13349 ]] Call openwindow() to perform any shared window initialisation.
 	openwindow(False);
 
 	// The other stack has no window any more, so nothing says later that its
 	// window closes. It must leave the list of windows here: it stayed, and
 	// came to the front, closed or deleted, when this one's window closed.
-	OXTscreen -> closewindow((Window)sptr);
+	static_cast<OXTMobileStackWindow&>(*sptr->m_window).LeaveScreen();
 #endif
     
 	// IM-2016-08-16: [[ Bug 18153 ]] send OnAttach to this stack
@@ -496,11 +491,11 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 
 bool OXTStack::createwindow()
 {
-	if (window != nil)
+	if (haswindow())
 		return true;
 	
 	realize();
-	if (window == nil)
+	if (!haswindow())
 		return false;
 	
 	OnAttach();
@@ -510,13 +505,19 @@ bool OXTStack::createwindow()
 
 void OXTStack::destroywindow()
 {
-	if (window == nil)
+	if (!haswindow())
 		return;
 	
 	OnDetach();
 	
-	OXTDebugger::ForgetWindow(window);
-	OXTscreen->destroywindow(window);
+	OXTDebugger::ForgetWindow(getwindowalways());
+	m_window->Destroy();
+}
+
+void OXTStack::realize(void)
+{
+	m_window->Make();
+	start_externals();
 }
 
 void OXTStack::kfocusset(OXTControl *target)
@@ -559,7 +560,7 @@ void OXTStack::kfocusset(OXTControl *target)
 	        && !(state & (CS_NO_FOCUS | CS_KFOCUSED | CS_LOCK_SCREEN
 	                      | CS_ICONIC | CS_IGNORE_CLOSE)))
 	{
-		mode_takefocus();
+		m_window->TakeKeyboard();
 		OXTscreen->waitfocus();
 	}
 
@@ -929,7 +930,7 @@ void OXTStack::updatemenubar()
 //   into account the menubar and such.
 int32_t OXTStack::getnextscroll(bool p_ignore_opened)
 {
-#ifdef _MACOSX
+#ifdef _MAC_DESKTOP
 	OXTControl *mbptr;
 	if (!(state & CS_EDIT_MENUS) && hasmenubar()
 	        && (mbptr = curcard->getchild(CT_EXPRESSION, OXTNameGetString(getmenubar()), CT_GROUP, CT_UNDEFINED)) != NULL
@@ -940,6 +941,63 @@ int32_t OXTStack::getnextscroll(bool p_ignore_opened)
 	}
 #endif
 	return 0;
+}
+
+// MW-2011-09-12: [[ MacScroll ]] This is called to apply the Mac menu scroll. It
+//   causes the stack to be shrunk and the content to be shifted up.
+void OXTStack::applyscroll(void)
+{
+	int32_t t_new_scroll;
+	t_new_scroll = getnextscroll(false);
+	
+	// If the scroll isn't changing, do nothing.
+	if (t_new_scroll == m_scroll)
+		return;
+	
+    // dirty the current view
+	dirtyall();
+    
+    // Otherwise, set the scroll back to the unmolested version.
+	rect . height += m_scroll;
+	
+	// Update the scroll value.
+	m_scroll = t_new_scroll;
+	
+	// Update the rect...
+	rect . height -= t_new_scroll;
+	
+	// Make sure window contents reflects the new scroll.
+	syncscroll();
+	
+	// IM-2013-10-11: [[ FullscreenMode ]] Trigger redraw of stack after scroll changes
+	dirtyall();
+}
+
+// MW-2011-09-12: [[ MacScroll ]] This is called to clear any currently applied
+//   Mac menu scroll.
+void OXTStack::clearscroll(void)
+{
+	if (m_scroll == 0)
+		return;
+	
+	// Set the rect back.
+	rect . height += m_scroll;
+
+	// Reset the scroll.
+	m_scroll = 0;
+	
+	// Make sure window contents reflects the new scroll.
+	syncscroll();
+}
+
+void OXTStack::syncscroll(void)
+{
+    // AL-2014-07-22: [[ Bug 12764 ]] Update the stack viewport after applying menu scroll
+    view_setstackviewport(rect);
+	// COCOA-TODO: Make sure contained views also scroll (?)
+
+	// IM-2017-05-04: [[ Bug 19327 ]] Notify layers of transform change after scroll sync
+	OnViewTransformChanged();
 }
 
 void OXTStack::scrollintoview()
@@ -1476,7 +1534,7 @@ OXTGroup *OXTStack::getbackgroundbyname(OXTNameRef p_name)
 
 void OXTStack::setwindowname()
 {
-	if (!opened || isunnamed() || window == NULL)
+	if (!opened || isunnamed() || !haswindow())
 		return;
 
 	OXTStringRef tptr;
@@ -1519,7 +1577,7 @@ void OXTStack::setwindowname()
 	if (!OXTStringIsEqualTo(*newname, titlestring, kOXTStringOptionCompareExact))
 	{
 		OXTValueAssign(titlestring, *newname);
-		OXTscreen->setname(window, titlestring);
+		m_window->SetTitle(titlestring);
 	}
 	
 	state &= ~CS_TITLE_CHANGED;
@@ -1528,14 +1586,14 @@ void OXTStack::setwindowname()
 void OXTStack::reopenwindow()
 {
 	// PM-2016-02-09: [[ Bug 16889 ]] Exit if window is NULL
-	if (state & CS_FOREIGN_WINDOW || window == NULL)
+	if (!haswindow())
 		return;
 
 	stop_externals();
 
 	// MW-2006-05-23: Only close and open the window if it is visible
 	if (getflag(F_VISIBLE))
-		OXTscreen->closewindow(window);
+		m_window->Close();
 
 	destroywindow();
 	OXTValueAssign(titlestring, kOXTEmptyString);
@@ -1556,7 +1614,7 @@ void OXTStack::reopenwindow()
 	// MW-2011-08-18: [[ Redraw ]] Use global screen lock
 	OXTRedrawLockScreen();
 	createwindow();
-	sethints();
+	m_window->UpdateStyle();
 	
 	// IM-2014-01-16: [[ StackScale ]] Call configure to update the stack rect after fullscreen change
 	configure(True);
@@ -1576,7 +1634,7 @@ void OXTStack::remakewindow()
 {
 	if (opened)
 		reopenwindow();
-	else if (window != NULL && !(state & CS_FOREIGN_WINDOW))
+	else if (haswindow())
 	{
 		stop_externals();
 		destroywindow();
@@ -1639,7 +1697,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 			// MW-2011-08-18: [[ Redraw ]] Update to use redraw.
 			if (state & CS_ICONIC)
 			{
-				OXTscreen->uniconifywindow(window);
+				m_window->Uniconify();
 				state &= ~CS_ICONIC;
 			}
 			else if (!(state & CS_LOCK_SCREEN) && !OXTRedrawIsScreenLocked())
@@ -1648,7 +1706,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 				//   list to before raising windows.
 				t_topped = true;
 				OXTOpenStacksTop(this);
-				OXTscreen->raisewindow(window);
+				m_window->Raise();
 				if (mode < WM_PULLDOWN && mode != WM_PALETTE)
 					kfocusset(NULL);
 			}
@@ -1698,9 +1756,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	if (wm != mode || parentptr != NULL)
 		m_view_keeps_window = false;
 
-	if (state & CS_FOREIGN_WINDOW)
-		mode = wm;
-	if ((wm != mode || parentptr != NULL) && window != NULL)
+	if ((wm != mode || parentptr != NULL) && haswindow())
 	{
 		stop_externals();
 		destroywindow();
@@ -1717,7 +1773,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	
 	// IM-2014-01-16: [[ StackScale ]] Ensure view has the current stack rect
 	// If we have a window then set the viewport after opening to cover lockscreen
-    bool t_had_window = window != NULL;
+    bool t_had_window = haswindow();
 	if (!t_had_window)
     {
         view_setstackviewport(rect);
@@ -1867,7 +1923,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	
 	// MW-2011-08-18: [[ Redraw ]] Update to use redraw.
 	OXTRedrawLockScreen();
-	sethints();
+	m_window->UpdateStyle();
 	OXTOpenStacksAdd(this);
 	
 	curcard->open();
@@ -2135,7 +2191,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 		{
 			// MW-2009-09-09: If this is a plugin window, then we need to send a resizeStack
 			//   as we have no control over the size of the window...
-			view_configure(window != NULL ? False : True);
+			view_configure(haswindow() ? False : True);
 		}
 
 		// MW-2008-10-31: [[ ParentScripts ]] Send openControl appropriately
@@ -2369,7 +2425,7 @@ void OXTStack::loadwindowshape()
 	// MW-2009-07-22: We only set the windowShape *if* the window 'needstoopen'.
 	if (windowshapeid)
 	{
-		destroywindowshape(); //just in case
+		m_window->DestroyShape(); //just in case
 		
 #if defined(_DESKTOP)
 		OXTImage *t_image;
@@ -2392,9 +2448,12 @@ void OXTStack::loadwindowshape()
 			
 			t_new_mask = t_image -> makewindowshape(OXTGIntegerSizeMake(t_width * t_scale, t_height * t_scale));
 			t_image->close();
-			// MW-2014-06-11: [[ Bug 12495 ]] Refactored action as different whether using platform API or not.
 			if (t_new_mask != NULL)
-				updatewindowshape(t_new_mask);
+			{
+				m_window->SetShape(t_new_mask);
+				// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
+				dirtyall();
+			}
 		}
 #endif
 
@@ -2441,17 +2500,14 @@ void OXTStack::applyupdates(void)
 
 	view_apply_updates();
 
-	// OXT-Beyond: and in the web engine, whose windows have an opacity too
-	// (em-stack.cpp)
-#if defined(_DESKTOP) || defined(__EMSCRIPTEN__)
+	// (A phone's window has no opacity of its own: its SetOpacity does nothing)
 	// MW-2011-11-03: [[ Bug 9852 ]] If the previous blendlevel value is not the current
 	//   one perform an update.
-	if (window != nil && old_blendlevel != blendlevel)
+	if (haswindow() && m_window->GetBlendLevel() != blendlevel)
 	{
-		old_blendlevel = blendlevel;
-		setopacity(blendlevel * 255 / 100);
+		m_window->SetBlendLevel(blendlevel);
+		m_window->SetOpacity(getopacity());
 	}
-#endif
 }
 
 void OXTStack::render(OXTGContextRef p_context, const OXTRectangle &p_rect)
@@ -2578,7 +2634,7 @@ void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 	}
 
 	// If the window isn't open, or is invisible do nothing.
-	if (opened == 0 || window == NULL || !isvisible())
+	if (opened == 0 || !haswindow() || !isvisible())
 		return;
 	
 	// MW-2011-10-18: [[ Bug 9822 ]] Make sure we restrict the snapshot to the visible
@@ -2633,10 +2689,12 @@ void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 			t_gfxcontext -> setclip(t_user_rect);
 			render(t_gfxcontext, t_user_rect);
 			
-			if (m_window_shape != nil && !m_window_shape -> is_sharp)
+			OXTWindowShape *t_shape;
+			t_shape = m_window->GetShape();
+			if (t_shape != nil && !t_shape -> is_sharp)
 			{
 				t_gfxcontext -> setclip(t_user_rect);
-				t_gfxcontext -> applywindowshape(m_window_shape, t_user_rect . width, t_user_rect . height);
+				t_gfxcontext -> applywindowshape(t_shape, t_user_rect . width, t_user_rect . height);
 			}
 			
 		}
@@ -2649,12 +2707,7 @@ void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 
 	}
 	
-#ifdef _ANDROID_MOBILE
-	// MW-2012-12-09: [[ Bug 9901 ]] In OpenGL mode, we use the Android bitmap view for
-	//   effects, however this will be out of sync for partial screen effects. Thus, this
-	//   call makes sure it contains the current contents of the screen.
-	preservescreenforvisualeffect(p_area);
-#endif
+	m_window->PrepareForEffect(p_area);
 }
 
 void OXTStack::render(OXTContext *p_context, const OXTRectangle& p_dirty)

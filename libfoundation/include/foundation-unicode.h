@@ -265,6 +265,14 @@ enum OXTUnicodeJoining
     kOXTUnicodeJoiningTransparent        // a mark: the letters beside it are joined past it
 };
 
+// What a char is to where sentences end (kOXTUnicodePropertySentenceBreak, of whose values these are the two
+// that can end one)
+enum OXTUnicodeSentenceBreak
+{
+    kOXTUnicodeSentenceBreakFullStop = 1,       // a full stop, which can stand in a number or a name as well
+    kOXTUnicodeSentenceBreakTerminal = 9        // a question mark, an exclamation mark and others like them
+};
+
 // Types used when retrieving properties
 enum OXTUnicodePropertyType
 {
@@ -304,18 +312,11 @@ const char*    OXTUnicodeGetPropertyValueName(OXTUnicodeProperty, int32_t p_prop
 
 // Shortcuts to (approximate) equivalents of the standard is_* ctype functions
 bool    OXTUnicodeIsAlphabetic(codepoint_t);
-bool    OXTUnicodeIsLowercase(codepoint_t);
-bool    OXTUnicodeIsUppercase(codepoint_t);
-bool    OXTUnicodeIsTitlecase(codepoint_t);
 bool    OXTUnicodeIsWhitespace(codepoint_t);
 bool    OXTUnicodeIsPunctuation(codepoint_t);
 bool    OXTUnicodeIsDigit(codepoint_t);
 bool    OXTUnicodeIsHexDigit(codepoint_t);
-bool    OXTUnicodeIsAlnum(codepoint_t);
-bool    OXTUnicodeIsBlank(codepoint_t);
 bool    OXTUnicodeIsControl(codepoint_t);
-bool    OXTUnicodeIsGraphic(codepoint_t);
-bool    OXTUnicodeIsPrinting(codepoint_t);
 
 // Shortcuts for identifier name properties
 bool    OXTUnicodeIsIdentifierInitial(codepoint_t);      // Can begin an identifier
@@ -340,9 +341,6 @@ bool    OXTUnicodeNormaliseNFKD(const unichar_t* p_in, uindex_t p_in_length,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool    OXTUnicodeIsNormalisedNFC(const unichar_t *p_string, uindex_t p_length);
-bool    OXTUnicodeIsNormalisedNFKC(const unichar_t *p_string, uindex_t p_length);
-bool    OXTUnicodeIsNormalisedNFD(const unichar_t *p_string, uindex_t p_length);
 bool    OXTUnicodeIsNormalisedNFKD(const unichar_t *p_string, uindex_t p_length);
 
 // Whether NFC leaves this codepoint as it is, whatever is before it.
@@ -360,9 +358,6 @@ bool    OXTUnicodeLowercase(OXTLocaleRef,
 bool    OXTUnicodeUppercase(OXTLocaleRef,
                            const unichar_t *p_in, uindex_t p_in_length,
                            unichar_t* &r_out, uindex_t &r_out_length);
-bool    OXTUnicodeTitlecase(OXTLocaleRef,
-                                   const unichar_t *p_in, uindex_t p_in_length,
-                                   unichar_t* &r_out, uindex_t &r_out_length);
 
 // Case folding does not depend on locale
 bool    OXTUnicodeCaseFold(const unichar_t *p_in, uindex_t p_in_length,
@@ -488,17 +483,6 @@ int32_t OXTUnicodeCollate(OXTLocaleRef, OXTUnicodeCollateOption,
 // Returns the appropriate collation options from the string comparison type.
 OXTUnicodeCollateOption OXTUnicodeCollateOptionFromCompareOption(OXTUnicodeCompareOption p_option);
 
-// Creates a sort key using the given collator that can be used for simple
-// binary comparisons of strings. In general, the sort key will be distinct from
-// the string itself and cannot be used to recover the source string.
-//
-// IMPORTANT:
-//      Sort keys are not stable across Unicode versions and should therefore
-//      not be stored in stacks. Store the source string instead.
-bool    OXTUnicodeCreateSortKey(OXTLocaleRef, OXTUnicodeCollateOption,
-                               const unichar_t* p_in, uindex_t p_in_length,
-                               byte_t* &r_out, uindex_t &r_out_length);
-
 /////
 
 // The collator reference - this is not a valueref!
@@ -530,21 +514,15 @@ extern bool OXTUnicodeCodepointIsCombiner(uinteger_t x);
 
 extern uinteger_t OXTUnicodeMapFromNativeSingleton_Windows1252(unsigned char x);
 extern uinteger_t OXTUnicodeMapFromNativeSingleton_MacRoman(unsigned char x);
-extern uinteger_t OXTUnicodeMapFromNativeSingleton_ISO8859_1(unsigned char x);
 
 extern bool OXTUnicodeMapToNativeSingleton_Windows1252(uinteger_t x, char_t& r_char);
 extern bool OXTUnicodeMapToNativeSingleton_MacRoman(uinteger_t x, char_t& r_char);
-extern bool OXTUnicodeMapToNativeSingleton_ISO8859_1(uinteger_t x, char_t& r_char);
 
 extern bool OXTUnicodeMapToNativePair_Windows1252(uinteger_t x, uinteger_t y, char_t& r_char);
 extern bool OXTUnicodeMapToNativePair_MacRoman(uinteger_t x, uinteger_t y, char_t& r_char);
 extern bool OXTUnicodeMapToNativePair_ISO8859_1(uinteger_t x, uinteger_t y, char_t& r_char);
 
 extern bool OXTUnicodeCodepointIsIdeographicLookup(uinteger_t x);
-
-// Returns true if there's a word break between x and y with the given context.
-// Note that this is only a crude approximation to the full Unicode rules.
-extern bool OXTUnicodeCanBreakWordBetween(uinteger_t xc, uinteger_t x, uinteger_t y, uinteger_t yc);
 
 ////////////////////////////////////////////////////////////////////////////////
 

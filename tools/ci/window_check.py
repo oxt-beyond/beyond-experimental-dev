@@ -707,6 +707,12 @@ class Windows(Input):
                 'GROUPS GONE': 'all of the app is gone', 'STAYS': 'something of the app stays'}
         return ['the app ends with %d' % code] + [said[line] for line in heard if line in said]
 
+    def later(self, line):
+        """This line of script, which is not over before a user has done something"""
+        self.do('windowCheckLater "%s"' % line.replace('"', '" & quote & "'))
+        # (it begins when the step is over)
+        time.sleep(0.2)
+
     def scenario(self, actions):
         """The lines that come for it"""
         self.clear()
@@ -729,9 +735,7 @@ class Windows(Input):
             elif word == 'say':
                 self.do('windowCheckSay ' + rest)
             elif word == 'later':
-                self.do('windowCheckLater "%s"' % rest.replace('"', '" & quote & "'))
-                # (it begins when the step is over)
-                time.sleep(0.2)
+                self.later(rest)
             elif word == 'quit':
                 out.append(self.quit(rest))
             else:

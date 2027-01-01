@@ -88,11 +88,6 @@ void OXTBrowserBase::SetNavigationRequestHandler(OXTBrowserNavigationRequestHand
 	m_navigation_request_handler = p_handler;
 }
 
-OXTBrowserNavigationRequestHandler *OXTBrowserBase::GetNavigationRequestHandler()
-{
-	return m_navigation_request_handler;
-}
-
 bool OXTBrowserBase::OnNavigationRequest(OXTBrowserNavigationRequest *p_request)
 {
 	if (m_navigation_request_handler)
@@ -192,11 +187,6 @@ void OXTBrowserBase::SetProgressHandler(OXTBrowserProgressHandler *p_handler)
 		m_progress_handler->Release();
 
 	m_progress_handler = p_handler;
-}
-
-OXTBrowserProgressHandler *OXTBrowserBase::GetProgressHandler(void)
-{
-	return m_progress_handler;
 }
 
 void OXTBrowserBase::OnProgressChanged(const char *p_url, uint32_t p_progress)

@@ -5,7 +5,7 @@ script "revWebHome"
 -- stack can do with live demos, and leads to everything else (a new
 -- stack, the lessons, the examples, the Dictionary). Help > Welcome to
 -- OXT-Beyond opens it: in the web IDE through revWebIDELibrary
--- (revWebIDEShowHome), which also opens it at startup unless the user
+-- (oxtWebIDEShowHome), which also opens it at startup unless the user
 -- turned that off, and on the desktop through revMenubar (mbOpenHome),
 -- which opens it at startup only when the user turned that on (it opened
 -- nothing at startup before). Where a page speaks of the browser, the
@@ -97,6 +97,9 @@ local sDark, sAppearanceMsg, sAppearanceTries
 #
 # Opening and closing
 #
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 on preOpenStack
    get hmReadAppearance()
@@ -278,7 +281,7 @@ private command hmPlace
    set the topLeft of me to max(item 1 of tScreen, (item 1 of tScreen + item 3 of tScreen - the width of me) div 2), tTop
    if there is a stack "revWebIDELibrary" then
       try
-         revWebIDEKeepOnPage the long id of me, empty, true
+         oxtWebIDEKeepOnPage the long id of me, empty, true
       catch tError
       end try
    end if
@@ -514,7 +517,7 @@ private command hmFollowAppearance
       exit hmFollowAppearance
    end if
    try
-      revIDESubscribe "ideSystemAppearanceChanged"
+      oxtIDESubscribe "ideSystemAppearanceChanged"
    catch tError
    end try
 end hmFollowAppearance
@@ -692,13 +695,13 @@ private function hmColor pName
 end hmColor
 
 -- OXT-Beyond: the colour chosen in Preferences > Appearance for the
--- look's "indigo" or "violet" (revIDELookAccentColor), or pDefault, the
+-- look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault, the
 -- look's own purple, when none is chosen or the IDE's library is not
 -- there to ask (richmond62, openxtalk.org p=27245)
 private function hmAccent pName, pDefault
    local tColour
    try
-      put revIDELookAccentColor(pName) into tColour
+      put oxtIDELookAccentColor(pName) into tColour
    catch tColour
       put empty into tColour
    end try
@@ -1224,7 +1227,7 @@ private function hmCodeFont
       put "-" into sFont
       if "Source Code Pro" is not among the lines of the fontNames then
          try
-            start using font file (revIDESpecialFolderPath("fonts") & "/SourceCodePro-Regular.ttf")
+            start using font file (oxtIDESpecialFolderPath("fonts") & "/SourceCodePro-Regular.ttf")
          catch tError
          end try
       end if
@@ -1234,7 +1237,7 @@ private function hmCodeFont
          -- (the web engine cannot load Source Code Pro's files, and it can
          -- load Droid Sans Mono, which the Dictionary's viewer carries)
          try
-            start using font file (revIDESpecialFolderPath("IDE") & \
+            start using font file (oxtIDESpecialFolderPath("IDE") & \
                   "/Documentation/html_viewer/resources/data/api/DroidSansMono.ttf")
          catch tError
          end try
@@ -1441,7 +1444,7 @@ private command hmDo pAction
          break
       case "hub"
          -- (one of OXT-Beyond Home's places: revHub)
-         revHubGo tArg
+         oxtHubGo tArg
          break
    end switch
 end hmDo
@@ -1452,10 +1455,10 @@ private command hmIde pWhat
    try
       switch pWhat
          case "new"
-            revIDEActionNewMainstack "default"
+            oxtIDEActionNewMainstack "default"
             break
          case "open"
-            revIDEActionOpenStack
+            oxtIDEActionOpenStack
             break
          case "lessons"
          case "examples"
@@ -1464,9 +1467,9 @@ private command hmIde pWhat
             -- beginner are the Academy's)
             if hmHosted() then
                if pWhat is "lessons" then
-                  revHubGo "academy"
+                  oxtHubGo "academy"
                else
-                  revHubGo pWhat
+                  oxtHubGo pWhat
                end if
                exit hmIde
             end if
@@ -1542,9 +1545,9 @@ private function hmShowAtStartup
    local tValue, tError
    try
       if hmOnWeb() then
-         put revIDEGetPreference("cWebHomeAtStartup") is not false into tValue
+         put oxtIDEGetPreference("cWebHomeAtStartup") is not false into tValue
       else
-         put revIDEGetPreference("cHomeAtStartup") is true into tValue
+         put oxtIDEGetPreference("cHomeAtStartup") is true into tValue
       end if
    catch tError
       put hmOnWeb() into tValue
@@ -1556,9 +1559,9 @@ private command hmToggleStartup
    local tError
    try
       if hmOnWeb() then
-         revIDESetPreference "cWebHomeAtStartup", not hmShowAtStartup()
+         oxtIDESetPreference "cWebHomeAtStartup", not hmShowAtStartup()
       else
-         revIDESetPreference "cHomeAtStartup", not hmShowAtStartup()
+         oxtIDESetPreference "cHomeAtStartup", not hmShowAtStartup()
       end if
    catch tError
    end try
@@ -2078,37 +2081,37 @@ end hmHubSync
 -- here, but for the window's place and size, which are Home's. A page is
 -- one of kPages.
 
-on revHubAttach pPlace, pPage
+on oxtHubAttach pPlace, pPage
    get hmReadAppearance()
    put empty into sPage
    put empty into sNavY
    put empty into sNavTarget
    hmBuild
    hmLayout the width of me, the height of me
-end revHubAttach
+end oxtHubAttach
 
-on revHubStart pPlace, pPage
+on oxtHubStart pPlace, pPage
    if pPage is not among the items of kPages then
       put "home" into pPage
    end if
    hmGoPage pPage
    hmStartTicking
    hmFollowAppearance
-end revHubStart
+end oxtHubStart
 
-on revHubNavigate pPlace, pPage
+on oxtHubNavigate pPlace, pPage
    if pPage is among the items of kPages then
       hmGoPage pPage
    end if
-end revHubNavigate
+end oxtHubNavigate
 
-on revHubDetach
+on oxtHubDetach
    hmStopTicking
    if sHover is not empty then
       put empty into sHover
       unlock cursor
    end if
-end revHubDetach
+end oxtHubDetach
 
 ################################################################################
 #
@@ -3998,7 +4001,7 @@ private command hmWebCountStacks
       exit hmWebCountStacks
    end if
    try
-      put files(revWebIDEStacksFolder()) into tFiles
+      put files(oxtWebIDEStacksFolder()) into tFiles
    catch tError
    end try
    repeat for each line tFile in tFiles
@@ -4032,7 +4035,7 @@ end hmWebCountStacks
 private command hmRecentStacks
    local tRecent, tCount, tIndex, tHtml, tError
    try
-      put revIDERecentStacks() into tRecent
+      put oxtIDERecentStacks() into tRecent
    catch tError
    end try
    put 0 into tCount
@@ -4069,7 +4072,7 @@ on linkClicked pLink
       exit linkClicked
    end if
    try
-      revIDEOpenStack pLink
+      oxtIDEOpenStack pLink
    catch tError
       hmStatus "That stack could not open:" && hmErrorText(tError), "bad"
    end try
@@ -4110,13 +4113,13 @@ end hmWebDo
 private command hmWebSay
    local tError
    try
-      revSpeak field "webSay"
+      oxtSpeak field "webSay"
       put sNow + 2600 into sWeb["sayUntil"]
-      if the number of lines of revSpeechVoices() is 0 then
+      if the number of lines of oxtSpeechVoices() is 0 then
          hmStatus hmPick("Speaking with the browser's voice (if you hear nothing, this browser has no voices yet).", \
                "Speaking with the computer's voice (if you hear nothing, it has no voices installed)."), "ok"
       else
-         hmStatus "Speaking with one of" && the number of lines of revSpeechVoices() && "voices.", "ok"
+         hmStatus "Speaking with one of" && the number of lines of oxtSpeechVoices() && "voices.", "ok"
       end if
    catch tError
       hmStatus hmPick("This browser could not speak:", "This computer could not speak:") && hmErrorText(tError), "bad"

@@ -949,44 +949,27 @@ codepoint_t OXTBlock::GetCodepointAtIndex(findex_t p_index) const
 	return parent->GetCodepointAtIndex(m_index + p_index);
 }
 
-// AL-2014-07-29: [[ Bug 12896 ]] The next and previous blocks in the visual order may go over segment boundaries
-// AL-2014-07-30: [[ Bug 12924 ]] Calculate next and previous blocks more efficiently (and correctly).
-OXTBlock *OXTBlock::GetNextBlockVisualOrder()
+// (A block without text, as that of the tab that ends a cell, is not seen)
+OXTBlock *OXTBlock::GetBlockBeside(bool p_to_right)
 {
-    OXTBlock *bptr = GetSegment() -> GetFirstBlock();
-    while (bptr != GetSegment() -> GetLastBlock())
+    int t_visual_index = visual_index;
+    for (;;)
     {
-        // SN-2014-08-08: [[ Bug 13124 ]] Make sure we ignore the last empty block
-        //  of the TAB-terminated paragraphs
-        if (bptr->visual_index == visual_index + 1 && bptr -> m_size)
+        t_visual_index += p_to_right ? 1 : -1;
+        OXTBlock *bptr = segment -> GetFirstBlock();
+        while (bptr -> visual_index != t_visual_index)
+        {
+            if (bptr == segment -> GetLastBlock())
+                return nil;
+            bptr = bptr -> next();
+        }
+        if (bptr -> GetEdge(false) != bptr -> GetEdge(true))
             return bptr;
-        bptr = bptr->next();
     }
-    
-    OXTSegment *last_segment = parent -> getsegments() -> prev();
-    // SN-2014-08-08: [[ Bug 13124 ]] Make sure we ignore the last empty block
-    //  of the TAB-terminated paragraphs
-    if (segment != last_segment
-            && segment -> next() -> GetFirstVisualBlock() -> m_size
-                && !last_segment -> GetFirstVisualBlock() -> m_size)
-            return segment -> next() -> GetFirstVisualBlock();
-    
-    return nil;
 }
 
-OXTBlock *OXTBlock::GetPrevBlockVisualOrder()
+bool OXTBlock::IsSeenInNextSegment(findex_t p_index) const
 {
-    OXTBlock *bptr = GetSegment() -> GetFirstBlock();
-    while (bptr != GetSegment() -> GetLastBlock())
-    {
-        if (bptr->visual_index == visual_index - 1)
-            return bptr;
-        bptr = bptr->next();
-    }
-    
-    OXTSegment *first_segment = parent -> getsegments();
-    if (segment != first_segment)
-        return segment -> prev() -> GetLastVisualBlock();
-    
-    return nil;
+    const OXTBlock *t_last = segment -> GetLastBlock();
+    return p_index == t_last -> m_index + t_last -> m_size && segment -> next() != parent -> getsegments();
 }

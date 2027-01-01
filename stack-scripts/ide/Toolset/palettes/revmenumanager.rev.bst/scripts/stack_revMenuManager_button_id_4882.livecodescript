@@ -9,7 +9,7 @@ on mouseUp
    --auto generate script with menuPick handler and switch statement for all menu items
    global gREVActiveMenuButton, gREVMMMenuItems
    lock screen
-   revCheckNameChanged
+   oxtCheckNameChanged
    unlock screen
    if comma is in the effective textFont of gREVActiveMenuButton
    then put uniDecode(the text of gREVActiveMenuButton) into tMenuItems
@@ -22,12 +22,12 @@ on mouseUp
    end if
    if the script of gREVActiveMenuButton is not empty then
       beep
-      answer warning "The" && revMenuDescription() && "already has a menuPick script set. Overwrite its script?" with "Cancel" or "OK" titled "Auto Script"
+      answer warning "The" && oxtMenuDescription() && "already has a menuPick script set. Overwrite its script?" with "Cancel" or "OK" titled "Auto Script"
       if it = "Cancel" then
          exit to top
       end if
    else
-      answer Information "Insert a framework menuPick handler in the" && revMenuDescription() && "script?" with "Cancel" or "OK" titled "Auto Script"
+      answer Information "Insert a framework menuPick handler in the" && oxtMenuDescription() && "script?" with "Cancel" or "OK" titled "Auto Script"
       if it = "Cancel" then exit to top
    end if
    
@@ -85,7 +85,7 @@ on mouseUp
    end repeat
    delete last char of tFilteredMenuItems
    
-   put revMenuPickCode(tFilteredMenuItems, tLastMenuItem) into tScript
+   put oxtMenuPickCode(tFilteredMenuItems, tLastMenuItem) into tScript
    set the itemDel to "|"
    put empty into tCommentedScript
    put the num of lines in tScript into tNumLines
@@ -107,7 +107,7 @@ on mouseUp
    if result() <> empty then answer error "Sorry, there was a script compile error." &cr& \
          line (item 1 of result() ) of the cScriptErrors of cd 1 of stack "revErrorDisplay" with "OK" titled "Error"
    else
-      put "<p>" & "The script of" && revMenuDescription() && "has been set to:" & "</p>" &cr& "<p></p>" &cr into tHtml
+      put "<p>" & "The script of" && oxtMenuDescription() && "has been set to:" & "</p>" &cr& "<p></p>" &cr into tHtml
       repeat for each line l in tCommentedScript
          put "<p>" & l & "</p>" &cr after tHtml
       end repeat
@@ -117,7 +117,10 @@ on mouseUp
    pass mouseUp
 end mouseUp
 
-function revMenuPickCode pMenuItems, pLastMenuItem
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+function oxtMenuPickCode pMenuItems, pLastMenuItem
   local tPrefsMenuItemExists, tIndentLevel, tCounter, tScript, tBackCounter, tLastLineNumTabs, tTabExists, tFirstLine, tNextLine, tMenuPickParameter2
   global gREVActiveMenuButton
   
@@ -199,4 +202,4 @@ function revMenuPickCode pMenuItems, pLastMenuItem
   put "on menuPick pWhich" & cr &space&space&"switch pWhich" & cr before tScript
   put space&space&"end switch" & cr & "end menuPick" after tScript
   return tScript
-end revMenuPickCode
+end oxtMenuPickCode

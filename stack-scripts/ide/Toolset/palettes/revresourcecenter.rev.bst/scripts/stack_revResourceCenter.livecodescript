@@ -313,14 +313,14 @@ function resourceGetFolder pType, pCreate
    local tFolder
    switch pType 
       case "Video" 
-         return revEnvironmentUserResourcesPath("Video Tutorials", pCreate)
+         return oxtEnvironmentUserResourcesPath("Video Tutorials", pCreate)
       break
       case "pdf"
-         put revEnvironmentUserResourcesPath("Video Tutorials", pCreate) into tFolder
+         put oxtEnvironmentUserResourcesPath("Video Tutorials", pCreate) into tFolder
          return tFolder
       break
       case "stack"
-         return revEnvironmentUserResourcesPath("Tutorials", pCreate)
+         return oxtEnvironmentUserResourcesPath("Tutorials", pCreate)
    end switch
 end resourceGetFolder
 
@@ -383,7 +383,7 @@ on resourceLaunch pType, pTag
          else
             put resourceGetFolder("pdf") & slash & resourceLocalFilename(pType, tTag) into tFile
             if there is a file tfile then
-               revGoPDF tFile
+               oxtGoPDF tFile
             else
                error "Revdocs, can't open pdf. File:" && tFile && "does not exist"
             end if
@@ -397,7 +397,7 @@ on resourceLaunch pType, pTag
 end resourceLaunch
 
 on documentationLaunchUserGuide
-   revIDELaunchResource "User Guide"
+   oxtIDELaunchResource "User Guide"
 end documentationLaunchUserGuide
 
 private command updateDownloadGroupLabel pTarget
@@ -626,7 +626,7 @@ private command animationUpdateState
 end animationUpdateState
 
 on linkClicked pLink
-   revGoUrl pLink
+   oxtGoURL pLink
 end linkClicked
 
 on rawKeyDown pKey
@@ -927,7 +927,10 @@ command findContentGroups
    end repeat
 end findContentGroups
 
-function revDocumentationDefaultPref pPref
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+function oxtDocumentationDefaultPref pPref
    switch pPref
       case "mode"
          return "horizontal"
@@ -1006,7 +1009,7 @@ function revDocumentationDefaultPref pPref
          
          
    end switch
-end revDocumentationDefaultPref
+end oxtDocumentationDefaultPref
 
 local sPrefs
 
@@ -1020,9 +1023,9 @@ end prefObject
 #   Loads the preferences from the preferences object into the array sPrefs
 #   The preferences will be reloaded by default unless false is explicitly passed
 #   as the pReload value.
-command revDocumentationPrefLoad pReload
+command oxtDocumentationPrefLoad pReload
    if sPrefs is an array and (pReload is not "false") then
-      exit revDocumentationPrefLoad
+      exit oxtDocumentationPrefLoad
    end if
    
    put the cDictionaryMode of prefObject() into sPrefs["mode"]
@@ -1051,18 +1054,18 @@ command revDocumentationPrefLoad pReload
    
    put the cResourceLastCard of prefObject() into sPrefs["lastCard"]
    
-end revDocumentationPrefLoad
+end oxtDocumentationPrefLoad
 
 # Description
 #   Saves the preferences in the preferences object. This should be called whenever the dictionary is closed.
-command revDocumentationPrefSave
+command oxtDocumentationPrefSave
    set the cDictionaryMode of prefObject() to sPrefs["mode"]
    
    # OK-2009-09-14 : Renamed the internal properties storing the two column preferences
    # to prevent backwards compatibility issues.
    
    -- Don't save column visiblity when in vertical mode.
-   if revDocumentationPrefGet("mode") is "horizontal" then
+   if oxtDocumentationPrefGet("mode") is "horizontal" then
       set the cDictionaryColumnVisibilityNew of prefObject() to sPrefs["columnVisibility"]
    end if
    
@@ -1090,41 +1093,41 @@ command revDocumentationPrefSave
    end if
    set the cResourceTree of prefObject() to sPrefs["resourceTree"]
    set the cResourceLastCard of prefObject() to sPrefs["lastCard"]
-end revDocumentationPrefSave
+end oxtDocumentationPrefSave
 
 # Parameters
 #   pPref : the name of the preference to set
 #   pValue : the new value of the preference
 # Description
 #   Sets the specified preference in sPrefs. Note that if a preference is set to empty, its default value will be used.
-command revDocumentationPrefSet pPref, pValue 
+command oxtDocumentationPrefSet pPref, pValue 
    put pValue into sPrefs[pPref]
-end revDocumentationPrefSet
+end oxtDocumentationPrefSet
 
 # Parameters
 #   pPref : the name of the preference to get
 # Returns
 #   The value of the preference.
-function revDocumentationPrefGet pPref
+function oxtDocumentationPrefGet pPref
    local tValue
    put sPrefs[pPref] into tValue
    if tValue is not empty then
       return tValue
    else
-      return revDocumentationDefaultPref(pPref)
+      return oxtDocumentationDefaultPref(pPref)
    end if
-end revDocumentationPrefGet
+end oxtDocumentationPrefGet
 
 # Description
 #   Loads the preferences from the preferences object into the array sPrefs
 command prefLoad
-   revDocumentationPrefLoad
+   oxtDocumentationPrefLoad
 end prefLoad
 
 # Description
 #   Saves the preferences in the preferences object. This should be called whenever the dictionary is closed.
 command prefSave
-  revDocumentationPrefSave
+  oxtDocumentationPrefSave
 end prefSave
 
 # Parameters
@@ -1133,7 +1136,7 @@ end prefSave
 # Description
 #   Sets the specified preference in sPrefs. Note that if a preference is set to empty, its default value will be used.
 command prefSet pPref, pValue
-   revDocumentationPrefSet pPref, pValue
+   oxtDocumentationPrefSet pPref, pValue
 end prefSet
 
 # Parameters
@@ -1141,7 +1144,7 @@ end prefSet
 # Returns
 #   The value of the preference.
 function prefGet pPref
-   return revDocumentationPrefGet(pPref)
+   return oxtDocumentationPrefGet(pPref)
 end prefGet
 
 # OK-2008-03-30 : Bug 7856 - This shouldn't be needed

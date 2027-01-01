@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- Where the IDE's menu bar goes on a Mac with the Dock beside it
--- (revMenubarClearOfDock in
+-- (oxtMenubarClearOfDock in
 -- ide/Toolset/palettes/menubar/revmenubar.livecodescript, called by
 -- mbWindowDecorations). The docked bar was put at the left of the
 -- screen, so with the Dock on the left it sat under the Dock, where
@@ -39,7 +39,7 @@ on TestSetup
    -- (a checkout on Windows ends its lines with CR LF)
    replace numToChar(13) & numToChar(10) with return in tText
    put offset(return & "constant kMenubarDockStripMax", tText) into tStart
-   put "end revMenubarClearOfDock" into tEndText
+   put "end oxtMenubarClearOfDock" into tEndText
    put offset(return & tEndText, tText, tStart) into tEnd
    if tStart is 0 or tEnd is 0 then
       throw "the Dock handler is not there"
@@ -57,7 +57,7 @@ on TestTeardown
 end TestTeardown
 
 private function __Clear pLeft, pWidth, pWorkingRect
-   dispatch function "revMenubarClearOfDock" to sLibrary with pLeft, pWidth, pWorkingRect
+   dispatch function "oxtMenubarClearOfDock" to sLibrary with pLeft, pWidth, pWorkingRect
    return the result
 end __Clear
 

@@ -631,6 +631,7 @@ public:
 	}
 
 	uint32_t getopacity(void) { return blendlevel * 255 / 100; }
+	uint1 getblendlevel(void) const { return blendlevel; }
 	uint32_t getink(void) { return ink; }
 
 	bool changeflag(bool setting, uint32_t mask);

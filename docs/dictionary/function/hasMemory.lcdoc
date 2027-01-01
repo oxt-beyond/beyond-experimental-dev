@@ -43,7 +43,7 @@ with imported SuperCard projects.
 > <return|returns> false, there may be enough system memory available
 > for the task, since OpenXTalk uses temporary memory when necessary.
 
-References: revUnloadSpeech (command), function (control structure),
+References: oxtUnloadSpeech (command), function (control structure),
 heapSpace (function), stackSpace (function), value (function),
 diskSpace (function), Mac OS (glossary), return (glossary),
 graphic (keyword), size (property), destroyStack (property),

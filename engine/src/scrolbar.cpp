@@ -51,7 +51,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <float.h>
 
 real8 OXTScrollbar::markpos;
-uint2 OXTScrollbar::mode = SM_CLEARED;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -73,6 +72,7 @@ OXTScrollbar::OXTScrollbar()
 	nfforce = 0;
 	
 	hover_part = WTHEME_PART_UNDEFINED;
+	mode = SM_CLEARED;
 
 	linked_control = NULL;
 	
@@ -95,6 +95,7 @@ OXTScrollbar::OXTScrollbar(const OXTScrollbar &sref) : OXTControl(sref)
 	nfforce = sref.nfforce;
 
 	hover_part = WTHEME_PART_UNDEFINED;
+	mode = SM_CLEARED;
 
 	linked_control = NULL;
 
@@ -923,12 +924,12 @@ void OXTScrollbar::setborderwidth(uint1 nw)
 	int2 d = nw - borderwidth;
 	if (rect.width <= rect.height)
 	{
-		rect.width += d << 1;
+		rect.width += d * 2;
 		rect.x -= d;
 	}
 	else
 	{
-		rect.height += d << 1;
+		rect.height += d * 2;
 		rect.y -= d;
 	}
 	borderwidth = nw;
@@ -951,31 +952,21 @@ void OXTScrollbar::redrawarrow(uint2 oldmode)
 }
 
 bool OXTScrollbar::issbdisabled(void) const
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 {
-	// Scrollbar is disabled if:
-	// 1. Explicitly disabled via F_DISABLED flag, OR
-	// 2. Content doesn't need scrolling (range <= thumbsize)
-	// Note: For scales and progress bars (F_SB_STYLE), only check F_DISABLED
 	if (getflag(F_DISABLED))
 		return true;
-	
-	// For regular scrollbars (not scales/progress bars), check if content fits
-	if (!(flags & F_SB_STYLE))
-	{
-		// Content fits when the scrollable range equals or is less than the visible area
-		real8 range = fabs(endvalue - startvalue);
-		if (range <= thumbsize + 0.5)
-			return true;
-	}
-	
-	return false;
-#else /* OXT-TOM: Windows */
-{
-	bool ret; 
-	ret = getflag(F_DISABLED) || (OXTThemeGetLook() != LF_MOTIF && !(flags & F_SB_STYLE) && fabs(endvalue - startvalue) == thumbsize);
-	return ret;
-#endif /* OXT-TOM */
+
+	// (A scale or a progress bar has nothing that could fit)
+	if (flags & F_SB_STYLE)
+		return false;
+
+	// There is nothing to scroll when all of it is in sight
+	real8 t_range = fabs(endvalue - startvalue);
+#if defined(_MACOSX)
+	return t_range <= thumbsize + 0.5;
+#else
+	return OXTThemeGetLook() != LF_MOTIF && t_range == thumbsize;
+#endif
 }
 
 // OXT-Beyond: the engine draws a horizontal scale in the Windows look with

@@ -15,11 +15,11 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """Run from a clone, the IDE loads the extensions of ide/Extensions as well
-as the build's (revEnvironmentExtensionsPaths in
+as the build's (oxtEnvironmentExtensionsPaths in
 ide/Toolset/home.livecodescript). Before, it loaded only the build's
 packaged_extensions, so OXTLiteFunctions was missing and the menu bar
 could not find osVersion() (bwmilby, openxtalk.org p=27330). The build's
-folder stays line 1, which is what revEnvironmentExtensionsPath() and the
+folder stays line 1, which is what oxtEnvironmentExtensionsPath() and the
 standalone builder read; an installed IDE is unchanged.
 
 The function is read from the source and RUN on a server engine when
@@ -41,9 +41,9 @@ HOME = os.path.join(REPO, 'ide', 'Toolset', 'home.livecodescript')
 def function_text():
     with open(HOME, encoding='latin-1') as f:
         text = f.read()
-    m = re.search(r'^ *function revEnvironmentExtensionsPaths\b.*?^ *end revEnvironmentExtensionsPaths\b',
+    m = re.search(r'^ *function oxtEnvironmentExtensionsPaths\b.*?^ *end oxtEnvironmentExtensionsPaths\b',
                   text, re.S | re.M)
-    assert m, 'revEnvironmentExtensionsPaths not found'
+    assert m, 'oxtEnvironmentExtensionsPaths not found'
     return m.group(0)
 
 
@@ -71,9 +71,9 @@ class RepoLayoutExtensionsTest(unittest.TestCase):
                 '<?lc',
                 'local sToolsPath, sBinariesPath',
                 'global gInstalled',
-                'function revEnvironmentIsInstalled',
+                'function oxtEnvironmentIsInstalled',
                 '  return gInstalled',
-                'end revEnvironmentIsInstalled',
+                'end oxtEnvironmentIsInstalled',
                 'function hookToolsPath pKey, pDefault',
                 '  return pDefault',
                 'end hookToolsPath',
@@ -81,12 +81,12 @@ class RepoLayoutExtensionsTest(unittest.TestCase):
                 'put "/bin" into sBinariesPath',
                 'put "%s" into sToolsPath' % tools.replace('\\', '/'),
                 'put false into gInstalled',
-                'put "clone=" & revEnvironmentExtensionsPaths() & ";" & return',
+                'put "clone=" & oxtEnvironmentExtensionsPaths() & ";" & return',
                 'put true into gInstalled',
-                'put "installed=" & revEnvironmentExtensionsPaths() & ";" & return',
+                'put "installed=" & oxtEnvironmentExtensionsPaths() & ";" & return',
                 'put false into gInstalled',
                 'put "%s" into sToolsPath' % bare.replace('\\', '/'),
-                'put "bare=" & revEnvironmentExtensionsPaths() & ";" & return',
+                'put "bare=" & oxtEnvironmentExtensionsPaths() & ";" & return',
                 '?>', ''])
             path = os.path.join(tmp, 'paths.lc')
             with open(path, 'w', newline='\n') as f:

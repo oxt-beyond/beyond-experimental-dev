@@ -440,38 +440,6 @@ __OXTSFilePathIsUnc (OXTStringRef p_native_path)
 
 /* For use only when operating on *native* paths.
  *
- * Tests whether p_path begins with "\\?\" or "\\.\" (or equivalent).
- * N.b. that "\\?" and "\\." are treated as UNC paths rather than NT
- * namespace paths. */
-static bool
-__OXTSFilePathIsNamespace (OXTStringRef p_native_path)
-{
-	if (4 > OXTStringGetLength (p_native_path))
-	{
-		return false;
-	}
-
-	if (!__OXTSFilePathIsUnc (p_native_path))
-	{
-		return false;
-	}
-
-	codepoint_t t_char = OXTStringGetCharAtIndex (p_native_path, 2);
-	if ('.' != t_char && '?' != t_char)
-	{
-		return false;
-	}
-
-	if (!__OXTSFileCharIsSeparator (OXTStringGetCharAtIndex (p_native_path, 3)))
-	{
-		return false;
-	}
-
-	return true;
-}
-
-/* For use only when operating on *native* paths.
- *
  * Tests whether p_path is a special Windows "device" path. */
 static inline bool
 __OXTSFilePathIsDevice (OXTStringRef p_native_path)

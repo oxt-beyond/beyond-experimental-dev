@@ -603,7 +603,7 @@ mergeInto(LibraryManager.library, {
 
 		// OXT-Beyond: the window of a stack other than the main stack
 		// (whose window is the page's canvas) has a frame, as a desktop
-		// gives a window its decorations (OXTStack::sethints(),
+		// gives a window its decorations (OXTWebStackWindow,
 		// em-stack.cpp): a border, a title bar above the stack with its
 		// title and a close box, which the user drags to move the window,
 		// and, for a resizable stack, edges outside its right and bottom
@@ -812,7 +812,7 @@ mergeInto(LibraryManager.library, {
 									 window.rect.left + width, window.rect.top + height);
 		},
 
-		// What the window's frame has (OXTStack::sethints()): <kind> 0, no
+		// What the window's frame has (OXTWebStackWindow): <kind> 0, no
 		// frame; 1, a title bar; 2, a palette's narrower one; a close box if
 		// <close>; edges that resize it if <resizable>. <layer> is its layer:
 		// 0, ordinary windows; 1, palettes; 2, modal dialogs; 3, menus and
@@ -1250,7 +1250,7 @@ mergeInto(LibraryManager.library, {
 		return LiveCodeDC.snapshotSelectState(rRect, pCancel);
 	},
 
-	// OXT-Beyond: the frames of the stacks' windows (OXTStack::sethints(),
+	// OXT-Beyond: the frames of the stacks' windows (OXTWebStackWindow,
 	// em-stack.cpp, and OXTScreenDC::setname(), em-dc.cpp)
 	OXTEmscriptenSetWindowFrame__deps: ['$LiveCodeDC'],
 	OXTEmscriptenSetWindowFrame: function(pWindowID, pKind, pClose, pResizable, pLayer) {

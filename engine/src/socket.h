@@ -203,6 +203,7 @@ public:
 	Boolean read_done();
 	void readsome();
 	void writesome();
+	void beginhandshake();
 	void processreadqueue();
 
 	//ssl methods
@@ -261,11 +262,15 @@ bool OXTS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_look
 bool OXTS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_lookup_hostname, OXTStringRef &r_string);
 bool OXTS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_lookup_hostname, OXTStringRef& r_string);
 
-// (These are in socket_events.cpp. The engine for the web has its own.)
+// (These are in socket_events.cpp, socket_events-posix.cpp and socket_events-win32.cpp. The
+// engine for the web has its own.)
 
 // To be called when a socket may want to hear of something else than before
 // (OXTSocket::eventswanted). False when nothing can be heard of any socket.
 bool OXTSocketsUpdateWatch(void);
+
+// No socket is heard of any more. (All of them are gone.)
+void OXTSocketsStopWatch(void);
 
 #if defined(_WINDOWS_DESKTOP)
 // What the window of the sockets is told: something can be done with one of them. False

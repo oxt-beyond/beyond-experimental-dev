@@ -40,6 +40,5 @@ void OXTSkiaTypefaceRelease(OXTSkiaTypefaceRef p_typeface);
 /* OXT-Beyond: whether the typeface is an italic or oblique face */
 bool OXTSkiaTypefaceIsItalic(OXTSkiaTypefaceRef p_typeface);
 bool OXTSkiaTypefaceGetMetrics(OXTSkiaTypefaceRef p_typeface, uint32_t p_size, float &r_ascent, float &r_descent, float& r_leading, float& r_xheight);
-bool OXTSkiaTypefaceMeasureText(OXTSkiaTypefaceRef p_typeface, uint32_t p_size, const char *p_text, uint32_t p_text_length, bool p_utf16, float &r_length);
 
 #endif

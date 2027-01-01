@@ -50,7 +50,6 @@ public:
 	void clearclip(void);
 	
 	void setorigin(int2 x, int2 y);
-	void clearorigin(void);
 	
 	void setquality(uint1 quality);
 	void setfunction(uint1 function);
@@ -86,9 +85,6 @@ public:
 	void drawpath(OXTPath *path);
 	void fillpath(OXTPath *path, bool p_evenodd = true);
 	
-	void draweps(real8 sx, real8 sy, int2 angle, real8 xscale, real8 yscale, int2 tx, int2 ty,
-				 const char *prolog, const char *psprolog, uint4 psprologlength, const char *ps, uint4 length,
-				 const char *fontname, uint2 fontsize, uint2 fontstyle, OXTFontStruct *font, const OXTRectangle& trect);
 	void drawimage(const OXTImageDescriptor& p_image, int2 sx, int2 sy, uint2 sw, uint2 sh, int2 dx, int2 dy);
 
 	void drawlink(OXTStringRef link, const OXTRectangle& region);

@@ -4,6 +4,9 @@
 -- Seth Morrow (2026), Terry Little (2023) and Tom Perry (2023-2024); its
 -- Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on setAsBehavior pTarget
    set the behavior of pTarget to the long id of this me
 end setAsBehavior
@@ -175,7 +178,7 @@ private on appendMenuItem pNavItem, @xMenuArray
    local tMenuItemA
    
    local tPreferenceValue
-   put revIDEGetPreference(pNavItem["name"]) into tPreferenceValue
+   put oxtIDEGetPreference(pNavItem["name"]) into tPreferenceValue
    
    put pNavItem["label"] into tMenuItemA["label"]
    put pNavItem["name"] into tMenuItemA["name"]
@@ -272,12 +275,12 @@ on generateFrame
    
    if sShowPreferenceAction is not false then
       # Add the preference of header size
-      addFrameItem "revPaletteFrameSize", "header", "preference", "Header // Footer Size", "enum","small,medium,large,largest", "revIDEFrameSizeChanged", the long id of me
+      addFrameItem "revPaletteFrameSize", "header", "preference", "Header // Footer Size", "enum","small,medium,large,largest", "oxtIDEFrameSizeChanged", the long id of me
       # Add the preference to use icons / names
       addFrameItem canonicalStackName() & "_displayStyle", "header", "preference", "Tab Display Style", "enum","icons:Icons,names:Labels", "displayPreferenceChanged", the long id of me
       # Ensure the display style matches the saved preference
       if sNavStyle is empty then
-         put revIDEGetPreference(canonicalStackName() & "_displayStyle") into sNavStyle
+         put oxtIDEGetPreference(canonicalStackName() & "_displayStyle") into sNavStyle
       end if
    end if
    
@@ -367,7 +370,7 @@ on generateFrame
          set the showNavIcons of widget "header_background" of group "background" of me to true
       end if
       -- changing the hover and clicked colour of the buttons in the inspector palette (tperry)
-      set the hiliteColor of widget "header_background" of group "background" of me to (the cToolSelectorColor of stack "revPreferences") -- was: set the hiliteColor of widget "header_background" of group "background" of me to revIDEColor("edition_color")
+      set the hiliteColor of widget "header_background" of group "background" of me to (the cToolSelectorColor of stack "revPreferences") -- was: set the hiliteColor of widget "header_background" of group "background" of me to oxtIDEColor("edition_color")
       set the borderColor of widget "header_background" of group "background" of me to "178,178,178"
    else
       if there is a widget "header_background" of group "background" of me then 
@@ -383,7 +386,7 @@ on generateFrame
       set the actionData of widget "footer_background" of group "background" of me to tFooterActionDataA
       set the navData of widget "footer_background" of group "background" of me to empty
       -- changing footer bkgnd colours (tperry)
-      set the hiliteColor of widget "footer_background" of group "background" of me to "255,80,0" -- orange (19-4-24) -- was: revIDEColor("edition_color")
+      set the hiliteColor of widget "footer_background" of group "background" of me to "255,80,0" -- orange (19-4-24) -- was: oxtIDEColor("edition_color")
       set the borderColor of widget "footer_background" of group "background" of me to "178,178,178"
    else
       if there is a widget "footer_background" of group "background" of me then 
@@ -441,7 +444,7 @@ on layoutFrame pForceRecalculate
    if pForceRecalculate then
       # Setup the size everything should be
       local tIconTextSize, tTextSize, tHeaderHeight
-      put  revIDEGetPreference("revPaletteFrameSize") into tHeaderHeight
+      put  oxtIDEGetPreference("revPaletteFrameSize") into tHeaderHeight
       
       switch tHeaderHeight
          case "small"
@@ -550,16 +553,16 @@ on displayPreferenceChanged pPreference, pValue
    switch pPreference
       case tName & "_displayStyle"
          set the navigationDisplayStyle of me to pValue
-         revIDESetPreference tName & "_displayStyle", pValue
+         oxtIDESetPreference tName & "_displayStyle", pValue
          break
       default
          break
    end switch
 end displayPreferenceChanged
 
-on revIDEFrameSizeChanged pName, pValue
-   revIDESetPreference "revPaletteFrameSize", pValue
-end revIDEFrameSizeChanged
+on oxtIDEFrameSizeChanged pName, pValue
+   oxtIDESetPreference "revPaletteFrameSize", pValue
+end oxtIDEFrameSizeChanged
 
 after resizeStack
    if sHideFrame is not true then
@@ -568,7 +571,7 @@ after resizeStack
 end resizeStack
 
 on ideDesktopChanged
-   revIDEEnsureOnScreen the short name of this stack
+   oxtIDEEnsureOnscreen the short name of this stack
 end ideDesktopChanged
 
 after openCard
@@ -582,28 +585,28 @@ before preOpenStack
 end preOpenStack
 
 after preOpenStack
-   revIDESubscribe "ideDesktopChanged"
+   oxtIDESubscribe "ideDesktopChanged"
    if sHideFrame is not true then
    -- changing tab selected and hover colours to purple (tperry)
-      put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put revIDEColor("edition_color") into TAB_SELECTED_TEXT_COLOR
-      put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put revIDEColor("edition_color") into TAB_HOVER_TEXT_COLOR
-      revIDESubscribe "idePreferenceChanged:revPaletteFrameSize"
+      put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put oxtIDEColor("edition_color") into TAB_SELECTED_TEXT_COLOR
+      put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put oxtIDEColor("edition_color") into TAB_HOVER_TEXT_COLOR
+      oxtIDESubscribe "idePreferenceChanged:revPaletteFrameSize"
       generateFrame
       
       # set the default position of the stack. revIDEPaletteRect will return either a rect or a topLeft position for the stack
-      revIDEPositionPalette the short name of me
+      oxtIDEPositionPalette the short name of me
    end if
 end preOpenStack
 
 after openStack
    -- OXT-Beyond: in the web IDE, a palette that sized itself as it opened
    -- (the Dictionary is 1010 pixels wide at least) is kept on the page
-   if revEnvironmentIsWeb() and sHideFrame is not true then
-      revIDEEnsureOnscreen the short name of me
+   if oxtEnvironmentIsWeb() and sHideFrame is not true then
+      oxtIDEEnsureOnscreen the short name of me
    end if
    -- OXT-Beyond: unless it was opened to stay hidden. While the IDE
    -- starts it opens the Tools palette and the Message Box invisible
-   -- (revInternal__InitialiseTools in home.livecodescript, the Message
+   -- (oxtInternal__InitialiseTools in home.livecodescript, the Message
    -- Box's ensureMBcorrect), with this set on the stack, and shows them
    -- once the splash has gone, as it chooses. Shown here, each came up for
    -- a moment and was hidden again: "ghost windows" before the IDE settled
@@ -616,18 +619,18 @@ end openStack
 
 # MDW-2015-12-21 [[ unsubscribe_on_closestack]] plays well with others
 on closeStack
-	revIDEUnsubscribeAll
+	oxtIDEUnsubscribeAll
 	pass closeStack
 end closeStack
 
 after closeStack
-   revIDESetPaletteRectPreference the short name of me
+   oxtIDESetPaletteRectPreference the short name of me
 end closeStack
 
 # Description
 #    Sent when the script editor is moved. Saves the new size in the preferences.
 after moveStack
-   revIDESetPaletteRectPreference the short name of me
+   oxtIDESetPaletteRectPreference the short name of me
 end moveStack
 
 private on __doCallback pDataIndex
@@ -694,7 +697,7 @@ before menupick pItem
    
    local tValue
    if the number of items of pItem is 1 then
-      put not revIDEGetPreference(tName) into tValue
+      put not oxtIDEGetPreference(tName) into tValue
    else
       put item 2 of pItem into tValue
    end if
@@ -712,7 +715,7 @@ getProp contentRect
    lock messages
    local tTop,tBottom,tBarSize
    
-   put barHeight(revIDEGetPreference("revPaletteFrameSize")) into tBarSize
+   put barHeight(oxtIDEGetPreference("revPaletteFrameSize")) into tBarSize
    
    put the height of me into tBottom
    repeat for each element tElement in sData
@@ -735,12 +738,12 @@ getProp palettePadding
 end palettePadding
 
 getProp headerHeight
-   return barHeight(revIDEGetPreference("revPaletteFrameSize"))
+   return barHeight(oxtIDEGetPreference("revPaletteFrameSize"))
 end headerHeight
 
 getProp footerHeight
    local tBarSize, tHeight
-   put barHeight(revIDEGetPreference("revPaletteFrameSize")) into tBarSize
+   put barHeight(oxtIDEGetPreference("revPaletteFrameSize")) into tBarSize
    
    put 0 into tHeight
    repeat for each element tElement in sData

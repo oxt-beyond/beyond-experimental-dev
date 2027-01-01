@@ -35,7 +35,7 @@ with a Linux build in WSL); --platform then names the runtime's platform
 (win-x86, linux-x86, ...).
 
 The targets are the runtimes that the IDE's standalone builder deploys
-(revsblibrary revSBEnginePath), by the tools/oxt/package.py platform whose
+(revsblibrary oxtSBEnginePath), by the tools/oxt/package.py platform whose
 tables describe their folders (RUNTIMES):
 
   mac-universal   Runtime/Mac OS X/x64-ARM64/Standalone-blank.app
@@ -55,7 +55,7 @@ Android SDK and are not checked here.
 
    macOS (the layout's own, tools/oxt/package.py MAC_RUNTIMES): each
    folder holds its Standalone*.app with Contents/MacOS/Standalone-
-   Community (the name revSBEnginePath builds from the edition) holding
+   Community (the name oxtSBEnginePath builds from the edition) holding
    every architecture of the layout, an Info.plist whose
    LSMinimumSystemVersion is the lowest minimum macOS of that engine (the
    builder copies it into every standalone), the icons the builder copies
@@ -76,7 +76,7 @@ Android SDK and are not checked here.
    engine runs tools/ci/standalone-deploy.livecodescript, which saves a
    one-handler stack and attaches it to a copy of the runtime with
    "_internal deploy" (macosx, windows or linux), the command
-   revStandaloneDeployWithParams uses. Any engine deploys for every
+   oxtStandaloneDeployWithParams uses. Any engine deploys for every
    platform, so a Linux layout also builds its Windows standalones. The
    Mac deployer accepts only the load commands it knows how to move (no
    LC_RPATH, no chained fixups), so this is where a runtime that no
@@ -250,7 +250,7 @@ def check_mac_runtimes(tools, p):
             exe = os.path.join(app, *MAC_EXE.split('/'))
             where = '%s/%s' % (r['folder'], r['standalone'][1])
             if not os.path.isfile(exe):
-                problems.append('%s has no %s (revSBEnginePath\'s engine)' % (where, MAC_EXE))
+                problems.append('%s has no %s (oxtSBEnginePath\'s engine)' % (where, MAC_EXE))
                 continue
             archs = binfmt.macho_archs(exe) or []
             if sorted(archs) != sorted(p.mac_archs):
@@ -478,7 +478,7 @@ def deploy_and_run(engine, runtime, tp, work, timeout, expect_version, own=True,
     if family == 'mac':
         app = os.path.join(work, 'OXTProbe-%s.app' % tp)
         # a copy of the runtime bundle, whose executable the deploy
-        # replaces, as revSaveAsMacStandalone copies the runtime's app
+        # replaces, as oxtSaveAsMacStandalone copies the runtime's app
         shutil.copytree(runtime, app, symlinks=True)
         runtime_exe = os.path.join(runtime, *MAC_EXE.split('/'))
         output = os.path.join(app, *MAC_EXE.split('/'))

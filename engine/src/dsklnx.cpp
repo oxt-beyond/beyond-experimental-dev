@@ -164,18 +164,6 @@ delete last char of it; return it"
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#ifdef NOATON
-int inet_aton(const char *cp, struct in_addr *inp)
-{
-    unsigned long rv = inet_addr(cp);
-    //fprintf(stderr, "%d\n", rv);
-    if (rv == -1)
-        return False;
-    memcpy(inp, &rv, sizeof(unsigned long));
-    return True;
-}
-#endif
-
 // Set by the SIGCHLD handler for OXTS_handlechildexits
 static volatile sig_atomic_t s_child_exited = 0;
 
@@ -612,10 +600,6 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
     case SIGALRM:
         OXTAlarmGoesOff();
         check_end_signal(p_context);
-#ifdef NOITIMERS
-
-        alarm(1);
-#endif
 
         break;
     case SIGPIPE:
@@ -898,19 +882,12 @@ public:
     {
         if (OXTStartupHasUI())
         {
-#ifdef NOITIMERS
-            if (p_when != 0.)
-                alarm(p_when + 1.0);
-            else
-             alarm(0);
-#else
 
             if (p_when != s_alarm)
             {
                 s_alarm = p_when;
                 update_timer();
             }
-#endif
             if (p_when == 0.0)
                     alarmpending = False;
             else
@@ -1265,7 +1242,7 @@ public:
     }
 };
 
-OXTSystemInterface *OXTDesktopCreateLinuxSystem()
+OXTSystemInterface *OXTSystemCreate(void)
 {
     return new OXTLinuxDesktop;
 }
@@ -1277,5 +1254,3 @@ bool OXTS_get_browsers(OXTStringRef &r_browsers)
     r_browsers = nullptr;
     return true;
 }
-
-////////////////////////////////////////////////////////////////////////////////

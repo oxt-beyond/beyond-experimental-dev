@@ -112,13 +112,17 @@ class TheWordsOnAMac(unittest.TestCase):
     def setUp(self):
         self.source = read('engine', 'src', 'object.cpp')
         self.readable = function(self.source, 'bool OXTObject::getreadablewords')
-        self.face = function(read('engine', 'src', 'facecolors.cpp'), 'bool OXTButton::getmacface')
+        self.face = function(read('engine', 'src', 'mac-facecolors.cpp'), 'bool OXTButton::getmacface')
 
     def test_only_on_a_mac(self):
-        for body in (self.readable, self.face):
-            before, after = body.split('#if defined(_MACOSX) && !defined(_SERVER)\n')
-            self.assertNotIn('return', before)
-            self.assertTrue(after.endswith('\n#else\n\treturn false;\n#endif\n}'), after[-80:])
+        before, after = self.readable.split('#if defined(_MACOSX) && !defined(_SERVER)\n')
+        self.assertNotIn('return', before)
+        self.assertTrue(after.endswith('\n#else\n\treturn false;\n#endif\n}'), after[-80:])
+        # (the other systems and the server have a face that is never there)
+        other = function(read('engine', 'src', 'facecolors-nomac.cpp'), 'bool OXTButton::getmacface')
+        self.assertTrue(other.endswith('{\n\tr_from_owner = false;\n\treturn false;\n}'), other)
+        gyp = read('engine', 'kernel.gyp')
+        self.assertIn("'src/facecolors-nomac.cpp'", gyp.split("'OS == \"mac\"'", 1)[1].split("'OS ==", 1)[0])
 
     def test_a_window_whose_colours_are_its_own_is_never_touched(self):
         # its two colours are looked for, and nothing else is asked or
@@ -275,7 +279,7 @@ class WhatIsUnderTheWords(unittest.TestCase):
     def test_who_asks(self):
         # the words that could not be read and the clear faces, both a Mac's
         for body in (function(self.source, 'bool OXTObject::getreadablewords'),
-                     function(read('engine', 'src', 'facecolors.cpp'), 'bool OXTButton::getmacface')):
+                     function(read('engine', 'src', 'mac-facecolors.cpp'), 'bool OXTButton::getmacface')):
             self.assertRegex(body, r'get(?:wordsback|behind)color\(p_type, t_\w+, &\w+, true\)')
 
     def test_what_is_not_known_cannot_be_told(self):

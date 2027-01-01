@@ -319,7 +319,7 @@ def child_env():
     for var in ('DISPLAY', 'WAYLAND_DISPLAY'):
         env.pop(var, None)
     # On Linux the engine loads Java as "libjvm.so", which it finds only on
-    # the library path (libfoundation/src/foundation-java-private.cpp), as a
+    # the library path (libfoundation/src/foundation-java-jvm.cpp), as a
     # user of the engine's Java support sets it up: without it the Java
     # tests fail with "Could not initialise Java Runtime Environment"
     if sys.platform.startswith('linux'):
@@ -555,8 +555,9 @@ def analyse_tap(text):
 
 
 # How many diagnostic lines a failure line is given, and how much of each: the
-# log file has all of them
-DIAGNOSTICS = 2
+# log file has all of them. (A test of a table of cases has one line for each
+# case that differs)
+DIAGNOSTICS = 12
 DIAGNOSTIC_LENGTH = 200
 
 

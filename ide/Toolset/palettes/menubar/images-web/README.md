@@ -1,7 +1,7 @@
 # The web IDE's toolbar icons
 
 The web IDE's toolbar shows these icons in place of `../images`
-(revMenubar's `revMenubarButtonNameToIconPath`). The desktop IDE does not
+(revMenubar's `oxtMenubarButtonNameToIconPath`). The desktop IDE does not
 use them.
 
 Each icon is a [Lucide](https://lucide.dev) icon (lucide-static 0.469.0,

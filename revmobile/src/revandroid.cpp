@@ -432,10 +432,11 @@ static void *device_tracking_thread(void *context)
 			if (t_continue)
 			{	
 				t_buffer = (char *)malloc(t_length + 1);
-				if (sys_read(t_socket, t_buffer, t_length) != t_length)
+				if (t_buffer != nil)
+					t_buffer[t_length] = '\0';
+				if (t_buffer == nil ||
+					sys_read(t_socket, t_buffer, t_length) != t_length)
 					t_continue = false;
-				
-				t_buffer[t_length] = '\0';
 			}
 			
 			// Only update the string inside the lock
@@ -452,6 +453,8 @@ static void *device_tracking_thread(void *context)
 					OXTRunOnMainThread(device_tracking_notification, nil, kOXTRunOnMainThreadLater);
 				}
 			}
+			else
+				free(t_buffer);
 			sys_leave_lock(&s_global_lock);
 		}
 	}

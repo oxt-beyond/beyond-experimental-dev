@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxtio.h"
 
 #include "stack.h"
+#include "stack-window.h"
 #include "aclip.h"
 #include "card.h"
 #include "oxtcontrol.h"
@@ -410,7 +411,7 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 		
 		// MW-2011-10-20: [[ Bug 9824 ]] Make sure dst point is correct.
 		// Initialize the destination with the start image.
-		view_platform_updatewindowwithcallback(t_effect_region, OXTStackRenderInitial, &t_context);
+		m_window->DrawWith(t_effect_region, OXTStackRenderInitial, &t_context);
 		
 		// If there is a sound, then start playing it.
 		if (t_effects -> sound != NULL)
@@ -466,7 +467,7 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 		
 		// Run effect
 		// Now perform the effect loop, but only if there is something to do.
-		if (t_effects -> type != VE_PLAIN || old_blendlevel != blendlevel)
+		if (t_effects -> type != VE_PLAIN || m_window->GetBlendLevel() != blendlevel)
 		{
 			// Calculate timing parameters.
 			double t_start_time;
@@ -476,15 +477,16 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 			{
 				t_context.delta = t_delta;
 				
-				view_platform_updatewindowwithcallback(t_effect_region, OXTStackRenderEffect, &t_context);
+				m_window->DrawWith(t_effect_region, OXTStackRenderEffect, &t_context);
 				
                 OXTscreen -> sync(getw());
 				
 				// Update the window's blendlevel (if needed)
-				if (old_blendlevel != blendlevel)
+				if (m_window->GetBlendLevel() != blendlevel)
 				{
 					float t_fraction = float(t_delta) / t_duration;
-					setopacity(uint1((old_blendlevel * 255 + (float(blendlevel) - old_blendlevel) * 255 * t_fraction) / 100));
+					uint1 t_from = m_window->GetBlendLevel();
+					m_window->SetOpacity(uint1((t_from * 255 + (float(blendlevel) - t_from) * 255 * t_fraction) / 100));
 				}
 				
 				// If the start time is zero, then start counting from here.
@@ -579,7 +581,7 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 	state &= ~CS_EFFECT;
 	
 	// The stack's blendlevel is now the new one.
-	old_blendlevel = blendlevel;
+	m_window->SetBlendLevel(blendlevel);
 	
 	// Finally, mark the affected area of the stack for a redraw.
 	dirtyrect(p_area);

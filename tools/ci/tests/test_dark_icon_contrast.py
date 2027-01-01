@@ -107,7 +107,7 @@ class ExtensionManagerIcon(unittest.TestCase):
     def test_the_row_sets_it_by_appearance(self):
         body = code(handler(read(ROW), 'LayoutControl'))
         self.assertIn('the foregroundColor of widget "svgicon" of group "extensionRow" of card "templates" of this stack into tIconColor', body)
-        dark, light = body.split('if revIDEAppearanceIsDark() then', 1)[1].split('\n   else\n', 1)
+        dark, light = body.split('if oxtIDEAppearanceIsDark() then', 1)[1].split('\n   else\n', 1)
         light = light.split('\n   end if', 1)[0]
         self.assertIn('set the foregroundColor of widget "svgicon" of me to extensionsIconColor(tIconColor, true)', dark)
         # the light appearance: the template's, as before
@@ -137,7 +137,7 @@ class ProjectBrowserRefreshIcon(unittest.TestCase):
         body = code(handler(self.text, 'pbRefreshIconForAppearance'))
         first = [l.strip() for l in body.splitlines() if l.strip() and not l.strip().startswith('local')][0]
         self.assertEqual(first, 'if the platform is "Linux" then exit pbRefreshIconForAppearance')
-        self.assertIn('pbRefreshIconName(revIDEAppearanceIsDark())', body)
+        self.assertIn('pbRefreshIconName(oxtIDEAppearanceIsDark())', body)
         self.assertIn('if there is not an image tName of card 1 of stack "revIcons" then exit', body)
 
     def test_the_names(self):

@@ -11,11 +11,11 @@ on mouseDown
   set the wholeMatches to true
   put the label of me into tLabel
   put the openStacks into tOpenStacks
-  if not gREVShowStacks then put revFilterStacksList(tOpenStacks) into tOpenStacks
+  if not gREVShowStacks then put oxtFilterStacksList(tOpenStacks) into tOpenStacks
   put tOpenStacks into me
   if tOpenStacks is empty then
     set the label of me to space
-    revAnswerNoStacks
+    oxtAnswerNoStacks
   else if tLabel is among the lines of the text of me
   then set the menuHistory of me to lineOffset(tLabel,tOpenStacks)
   unlock messages
@@ -25,6 +25,6 @@ on menuPick pWhich
   lock screen
   set the cREVSelectedStack of this stack to pWhich
   set the cREVMenuIDs of this stack to empty
-  revRefreshMenuField
+  oxtRefreshMenuField
   unlock screen
 end menuPick

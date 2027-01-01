@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 #include "interface-settings.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "currentstacks.h"
 #include "stacklst.h"
 #include "uidc.h"
@@ -141,11 +142,11 @@ void OXTScreenDC::raisestacks(Window p_active)
 	{
 		OXTStack *t_stack = OXTOpenStacksGet(i - 1);
 		if (backdrop_focus_candidate(t_stack, false))
-			raisewindow(t_stack -> getwindow());
+			t_stack -> getstackwindow() . Raise();
 	}
 
 	if (p_active != DNULL)
-		raisewindow(p_active);
+		gdk_window_raise(p_active);
 }
 
 void OXTScreenDC::placebackdrop(void)

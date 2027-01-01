@@ -32,12 +32,8 @@
 			[
 				'include/atlsubset.h',
 				'include/core.h',
-				'include/filesystem.h',
-				'include/thread.h',
 				
 				'src/core.cpp',
-				'src/filesystem.cpp',
-				'src/thread.cpp',
 			],
 			
 			'conditions':

@@ -244,9 +244,10 @@ Boolean OXTColorParse(OXTStringRef s, OXTColor& color, OXTStringRef *cname)
 		if (!done || (l != 0))
 			return False;
 	}
-	color.red = (uint2)(i1 << 8) + i1;
-	color.green = (uint2)(i2 << 8) + i2;
-	color.blue = (uint2)(i3 << 8) + i3;
+	// (The same byte twice. Any number can be given, of which the last bits are taken)
+	color.red = (uint2)((uint4)i1 * 257);
+	color.green = (uint2)((uint4)i2 * 257);
+	color.blue = (uint2)((uint4)i3 * 257);
 	
 	return True;
 }

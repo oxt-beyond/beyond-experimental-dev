@@ -554,12 +554,16 @@ bool OXTMultiPartReadMessageFromStream(IO_handle p_stream, OXTStringRef p_bounda
 	{
         // SN-2015-02-26: [[ CID 37861 ]] Make sure that we never try to create
         //  a OXTBoundaryReader with a NULL p_boundary.
-        OXTAutoStringRef t_boundary_head, t_boundary_tail;
-        if (!OXTStringDivideAtIndex(t_boundary, 2, &t_boundary_head, &t_boundary_tail))
+        // OXT-Beyond: the first boundary is the whole of it after the CRLF. It lacked
+        // its first "-" (OXTStringDivideAtIndex leaves out the character it divides at),
+        // so that "-" was read as text, and a body with anything before the first
+        // boundary was refused: no CRLF was seen in front of it.
+        OXTAutoStringRef t_first_boundary;
+        if (!OXTStringCopySubstring(t_boundary, OXTRangeMakeMinMax(2, OXTStringGetLength(t_boundary)), &t_first_boundary))
             t_success = false;
         else
         {
-            t_reader = new (nothrow) OXTBoundaryReader(p_stream, *t_boundary_tail);
+            t_reader = new (nothrow) OXTBoundaryReader(p_stream, *t_first_boundary);
             t_success = t_reader != NULL;
         }
 	}
@@ -654,180 +658,6 @@ bool OXTMultiPartReadMessageFromStream(IO_handle p_stream, OXTStringRef p_bounda
 
 	return t_success;
 }
-
-////////////////////////////////////////////////////////////////////////////////
-
-// maintain list of opened temp files
-// on exit, remove lock, and delete (if not moved)
-// on startup, look for temp lock files (.lc_lock_$tempname)
-// and delete any orphan files
-
-#ifdef MULTIPART_USE_LOCKS
-
-#define LOCK_PREFIX ".lock_"
-#define TEMP_PREFIX "lc_post_"
-
-static bool lock_file(IO_handle p_handle)
-{
-	bool t_success = true;
-	
-	if (p_handle->handle == NULL)
-		return false;
-
-	t_success = p_handle->handle->Lock(false, false);
-	
-	return t_success;
-}
-
-static bool temp_file_name(const char *p_temp_folder, const char *p_prefix, char *&r_temp_name)
-{
-	bool t_success = true;
-	char *t_temp_name = NULL;
-	
-#if defined _WINDOWS_SERVER
-	t_success = OXTMemoryAllocate(MAX_PATH, t_temp_name);
-	if (t_success)
-	{
-		t_success = 0 != GetTempFileName(p_temp_folder, p_prefix, 0, t_temp_name);
-	}
-#elif defined _MAC_SERVER || defined _LINUX_SERVER
-	t_success = NULL != (t_temp_name = tempnam(p_temp_folder, p_prefix));
-#endif
-	if (t_success)
-		r_temp_name = t_temp_name;
-	else
-		OXTCStringFree(t_temp_name);
-	
-	return t_success;
-}
-
-static bool create_temp_file_with_lock(const char *p_temp_folder, IO_handle &r_temp_file, IO_handle &r_lock_file, char *&r_temp_name, char *&r_lock_name, bool &r_blocked)
-{
-	bool t_success = true;
-		
-	IO_handle t_lock_file = NULL;
-	IO_handle t_temp_file = NULL;
-	
-	int t_lock_fd = -1;
-	
-	char *t_lock_name = NULL;
-	char *t_temp_name = NULL;
-		
-	uint32_t t_index = 0;
-	r_blocked = false;
-
-	// get lock on lock file
-	t_success = temp_file_name(p_temp_folder, LOCK_PREFIX, t_lock_name);
-
-	if (t_success)
-		t_success = OXTCStringLastIndexOf(t_lock_name, LOCK_PREFIX, t_index);
-
-	if (t_success)
-	{
-		t_success = OXTCStringFormat(t_temp_name, "%s/"TEMP_PREFIX"%s", p_temp_folder, t_lock_name + t_index + strlen(LOCK_PREFIX));
-	}
-
-	if (t_success)
-		t_success = NULL != (t_lock_file = OXTS_open(t_lock_name, IO_WRITE_MODE, false, false, 0));
-	
-	if (t_success)
-	{
-		t_success = lock_file(t_lock_file);
-		r_blocked = !t_success;
-	}
-	
-	if (t_success)
-		t_success = NULL != (t_temp_file = OXTS_open(t_temp_name, IO_WRITE_MODE, false, false, 0));
-
-	if (t_success)
-	{
-		r_temp_file = t_temp_file;
-		r_lock_file = t_lock_file;
-		r_temp_name = t_temp_name;
-		r_lock_name = t_lock_name;
-	}
-	else
-	{
-		OXTCStringFree(t_temp_name);
-		if (t_lock_file != NULL)
-		{
-			if (!r_blocked)
-				OXTS_unlink(t_lock_name);
-			OXTS_close(t_lock_file);
-		}
-	}
-	
-	OXTCStringFree(t_lock_name);
-	
-	return t_success;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-typedef struct _mcmultiparttempfilelist
-{
-	IO_handle file;
-	IO_handle lock;
-	char *file_name;
-	char *lock_name;
-
-	struct _mcmultiparttempfilelist *next;
-} OXTMultiPartTempFileList;
-
-static OXTMultiPartTempFileList *s_temp_files = NULL;
-
-bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_handle, OXTStringRef &r_temp_name)
-{
-	bool t_success = true;
-	bool t_blocked = true;
-	
-	IO_handle t_file_handle = NULL;
-	
-	OXTMultiPartTempFileList *t_list_item = NULL;
-	
-	if (t_success)
-		t_success = OXTMemoryNew(t_list_item);
-
-	if (t_success)
-	{
-		while (t_blocked)
-			t_success = create_temp_file_with_lock(OXTStringGetCString(p_temp_folder), t_list_item->file, t_list_item->lock, t_list_item->file_name, t_list_item->lock_name, t_blocked);
-	}
-	if (t_success)
-	{
-		t_list_item->next = s_temp_files;
-		s_temp_files = t_list_item;
-		
-		r_file_handle = t_list_item->file;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_list_item->file_name, r_temp_name);
-	}
-	else
-	{
-		OXTS_close(t_file_handle);
-	}
-	
-	return t_success;
-}
-
-void OXTMultiPartRemoveTempFiles()
-{
-	OXTMultiPartTempFileList *t_item;
-	while (s_temp_files != NULL)
-	{
-		OXTS_unlink(s_temp_files->file_name);
-		OXTCStringFree(s_temp_files->file_name);
-
-		OXTS_unlink(s_temp_files->lock_name);
-		OXTCStringFree(s_temp_files->lock_name);
-		OXTS_close(s_temp_files->lock);
-		
-		t_item = s_temp_files;
-		s_temp_files = s_temp_files->next;
-		OXTMemoryDelete(t_item);
-	}
-}
-
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

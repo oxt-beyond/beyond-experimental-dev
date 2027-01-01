@@ -1,0 +1,75 @@
+Name: alias
+
+Type: keyword
+
+Syntax: alias "<otherName>" for "<handlerName>"
+
+Syntax: alias "<otherBeginning>*" for "<beginning>*"
+
+Summary:
+Gives a <handler> of a script a second name, or all of them whose names
+begin alike.
+
+Introduced: 9.7.1
+
+OS: mac, windows, linux, android, html5
+
+Platforms: desktop, server, mobile
+
+Example:
+-- a library whose command got a better name
+alias "makeIt" for "createReport"
+
+command createReport pTitle
+   answer "The report" && pTitle
+end createReport
+
+Example:
+-- myOpen, myClose and every other handler that begins with "my"
+-- answer to names that begin with "old" too: oldOpen, oldClose
+alias "old*" for "my*"
+
+command myOpen pName
+   go stack pName
+end myOpen
+
+command myClose pName
+   close stack pName
+end myClose
+
+Parameters:
+otherName:
+The second name.
+
+handlerName:
+The name of a handler of the same script.
+
+otherBeginning:
+What the second names begin with.
+
+beginning:
+What the names of the handlers begin with.
+
+Description:
+Use an <alias> line when you give the handlers of a library new names,
+so that scripts that have the old names go on working.
+
+The line stands between the handlers of a script, and not in one. It can
+be before or after the handler it is for. A call by the second name, a
+<send> or a <dispatch> of it, and a <getProp> or <setProp> property of
+that name all reach the handler. In the handler, `param(0)` and the
+<params> have the name that it was written with.
+
+A handler that is written with the second name comes first: the line
+does nothing for that one. It does nothing for a <private> handler
+either, which only its own script can call.
+
+>*Note:* The line was added in OXT-Beyond 0.2.10-experimental.5. An
+> earlier version, or another xTalk engine, leaves it out without an
+> error, so there the handlers have only the names they are written
+> with.
+
+References: dispatch (command), send (command), handler (glossary),
+param (function), params (function), private (keyword),
+getProp (control structure), setProp (control structure),
+command (glossary)

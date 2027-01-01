@@ -15,19 +15,26 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Sums up the reports AddressSanitizer wrote while an ASan build of the
-engine ran the tests (.github/workflows/asan.yml).
+"""Sums up the reports that AddressSanitizer, or UndefinedBehaviorSanitizer,
+wrote while an engine built with it ran the tests
+(.github/workflows/asan.yml).
 
   python3 tools/ci/asan_reports.py FOLDER
 
-FOLDER is where ASAN_OPTIONS's log_path put them (log_path=FOLDER/asan
-writes one file, FOLDER/asan.<process>, for each engine that found an
-error). Reports of one kind (the same error, in the same function: the
-first of the stack that is not the sanitizer's or the C library's) are
-listed together, with the first frames of the first one's stack and the
-files of the rest, so that one bug that 50 tests reach reads as one bug. A
-file with no error in it (a warning only) is listed apart and does not
-count.
+FOLDER is where the log_path of ASAN_OPTIONS or UBSAN_OPTIONS put them
+(log_path=FOLDER/asan writes one file, FOLDER/asan.<process>, for each
+engine that found an error). Reports of one kind (the same error, in the
+same function: the first of the stack that is not the sanitizer's or the C
+library's) are listed together, with the first frames of the first one's
+stack and the files of the rest, so that one bug that 50 tests reach reads
+as one bug. A file with no error in it (a warning only) is listed apart and
+does not count.
+
+AddressSanitizer ends the engine at its first error, so a file of its has
+one. UndefinedBehaviorSanitizer lets it go on, and a file of its can have
+many; those of one line of the source, and of one kind, are one. The
+numbers in its words ("2147483647 + 1 cannot be represented") are those of
+the first one.
 
 Exit status: 0 when no file has an error (or there is no FOLDER: no
 engine found one), 1 when one has, 2 when FOLDER cannot be read. With
@@ -40,8 +47,14 @@ import re
 import sys
 
 # The first line of a report: "==1337==ERROR: AddressSanitizer: <kind> ..."
-# (LeakSanitizer's and UBSan's, when they are on, start the same way)
+# (LeakSanitizer's, when it is on, starts the same way)
 ERROR = re.compile(r'^==\d+==ERROR: (\w+Sanitizer): (.*)$', re.M)
+# UndefinedBehaviorSanitizer's: "../../engine/src/util.cpp:1275:13: runtime
+# error: left shift of negative value -2", and its stack, if it has one
+UNDEFINED = re.compile(r'^(?P<place>\S+:\d+):\d+: runtime error: (?P<what>.*)$', re.M)
+# What differs in its words from one time to the next: addresses and numbers
+# (not the 32 of "32-bit type", nor those in a name)
+NUMBER = re.compile(r'0x[0-9a-f]+|(?<![\w.])-?(?:\d+(?:\.\d+)?(?:e[+-]?\d+)?|nan|inf)(?![\w.-])')
 SUMMARY = re.compile(r'^SUMMARY: (\w+Sanitizer: .*)$', re.M)
 FRAME = re.compile(r'^\s*#\d+ 0x[0-9a-f]+ in .*$', re.M)
 # A frame's function and where it is, the frame's last word: "#2 0xc4c869
@@ -53,10 +66,30 @@ FRAME_PARTS = re.compile(r'#\d+ 0x[0-9a-f]+ in (.*) (\S+)$')
 NOT_OURS = ('libsanitizer', 'sanitizer_common', '/usr/include/', 'libc.so', 'libc_start')
 
 FRAMES_SHOWN = 8
+# A fault that every engine runs into has a file from each of thousands
+FILES_SHOWN = 20
+
+
+class Undefined:
+    """One report of UndefinedBehaviorSanitizer, of the many that a file can have."""
+
+    is_error = True
+
+    def __init__(self, path, match, text):
+        self.path = path
+        self.kind = '%s (%s)' % (NUMBER.sub('N', match.group('what')), match.group('place'))
+        self.said = '%s: %s' % (match.group('place'), match.group('what'))
+        frames = []
+        for line in text[match.end() + 1:].split('\n'):
+            if FRAME.match(line):
+                frames.append(line.strip())
+            elif frames or UNDEFINED.match(line):
+                break
+        self.frames = [self.said] + frames[:FRAMES_SHOWN]
 
 
 class Report:
-    """One file that log_path wrote."""
+    """One file that log_path wrote, as AddressSanitizer does."""
 
     def __init__(self, path, text):
         self.path = path
@@ -96,7 +129,14 @@ def read_reports(folder):
         path = os.path.join(folder, name)
         if os.path.isfile(path):
             with open(path, encoding='utf-8', errors='replace') as f:
-                reports.append(Report(path, f.read()))
+                text = f.read()
+            undefined = {}
+            for match in UNDEFINED.finditer(text):
+                report = Undefined(path, match, text)
+                undefined.setdefault(report.kind, report)
+            reports.extend(undefined.values())
+            if not undefined or ERROR.search(text):
+                reports.append(Report(path, text))
     return reports
 
 
@@ -116,9 +156,9 @@ def describe(reports):
     others = [r for r in reports if not r.is_error]
     errors = sum(len(v) for v in kinds.values())
     if errors == 0:
-        lines = ['AddressSanitizer reported no error.']
+        lines = ['The sanitizer reported no error.']
     else:
-        lines = ['AddressSanitizer reported %d error(s), of %d kind(s):' % (errors, len(kinds)), '']
+        lines = ['The sanitizer reported %d error(s), of %d kind(s):' % (errors, len(kinds)), '']
         for kind, members in kinds.items():
             lines.append('- **%s** (%d report(s))' % (kind, len(members)))
             lines.append('')
@@ -126,7 +166,10 @@ def describe(reports):
             lines.extend('  ' + f for f in (members[0].frames or ['(no stack in %s)' % members[0].path]))
             lines.append('  ```')
             lines.append('')
-            lines.append('  ' + ', '.join(os.path.basename(m.path) for m in members))
+            names = [os.path.basename(m.path) for m in members]
+            if len(names) > FILES_SHOWN:
+                names[FILES_SHOWN:] = ['and %d more' % (len(names) - FILES_SHOWN)]
+            lines.append('  ' + ', '.join(names))
             lines.append('')
     if others:
         lines.append('')
@@ -152,7 +195,8 @@ def main(argv=None):
             f.write('\n'.join(lines) + '\n')
     errors = sum(1 for r in reports if r.is_error)
     if errors and os.environ.get('GITHUB_ACTIONS') == 'true':
-        print('::error::AddressSanitizer reported %d error(s); the reports are in the asan-reports artifact' % errors)
+        print('::error::The sanitizer reported %d error(s), of %d kind(s); the run\'s artifacts have the reports' %
+              (errors, len(group(reports))))
     return 1 if errors else 0
 
 

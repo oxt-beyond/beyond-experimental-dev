@@ -40,26 +40,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <cstdio>
 #include <cctype>
 
-#if defined(_MACOSX)
-#include <CoreFoundation/CoreFoundation.h>
-#endif
-
-#if defined(_WINDOWS) || defined(TARGET_SUBPLATFORM_WINDOWS) || defined(_WINDOWS_SERVER)
-#include <windows.h>
-#include <oleauto.h>
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 int UTF8ToUnicode(const char * lpSrcStr, int cchSrc, uint16_t * lpDestStr, int cchDest);
 int UnicodeToUTF8(const uint16_t *lpSrcStr, int cchSrc, char *lpDestStr, int cchDest);
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool OXTThrow(uint32_t p_error)
-{
-	return false;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -69,7 +53,6 @@ bool OXTThrow(uint32_t p_error)
 
 #include <windows.h>
 #include <crtdbg.h>
-#include <dbghelp.h>
 
 void __OXTAssert(const char *p_file, uint32_t p_line, const char *p_message)
 {
@@ -89,68 +72,6 @@ void __OXTLog(const char *p_file, uint32_t p_line, const char *p_format, ...)
 	_CrtDbgReport(_CRT_WARN, p_file, p_line, NULL, "[%u] %s\n", GetCurrentProcessId(), t_string);
 
 	OXTCStringFree(t_string);
-}
-
-void __OXTLogWithTrace(const char *p_file, uint32_t p_line, const char *p_format, ...)
-{
-	typedef BOOL (WINAPI *SymFromAddrPtr)(HANDLE, DWORD64, PDWORD64, PSYMBOL_INFO);
-	typedef BOOL (WINAPI *SymGetLineFromAddr64Ptr)(HANDLE, DWORD64, PDWORD64, PIMAGEHLP_LINE64);
-	typedef BOOL (WINAPI *SymInitializePtr)(HANDLE, PCSTR, BOOL);
-	typedef DWORD (WINAPI *SymSetOptionsPtr)(DWORD);
-	static SymInitializePtr s_sym_initialize = nil;
-	static SymSetOptionsPtr s_sym_setoptions = nil;
-	static SymGetLineFromAddr64Ptr s_sym_get_line_from_addr_64 = nil;
-	static SymFromAddrPtr s_sym_from_addr = nil;
-	if (s_sym_from_addr == nil)
-	{
-		HMODULE t_dbg_help;
-		t_dbg_help = LoadLibraryA("dbghelp.dll");
-		if (t_dbg_help != nil)
-		{
-			s_sym_setoptions = (SymSetOptionsPtr)GetProcAddress(t_dbg_help, "SymSetOptions");
-			s_sym_initialize = (SymInitializePtr)GetProcAddress(t_dbg_help, "SymInitialize");
-			s_sym_from_addr = (SymFromAddrPtr)GetProcAddress(t_dbg_help, "SymFromAddr");
-			s_sym_get_line_from_addr_64 = (SymGetLineFromAddr64Ptr)GetProcAddress(t_dbg_help, "SymGetLineFromAddr64");
-			s_sym_initialize(GetCurrentProcess(), NULL, TRUE);
-			s_sym_setoptions(SYMOPT_LOAD_LINES);
-		}
-	}
-
-	char *t_string;
-	t_string = nil;
-
-	va_list t_args;
-	va_start(t_args, p_format);
-	OXTCStringFormatV(t_string, p_format, t_args);
-	va_end(t_args);
-
-	_CrtDbgReport(_CRT_WARN, p_file, p_line, NULL, "[%u] %s\n", GetCurrentProcessId(), t_string);
-
-	OXTCStringFree(t_string);
-
-	if (s_sym_from_addr != nil)
-	{
-		char t_buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME * sizeof(CHAR)];
-		PSYMBOL_INFO t_symbol = (PSYMBOL_INFO)t_buffer;
-
-		t_symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-		t_symbol->MaxNameLen = MAX_SYM_NAME - 1;
-
-		void *t_backtrace[64];
-		USHORT t_count;
-		t_count = CaptureStackBackTrace(1, 62, t_backtrace, nil);
-		for(uint32_t i = 0; i < t_count; i++)
-		{
-			if (s_sym_from_addr(GetCurrentProcess(), (DWORD64)t_backtrace[i], nil, t_symbol))
-			{
-				IMAGEHLP_LINE64 t_line;
-				DWORD64 t_displacement;
-				t_line . SizeOfStruct = sizeof(IMAGEHLP_LINE64);
-				s_sym_get_line_from_addr_64(GetCurrentProcess(), (DWORD64)t_backtrace[i], &t_displacement, &t_line);
-				_CrtDbgReport(_CRT_WARN, p_file, p_line, NULL, "[%u]  %s@0x%p, line %d\n", GetCurrentProcessId(), t_symbol -> Name, t_backtrace[i], t_line . LineNumber);
-			}
-		}
-	}
 }
 
 #elif defined(_MACOSX) || defined(_LINUX)
@@ -200,16 +121,6 @@ bool OXTMemoryAllocate(uindex_t p_size, void*& r_block)
 	if (t_block != nil)
 	{
 		r_block = t_block;
-		return true;
-	}
-	return false;
-}
-
-bool OXTMemoryAllocateCopy(const void *p_block, uindex_t p_block_size, void*& r_block)
-{
-	if (OXTMemoryAllocate(p_block_size, r_block))
-	{
-		OXTMemoryCopy(r_block, p_block, p_block_size);
 		return true;
 	}
 	return false;
@@ -282,21 +193,6 @@ void OXTMemoryClear(void *p_bytes, uindex_t p_size)
 void OXTMemoryCopy(void *p_dst, const void *p_src, uindex_t p_size)
 {
 	memcpy(p_dst, p_src, p_size);
-}
-
-void OXTMemoryMove(void *p_dst, const void *p_src, uindex_t p_size)
-{
-	memmove(p_dst, p_src, p_size);
-}
-
-bool OXTMemoryEqual(const void *p_left, const void *p_right, uindex_t p_size)
-{
-	return memcmp(p_left, p_right, p_size) == 0;
-}
-
-compare_t OXTMemoryCompare(const void *p_left, const void *p_right, uindex_t p_size)
-{
-	return memcmp(p_left, p_right, p_size);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -564,27 +460,6 @@ void OXTCStringFree(char *p_string)
 	OXTMemoryDeallocate(p_string);
 }
 
-bool OXTCStringArrayClone(const char *const *p_strings, uint32_t p_count, char**& r_new_strings)
-{
-	bool t_success;
-	t_success = true;
-
-	char **t_array;
-	t_array = nil;
-	if (t_success)
-		t_success = OXTMemoryNewArray(p_count, t_array);
-
-	for(uint32_t i = 0; i < p_count && t_success; i++)
-		t_success = OXTCStringClone(p_strings[i], t_array[i]);
-
-	if (t_success)
-		r_new_strings = t_array;
-	else
-		OXTCStringArrayFree(t_array, p_count);
-
-	return t_success;
-}
-
 void OXTCStringArrayFree(char **p_strings, uint32_t p_count)
 {
 	if (p_strings == nil)
@@ -638,163 +513,6 @@ bool OXTCStringFromUnicodeSubstring(const unichar_t *p_chars, uint32_t p_char_co
 	r_string[t_length] = '\0';
 	
 	return true;
-}
-
-#if defined(_MACOSX)
-bool OXTCStringToNative(const char *p_string, char*& r_native_string)
-{
-	CFStringRef t_cfstring;
-	if (!OXTCStringToCFString(p_string, t_cfstring))
-		return false;
-	
-	CFDataRef t_data;
-	t_data = CFStringCreateExternalRepresentation(kCFAllocatorDefault, t_cfstring, kCFStringEncodingMacRoman, '?');
-	
-	uint32_t t_length;
-	t_length = CFDataGetLength(t_data);
-	
-	const UInt8 *t_bytes;
-	t_bytes = CFDataGetBytePtr(t_data);
-	if (t_bytes[0] == 0xEF && t_bytes[1] == 0xBB && t_bytes[2] == 0xBF)
-		t_bytes += 3, t_length -= 3;
-	
-	bool t_success;
-	t_success = OXTCStringCloneSubstring((const char *)t_bytes, t_length, r_native_string);
-	CFRelease(t_data);
-	CFRelease(t_cfstring);
-	return t_success;
-}
-
-bool OXTCStringFromNative(const char *p_native, char*& r_cstring)
-{
-	bool t_success;
-	t_success = true;
-	
-	CFStringRef t_cfstring;
-	t_cfstring = nil;
-	if (t_success)
-	{
-		t_cfstring = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, p_native, kCFStringEncodingMacRoman, kCFAllocatorNull);
-		if (t_cfstring == nil)
-			t_success = false;
-	}
-	
-	CFIndex t_cstring_length;
-	char *t_buffer;
-	t_buffer = nil;
-	if (t_success)
-	{
-		CFStringGetBytes(t_cfstring, CFRangeMake(0, CFStringGetLength(t_cfstring)), kCFStringEncodingUTF8, 0, false, nil, 0, &t_cstring_length);
-		t_success = OXTMemoryNewArray(t_cstring_length + 1, t_buffer);
-	}
-	
-	if (t_success)
-	{
-		CFStringGetBytes(t_cfstring, CFRangeMake(0, CFStringGetLength(t_cfstring)), kCFStringEncodingUTF8, 0, false, (UInt8 *)t_buffer, t_cstring_length, nil);
-		t_buffer[t_cstring_length] = '\0';
-		r_cstring = t_buffer;
-	}
-	
-	if (t_cfstring != nil)
-		CFRelease(t_cfstring);
-	
-	return t_success;
-}
-
-#elif defined(_WINDOWS)
-
-bool OXTCStringToNative(const char *p_string, char *&r_native)
-{
-	bool t_success = true;
-
-	unichar_t *t_unistring = nil;
-	char *t_native = nil;
-
-	uint32_t t_string_len = OXTCStringLength(p_string);
-
-	if (t_success)
-		t_success = OXTCStringToUnicode(p_string, t_unistring);
-	if (t_success)
-		t_success = OXTMemoryNewArray(t_string_len + 1, t_native);
-	if (t_success)
-		WideCharToMultiByte(1252, WC_NO_BEST_FIT_CHARS, t_unistring, -1, t_native, t_string_len + 1, "?", NULL);
-
-	OXTMemoryDeleteArray(t_unistring);
-
-	if (t_success)
-		r_native = t_native;
-
-	return t_success;
-}
-
-bool OXTCStringFromNative(const char *p_native, char*& r_cstring)
-{
-	bool t_success;
-	t_success = true;
-
-	// For us 'native' means Windows-1252 which has a 1-1 mapping to UTF-16
-	// so we know the length we need...
-	unichar_t *t_wstring;
-	t_wstring = nil;
-	if (t_success)
-		t_success = OXTMemoryNewArray(OXTCStringLength(p_native) + 1, t_wstring);
-
-	if (t_success)
-	{
-		MultiByteToWideChar(1252, 0, p_native, -1, t_wstring, OXTCStringLength(p_native) + 1);
-		t_success = OXTCStringFromUnicode(t_wstring, r_cstring);
-	}
-
-	OXTMemoryDeleteArray(t_wstring);
-
-	return t_success;
-}
-#elif defined(_LINUX)
-bool OXTCStringFromNativeSubstring(const char *p_string, uint32_t p_length, char*& r_cstring)
-{
-	char *t_native;
-	if (!OXTMemoryNewArray(p_length * 2 + 1, t_native))
-		return false;
-
-	const uint8_t *t_string;
-	t_string = (const uint8_t *)p_string;
-
-	uint32_t j;
-	j = 0;
-	for(uint32_t i = 0; i < p_length; i++)
-		if (t_string[i] < 128)
-			t_native[j++] = t_string[i];
-		else
-		{
-			t_native[j++] = 0xc0 | (t_string[i] >> 6);
-			t_native[j++] = 0x80 | (t_string[i] & 0x3f);
-		}
-
-	t_native[j] = '\0';
-
-	r_cstring = t_native;
-
-	return true;
-}
-
-bool OXTCStringFromNative(const char *p_string, char*& r_cstring)
-{
-	return OXTCStringFromNativeSubstring(p_string, OXTCStringLength(p_string), r_cstring);
-}
-#endif
-
-compare_t OXTCStringCompare(const char *p_left, const char *p_right)
-{
-	return strcmp(p_left, p_right);
-}
-
-compare_t OXTCStringCompareCaseless(const char *p_left, const char *p_right)
-{
-#if defined(_WINDOWS) || defined(_WINDOWS_SERVER)
-	return _stricmp(p_left, p_right);
-#else
-	return strcasecmp(p_left, p_right);
-#endif
 }
 
 bool OXTCStringEqual(const char *p_left, const char *p_right)
@@ -945,103 +663,12 @@ bool OXTCStringContains(const char *p_haystack, const char *p_needle)
 	return strstr(p_haystack, p_needle) != nil;
 }
 
-#if defined(_MACOSX)
-bool OXTCStringToCFString(const char *p_cstring, CFStringRef& r_cfstring)
-{
-	CFStringRef t_cfstring;
-	t_cfstring = CFStringCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)p_cstring, OXTCStringLength(p_cstring), kCFStringEncodingUTF8, false);
-	if (t_cfstring == nil)
-		return false;
-	
-	r_cfstring = t_cfstring;
-	return true;
-}
-
-bool OXTCStringFromCFString(CFStringRef p_cfstring, char *&r_cstring)
-{
-	uint32_t t_buffer_size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(p_cfstring), kCFStringEncodingUTF8) + 1;
-	
-	char *t_cstring = nil;
-	bool t_success = OXTMemoryAllocate(t_buffer_size, t_cstring);
-	
-	if (t_success)
-		t_success = CFStringGetCString(p_cfstring, t_cstring, t_buffer_size, kCFStringEncodingUTF8);
-	
-	if (t_success)
-		r_cstring = t_cstring;
-	else
-		OXTMemoryDeallocate(t_cstring);
-	
-	return t_success;
-}
-
-#endif
-
-#ifdef _WINDOWS
-bool OXTCStringToBSTR(const char *p_cstring, BSTR& r_bstr)
-{
-	if (p_cstring == nil)
-		p_cstring = "";
-
-	uint32_t t_length;
-	t_length = OXTCStringLength(p_cstring) + 1;
-
-	BSTR t_result;
-	t_result = SysAllocStringLen(nil, t_length);
-	if (t_result == nil)
-		return false;
-
-	for(uint32_t i = 0; i < t_length; i++)
-		t_result[i] = p_cstring[i];
-
-	r_bstr = t_result;
-
-	return true;
-}
-
-bool OXTCStringFromBSTR(BSTR p_bstr, char*& r_cstring)
-{
-	if (p_bstr == nil)
-		return OXTCStringClone("", r_cstring);
-
-	uint32_t t_length;
-	t_length = SysStringLen(p_bstr) + 1;
-	
-	char *t_result;
-	if (!OXTMemoryNewArray(t_length, t_result))
-		return false;
-
-	for(uint32_t i = 0; i < t_length; i++)
-		t_result[i] = (char)p_bstr[i];
-
-	r_cstring = t_result;
-
-	return true;
-}
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 struct OXTList
 {
 	OXTList *next;
 };
-
-void OXTListPushBack(void*& x_list, void *p_element)
-{
-	if (x_list == nil)
-	{
-		x_list = p_element;
-		return;
-	}
-
-	OXTList *t_list, *t_element, *t_previous;
-	t_list = static_cast<OXTList *>(x_list);
-	t_element = static_cast<OXTList *>(p_element);
-	for(t_previous = t_list; t_previous -> next != nil; t_previous = t_previous -> next)
-		;
-	t_previous -> next = t_element;
-}
 
 void *OXTListPopFront(void*& x_list)
 {
@@ -1065,25 +692,6 @@ void OXTListPushFront(void*& x_list, void *p_element)
 	t_element -> next = t_list;
 
 	x_list = t_element;
-}
-
-void OXTListRemove(void*& x_list, void *p_element)
-{
-	OXTList *t_list, *t_element;
-	t_list = static_cast<OXTList *>(x_list);
-	t_element = static_cast<OXTList *>(p_element);
-
-	if (t_list == t_element)
-	{
-		x_list = t_element -> next;
-		return;
-	}
-
-	OXTList *t_previous;
-	for(t_previous = t_list; t_previous != nil && t_previous -> next != t_element; t_previous = t_previous -> next)
-		;
-	if (t_previous != nil)
-		t_previous -> next = t_element -> next;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

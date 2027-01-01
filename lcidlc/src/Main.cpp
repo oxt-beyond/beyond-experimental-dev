@@ -62,40 +62,6 @@ int main(int argc, char *argv[])
 	if (t_success && t_interface != nil)
 		t_success = InterfaceGenerate(t_interface, argv[2]);
 
-#if DUMP_TOKENS
-	while(t_success)
-	{
-		const Token *t_token;
-		if (t_success)
-			t_success = ScannerRetrieve(t_scanner, t_token);
-			
-		if (t_success)
-		{
-			ScannerMark(t_scanner);
-			
-			const char *t_string;
-			if (t_token -> type == kTokenTypeString)
-				t_string = StringGetCStringPtr(t_token -> value);
-			else if (t_token -> type == kTokenTypeIdentifier)
-				t_string = StringGetCStringPtr(NameGetString(t_token -> value));
-			else
-				t_string = "";
-			
-			fprintf(stderr, "%d (%d,%d)-(%d,%d) - %s\n",
-						t_token -> type,
-						PositionGetRow(t_token -> start), PositionGetColumn(t_token -> start),
-						PositionGetRow(t_token -> finish), PositionGetColumn(t_token -> finish),
-						t_string);
-						
-			if (t_token -> type == kTokenTypeEnd)
-				break;
-		}
-		
-		if (t_success)
-			t_success = ScannerAdvance(t_scanner);
-	}
-#endif
-	
 	return t_success ? 0 : 1;
 }
 

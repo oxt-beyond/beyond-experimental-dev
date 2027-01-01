@@ -529,14 +529,6 @@ bool OXTBrowserListSetDictionary(OXTBrowserListRef p_list, uint32_t p_index, OXT
 	return p_list->SetDictionary(p_index, p_value);
 }
 
-bool OXTBrowserListAppendValue(OXTBrowserListRef p_list, const OXTBrowserValue &p_value)
-{
-	if (p_list == nil)
-		return false;
-	
-	return p_list->AppendValue(p_value);
-}
-
 OXT_BROWSER_DLLEXPORT_DEF
 bool OXTBrowserListAppendBoolean(OXTBrowserListRef p_list, bool p_value)
 {

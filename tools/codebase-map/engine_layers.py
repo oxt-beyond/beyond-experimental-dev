@@ -59,7 +59,7 @@ SUBJECTS = [
     ('platform-linux', 'Linux', r'^(lnx|dsklnx|syslnx|linux-theme|native-layer-x11)'),
     ('platform-mobile', 'Android and iOS', r'^(mbl|native-layer-android|java|respring)'),
     ('platform-web', 'Web', r'^em-'),
-    ('server', 'Server', r'^(srv|mode_server|native-layer-srv|player-srv)'),
+    ('server', 'Server', r'^(srv|mode_server|native-layer-srv)'),
     ('modes', 'Kinds of engine and start',
      r'^(mode_|dskmain|main\.|dummystartup|startup|system-start|system-scripts|internal|license|securemode|enginekind|ide\.|globals|engine-host)'),
     ('deploy', 'Standalone builder', r'^(deploy|bsdiff|capsule|minizip)'),

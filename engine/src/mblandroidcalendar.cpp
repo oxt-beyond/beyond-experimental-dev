@@ -190,14 +190,6 @@ bool OXTSystemAddEvent(OXTCalendar p_new_calendar_event_data, OXTStringRef& r_re
     
 }
 
-bool OXTSystemFindEvent(OXTDateTime p_start_date, OXTDateTime p_end_date, OXTStringRef& r_result)
-{
-	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-	r_result = OXTValueRetain(s_calendar_events_selected);
-    OXTLog("OXTSystemFindCalendarEvent result: %@", r_result);
-    return true;
-}
-
 bool OXTSystemGetCalendarsEvent(OXTStringRef& r_result)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14

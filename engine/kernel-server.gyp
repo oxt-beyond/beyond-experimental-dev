@@ -97,7 +97,9 @@
 			[
 				# The OpenSSL API that libopenssl_stubs asks for, as in the
 				# engines that link it (thirdparty/libopenssl/libopenssl.gyp)
-				'OPENSSL_API_COMPAT=0x10100000L',
+				'OPENSSL_API_COMPAT=0x30000000L',
+				# (an older call does not compile, as in kernel.gyp)
+				'OPENSSL_NO_DEPRECATED',
 			],
 			
 			'conditions':

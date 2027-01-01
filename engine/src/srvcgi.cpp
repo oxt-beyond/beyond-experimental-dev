@@ -93,16 +93,7 @@ enum {
 static bool cgi_send_cookies(void);
 static bool cgi_send_headers(void);
 
-#if !defined(_LINUX_SERVER) && !defined(_MAC_SERVER)
-static char *strndup(const char *s, size_t n)
-{
-	char *r;
-	r = (char *)malloc(n + 1);
-	strncpy(r, s, n);
-	r[n] = '\0';
-	return r;
-}
-#endif
+extern char *strndup(const char *, size_t);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -816,8 +807,18 @@ static void cgi_store_data_urlencoded(OXTVariable *p_variable, OXTDataRef p_data
 
         t_delimiter_index = strchr_limit(p_data, p_delimiter, t_encoded_index);
 		
+        // OXT-Beyond: nothing between two delimiters is no field
+        if (t_encoded_index == t_delimiter_index)
+        {
+            t_encoded_index = t_delimiter_index + 1;
+            continue;
+        }
+
+        // OXT-Beyond: a name without "=" ends at the delimiter. It went on to the "="
+        // of the next one, so "?print&page=2" had no "page", but a field
+        // named "print&page".
         uindex_t t_encoded_key_end;
-        t_encoded_key_end = strchr_limit(p_data, '=', t_encoded_index);
+        t_encoded_key_end = OXTMin(strchr_limit(p_data, '=', t_encoded_index), t_delimiter_index);
 
         uindex_t t_encoded_value_index;
         if (t_encoded_key_end != t_delimiter_index)

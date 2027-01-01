@@ -218,10 +218,6 @@ inline uint8_t OXTOSVersionGetMinor(uint32_t p_version)
 {
 	return (p_version >> 8) & 0xFF;
 }
-inline uint8_t OXTOSVersionGetBugfix(uint32_t p_version)
-{
-	return p_version & 0xFF;
-}
 
 // The version of Windows or macOS that the engine runs on. The system finds it out when
 // it starts; no other system has one here

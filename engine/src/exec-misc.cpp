@@ -41,6 +41,7 @@
 #include "image.h"
 
 #include "mblsyntax.h"
+#include "mbltouch.h"
 #include "exec.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -140,7 +141,7 @@ void OXTMiscGetDeviceResolution(OXTExecContext& ctxt, OXTStringRef& r_resolution
 
 void OXTMiscSetUseDeviceResolution(OXTExecContext& ctxt, bool p_use_device_res, bool p_use_control_device_res)
 {
-    if (OXTSystemSetDeviceUseResolution(p_use_control_device_res, p_use_control_device_res))
+    if (OXTSystemSetDeviceUseResolution(p_use_device_res, p_use_control_device_res))
         return;
     
     ctxt.Throw();
@@ -241,6 +242,7 @@ void OXTMiscExecClearTouches(OXTExecContext& ctxt)
 {
     OXTscreen -> wait(1/25.0, False, False);
     static_cast<OXTScreenDC *>(OXTscreen) -> clear_touches();
+    OXTTouchForgetAll();
     OXTEventQueueClearTouches();
 
     // PM-2015-03-16: [[ Bug 14333 ]] Make sure the object that triggered a mouse down msg is not focused, as this stops later mouse downs from working
@@ -301,15 +303,6 @@ void OXTMiscExecLibUrlSetSSLVerification(OXTExecContext& ctxt, bool p_enabled)
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-
-// SN-2014-12-11: [[ Merge-6.7.1-rc-4 ]]
-void OXTMiscGetIsVoiceOverRunning(OXTExecContext& ctxt, bool& r_is_vo_running)
-{
-    if (OXTSystemGetIsVoiceOverRunning(r_is_vo_running))
-        return;
-
-    ctxt . Throw();
-}
 
 //////////////////////////////////////////////////////////////////////
 

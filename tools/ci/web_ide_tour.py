@@ -42,7 +42,9 @@ the page (<out>/shots/<file>.png), a click, a key, or a new size of the
 page; or, in Chromium, how busy the page's main thread is for a while
 (ACT cpu, tools/ci/web-ide-idle.livecodescript), which fails the check
 above its budget. What the browser's console says goes to
-<out>/console.txt.
+<out>/console.txt, and its first lines are also printed when the tour
+never started or did not finish: an error in a script that stops the
+IDE's start is only told there.
 
 The check fails when the IDE does not open, the page reports an error of
 its own (a JavaScript error, or the engine stopping), the tour records a
@@ -102,6 +104,7 @@ import functools
 import html
 import http.server
 import os
+import re
 import shutil
 import sys
 import threading
@@ -160,6 +163,8 @@ class OwnErrorShown(Exception):
 # the page then says
 STALL_MS = 8000
 STALL_TEXT = 'The web IDE stopped loading'
+# How much of the console is printed when the tour did not finish
+CONSOLE_LINES = 120
 
 
 WIDTH, HEIGHT = 1400, 900
@@ -233,6 +238,12 @@ def make_site(site, out, tour=TOUR, add=(), replace=()):
     return copy
 
 
+def site_stamp(html):
+    """The stamp of a site's page, which tells it from another build's."""
+    found = re.search(r"var STAMP = '([^']*)'", html)
+    return found.group(1) if found else ''
+
+
 def serve(folder, port=0):
     class Handler(http.server.SimpleHTTPRequestHandler):
         extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -240,6 +251,13 @@ def serve(folder, port=0):
 
         def log_message(self, *args):
             pass
+
+        # As tools/web-ide/serve.py answers: without it the browser may
+        # show the page and the engine of the site it saw before (--profile)
+        # without asking, and load this site's ide.zip into them
+        def end_headers(self):
+            self.send_header('Cache-Control', 'no-cache')
+            super().end_headers()
 
     server = http.server.ThreadingHTTPServer(('127.0.0.1', port),
                                              functools.partial(Handler, directory=folder))
@@ -329,6 +347,8 @@ def main(argv=None):
     os.makedirs(shots_dir)
     site = make_site(os.path.abspath(args.site), out, os.path.abspath(args.tour),
                      [os.path.abspath(a) for a in args.add], replace)
+    with open(os.path.join(site, 'index.html'), encoding='utf-8') as f:
+        stamp_wanted = site_stamp(f.read())
     server = serve(site, args.port)
     url = 'http://127.0.0.1:%d/' % server.server_address[1]
     log('Site  : %s (a copy of %s, with the tour)' % (site, args.site))
@@ -391,6 +411,8 @@ def main(argv=None):
             log('Errors: one of the page\'s own before the IDE opens')
         try:
             page.goto(url)
+            if site_stamp(page.content()) != stamp_wanted:
+                raise RuntimeError('the browser did not show this site\'s page, but one it had kept')
             page.wait_for_function('%s || %s' % (OPENED, FAILED), timeout=args.timeout * 1000 / 2)
             if args.own_error:
                 status = ''
@@ -487,12 +509,27 @@ def main(argv=None):
 
     summary(problems, shots, finished)
     log('Screenshots: %d in %s' % (len(shots), shots_dir))
+    if problems and not finished:
+        with open(os.path.join(out, 'console.txt'), encoding='utf-8') as f:
+            log(console_report(f.read()))
     for problem in problems:
         log('FAILED: %s' % problem)
         annotate('error', problem)
     if not problems:
         log('Passed')
     return 1 if problems else 0
+
+
+def console_report(text, limit=CONSOLE_LINES):
+    """What the browser's console said, to print in the job's log: the
+    first limit lines, where what stopped the start is told."""
+    lines = [x[:300] for x in text.splitlines() if x.strip()]
+    if not lines:
+        return "The browser's console: nothing"
+    shown = ['  ' + x for x in lines[:limit]]
+    if len(lines) > limit:
+        shown.append('  (and %d more lines: console.txt)' % (len(lines) - limit))
+    return "The browser's console:\n" + '\n'.join(shown)
 
 
 def tap(page, x, y):

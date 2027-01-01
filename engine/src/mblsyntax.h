@@ -279,7 +279,6 @@ bool OXTSystemGetEventData(OXTExecContext &r_ctxt, OXTStringRef p_event_id, OXTA
 bool OXTSystemRemoveEvent(OXTStringRef p_event_id, bool p_reocurring, OXTStringRef& r_event_id_deleted);
 bool OXTSystemAddEvent(OXTCalendar p_new_calendar_data, OXTStringRef& r_result);
 bool OXTSystemGetCalendarsEvent(OXTStringRef& r_result);
-bool OXTSystemFindEvent(OXTDateTime p_start_date, OXTDateTime p_end_date, OXTStringRef& r_result);
 
 ///////////////////////////////////////////////////////////////////////////////
 // from Ad module
@@ -483,9 +482,6 @@ bool OXTSystemEnableRemoteControl();
 bool OXTSystemDisableRemoteControl();
 bool OXTSystemGetRemoteControlEnabled(bool& r_enabled);
 bool OXTSystemSetRemoteControlDisplayProperties(OXTExecContext& ctxt, OXTArrayRef p_array);
-
-// SN-2014-12-11: [[ Merge-6.7.1-rc-4 ]]
-bool OXTSystemGetIsVoiceOverRunning(bool& r_is_vo_running);
 
 enum OXTMiscStatusBarStyle
 {

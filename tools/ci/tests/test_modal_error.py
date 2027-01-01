@@ -47,13 +47,13 @@ class ModalError(unittest.TestCase):
     def test_the_warning_shows_the_error(self):
         warning = handler(self.text, 'private command', '__ShowModalWarning')
         self.assertIn('pError, pTarget', warning.splitlines()[0])
-        self.assertIn('revIDEErrorDialog pError', warning)
+        self.assertIn('oxtIDEErrorDialog pError', warning)
         # nothing for a breakpoint, a suppressed error or the IDE's own stacks
         self.assertIn('if pError is empty or __ErrorsSuppressed() then', warning)
-        self.assertIn('revIDEObjectIsOnIDEStack(pTarget)', warning)
-        self.assertLess(warning.index('revIDEObjectIsOnIDEStack(pTarget)'), warning.index('revIDEErrorDialog pError'))
+        self.assertIn('oxtIDEObjectIsOnIDEStack(pTarget)', warning)
+        self.assertLess(warning.index('oxtIDEObjectIsOnIDEStack(pTarget)'), warning.index('oxtIDEErrorDialog pError'))
         # an error in the error window must not become an error of the debugger
-        self.assertLess(warning.index('try'), warning.index('revIDEErrorDialog pError'))
+        self.assertLess(warning.index('try'), warning.index('oxtIDEErrorDialog pError'))
 
     def test_trace_error_hands_it_the_error_and_still_passes(self):
         trace = handler(self.text, 'on', 'traceError')

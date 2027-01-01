@@ -115,13 +115,6 @@ inline OXTRectangle32 OXTRectangle32FromOXTGIntegerRectangle(const OXTGIntegerRe
 	                         int32_t(OXTMin(p_rect.size.height, uint32_t(INT32_MAX))));
 }
 
-inline OXTGIntegerRectangle OXTRectangle32ToOXTGIntegerRectangle(const OXTRectangle32 &p_rect)
-{
-	return OXTGIntegerRectangleMake(p_rect.x, p_rect.y,
-                                   uint32_t(OXTMax(p_rect.width, 0)),
-                                   uint32_t(OXTMax(p_rect.height, 0)));
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 inline OXTGIntegerRectangle OXTRectangleToOXTGIntegerRectangle(const OXTRectangle &p_rect)
@@ -276,11 +269,6 @@ inline OXTRectangle OXTRectangleGetTransformedBounds(const OXTRectangle32 &p_rec
 inline OXTRectangle OXTRectangleGetTransformedInterior(const OXTRectangle &p_rect, const OXTGAffineTransform &p_transform)
 {
 	return OXTGRectangleGetIntegerInterior(OXTGRectangleApplyAffineTransform(OXTRectangleToOXTGRectangle(p_rect), p_transform));
-}
-
-inline OXTRectangle OXTRectangleGetTransformedRect(const OXTRectangle &p_rect, const OXTGAffineTransform &p_transform)
-{
-	return OXTGRectangleGetIntegerRect(OXTGRectangleApplyAffineTransform(OXTRectangleToOXTGRectangle(p_rect), p_transform));
 }
 
 inline OXTRectangle OXTRectangleGetTransformedFloorRect(const OXTRectangle &p_rect, const OXTGAffineTransform &p_transform)

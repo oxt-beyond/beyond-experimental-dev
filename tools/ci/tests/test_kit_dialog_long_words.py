@@ -19,7 +19,7 @@ of text: a field wraps only at a space, so a path with none ("Your copy is
 ready" of File > Community Stacks, "Your stack is packed" of File > Share
 Stack, which on a Mac name /private/var/folders/...) ran past the panel and
 was cut off. tests/lcs/dialogs/kitdialog.livecodescript runs
-revKitDialogFitWords on an engine; the dialog itself is modal, so no
+oxtKitDialogFitWords on an engine; the dialog itself is modal, so no
 headless test can open it, and this checks, from the file, that kdBuild
 calls it on the panel as soon as the panel has its text, before the panel
 is sized to that text.
@@ -49,8 +49,8 @@ class KitDialogLongWords(unittest.TestCase):
 
     def test_the_handler_is_public(self):
         # (the test of it dispatches to the dialog's stack)
-        body = handler(self.text, 'command', 'revKitDialogFitWords')
-        self.assertTrue(body, 'revKitDialogFitWords is gone')
+        body = handler(self.text, 'command', 'oxtKitDialogFitWords')
+        self.assertTrue(body, 'oxtKitDialogFitWords is gone')
         self.assertFalse(body.startswith('private'))
 
     def test_kdbuild_fits_the_panel_after_its_text_and_before_its_height(self):
@@ -61,7 +61,7 @@ class KitDialogLongWords(unittest.TestCase):
                    if x.startswith('set the htmlText of tObj to kdTextHtml(sSpec["text"])')]
         self.assertEqual(len(text_at), 1, 'the panel gets its text once')
         fit_at = text_at[0] + 1
-        self.assertEqual(lines[fit_at], 'revKitDialogFitWords tObj')
+        self.assertEqual(lines[fit_at], 'oxtKitDialogFitWords tObj')
         height_at = [i for i, x in enumerate(lines) if 'the formattedHeight of tObj' in x]
         self.assertTrue(height_at and height_at[0] > fit_at,
                         'the panel is sized to its text after the words are fitted')

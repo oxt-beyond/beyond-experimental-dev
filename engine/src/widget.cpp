@@ -249,11 +249,7 @@ Boolean OXTWidget::mfocus(int2 p_x, int2 p_y)
 		return False;
 	
 	if (getstack() -> gettool(this) != T_BROWSE ||
-#ifdef WIDGETS_HANDLE_DND
-        false)
-#else
         OXTDragDropIsTarget())
-#endif
 		return OXTControl::mfocus(p_x, p_y);
 	
 	// Update the mouse loc.
@@ -269,11 +265,7 @@ Boolean OXTWidget::mfocus(int2 p_x, int2 p_y)
 void OXTWidget::munfocus(void)
 {
 	if (getstack() -> gettool(this) != T_BROWSE ||
-#ifdef WIDGETS_HANDLE_DND
-        false)
-#else
         OXTDragDropIsTarget())
-#endif
 	{
 		OXTControl::munfocus();
 		return;
@@ -285,12 +277,7 @@ void OXTWidget::munfocus(void)
 
 void OXTWidget::mdrag(void)
 {
-#ifdef WIDGETS_HANDLE_DND
-    if (m_widget != nil)
-        OXTWidgetGetEventManager()->event_mdrag(this);
-#else
 	OXTControl::mdrag();
-#endif
 }
 
 Boolean OXTWidget::doubledown(uint2 p_which)

@@ -1113,63 +1113,7 @@ bool TAltBrowser::GetImage(void*& r_data, int& r_length)
 	uint32_t t_length;
 	t_length = 0;
 	
-#ifdef PRE_COCOA
-	CGImageRef t_image;
-	t_image = nil;
-	if (t_success)
-	{
-		HIRect t_bounds;
-		OSStatus t_err;
-		t_err = HIViewCreateOffscreenImage(m_web_browser, 0, &t_bounds, &t_image);
-		t_success = t_err == noErr;
-	}
-	
-	if (t_success)
-	{
-		t_width = CGImageGetWidth(t_image);
-		t_height = CGImageGetHeight(t_image);
-		t_length = t_width * t_height * sizeof(uint32_t);
-		t_bits = malloc(t_length);
-		if (t_bits == nil)
-			t_success = false;
-	}
-	
-	CGColorSpaceRef t_colorspace;
-	t_colorspace = nil;
-	if (t_success)
-	{
-		t_colorspace = CGColorSpaceCreateDeviceRGB();
-		if (t_colorspace == nil)
-			t_success = false;
-	}
-	
-	CGContextRef t_context;
-	t_context = nil;
-	if (t_success)
-	{
-		CGBitmapInfo t_bitmap_info;
-		t_bitmap_info = kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipFirst;
-		t_context = CGBitmapContextCreate(t_bits, t_width, t_height, 8, t_width * 4, t_colorspace, t_bitmap_info);
-		if (t_context == nil)
-			t_success = false;
-	}
-	
-	if (t_success)
-	{
-		CGContextDrawImage(t_context, CGRectMake(0, 0, t_width, t_height), t_image);
-	}
-	
-	if (t_context != nil)
-		CGContextRelease(t_context);
-		
-	if (t_colorspace != nil)
-		CGColorSpaceRelease(t_colorspace);
-	
-	if (t_image != nil)
-		CGImageRelease(t_image);
-#else
 	t_success = OXTOSXSnapshotNSView(m_web_browser, t_data, t_length);
-#endif
 	
 	if (t_success)
 	{

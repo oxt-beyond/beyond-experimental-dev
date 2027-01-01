@@ -1676,7 +1676,7 @@ void OXTField::GetFormattedTopOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_
     {
         coord_t x, y;
         sptr -> indextoloc(si, fixedheight, x, y);
-        r_value = getcontenty() + paragraphtoy(sptr) + y;
+        r_value = OXTRealToInteger<integer_t>(getcontenty() + paragraphtoy(sptr) + y);
     }
     else
         r_value = 0;
@@ -1695,7 +1695,7 @@ void OXTField::GetFormattedBaselineOfCharChunk(OXTExecContext& ctxt, uint32_t p_
     {
         coord_t t_baseline;
         t_baseline = sptr -> indextobaseline(si, fixedheight, fixeda);
-        r_value = (integer_t)ceilf(getcontenty() + paragraphtoy(sptr) + t_baseline);
+        r_value = OXTRealToInteger<integer_t>(ceilf(getcontenty() + paragraphtoy(sptr) + t_baseline));
     }
     else
         r_value = 0;
@@ -1730,7 +1730,7 @@ void OXTField::GetFormattedLeftOfCharChunk(OXTExecContext& ctxt, uint32_t p_part
             minx = maxx = 0;
         
         // AL-2014-10-28: [[ Bug 13829 ]] The formattedLeft should be floorf'd to give the correct integer value.
-        r_value = floorf(getcontentx() + minx);
+        r_value = OXTRealToInteger<integer_t>(floorf(getcontentx() + minx));
     }
     else
         r_value = 0;
@@ -1763,7 +1763,7 @@ void OXTField::GetFormattedWidthOfCharChunk(OXTExecContext& ctxt, uint32_t p_par
             minx = maxx = 0;
 
         // AL-2014-10-28: [[ Bug 13829 ]] The formattedWidth should be ceilf'd to give the correct integer value.
-        r_value = ceilf(maxx - minx);
+        r_value = OXTRealToInteger<integer_t>(ceilf(maxx - minx));
     }
     else
         r_value = 0;
@@ -1790,7 +1790,7 @@ void OXTField::GetFormattedHeightOfCharChunk(OXTExecContext& ctxt, uint32_t p_pa
         }
         while (ei > 0 && sptr != pgptr);
 
-        r_value = maxy - y;
+        r_value = OXTRealToInteger<integer_t>(maxy - y);
     }
     else
         r_value = 0;
@@ -1827,10 +1827,10 @@ void OXTField::GetFormattedRectOfCharChunk(OXTExecContext& ctxt, uint32_t p_part
             minx = maxx;
         
         // MW-2012-01-25: [[ FieldMetrics ]] Make sure the rect we return is in card coords.
-        r_value . height = maxy - 2*y;
-        r_value . width = ceilf(maxx - minx);
-        r_value . x = floorf(minx) + getcontentx();
-        r_value . y = y + yoffset;
+        r_value . height = OXTRealToInteger<int32_t>(maxy - 2*y);
+        r_value . width = OXTRealToInteger<int32_t>(ceilf(maxx - minx));
+        r_value . x = OXTRealToInteger<int32_t>(floorf(minx) + getcontentx());
+        r_value . y = OXTRealToInteger<int32_t>(y + yoffset);
     }
     else
         r_value = OXTRectangle32{};
@@ -3153,9 +3153,6 @@ void OXTParagraph::SetTextStyleOfCharChunk(OXTExecContext &ctxt, findex_t si, fi
 {
     SetCharPropOfCharChunkOfParagraph<PodFieldPropType<OXTInterfaceTextStyle> >(ctxt, this, si, ei, &OXTBlock::SetTextStyle, p_text);
 }
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-#else /* OXT-TOM: Windows */
 
 // Combined IDE setter: sets both foreground colour and text style in a single
 // defrag + indextoblock + block-traversal pass, avoiding the overhead of two
@@ -3222,7 +3219,6 @@ void OXTParagraph::SetForeColorAndTextStyleOfCharChunk(OXTExecContext &ctxt, fin
     layoutchanged();
 }
 
-#endif /* OXT-TOM */
 void OXTParagraph::SetTextFontOfCharChunk(OXTExecContext &ctxt, findex_t si, findex_t ei, OXTStringRef p_fontname)
 {
     SetCharPropOfCharChunkOfParagraph<PodFieldPropType<OXTStringRef> >(ctxt, this, si, ei, &OXTBlock::SetTextFont, p_fontname);
@@ -3679,13 +3675,21 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
             ctxt . Throw();
         else
         {
-            // We only want to append the forced delimiters added, not to reset the whole field's string
+            // We only want to put in the forced delimiters added, not to reset the whole field's string
             // which leads to a loss of all the blocks.
+            // OXT-Beyond: they are before the chunk, which need not be at the end of the text ("item 4 of
+            //   line 2"), as in OXTInterfaceExecPutIntoField
+            findex_t t_added_start;
+            t_added_start = p_mark . start - p_mark . changed;
+
             OXTAutoStringRef t_forced_delimiters;
-            /* UNCHECKED */ OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(OXTStringGetLength(*t_mark_as_string) - p_mark . changed, p_mark . changed), &t_forced_delimiters);
-            
-            // INT32_MAX is PARAGRAPH_MAX_LEN (asking settextindex to append to the field)
-            static_cast<OXTField *>(p_object) -> settextindex(p_part, INT32_MAX, INT32_MAX, *t_forced_delimiters, false);
+            if (!OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(t_added_start, p_mark . changed), &t_forced_delimiters))
+            {
+                ctxt . Throw();
+                return;
+            }
+
+            static_cast<OXTField *>(p_object) -> settextindex(p_part, t_added_start, t_added_start, *t_forced_delimiters, false);
         }
     }
     

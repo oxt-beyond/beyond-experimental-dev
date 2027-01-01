@@ -7,5 +7,5 @@ script "stack_toolsPopupOptions_button_id_1010"
 on mouseup
    send "tSaveToolViews" to this card
    
-   send "revUpdBrowseCursors" to stack "home" in 1 second
+   send "oxtUpdBrowseCursors" to stack "home" in 1 second
 end mouseup

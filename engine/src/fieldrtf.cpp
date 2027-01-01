@@ -183,8 +183,10 @@ struct export_rtf_t
 	export_rtf_table_t<OXTNameRef> fonts;
 	// The list of colors that are in the color table.
 	export_rtf_table_t<uint32_t> colors;
-	// The list of list styles that are in the list table.
-	export_rtf_table_t<uint32_t> lists;
+	// The list styles that are in the list table, one for each list of the text.
+	// OXT-Beyond: (A second list that looked like one before it had no entry, and
+	// its paragraphs were in no list.)
+	export_rtf_array_t<uint32_t> lists;
 	// The mapping from paragraph index to list style id (if an entry is zero
 	// then the paragraph has no list styling).
 	export_rtf_array_t<uint32_t> list_ids;
@@ -251,7 +253,7 @@ static void export_rtf_set_list_style_level(uint32_t& x_style, uint32_t p_depth,
 // Compute a new encoded list style when presented with a new depth/style
 // for an additional paragraph. It returns 'true' if the style has changed,
 // 'false' otherwise. (If it returns true, it means 'base_style' should be
-// recorded and a new list is beginning as 'new_style').
+// recorded and a new list is beginning as 'new_style', or none if that is 0).
 static bool export_rtf_process_list_style(uint32_t p_base_style, uint32_t p_list_style, uint32_t p_list_depth, uint32_t& r_new_style)
 {
 	// If this is a skip style, then do nothing.
@@ -291,9 +293,14 @@ static bool export_rtf_process_list_style(uint32_t p_base_style, uint32_t p_list
 
 	// Otherwise, we must be adding another paragraph to an existing level so check
 	// the style is the same.
+	// OXT-Beyond: where it is not, the new list begins with this paragraph's style.
+	// That was left out, so the list had the style of its second paragraph, and
+	// none if it had only one. The levels above are as they were.
 	if (export_rtf_get_list_style_level(p_base_style, p_list_depth) != p_list_style)
 	{
-		r_new_style = 0;
+		r_new_style = p_base_style & ((1U << (4 + p_list_depth * 3)) - 1);
+		export_rtf_set_list_style_depth(r_new_style, p_list_depth + 1);
+		export_rtf_set_list_style_level(r_new_style, p_list_depth, p_list_style);
 		return true;
 	}
 
@@ -322,7 +329,7 @@ static bool export_rtf_build_tables(void *p_context, OXTFieldExportEventType p_e
 
 		uint32_t t_new_list_style;
 		if (export_rtf_process_list_style(ctxt . list_style, p_event_data . paragraph_style . list_style, p_event_data . paragraph_style . list_depth, t_new_list_style))
-			ctxt . lists . add(ctxt . list_style);
+			ctxt . lists . append(ctxt . list_style);
 		ctxt . list_style = t_new_list_style;
 
 		if (p_event_data . paragraph_style . list_style != kOXTParagraphListStyleNone)
@@ -397,8 +404,9 @@ static void export_rtf_fetch_char_style(export_rtf_t& ctxt, export_rtf_char_styl
 	r_style . bold_on = (p_field_style . text_style & FA_WEIGHT) == (FA_BOLD & FA_WEIGHT);
 	r_style . strike_on = (p_field_style . text_style & FA_STRIKEOUT) != 0;
 	r_style . underline_on = (p_field_style . text_style & FA_UNDERLINE) != 0;
-	r_style . superscript_on = p_field_style . text_shift > 0;
-	r_style . subscript_on = p_field_style . text_shift < 0;
+	// OXT-Beyond: (the textShift counts downwards)
+	r_style . superscript_on = p_field_style . text_shift < 0;
+	r_style . subscript_on = p_field_style . text_shift > 0;
 	r_style . link_on = (p_field_style . text_style & FA_LINK) != 0;
 	r_style . font_index = ctxt . fonts . lookup(p_field_style . text_font);
 	r_style . font_size = pixels_to_half_points(p_field_style . text_size);
@@ -433,7 +441,7 @@ static void export_rtf_emit_char_style_changes(OXTStringRef p_buffer, export_rtf
 	if (p_new . underline_on != p_old . underline_on)
 		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, p_new . underline_on ? "\\ul " : "\\ul0 ");
 	if (p_new . superscript_on != p_old . superscript_on || p_new . subscript_on != p_old . subscript_on)
-		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, p_new . subscript_on ? "\\sub " : (p_new . subscript_on ? "\\super " : "\\nosupersub "));
+		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, p_new . subscript_on ? "\\sub " : (p_new . superscript_on ? "\\super " : "\\nosupersub "));
 	if (p_new . font_index != p_old . font_index)
 		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, "\\f%d ", p_new . font_index);
 	if (p_new . font_size != p_old . font_size)
@@ -630,7 +638,7 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 							case kOXTParagraphListStyleLowerRoman: t_type = 2; break;
 							case kOXTParagraphListStyleUpperRoman: t_type = 1; break;
 						}
-						/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\listlevel\\levelnfc%d\\leveljc0\\levelstartat1\\levelfollow0{\\leveltext\'02\'0%d.;}{\\levelnumbers\'01;}", t_type, j);
+						/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\listlevel\\levelnfc%d\\leveljc0\\levelstartat1\\levelfollow0{\\leveltext\\'02\\'0%d.;}{\\levelnumbers\\'01;}", t_type, j);
 					}
 					
 					export_rtf_emit_char_style_changes(ctxt.m_text, ctxt . styles[0], ctxt . parent_style);
@@ -677,11 +685,15 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\\cbpat%d ", ctxt.colors.lookup(p_event_data.paragraph_style.background_color) + 1);
 		
 		// If we have a border set, then emit the border controls.
+		// OXT-Beyond: the word for the space inside it is "brsp". "brdsp" is no word of
+		// RTF. It follows for engines before this one, which know no other. Without
+		// "brdrs" (a simple line) other programs draw no border.
 		if (p_event_data . paragraph_style . border_width != 0)
 		{
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\\box\\brdrw%d\\brdrcf%d\\brdsp%d ",
+			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\\box\\brdrs\\brdrw%d\\brdrcf%d\\brsp%d\\brdsp%d ",
 											pixels_to_twips(p_event_data . paragraph_style . border_width),
 											ctxt . colors . lookup(p_event_data . paragraph_style . border_color) + 1,
+											pixels_to_twips(p_event_data . paragraph_style . padding),
 											pixels_to_twips(p_event_data . paragraph_style . padding));
 		}
 		
@@ -947,7 +959,7 @@ bool OXTField::exportasrtftext(uint32_t p_part_id, int32_t p_start_index, int32_
 
 	// Add the final list style, if any.
 	if (ctxt . list_style != 0)
-		ctxt . lists . add(ctxt . list_style);
+		ctxt . lists . append(ctxt . list_style);
 	
 	// Setup the initial format settings.
 	for(uint32_t i = 0; i < 4; i++)

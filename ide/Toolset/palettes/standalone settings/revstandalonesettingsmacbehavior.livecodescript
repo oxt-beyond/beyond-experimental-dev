@@ -55,7 +55,7 @@ on preOpenCard
          -- OXT-Beyond: disabled here too, as there is no 32-bit Mac engine to
          -- build with. A stack still set to 32-bit Intel keeps its setting,
          -- which the box shows, and the standalone builder builds it for
-         -- 64-bit Intel Macs instead (revSBRemove32BitMacFromSettings in
+         -- 64-bit Intel Macs instead (oxtSBRemove32BitMacFromSettings in
          -- revsblibrary)
          disable btn "MacOSX x86-32"
          set the tooltip of btn "MacOSX x86-32" to "Disabled, as OXT-Beyond has no 32-bit Mac engine to build with."

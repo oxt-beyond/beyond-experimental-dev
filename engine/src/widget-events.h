@@ -63,7 +63,6 @@ public:
     void event_setrect(OXTWidget*, const OXTRectangle& p_rectangle);
     void event_recompute(OXTWidget*);
     void event_paint(OXTWidget*, OXTGContextRef);
-    void event_mdrag(OXTWidget*);
     
     OXTObject *event_hittest(OXTWidget*, int32_t x, int32_t y);
     void event_toolchanged(OXTWidget*, Tool);
@@ -73,10 +72,6 @@ public:
     // Non-OXTControl event for handling touches
     bool event_touch(OXTWidget*, uint32_t p_id, OXTEventTouchPhase, int2 p_x, int2 p_y);
     void event_cancel_touches(OXTWidgetRef widget);
-    
-    // Non-OXTControl events for drag-and-drop handling
-    void event_dnd_end(OXTWidget*);
-    void event_dnd_drop(OXTWidget*);
     
     // (Child) Widget appear / disappear notifications (used to ensure the widget
     // event manager syncs events and internal state appropriately).

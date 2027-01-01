@@ -211,25 +211,12 @@ void OXTWidgetEventManager::event_kfocus(OXTWidget* p_widget)
 {
     // WIDGET-TODO: Reinstate FocusEnter
     
-#if WIDGET_KEYBOARD_FOCUS
-    // Keyboard focus has changed
-    m_keyboard_focus = p_widget;
-    
-    p_widget->OnFocusEnter();
-#endif
 }
 
 void OXTWidgetEventManager::event_kunfocus(OXTWidget* p_widget)
 {
     // WIDGET-TODO: Reinstate FocusLeave
     
-#if WIDGET_KEYBOARD_FOCUS
-    // Keyboard focus has changed
-    // TODO: does the unfocus *always* happen before the next focus?
-    m_keyboard_focus = nil;
-    
-    p_widget->OnFocusLeave();
-#endif
 }
 
 Boolean OXTWidgetEventManager::event_kdown(OXTWidget* p_widget, OXTStringRef p_text, KeySym p_key)
@@ -263,21 +250,13 @@ Boolean OXTWidgetEventManager::event_kdown(OXTWidget* p_widget, OXTStringRef p_t
     }
 
     // WIDGET-TODO: Reinstate keyDown
-#if WIDGET_KEYBOARD_FOCUS
-    return keyDown(p_widget, p_text, p_key);
-#else
     return False;
-#endif
 }
 
 Boolean OXTWidgetEventManager::event_kup(OXTWidget* p_widget, OXTStringRef p_text, KeySym p_key)
 {
     // WIDGET-TODO: Reinstate keyUp
-#if WIDGET_KEYBOARD_FOCUS
-    return keyUp(p_widget, p_text, p_key);
-#else
     return False;
-#endif
 }
 
 Boolean OXTWidgetEventManager::event_mdown(OXTWidget* p_widget, uint2 p_which)
@@ -430,23 +409,6 @@ void OXTWidgetEventManager::event_munfocus(OXTWidget* p_widget)
         OXTValueRelease(m_mouse_focus);
         m_mouse_focus = nil;
     }
-}
-
-void OXTWidgetEventManager::event_mdrag(OXTWidget* p_widget)
-{
-    // WIDGET-TODO: Reinstate DragStart
-#if WIDGET_DRAG_MESSAGES
-    // If this widget is not a drag source, reject the drag attempt
-    bool t_drag_accepted;
-    t_drag_accepted = p_widget->isDragSource();
-    if (t_drag_accepted)
-        p_widget->OnDragStart(t_drag_accepted);
-    
-    if (t_drag_accepted)
-        OXTDragDropSetCandidate(p_widget);
-    else
-        OXTDragDropSetCandidate(nil);
-#endif
 }
 
 OXTObject *OXTWidgetEventManager::event_hittest(OXTWidget* p_widget, int32_t x, int32_t y)
@@ -650,20 +612,10 @@ void OXTWidgetEventManager::event_cancel_touches(OXTWidgetRef p_widget)
         {
             if (m_touches[i].m_active)
             {
-                event_touch(OXTWidgetGetHost(p_widget), m_touches[i].m_id, kOXTEventTouchPhaseCancelled, m_touches[i].m_x, m_touches[i].m_y);
+                event_touch(OXTWidgetGetHost(p_widget), m_touches[i].m_id, kOXTEventTouchPhaseCancelled, OXTRealToInteger<int2>(m_touches[i].m_x), OXTRealToInteger<int2>(m_touches[i].m_y));
             }
         }
     }
-}
-
-void OXTWidgetEventManager::event_dnd_drop(OXTWidget* p_widget)
-{
-    //p_widget->OnDragDrop();
-}
-
-void OXTWidgetEventManager::event_dnd_end(OXTWidget* p_widget)
-{
-    //p_widget->OnDragFinish();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -672,7 +624,7 @@ void OXTWidgetEventManager::widget_appearing(OXTWidgetRef p_widget)
 {
     if (m_mouse_focus != nil &&
         OXTWidgetIsAncestorOf(m_mouse_focus, p_widget))
-        event_mfocus(OXTWidgetGetHost(p_widget), (int2)m_mouse_x, (int2)m_mouse_y);
+        event_mfocus(OXTWidgetGetHost(p_widget), OXTRealToInteger<int2>(m_mouse_x), OXTRealToInteger<int2>(m_mouse_y));
     
 }
 
@@ -680,7 +632,7 @@ void OXTWidgetEventManager::widget_disappearing(OXTWidgetRef p_widget)
 {
     if (m_mouse_focus != nil &&
         OXTWidgetIsAncestorOf(p_widget, m_mouse_focus))
-        event_mfocus(OXTWidgetGetHost(p_widget), (int2)m_mouse_x, (int2)m_mouse_y);
+        event_mfocus(OXTWidgetGetHost(p_widget), OXTRealToInteger<int2>(m_mouse_x), OXTRealToInteger<int2>(m_mouse_y));
     
     if (m_mouse_grab != nil &&
         OXTWidgetIsAncestorOf(p_widget, m_mouse_grab))
@@ -770,8 +722,8 @@ bool OXTWidgetEventManager::GetTouchPosition(integer_t p_index, OXTPoint& r_poin
         return false;
     }
     
-    r_point.x = m_touches[t_slot].m_x;
-    r_point.y = m_touches[t_slot].m_y;
+    r_point.x = OXTRealToInteger<int2>(m_touches[t_slot].m_x);
+    r_point.y = OXTRealToInteger<int2>(m_touches[t_slot].m_y);
     
     return true;
 }
@@ -838,16 +790,6 @@ OXTWidgetRef OXTWidgetEventManager::hitTest(OXTWidgetRef p_widget, coord_t x, co
 void OXTWidgetEventManager::mouseMove(OXTWidgetRef p_widget)
 {
     // WIDGET-TODO: Reinstate DragMove
-#if WIDGET_DRAG_MESSAGES
-    // Update the mouse coordinates
-    m_mouse_x = p_x;
-    m_mouse_y = p_y;
-    
-    if (OXTDragDropIsTarget())
-        p_widget->OnDragMove(p_x, p_y);
-    else
-        p_widget->OnMouseMove(p_x, p_y);
-#endif
     
     if (p_widget != nil)
         alwaysBubbleEvent(p_widget, OXTWidgetOnMouseMove);
@@ -856,21 +798,6 @@ void OXTWidgetEventManager::mouseMove(OXTWidgetRef p_widget)
 void OXTWidgetEventManager::mouseEnter(OXTWidgetRef p_widget)
 {
     // WIDGET-TODO: Reinstate DragEnter
-#if WIDGET_DRAG_MESSAGES
-    if (OXTDragDropIsTarget())
-    {
-        // Set this widget as the drag target if it would accept the drop
-        bool t_accepted;
-        OXTDragDropSetAction(DRAG_ACTION_NONE);
-        p_widget->OnDragEnter(t_accepted);
-        if (t_accepted)
-            OXTDragDropSetDestination(p_widget);
-        else
-            OXTDragDropSetDestination(nil);
-    }
-    else
-        p_widget->OnMouseEnter();
-#endif
     
     if (p_widget != nil)
     {
@@ -886,16 +813,6 @@ void OXTWidgetEventManager::mouseEnter(OXTWidgetRef p_widget)
 void OXTWidgetEventManager::mouseLeave(OXTWidgetRef p_widget)
 {
     // WIDGET-TODO: Reinstate DragLeave
-#if WIDGET_DRAG_MESSAGES
-    if (OXTDragDropIsTarget())
-    {
-        p_widget->OnDragLeave();
-        OXTDragDropSetDestination(nil);
-        OXTDragDropSetAction(DRAG_ACTION_NONE);
-    }
-    else
-        p_widget->OnMouseLeave();
-#endif
     
     if (p_widget != nil)
     {
@@ -1050,63 +967,13 @@ bool OXTWidgetEventManager::mouseScroll(OXTWidgetRef p_widget, real32_t p_delta_
 bool OXTWidgetEventManager::keyDown(OXTWidgetRef p_widget, OXTStringRef p_string, KeySym p_key)
 {
     // WIDGET-TODO: Reinstate keyDown
-#if WIDGET_KEYBOARD_FOCUS
-    // Todo: key gesture (shortcuts, accelerators, etc) processing
-
-    // Has there been a change of modifiers?
-    if (OXTInputGetModifiers() != m_modifiers)
-    {
-        m_modifiers = OXTInputGetModifiers();
-        p_widget->OnModifiersChanged(m_modifiers);
-    }
-    
-    // Ignore if send to the wrong widget
-    if (p_widget != m_keyboard_focus)
-        return false;
-    
-    if (!widgetIsInRunMode(p_widget))
-        return false;
-    
-    // Does the widget want key press events?
-    bool t_handled = false;
-    if (p_widget->handlesKeyPress() && !OXTStringIsEmpty(p_string))
-    {
-        p_widget->OnKeyPress(p_string);
-        t_handled = true;
-    }
-    
-    return t_handled;
-#else
     return false;
-#endif
 }
 
 bool OXTWidgetEventManager::keyUp(OXTWidgetRef p_widget, OXTStringRef p_string, KeySym p_key)
 {
     // WIDGET-TODO: Reinstate keyUp
-#if WIDGET_KEYBOARD_FOCUS
-    // Todo: key gesture (shortcuts, accelerators, etc) processing
-    
-    // Has there been a change of modifiers?
-    if (OXTInputGetModifiers() != m_modifiers)
-    {
-        m_modifiers = OXTInputGetModifiers();
-        p_widget->OnModifiersChanged(m_modifiers);
-    }
-    
-    // Ignore if send to the wrong widget
-    if (p_widget != m_keyboard_focus)
-        return false;
-    
-    if (!widgetIsInRunMode(p_widget))
-        return false;
-    
-    // If the widget handles key press events, treat this as handled (even
-    // though we don't send another message to say the key has been released)
-    return p_widget->handlesKeyPress();
-#else
     return false;
-#endif
 }
 
 

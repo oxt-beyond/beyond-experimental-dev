@@ -611,26 +611,6 @@ bool OXTEventQueuePostCustomAtFront(OXTCustomEvent *p_event)
 
 #ifdef _MOBILE
 
-static OXTTouch *s_touches = nil;
-
-OXTTouch *&OXTEventQueueTouches(void)
-{
-	return s_touches;
-}
-
-// Clear all touch state.
-static void clear_touches(void)
-{
-	while(s_touches != nil)
-	{
-		OXTTouch *t_touch;
-		t_touch = s_touches;
-		s_touches = s_touches -> next;
-		
-		delete t_touch;
-	}
-}
-
 bool OXTEventQueuePostTouch(OXTStack *p_stack, OXTEventTouchPhase p_phase, uint32_t p_id, uint32_t p_taps, int32_t p_x, int32_t p_y)
 {
 	OXTEvent *t_event = nil;
@@ -701,10 +681,6 @@ static bool clear_touches_filter(void *p_context, OXTEvent *p_event)
 
 void OXTEventQueueClearTouches(void)
 {
-	// Clear the static state we have tracking touches.
-	clear_touches();
-	
-	// And now clear anything touch-related in the message queue
 	OXTEventQueueFilter(clear_touches_filter, nil);
 }
 

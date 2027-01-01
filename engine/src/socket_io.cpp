@@ -92,6 +92,7 @@ OXTDataRef OXTS_read_socket(OXTSocket *s, OXTExecContext &ctxt, uint4 length, co
 #else
 			s->doread = True;
 #endif
+			s->beginhandshake();
 			s->processreadqueue();
 			OXTsockets.GetScriptHost()->ClearResult();
 			
@@ -703,6 +704,19 @@ void OXTSocket::readsome()
 			processreadqueue();
 		}
 	}
+}
+
+// A secure connection begins with what is read from it or written to it first. A read
+// that came before the connection was there, or that has a message, did not begin it in
+// LiveCode, but on Windows. So nothing was heard of a server that speaks first, as those
+// for mail do, until something was written to it.
+void OXTSocket::beginhandshake()
+{
+	// (What is still to be written goes first: it can be from before the socket was
+	// made a secure one.)
+	if (secure && connected && !closing && fd != 0 && revents != NULL && wevents == NULL
+	        && (sslstate & SSTATE_RETRYCONNECT) && !(sslstate & SSTATE_AWAITANSWER))
+		readsome();
 }
 
 // Answers the reads with a message that enough has come for. One without a message

@@ -449,7 +449,7 @@ static bool ParserReduceInterface(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NameRef t_external_name;
+	NameRef t_external_name = nil;
 	if (!ParserMatchIdentifier(self, t_external_name) ||
 		!InterfaceBegin(self -> interface, t_position, t_external_name))
 		return false;
@@ -489,14 +489,14 @@ static bool ParserReduceHookClause(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NameRef t_hook_name;
+	NameRef t_hook_name = nil;
 	if (!ParserMatchIdentifier(self, t_hook_name))
 		return false;
 	
 	if (!ParserMatchKeyword(self, kParserKeywordCall))
 		return false;
 		
-	NameRef t_target_name;
+	NameRef t_target_name = nil;
 	if (!ParserMatchIdentifier(self, t_target_name))
 		return false;
 	
@@ -559,7 +559,7 @@ static bool ParserReduceEnumDefinition(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NameRef t_enum_name;
+	NameRef t_enum_name = nil;
 	if (!ParserMatchIdentifier(self, t_enum_name))
 		return false;
 		
@@ -580,7 +580,7 @@ static bool ParserReduceEnumElementDefinition(ParserRef self)
 {
 	ParserMark(self);
 	
-	StringRef t_element_name;
+	StringRef t_element_name = nil;
 	if (!ParserMatchString(self, t_element_name))
 		return false;
 
@@ -590,7 +590,7 @@ static bool ParserReduceEnumElementDefinition(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NumberRef t_element_value;
+	NumberRef t_element_value = nil;
 	if (!ParserMatchInteger(self, t_element_value))
 		return false;
 		
@@ -617,7 +617,7 @@ static bool ParserReduceUseDefinition(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NameRef t_type_name;
+	NameRef t_type_name = nil;
 	if (!ParserMatchIdentifier(self, t_type_name))
 		return false;
     
@@ -630,7 +630,7 @@ static bool ParserReduceUseDefinition(ParserRef self)
         
 	for(;;)
 	{
-		NameRef t_platform_name;
+		NameRef t_platform_name = nil;
 		if (!ParserMatchIdentifier(self, t_platform_name))
 			return false;
 		
@@ -684,7 +684,7 @@ static bool ParserReduceHandlerDefinition(ParserRef self)
 	else
 		return false;
 	
-	NameRef t_name;
+	NameRef t_name = nil;
 	if (!ParserMatchIdentifier(self, t_name))
 		return false;
 	
@@ -826,19 +826,18 @@ static bool ParserReduceParameterDefinition(ParserRef self)
 	if (!t_is_optional)
 		t_position = self -> position;
 	
-	NameRef t_name;
+	NameRef t_name = nil;
 	if (!ParserMatchIdentifier(self, t_name))
 		return false;
 		
 	if (!ParserMatchKeyword(self, kParserKeywordAs))
 		return false;
 		
-	NameRef t_type;
+	NameRef t_type = nil;
 	if (!ParserMatchIdentifier(self, t_type))
 		return false;
     
-	ValueRef t_default;
-	t_default = nil;
+	ValueRef t_default = nil;
 	if (t_is_optional)
 	{
 		// MERG-2013-06-14: [[ ExternalsApiV5 ]] 'default' clause is now optional.
@@ -870,7 +869,7 @@ static bool ParserReduceReturnDefinition(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 		
-	NameRef t_type;
+	NameRef t_type = nil;
 	if (!ParserMatchIdentifier(self, t_type))
 		return false;
 		
@@ -894,7 +893,7 @@ static bool ParserReduceCallDefinition(ParserRef self)
 	Position t_position;
 	t_position = self -> position;
 	
-	NameRef t_name;
+	NameRef t_name = nil;
 	if (!ParserMatchIdentifier(self, t_name))
 		return false;
 		

@@ -72,7 +72,6 @@ namespace x11
 
 #include <gdk/gdkkeysyms.h>
 
-#undef STARTMSGS
 
 #define REQUEST_SIZE 32   // size of request header for X calls
 #define MAX_POINTS 8096U   // number of points in polygon
@@ -399,15 +398,6 @@ Boolean OXTScreenDC::open()
         }
 	}
 	
-#ifdef SYNCMODE
-    // TODO: equivalent in GDK?
-	XSynchronize(dpy, True);
-	XSync ( dpy, False ) ;
-#ifdef STARTMSGS
-	fprintf(stderr, "Xserver sync on\n");
-#endif
-#endif
-		
     uint32_t t_visual_id = X_get_screen_options() . visual_id;
     if (t_visual_id != 0)
     {
@@ -544,9 +534,6 @@ Boolean OXTScreenDC::open()
         if (gdk_screen_is_composited(t_screen))
         {
             // Get an RGBA visual to use
-#ifdef STARTMSGS
-			fprintf(stderr, "Composite window manager detected. Trying to use RGBA visual.\n");
-#endif
             vis = gdk_screen_get_rgba_visual(t_screen);
 #ifndef _LINUX_GTK3
             cmap = gdk_screen_get_rgba_colormap(t_screen);

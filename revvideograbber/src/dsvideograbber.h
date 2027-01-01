@@ -14,6 +14,11 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
+
 #ifndef DXVIDEO_H
 
 #define DXVIDEO_H
@@ -76,17 +81,6 @@ enum E_ColorSpaceFormat
 #define MAX_VideoProcAmp 10
 
 
-#ifdef FIREAPI
-typedef struct
-{
-    short usPropertyID;
-	float value;
-	long flags;
-} FIREAPI_CAMERA_PROPERTY_ENTRY;
-
-#define FIREAPI_PROPERTIES 13
-#endif
-
 typedef struct tdstVideoDialogSetting{
 	BOOL			m_bUseFormat; //for format dialog,
 	AM_MEDIA_TYPE	m_mt;		  //StreamConfig interface
@@ -134,9 +128,6 @@ typedef struct tdstVideoDialogSetting{
 	long	Audio_nBytesPerSample;	//1:8bit, 2:16bit(default)
 	long	Audio_nFrequency;		//11025, 22050, 44100(default);
 	BOOL hasfireapiprops;
-#ifdef FIREAPI
-	FIREAPI_CAMERA_PROPERTY_ENTRY fireapiprops[FIREAPI_PROPERTIES];
-#endif
 }stVideoDialogSetting;
 
 #define MAX_CameraControl 7

@@ -52,9 +52,7 @@ int UnicodeToUTF8(uint2 *lpSrcStr, int cchSrc, char *lpDestStr, int cchDest);
 	w_##t_name = (unsigned short *)_alloca((w_##t_name##_length + 1) * 2); \
 	UTF8ToUnicode(t_name, t_name##_length, w_##t_name, w_##t_name##_length);
 
-#ifndef UTF8MODE
 #define SQL_NOUNICODEMAP
-#endif
 
 Bool DBConnection_ODBC::connect(char **args, int numargs)
 {
@@ -138,22 +136,11 @@ Bool DBConnection_ODBC::connect(char **args, int numargs)
 		return False;
 	}
 
-#ifdef UTF8MODE
-	UTF8_TO_UNICODE_VAR(host);
-	rc = SQLDriverConnectW(hdbc, 0, w_host, SQL_NTS, (SQLWCHAR *)szConnStrOut, sizeof(szConnStrOut), &cb, SQL_DRIVER_NOPROMPT);	
-#else
 	t_result = SQLDriverConnectA(hdbc, 0, (SQLCHAR *)t_host, SQL_NTS, szConnStrOut, sizeof(szConnStrOut), &cb, SQL_DRIVER_NOPROMPT);	
-#endif
 
 	if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
 	{
-#ifdef UTF8MODE
-		UTF8_TO_UNICODE_VAR(user);
-		UTF8_TO_UNICODE_VAR(password);
-		rc = SQLConnectW(hdbc, w_host, SQL_NTS, (*user ? w_user : NULL), SQL_NTS, (*password ? w_password : NULL),  SQL_NTS);
-#else
 		t_result = SQLConnectA(hdbc, (SQLCHAR *)t_host, SQL_NTS, (SQLCHAR *)(*t_user ? t_user : NULL), SQL_NTS, (SQLCHAR *)(*t_password ? t_password : NULL), SQL_NTS);
-#endif
 	}
 
 	if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
@@ -380,12 +367,7 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 
 	if (t_success)
 	{
-#ifdef UTF8MODE
-		UTF8_TO_UNICODE_VAR(t_parsed_query);
-		err = SQLPrepareW(t_statement, (SQLWCHAR *)w_newquery , w_newquery_length);
-#else
 		t_result = SQLPrepareA(t_statement, (SQLCHAR *)t_parsed_query , t_query_length);
-#endif
 		if (t_result == SQL_SUCCESS || t_result == SQL_SUCCESS_WITH_INFO)
 		{
 			SQLLEN *t_argument_sizes = new (nothrow) SQLLEN[t_placeholder_map . length];

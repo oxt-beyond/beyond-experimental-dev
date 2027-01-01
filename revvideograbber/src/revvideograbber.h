@@ -14,6 +14,11 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
+
 extern void REVVideoGrabber(char *args[], int nargs, char **retstring,
 	       Bool *pass, Bool *error);
 extern void REVVideo_Version(char *args[], int nargs, char **retstring,
@@ -73,7 +78,6 @@ extern void  revGetVideoGrabCompressor(char *args[], int nargs, char **retstring
 	       Bool *pass, Bool *error);
 
 
-extern void VideoGrabberDoIdle();
 void VIDEOGRABBER_INIT();
 void VIDEOGRABBER_QUIT();
 

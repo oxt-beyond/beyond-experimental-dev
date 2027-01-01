@@ -125,17 +125,17 @@ on preOpenStack
 end switch
 
 -- OXT-Beyond: the size of the dialog's words, when one is chosen
--- (revAnswerDialogTextSize): the message and the buttons take it, the
+-- (oxtAnswerDialogTextSize): the message and the buttons take it, the
 -- buttons grow taller for it, and the dialog's least width and greatest
 -- height grow with it. With none chosen the dialog is as it was.
 local tTextSize, tScale, tButtonExtra, tButton
 put 1 into tScale
 put 0 into tButtonExtra
-revAnswerDialogPlainText
-put revAnswerDialogTextSize() into tTextSize
+oxtAnswerDialogPlainText
+put oxtAnswerDialogTextSize() into tTextSize
 if tTextSize is not empty then
    put max(1, tTextSize / max(1, the effective textSize of field 1 of me)) into tScale
-   revAnswerDialogSizeText tTextSize
+   oxtAnswerDialogSizeText tTextSize
    repeat with tButton = 3 to the number of btns
       put round(the height of button tButton * tScale) - the height of button tButton into tButtonExtra
       set the height of button tButton to the height of button tButton + tButtonExtra
@@ -441,7 +441,7 @@ else  --keyboard nav on windows & linux
 end if
 set the default of button 3 to true
 -- OXT-Beyond: the whole dialog on the screen
-revAnswerDialogOnScreen
+oxtAnswerDialogOnScreen
 end preOpenStack
 
 -- OXT-Beyond: moves the dialog into the working area of its screen when
@@ -449,12 +449,12 @@ end preOpenStack
 -- area goes to its top left. The engine centred the dialog on the stack
 -- it was asked from before preOpenStack sized it to its text, so a long
 -- message asked from a window near the top of the screen grew past it.
-on revAnswerDialogOnScreen
+on oxtAnswerDialogOnScreen
    local tArea, tRect, tFrame, tTitle, tEdge, tLeft, tTop
    put line (the screen of this stack) of the working screenRects into tArea
    if the number of items of tArea is not 4 then put the working screenRect into tArea
    -- An engine with no screen (no user interface) leaves it alone
-   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit revAnswerDialogOnScreen
+   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit oxtAnswerDialogOnScreen
    put the rect of this stack into tRect
    put the effective rect of this stack into tFrame
    -- The window's frame: its title bar above the card, a border round it
@@ -466,7 +466,7 @@ on revAnswerDialogOnScreen
    if tLeft is not item 1 of tRect or tTop is not item 2 of tRect then
       set the topLeft of this stack to tLeft, tTop
    end if
-end revAnswerDialogOnScreen
+end oxtAnswerDialogOnScreen
 
 -- OXT-Beyond: the text size chosen for the dialog, or empty for the
 -- platform's own (LittleNemo, openxtalk.org p=27667; richmond62, p=27632).
@@ -474,7 +474,7 @@ end revAnswerDialogOnScreen
 -- in the IDE, where a script has chosen none, it is the size chosen in
 -- Preferences > Appearance (cDialogTextSize). A size is a whole number
 -- from 6 to 72; anything else is none.
-function revAnswerDialogTextSize
+function oxtAnswerDialogTextSize
    local tSize
    put the dialogTextSize of stack "Answer Dialog" into tSize
    if tSize is empty and the environment is "development" and there is a stack "revPreferences" then
@@ -482,31 +482,31 @@ function revAnswerDialogTextSize
    end if
    if tSize is an integer and tSize >= 6 and tSize <= 72 then return tSize + 0
    return empty
-end revAnswerDialogTextSize
+end oxtAnswerDialogTextSize
 
 -- OXT-Beyond: gives the stack and the message the size chosen. What they
 -- had of their own before is put back as the dialog closes
--- (revAnswerDialogPlainText, from revCleanUpAnswerDialog), so that a size a
+-- (oxtAnswerDialogPlainText, from oxtCleanUpAnswerDialog), so that a size a
 -- script or the stack file gave them stays theirs, and a standalone that
 -- copies this stack copies it as it was.
 local sPlainTextSize
 
-on revAnswerDialogSizeText pSize
+on oxtAnswerDialogSizeText pSize
    if sPlainTextSize is empty then
       put "plain" & comma & the textSize of stack "Answer Dialog" & comma & \
             the textSize of cd fld id 1006 of stack "Answer Dialog" into sPlainTextSize
    end if
    set the textSize of stack "Answer Dialog" to pSize
    set the textSize of cd fld id 1006 of stack "Answer Dialog" to pSize
-end revAnswerDialogSizeText
+end oxtAnswerDialogSizeText
 
-on revAnswerDialogPlainText
+on oxtAnswerDialogPlainText
    if item 1 of sPlainTextSize is "plain" then
       set the textSize of stack "Answer Dialog" to item 2 of sPlainTextSize
       set the textSize of cd fld id 1006 of stack "Answer Dialog" to item 3 of sPlainTextSize
    end if
    put empty into sPlainTextSize
-end revAnswerDialogPlainText
+end oxtAnswerDialogPlainText
 
 on commandKeyDown pKey
    if pKey is "." then
@@ -532,27 +532,30 @@ on escapeKey
 end escapeKey
 
 on closeStack
-  revCleanUpAnswerDialog
+  oxtCleanUpAnswerDialog
 end closeStack
 
-on revCleanUpAnswerDialog
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtCleanUpAnswerDialog
    repeat with i = 3 to the number of buttons
       set the cPrevLoc of button i to the loc of button i
       set the loc of button i to "-100,-100"
    end repeat
-   -- OXT-Beyond: the text size of its own back (revAnswerDialogSizeText)
-   revAnswerDialogPlainText
+   -- OXT-Beyond: the text size of its own back (oxtAnswerDialogSizeText)
+   oxtAnswerDialogPlainText
    set the dialogData to empty
    --if the environment is "development" then  --for v9
       --send "ideMessageSend" && "ideAnswerDialogClosed" to stack "revIDELibrary" in 0 millisecs
    --end if
-end revCleanUpAnswerDialog
+end oxtCleanUpAnswerDialog
 
 on mouseUp  --transmit the dialogData
    if the name of the target contains "button" then
       lock messages--prevents user stack getting refocusing messages
       close this stack
-      revCleanUpAnswerDialog--won't get closeStack
+      oxtCleanUpAnswerDialog--won't get closeStack
       unlock messages
       set the dialogData to the short name of the target
    end if

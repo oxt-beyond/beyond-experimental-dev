@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -116,6 +117,30 @@ class ReleaseAssetsTest(unittest.TestCase):
         shutil.rmtree(os.path.join(self.artifacts, 'OXT-Beyond-linux-arm64'))
         problems, _ = self.assemble()
         self.assertTrue(any('OXT-Beyond-linux-arm64: not downloaded' in p for p in problems), problems)
+
+    def test_the_linux_download_to_take_first_has_no_gtk_in_its_name(self):
+        # Only the packages for users change their names, and each file is the
+        # one that it says it is (what is in it is the name the build gave it)
+        root = release_assets.package_root(VERSION)
+        for first in (2, 3):
+            with self.subTest(first=first), mock.patch.object(release_assets, 'LINUX_GTK', first):
+                self.out = os.path.join(self.tmp, 'with-gtk%d-first' % first)
+                problems, lines = self.assemble()
+                self.assertEqual(list(problems), [])
+                self.assertEqual(sorted(os.listdir(self.out)), sorted(release_assets.release_files(VERSION)))
+                changed = {}
+                for line in lines:
+                    digest, name = line.split('  ')
+                    with open(os.path.join(self.out, name), 'rb') as f:
+                        data = f.read()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
+                    built_as = data[:len(data) // 3].decode()
+                    if built_as != name:
+                        changed[built_as] = name
+                self.assertEqual(changed, {} if first == 2 else {
+                    '%s-linux-%s%s%s' % (root, arch, built, end): '%s-linux-%s%s%s' % (root, arch, called, end)
+                    for arch in ('x86_64', 'arm64') for built, called in (('', '-gtk2'), ('-gtk3', ''))
+                    for end in ('.tar.xz', '-core.tar.xz', '.AppImage')})
 
     def test_check_uploaded(self):
         problems, _ = self.assemble()
@@ -260,20 +285,34 @@ class ReleaseNotesTest(unittest.TestCase):
 
 
     def test_the_two_linux_downloads(self):
-        # Which one to take, and what will not work in the other: an old
-        # external that uses GTK 2 itself. The opening lines, which the
+        # Which one to take, and what will not work in the one with GTK 3: an
+        # old external that uses GTK 2 itself. The opening lines, which the
         # update check shows, name the one to take
-        text = release_notes.notes(VERSION, release_assets.release_files(VERSION))
-        intro, body = text[:release_notes.EXCERPT_CHARS], text.split('## Linux with GTK 3\n')[1].split('\n## ')[0]
-        self.assertNotIn('gtk3', intro.lower())
-        self.assertIn('The downloads above are the ones to take first.', body)
-        self.assertIn('**An old external that uses GTK 2 itself does not work in it**', body)
-        self.assertIn('`OXT-Beyond-%s-gtk3`' % VERSION, body)
-        for artifact, _, names in release_assets.expected(VERSION):
-            for name in names:
-                self.assertEqual('`%s`' % name in body, artifact.endswith('-gtk3'), name)
-        # the section of the other one says that there is this one
-        self.assertIn('(see *Linux with GTK 3* below)', text.split('## Linux (x86-64)\n')[1].split('\n## ')[0])
+        for gtk in (2, 3):
+            with self.subTest(first=gtk), mock.patch.object(release_assets, 'LINUX_GTK', gtk):
+                text = release_notes.notes(VERSION, release_assets.release_files(VERSION))
+                intro = text[:release_notes.EXCERPT_CHARS]
+                body = text.split('## Linux with GTK %d\n' % (5 - gtk))[1].split('\n## ')[0]
+                self.assertNotIn('## Linux with GTK %d\n' % gtk, text)
+                self.assertNotRegex(intro.lower(), 'gtk[23]')
+                self.assertIn('The downloads above are the ones to take first.', body)
+                self.assertIn(*{2: ('**An old external that uses GTK 2 itself does not work in it**', body),
+                                3: ('**a stack has an old external that uses GTK 2 itself**', body)}[gtk])
+                # (the folder in a package is named as the build names it)
+                self.assertIn('the program folder `OXT-Beyond-%s%s`.' % (VERSION, {2: '-gtk3', 3: ''}[gtk]), body)
+                for artifact, _, names in release_assets.expected(VERSION):
+                    # (the server and the web player are in the GTK 2 build's)
+                    second = 'linux' in artifact and artifact.endswith('-gtk3') == (gtk == 2)
+                    for name in names:
+                        self.assertEqual('`%s`' % release_assets.release_name(name) in body,
+                                         second and not name.endswith(('-server.zip', '-web-player.zip')), name)
+                # the section of the other one says that there is this one, and
+                # what each needs
+                first = text.split('## Linux (x86-64)\n')[1].split('\n## ')[0]
+                self.assertIn('(see *Linux with GTK %d* below)' % (5 - gtk), first)
+                self.assertIn({2: 'libgtk2.0-0', 3: 'libgtk-3-0'}[gtk], first)
+                self.assertIn({2: 'libgtk-3-0', 3: 'libgtk2.0-0'}[gtk], body)
+                self.assertIsNone(release_notes.check_intro(VERSION, text))
 
 
 class TheReleaseTakesEveryBuild(unittest.TestCase):
@@ -354,6 +393,33 @@ class TheReleaseTakesEveryBuild(unittest.TestCase):
     def test_a_tag_waits_for_each(self):
         listed = self.tag.split('for wf in ')[1].split('; do')[0].split()
         self.assertEqual(sorted(listed), sorted(workflow for _, workflow, _ in nightly.PLATFORMS))
+
+
+class TheWorkflowsThatRunARelease(unittest.TestCase):
+
+    def test_each_installs_what_the_package_itself_needs(self):
+        """A release's first Linux package has GTK 2 or GTK 3 (LINUX_GTK), and
+        is run as well by a later main: so it is the package's own list of
+        libraries that is installed, and not this clone's."""
+        seen = []
+        for name in sorted(os.listdir(WORKFLOWS)):
+            with open(os.path.join(WORKFLOWS, name), encoding='utf-8') as f:
+                jobs = yaml.safe_load(f)['jobs']
+            for job, of_it in jobs.items():
+                steps = [step.get('run', '') for step in of_it.get('steps', ())]
+                # (a build also downloads a release, to compare with its own
+                # package, whose list is the clone's)
+                if not any('release download' in run and 'PACKAGE=' in run or 'OXT_ENGINE=$engine' in run for run in steps):
+                    continue
+                for run in steps:
+                    if 'linux/libraries.txt' in run:
+                        seen.append(name)
+                        with self.subTest(workflow=name, job=job):
+                            self.assertRegex(run, r'tar -xJOf "\$PACKAGE" .*\*/linux/libraries\.txt|'
+                                                  r'\$\(dirname "\$OXT_ENGINE"\)/linux/libraries\.txt')
+                            self.assertNotIn('done < Installer/', run)
+        self.assertEqual(seen, ['android-17.yml', 'android-engine.yml', 'android-engine.yml', 'android-player.yml',
+                                'android.yml', 'lessons.yml', 'media-check.yml', 'ui-tour.yml'])
 
 
 class ReleaseNotesAndroidTest(unittest.TestCase):

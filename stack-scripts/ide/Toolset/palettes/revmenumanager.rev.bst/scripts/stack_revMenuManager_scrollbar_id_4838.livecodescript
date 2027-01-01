@@ -12,7 +12,7 @@ on scrollbarDrag pWhich
   put tTopLine * gREVTextHeight into tNewScroll
   if the scroll of fld "Menu Items" is not tNewScroll then
     set the scroll of fld "Menu Items" to tNewScroll
-    revResetTriangles
+    oxtResetTriangles
     set the cREVLine of grp "Item Insert" to round(((item 2 of the loc of grp "Item Insert" - the top of fld "Menu Items")/gREVTextHeight) + (the scroll of fld "Menu Items"/gREVTextHeight))
   end if
   unlock screen

@@ -89,7 +89,7 @@ extern "C" void OXTEmscriptenSystemGetHostName(unichar_t **r_chars, uint32_t *r_
 
 /* Return a new Emscripten system interface instance */
 OXTSystemInterface *
-OXTDesktopCreateEmscriptenSystem(void)
+OXTSystemCreate(void)
 {
 	return new OXTEmscriptenSystem;
 }

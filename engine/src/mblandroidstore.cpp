@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidutil.h"
 #include "mblandroidjava.h"
 #include "mblstore.h"
+#include "mblnames.h"
 
 #include "param.h"
 #include "exec-mobile.h"
@@ -154,15 +155,6 @@ bool OXTStoreMakePurchase(OXTStringRef p_product_id, OXTStringRef p_quantity, OX
     OXTAndroidEngineRemoteCall("storeMakePurchase", "bxxx", &t_success, p_product_id, p_quantity, p_payload);
     
     return t_success;
-}
-
-bool OXTStoreReceiveProductDetails(OXTStringRef p_purchase_id, OXTStringRef &r_result)
-{    
-    OXTAutoStringRef t_result;
-    
-    OXTAndroidEngineRemoteCall("storeReceiveProductDetails", "xx", &(&t_result), p_purchase_id);
-    
-    return OXTStringCopy(*t_result, r_result);    
 }
 
 bool OXTStoreConsumePurchase(OXTStringRef p_product_id)

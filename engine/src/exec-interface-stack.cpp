@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "lockmessages.h"
 #include "object.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "cdata.h"
 #include "objptr.h"
 #include "field.h"
@@ -644,7 +645,7 @@ void OXTStack::SetVisible(OXTExecContext& ctxt, uint32_t part, bool setting)
 		else
 		{
 			OXTCardGetHost() -> ForgetCard(curcard);
-			OXTscreen->closewindow(window);
+			m_window->Close();
 		}
 		OXTscreen->sync(getw());
         
@@ -1048,7 +1049,7 @@ void OXTStack::SetMinWidth(OXTExecContext& ctxt, uinteger_t p_width)
 		maxwidth = minwidth;
 	if (opened)
 	{
-		sethints();
+		m_window->UpdateStyle();
 		setgeom();
 	}
 }
@@ -1065,7 +1066,7 @@ void OXTStack::SetMaxWidth(OXTExecContext& ctxt, uinteger_t p_width)
 		minwidth = maxwidth;
 	if (opened)
 	{
-		sethints();
+		m_window->UpdateStyle();
 		setgeom();
 	}
 }
@@ -1082,7 +1083,7 @@ void OXTStack::SetMinHeight(OXTExecContext& ctxt, uinteger_t p_height)
 		maxheight = minheight;
 	if (opened)
 	{
-		sethints();
+		m_window->UpdateStyle();
 		setgeom();
 	}
 }
@@ -1099,7 +1100,7 @@ void OXTStack::SetMaxHeight(OXTExecContext& ctxt, uinteger_t p_height)
 		minheight = maxheight;
 	if (opened)
 	{
-		sethints();
+		m_window->UpdateStyle();
 		setgeom();
 	}
 }
@@ -1140,11 +1141,11 @@ void OXTStack::SetIconic(OXTExecContext& ctxt, bool setting)
         {
             //SMR 1261 don't set state to allow iconify() to take care of housekeeping
             // need to check X11 to make sure OXTStack::iconify() (in stack2.cpp) is called when this prop is set
-            sethints();
+            m_window->UpdateStyle();
             if (newstate & CS_ICONIC)
-                OXTscreen->iconifywindow(window);
+                m_window->Iconify();
             else
-                OXTscreen->uniconifywindow(window);
+                m_window->Uniconify();
         }
 	}
 }
@@ -1157,7 +1158,7 @@ void OXTStack::GetStartUpIconic(OXTExecContext& ctxt, bool& r_setting)
 void OXTStack::SetStartUpIconic(OXTExecContext& ctxt, bool setting)
 {
 	if (changeflag(setting, F_START_UP_ICONIC) && opened)
-		sethints();
+		m_window->UpdateStyle();
 }
 
 void OXTStack::GetIcon(OXTExecContext& ctxt, uinteger_t& r_id)
@@ -1167,12 +1168,8 @@ void OXTStack::GetIcon(OXTExecContext& ctxt, uinteger_t& r_id)
 
 void OXTStack::SetIcon(OXTExecContext& ctxt, uinteger_t p_id)
 {
-	if (opened && iconid != p_id)
-	{
+	if (opened)
 		iconid = p_id;
-		if (state & CS_ICONIC)
-			redrawicon();
-	}
 }
 
 void OXTStack::GetOwner(OXTExecContext& ctxt, OXTStringRef& r_owner)
@@ -1594,7 +1591,7 @@ void OXTStack::SetWmPlace(OXTExecContext& ctxt, bool setting)
 
 void OXTStack::GetWindowId(OXTExecContext& ctxt, uinteger_t& r_id)
 {
-    r_id = OXTscreen -> dtouint((Drawable)window);
+    r_id = OXTscreen -> dtouint((Drawable)m_window->GetHandle());
 }
 
 void OXTStack::GetPixmapId(OXTExecContext& ctxt, uinteger_t& r_id)
@@ -1935,7 +1932,7 @@ void OXTStack::SetWindowShape(OXTExecContext& ctxt, uinteger_t p_shape)
 		
 #if defined(_DESKTOP)
 		// MW-2004-04-27: [[Deep Masks]] If a window already has a mask, replace it now to avoid flicker
-		if (m_window_shape != NULL)
+		if (m_window->GetShape() != NULL)
 		{
 			OXTImage *t_image;
 			// MW-2009-02-02: [[ Improved image search ]] Search for the appropriate image object using the standard method.
@@ -1959,30 +1956,24 @@ void OXTStack::SetWindowShape(OXTExecContext& ctxt, uinteger_t p_shape)
 	
 #if defined(_DESKTOP)
 	// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
-	if (opened && m_window_shape != NULL)
+	if (opened && m_window->GetShape() != NULL)
 		dirtyall();
 #endif
 }
 
 void OXTStack::SetBlendLevel(OXTExecContext& ctxt, uinteger_t p_level)
 {
-	// OXT-Beyond: on the desktop and the web, old_blendlevel is the opacity
-	// the stack's window was last given (when it was made, by applyupdates
-	// or by a visual effect), and applyupdates gives the window the stack's
-	// blendLevel when the two differ. It was moved on here to the blendLevel
-	// being replaced, so a second set before the window was updated lost the
-	// first: set twice in one handler, or while the stack was closed in the
-	// window it keeps, the window kept the opacity it had. The IDE opens the
-	// Message Box invisible at a blendLevel of 99 as it starts, closes it,
-	// and sets it to 0 twice before it is opened again: on a Mac its window
-	// stayed see-through and the Message Box never appeared (bwmilby,
-	// openxtalk.org p=26650, once the Message Box stopped making its window
-	// again at every open). Elsewhere nothing gives the window the new
-	// opacity after it is made (applyupdates is the desktop's and the
-	// web's), and it is moved on here as before.
-#if !(defined(_DESKTOP) || defined(__EMSCRIPTEN__))
-	old_blendlevel = blendlevel;
-#endif
+	// OXT-Beyond: the window's blendLevel is the opacity it was last given
+	// (when it was made, by applyupdates or by a visual effect), and
+	// applyupdates gives the window the stack's blendLevel when the two
+	// differ. It was moved on here to the blendLevel being replaced, so a
+	// second set before the window was updated lost the first: set twice in
+	// one handler, or while the stack was closed in the window it keeps, the
+	// window kept the opacity it had. The IDE opens the Message Box invisible
+	// at a blendLevel of 99 as it starts, closes it, and sets it to 0 twice
+	// before it is opened again: on a Mac its window stayed see-through and
+	// the Message Box never appeared (bwmilby, openxtalk.org p=26650, once
+	// the Message Box stopped making its window again at every open).
 	OXTObject::SetBlendLevel(ctxt, p_level);
 
 	// MW-2011-11-03: [[ Bug 9852 ]] Make sure an update is scheduled to sync the
@@ -2022,7 +2013,7 @@ void OXTStack::GetModifiedMark(OXTExecContext& ctxt, bool& r_setting)
 void OXTStack::SetModifiedMark(OXTExecContext& ctxt, bool setting)
 {
 	if (changeextendedstate(setting, ECS_MODIFIED_MARK) && opened)
-		updatemodifiedmark();
+		m_window->UpdateModifiedMark();
 }
 
 void OXTStack::GetAcceleratedRendering(OXTExecContext& ctxt, bool& r_value)
@@ -2354,7 +2345,7 @@ void OXTStack::SetIgnoreMouseEvents(OXTExecContext &ctxt, bool p_ignore)
 {
     // (A stack that was closed keeps its window for the next time)
     if (changeextendedstate(p_ignore, ECS_IGNORE_MOUSE_EVENTS))
-        updateignoremouseevents();
+        m_window->UpdateIgnoresMouse();
 }
 
 void OXTStack::GetIgnoreMouseEvents(OXTExecContext &ctxt, bool &r_ignored)
@@ -2437,7 +2428,7 @@ void OXTStack::SetDocumentFilename(OXTExecContext &ctxt, OXTStringRef p_document
     
     OXTValueAssign(m_document_filename, t_resolved_filename);
     
-    updatedocumentfilename();
+    m_window->UpdateDocumentFilename();
 
 }
 

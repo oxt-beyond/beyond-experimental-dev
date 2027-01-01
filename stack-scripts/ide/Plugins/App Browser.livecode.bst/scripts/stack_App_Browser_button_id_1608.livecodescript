@@ -14,7 +14,7 @@ end mouseRelease
 on menuPick pWhich
   local tAudioclips
   global gREVStackName, gREVAudioclips
-  put revSelAudioClips() into tAudioclips
+  put oxtSelAudioClips() into tAudioclips
   switch pWhich
   case "Property Inspector"
     repeat for each line l in tAudioclips
@@ -39,11 +39,11 @@ on menuPick pWhich
     repeat for each line l in tAudioclips
       delete l
     end repeat
-    revRefreshAudio true
+    oxtRefreshAudio true
     
     # OK-2008-03-20
     -- OXT-Beyond: the IDE's handler (it was revSetEdited, which does not exist)
-    revIDESetEdited (the short name of stack gREVStackName)
+    oxtIDESetEdited (the short name of stack gREVStackName)
     break
   end switch
 end menuPick

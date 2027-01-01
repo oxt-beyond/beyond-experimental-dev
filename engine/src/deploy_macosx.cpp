@@ -1089,13 +1089,16 @@ template<typename T>static void relocate_segment_command(typename T::segment_com
 	x -> vmaddr += p_address_delta;
 	x -> fileoff += p_file_delta;
 
+	// The sections come straight after the command, and are larger in a 64-bit
+	// program.
+	typename T::section *t_sections;
+	t_sections = (typename T::section *)(x + 1);
 	for(uint32_t i = 0; i < x -> nsects; i++)
 	{
-		section *t_section;
-		t_section = (section *)(x + 1);
-		t_section -> addr += p_address_delta;
-		t_section -> offset += p_file_delta;
-		t_section -> reloff += p_file_delta;
+		t_sections[i] . addr += p_address_delta;
+		t_sections[i] . offset += p_file_delta;
+		if (t_sections[i] . reloff != 0)
+			t_sections[i] . reloff += p_file_delta;
 	}
 }
 
@@ -1643,243 +1646,6 @@ static bool OXTDeployToMacOSXMain(const OXTDeployParameters& p_params, bool p_bi
     return t_success;
 }
 
-#if LEGACY_EMBEDDED_DEPLOY
-static bool OXTDeployToMacOSXEmbedded(const OXTDeployParameters& p_params, bool p_big_endian, OXTDeployFileRef p_engine, uint32_t p_engine_offset, uint32_t p_engine_size, uint32_t& x_offset, OXTDeployFileRef p_output)
-{
-	bool t_success;
-	t_success = true;
-	
-	// Calculate the size of the input engine (in theory we could calculate this
-	// from the segments/load commands but thats a little fiddly).
-	uint32_t t_engine_size;
-	if (p_engine_size != 0)
-		t_engine_size = p_engine_size;
-	else if (t_success && !OXTDeployFileMeasure(p_engine, t_engine_size))
-		t_success = OXTDeployThrow(kOXTDeployErrorBadFile);
-	
-	// Read in the header and load command list
-	mach_header t_header;
-	load_command **t_commands;
-	uint32_t t_command_count;
-	t_commands = NULL;
-	if (t_success)
-	{
-		t_success = OXTDeployToMacOSXReadHeader(p_big_endian, p_engine, p_engine_offset, t_header, t_commands);
-		t_command_count = t_header . ncmds;
-	}
-	
-	if (t_header . filetype != MH_OBJECT)
-		t_success = OXTDeployThrow(kOXTDeployErrorBadFile);
-	
-	// Next check that the object file is in a form we can work with
-	segment_command *t_main_segment, *t_last_segment;
-	section *t_project_section, *t_last_section;
-	uindex_t t_main_segment_index;
-	t_main_segment = t_last_segment = NULL;
-	t_project_section = t_last_section = NULL;
-	if (t_success)
-		for(uindex_t i = 0; i < t_header . ncmds; i++)
-			if (t_commands[i] -> cmd == LC_SEGMENT)
-			{
-				segment_command *t_command;
-				t_command = (segment_command *)t_commands[i];
-				
-				// This is the latest segment in the load command list.
-				t_last_segment = t_command;
-				
-				// If we've already found the project section, continue.
-				if (t_project_section != NULL)
-					break;
-				
-				// Check to see if it contains the project section.
-				for(uindex_t j = 0; j < t_command -> nsects; j++)
-				{
-					section *t_section;
-					t_section = &((section *)(t_command + 1))[j];
-					if (memcmp(t_section -> segname, "__PROJECT", 10) == 0)
-					{
-						t_main_segment = t_command;
-						t_main_segment_index = i;
-						t_project_section = t_section;
-					}
-					
-					t_last_section = t_section;
-				}
-			}
-
-	// Make sure we have found a project section.
-	if (t_success && t_project_section == NULL)
-		t_success = OXTDeployThrow(kOXTDeployErrorMacOSXNoProjectSegment);
-	
-	// Make sure the last segment is the main segment.
-	if (t_success && (t_last_segment != t_main_segment))
-		t_success = OXTDeployThrow(kOXTDeployErrorMacOSXBadSegmentOrder);
-	
-	// Next we write out everything up to the beginning of the project (or payload)
-	// segment, followed by our new segments themselves. This gives us the info we
-	// need to recalculate the required header info.
-	
-	uint32_t t_output_offset;
-	t_output_offset = 0;
-	if (t_success)
-		t_output_offset = t_project_section -> offset;
-	
-	// Write out the original data up to the beginning of the project section.
-	if (t_success)
-		t_success = OXTDeployFileCopy(p_output, x_offset, p_engine, p_engine_offset, t_output_offset);
-	
-	// Write out the project info struct
-	uint32_t t_project_size, t_project_offset;
-	t_project_offset = 0;
-	t_project_size = 0;
-	if (t_success)
-	{
-		t_project_offset = x_offset + t_output_offset;
-		t_success = OXTDeployWriteProject(p_params, p_big_endian, p_output, t_project_offset, t_project_size);
-	}
-	
-	// Now we update the relevant pieces of the header and command table.
-	uint32_t t_old_project_end_offset;
-	if (t_success)
-	{
-		t_old_project_end_offset = t_project_section -> offset + t_project_section -> size;
-		
-        // MW-2014-10-02: [[ Bug 13536 ]] Use macro to align to required alignment.
-		t_project_size = MACHO_ALIGN(t_project_size);
-			
-		int32_t t_file_delta, t_address_delta;
-		t_file_delta = t_project_size - t_project_section -> size;
-		t_address_delta = t_file_delta;
-		
-		t_project_section -> size = t_project_size;
-		t_main_segment -> filesize += t_file_delta;
-		t_main_segment -> vmsize += t_file_delta;
-		
-		// Update all the offsets in sections after the project section. This
-		// is needed as in simulator builds we get an 'unwind' section after the
-		// project.
-		for(section *t_section = t_project_section + 1; t_section <= t_last_section; t_section++)
-		{
-			if (t_section -> offset > t_output_offset)
-				t_section -> offset += t_file_delta;
-			if (t_section -> reloff > t_output_offset)
-				t_section -> reloff += t_file_delta;
-		}
-		
-		// Now go through, updating the offsets for all load commands after
-		// and including linkedit.
-		for(uindex_t i = t_main_segment_index + 1; i < t_header . ncmds && t_success; i++)
-		{
-			switch(t_commands[i] -> cmd)
-			{
-					// Relocate the commands we know about that contain file offset
-				case LC_SEGMENT:
-					relocate_segment_command((segment_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_TWOLEVEL_HINTS:
-					relocate_twolevel_hints_command((twolevel_hints_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_SYMTAB:
-					relocate_symtab_command((symtab_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_DYSYMTAB:
-					relocate_dysymtab_command((dysymtab_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_CODE_SIGNATURE:
-					relocate_code_signature_command((linkedit_data_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_DYLD_INFO:
-				case LC_DYLD_INFO_ONLY:
-					relocate_dyld_info_command((dyld_info_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-				case LC_FUNCTION_STARTS:
-				case LC_DYLIB_CODE_SIGN_DRS:
-					relocate_function_starts_command((linkedit_data_command *)t_commands[i], t_file_delta, t_address_delta);
-					break;
-					
-					// These commands have no file offsets
-				case LC_UUID:
-				case LC_THREAD:
-				case LC_UNIXTHREAD:
-				case LC_LOAD_DYLIB:
-				case LC_LOAD_WEAK_DYLIB:
-				case LC_LOAD_DYLINKER:
-				case LC_ENCRYPTION_INFO:
-				case LC_VERSION_MIN_MACOSX:
-				case LC_VERSION_MIN_IPHONEOS:
-				case LC_SOURCE_VERSION:
-					break;
-					
-					// Any others that are present are an error since we don't know
-					// what to do with them.
-				default:
-					t_success = OXTDeployThrow(kOXTDeployErrorMacOSXUnknownLoadCommand);
-					break;
-			}
-		}
-		
-		// Now go through the initial segment command(s) and make sure we update
-		// the relocation offsets.
-		for(uindex_t i = 0; i <= t_main_segment_index && t_success; i++)
-		{
-			if (t_commands[i] -> cmd != LC_SEGMENT)
-				continue;
-			
-			segment_command *t_segment;
-			t_segment = (segment_command *)t_commands[i];
-			for(uindex_t j = 0; j < t_segment -> nsects; j++)
-			{
-				section *t_section;
-				t_section = &((section *)(t_segment + 1))[j];
-				if (t_section -> reloff > t_output_offset)
-					t_section -> reloff += t_file_delta;
-			}
-		}
-	}
-	
-	// Overwrite the mach header
-	if (t_success)
-	{
-		swap_mach_header(p_big_endian, t_header);
-		t_success = OXTDeployFileWriteAt(p_output, &t_header, sizeof(mach_header), x_offset);
-	}
-	
-	// Overwrite the load commands array
-	if (t_success)
-	{
-		uint32_t t_offset;
-		t_offset = x_offset + sizeof(mach_header);
-		for(uint32_t i = 0; i < t_command_count && t_success; i++)
-		{
-			uint32_t t_size;
-			t_size = t_commands[i] -> cmdsize;
-			swap_load_command(p_big_endian, t_commands[i] -> cmd, t_commands[i]);
-			t_success = OXTDeployFileWriteAt(p_output, t_commands[i], t_size, t_offset);
-			if (t_success)
-				t_offset += t_size;
-		}
-	}
-	
-	// Output the linkedit segment and beyond.
-	if (t_success)
-		t_success = OXTDeployFileCopy(p_output, t_project_offset + t_project_size, p_engine, p_engine_offset + t_old_project_end_offset, t_engine_size - t_old_project_end_offset);
-	
-	// Update the offset in case we are producing a fat binary.
-	if (t_success)
-		x_offset += t_output_offset + t_project_size + t_engine_size - t_old_project_end_offset;
-	
-	// Free the temporary data structures we needed.
-	if (t_commands != NULL)
-	{
-		for(uint32_t i = 0; i < t_command_count; i++)
-			free(t_commands[i]);
-		OXTMemoryDeleteArray(t_commands);
-	}
-	
-	return t_success;
-}
-#endif
-
 // MW-2013-06-13: This method builds a capsule into each part of a (potentially) fat binary.
 static bool OXTDeployToMacOSXFat(const OXTDeployParameters& p_params, bool p_embedded, OXTDeployFileRef p_engine, OXTDeployFileRef p_output, OXTDeployValidateHeaderCallback p_validate_header_callback)
 {
@@ -1903,10 +1669,6 @@ static bool OXTDeployToMacOSXFat(const OXTDeployParameters& p_params, bool p_emb
 		t_output_offset = 0;
 		if (!p_embedded)
             t_success = OXTDeployToMacOSXMain(p_params, false, p_engine, 0, 0, t_output_offset, p_output, p_validate_header_callback);
-#if LEGACY_EMBEDDED_DEPLOY
-		else
-			t_success = OXTDeployToMacOSXEmbedded(p_params, false, p_engine, 0, 0, t_output_offset, p_output);
-#endif
 	}
 	else
 	{
@@ -1968,10 +1730,6 @@ static bool OXTDeployToMacOSXFat(const OXTDeployParameters& p_params, bool p_emb
                     // Write out this arch's portion.
                     if (!p_embedded)
                         t_success = OXTDeployToMacOSXMain(p_params, false, p_engine, t_fat_arch . offset, t_fat_arch . size, t_output_offset, p_output, p_validate_header_callback);
-    #if LEGACY_EMBEDDED_DEPLOY
-                    else
-                        t_success = OXTDeployToMacOSXEmbedded(p_params, false, p_engine, 0, 0, t_output_offset, p_output);
-    #endif
                 }
                 
                 if (t_success)

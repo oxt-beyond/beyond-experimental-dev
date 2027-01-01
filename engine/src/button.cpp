@@ -908,7 +908,10 @@ Boolean OXTButton::mfocus(int2 x, int2 y)
 						if (!t_other_opens)
 							continue;
 
-						state &= ~(CS_MFOCUSED | CS_SUBMENU | CS_ARMED);
+						// OXT-Beyond: it isn't the click that closes this menu any more that ends next. When it
+						//   stayed marked so, the next click on this button closed the menu at once, where it
+						//   has to stay open (inherited from LiveCode).
+						state &= ~(CS_MFOCUSED | CS_SUBMENU | CS_ARMED | CS_MOUSE_UP_MENU);
 						ishovering = False;
 						reseticon();
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
@@ -1617,34 +1620,26 @@ Boolean OXTButton::mup(uint2 which, bool p_release)
 				}
 				else
 				{
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-					if (OXTThemeGetLook() != LF_MOTIF && flags & F_AUTO_HILITE
-				        && !(flags & F_SHOW_ICON) && !(flags & F_AUTO_ARM)
-				        && (getstyleint(flags) == F_RADIO
-				            || getstyleint(flags) == F_CHECK))
-#else /* OXT-TOM: Windows */
 					if (OXTThemeGetLook() != LF_MOTIF && flags & F_AUTO_HILITE
 					        && !(flags & F_SHOW_ICON) && !(flags & F_AUTO_ARM)
 					        && (getstyleint(flags) == F_RADIO
 					            || getstyleint(flags) == F_CHECK))
-#endif /* OXT-TOM */
 					{
 						if (OXTU_point_in_rect(rect, mx, my))
 						{
 							if (getstyleint(flags) == F_CHECK)
 								state ^= CS_HILITED;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 							else
 							{
+#ifdef _MACOSX
 								// tperry 7-12-2025 -- Fix radio button autohilite toggle
 								// Radio buttons should toggle their hilite state, not just set it ON
 								// If in a family, the radio() call below will handle group behavior
 								state ^= CS_HILITED;
-							}
-#else /* OXT-TOM: Windows */
-							else
+#else
 								state |= CS_HILITED;
-#endif /* OXT-TOM */
+#endif
+							}
 						}
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 						layer_redrawall();
@@ -1946,7 +1941,7 @@ Boolean OXTButton::maskrect(const OXTRectangle &srect)
 	if (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL)
 	{
 		if (getstack()->gettool(this) != T_POINTER)
-			trect.height = 8 + OXTFontGetAscent(m_font);
+			trect.height = OXTRealToInteger<uint2>(8 + OXTFontGetAscent(m_font));
 	}
 	OXTRectangle drect = OXTU_intersect_rect(srect, trect);
 	return drect.width != 0 && drect.height != 0;
@@ -3529,7 +3524,7 @@ uint2 OXTButton::getmousetab(int2 &curx)
 	if (!maskrect(tsrect))
 		return MAXUINT2;
 	int2 tx = curx;
-	uint2 theight = OXTFontGetAscent(m_font) + 10;
+	uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 10);
 	int2 taboverlap,tabrightmargin,tableftmargin;
 	taboverlap = tabrightmargin = tableftmargin = 0;
 	//catch the values here
@@ -3577,7 +3572,7 @@ uint2 OXTButton::getmousetab(int2 &curx)
 // MW-2007-07-05: [[ Bug 2328 ]] - Formatted width of tab buttons incorrect.
 int4 OXTButton::formattedtabwidth(void)
 {
-	uint2 theight = OXTFontGetAscent(m_font) + 10;
+	uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 10);
 
 	int2 taboverlap,tabrightmargin,tableftmargin;
 	taboverlap = tabrightmargin = tableftmargin = 0;

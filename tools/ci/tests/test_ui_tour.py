@@ -1507,7 +1507,7 @@ class TheErrorWindowOverTheWideSearch(unittest.TestCase):
 
 
 class MenuCheckWaitsForTheMenuBarsOwnBuild(unittest.TestCase):
-    """revMenubarBuildMenus does nothing while a build of it waits, and on a
+    """oxtMenubarBuildMenus does nothing while a build of it waits, and on a
     Mac a selection sends one (ideSelectedObjectChanged, then a build in
     1 ms). On an Intel Mac runner (#478, a50a3a04) svg-import's menu check
     asked for its build while that one waited, and read the Object menu of
@@ -1527,7 +1527,7 @@ class MenuCheckWaitsForTheMenuBarsOwnBuild(unittest.TestCase):
         # mouseDown before an accelerator or a macOS menu, is not skipped;
         # the check's dispatch passes nothing, so a build waiting still
         # skips it)
-        self.assertIn('if pNow is not true and the pendingmessages contains "revMenubarBuildMenus" then exit revMenubarBuildMenus',
+        self.assertIn('if pNow is not true and the pendingmessages contains "oxtMenubarBuildMenus" then exit oxtMenubarBuildMenus',
                       self.menubar)
         check = handler(self.tour, 'function', 'tourSvgMenuCheck')
         self.assertIn('dispatch "revMenubarBuildMenus" to stack "revMenuBar"\n', check)
@@ -1541,7 +1541,7 @@ class MenuCheckWaitsForTheMenuBarsOwnBuild(unittest.TestCase):
     def test_the_wait_looks_for_the_build_and_its_message(self):
         waiting = handler(self.tour, 'function', 'tourMenuBuildWaiting')
         self.assertIn('repeat for each line tLine in the pendingMessages', waiting)
-        self.assertIn('"revMenubarBuildMenus,ideMessageSend"', waiting)
+        self.assertIn('"oxtMenubarBuildMenus,revMenubarBuildMenus,ideMessageSend"', waiting)
         settled = handler(self.tour, 'command', 'tourMenuBuildSettled')
         self.assertIn('wait 100 milliseconds with messages', settled)
         # bounded, and a wait that ran out is recorded

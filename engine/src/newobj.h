@@ -35,6 +35,10 @@ extern OXTExpression *OXTN_new_operator(int2 which);
 extern OXTExpression *OXTN_new_chunk(void);
 extern OXTExpression *OXTN_new_property(void);
 
+// The command and the function that only the Mac has (mac-seticon.cpp)
+extern OXTStatement *OXTNewMacSetIconCommand(void);
+extern OXTExpression *OXTNewMacSetIconFunction(void);
+
 // The compiler knows the words of the language, but not what each command, function and
 // property is: those are all over the engine. It gets them from here, but for the loops,
 // operators and functions that are the language's own (syntaxfactory.cpp). The engine's own

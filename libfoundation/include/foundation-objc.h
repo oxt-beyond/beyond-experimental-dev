@@ -30,8 +30,6 @@
 #import <Foundation/NSData.h>
 
 NSString *OXTStringConvertToAutoreleasedNSString(OXTStringRef string);
-NSString *OXTNameConvertToAutoreleasedNSString(OXTNameRef name);
-NSData *OXTDataConvertToAutoreleasedNSData(OXTDataRef data);
 #endif
 
 extern OXTTypeInfoRef kOXTObjcDelegateCallbackSignatureErrorTypeInfo;

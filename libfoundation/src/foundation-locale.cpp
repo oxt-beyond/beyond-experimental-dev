@@ -233,13 +233,6 @@ const icu::Locale& OXTLocaleGetICULocale(OXTLocaleRef p_locale)
     return p_locale->m_icu_locale;
 }
 
-bool OXTStringCreateWithICUString(icu::UnicodeString& p_string, OXTStringRef &r_string)
-{
-    // ICU 59 and later hold UTF-16 as char16_t; unichar_t is the same 16-bit
-    // code unit under another type
-    return OXTStringCreateWithChars(reinterpret_cast<const unichar_t *>(p_string.getBuffer()), p_string.length(), r_string);
-}
-
 bool OXTStringConvertToICUString(OXTStringRef p_string, icu::UnicodeString &r_string)
 {
     // (A native string is held as Unicode from here on, but for the empty one that
@@ -301,13 +294,6 @@ bool OXTLocaleCreateWithLCID(uint32_t LCID, OXTLocaleRef &r_locale)
         return false;
     
     return OXTLocaleCreateWithName(*t_name, r_locale);
-}
-
-OXTLocaleRef OXTLocaleRetain(OXTLocaleRef p_locale)
-{
-    OXTAssert(p_locale != nil);
-    p_locale->m_refcount++;
-    return p_locale;
 }
 
 void OXTLocaleRelease(OXTLocaleRef p_locale)
@@ -377,74 +363,6 @@ OXTStringRef OXTLocaleGetScript(OXTLocaleRef p_locale)
     }
     
     return p_locale->m_script;
-}
-
-bool OXTLocaleCopyNameLocalised(OXTLocaleRef p_locale, OXTLocaleRef p_in_language, OXTStringRef &r_string)
-{
-    OXTAssert(p_locale != nil);
-    OXTAssert(p_in_language != nil);
-    
-    // The display name is returned as a UnicodeString
-    icu::UnicodeString t_name;
-    p_locale->m_icu_locale.getDisplayName(p_in_language->m_icu_locale, t_name);
-    
-    // Extract the contents of the string
-    return OXTStringCreateWithICUString(t_name, r_string);
-}
-
-bool OXTLocaleCopyLanguageLocalised(OXTLocaleRef p_locale, OXTLocaleRef p_in_language, OXTStringRef &r_string)
-{
-    OXTAssert(p_locale != nil);
-    OXTAssert(p_in_language != nil);
-    
-    // The display language is returned as a UnicodeString
-    icu::UnicodeString t_language;
-    p_locale->m_icu_locale.getDisplayLanguage(p_in_language->m_icu_locale, t_language);
-    
-    // Extract the contents of the string
-    return OXTStringCreateWithICUString(t_language, r_string);
-}
-
-bool OXTLocaleCopyCountryLocalised(OXTLocaleRef p_locale, OXTLocaleRef p_in_language, OXTStringRef &r_string)
-{
-    OXTAssert(p_locale != nil);
-    OXTAssert(p_in_language != nil);
-    
-    // The display country name is returned as a UnicodeString
-    icu::UnicodeString t_country;
-    p_locale->m_icu_locale.getDisplayCountry(p_in_language->m_icu_locale, t_country);
-    
-    // Extract the contents of the string
-    return OXTStringCreateWithICUString(t_country, r_string);
-}
-
-bool OXTLocaleCopyScriptLocalised(OXTLocaleRef p_locale, OXTLocaleRef p_in_language, OXTStringRef &r_string)
-{
-    OXTAssert(p_locale != nil);
-    OXTAssert(p_in_language != nil);
-    
-    // The display script name is returned as a UnicodeString
-    icu::UnicodeString t_script;
-    p_locale->m_icu_locale.getDisplayScript(p_in_language->m_icu_locale, t_script);
-    
-    // Extract the contents of the string
-    return OXTStringCreateWithICUString(t_script, r_string);
-}
-
-OXTLocaleTextLayout OXTLocaleGetLineDirection(OXTLocaleRef p_locale)
-{
-    OXTAssert(p_locale != nil);
-    
-    UErrorCode t_error = U_ZERO_ERROR;
-    return OXTLocaleTextLayout(uloc_getLineOrientation(p_locale->m_icu_locale.getName(), &t_error));
-}
-
-OXTLocaleTextLayout OXTLocaleGetCharacterDirection(OXTLocaleRef p_locale)
-{
-    OXTAssert(p_locale != nil);
-    
-    UErrorCode t_error = U_ZERO_ERROR;
-    return OXTLocaleTextLayout(uloc_getCharacterOrientation(p_locale->m_icu_locale.getName(), &t_error));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

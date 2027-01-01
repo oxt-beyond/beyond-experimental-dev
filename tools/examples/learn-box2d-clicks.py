@@ -429,11 +429,23 @@ def to_drag(run):
     return (loose + [b for b in bodies if b[0] not in free])[:6], court, free
 
 
+def follow_time(moved):
+    """How long a dragged body may take to come to the mouse, in seconds.
+    One that has come more than 30 pixels is grabbed, and only something in
+    its way stops it: in Bodies the purple platform, which slides to and fro
+    in 4 seconds and leaves the way open for about half a second of them. On
+    a slow machine that is longer, and a box can miss its turn (two boxes did
+    in one run of the Linux package job, each still under the platform after
+    4 seconds). It gets three turns. One that has not come so far gets 4
+    seconds."""
+    return 12 if moved > 30 else 4
+
+
 def drag(run, name):
     """A body dragged with the mouse on an idle window follows it. Up to
     six bodies are tried, as before, but each is pressed where it is just
-    before its own try, and a body the press grabbed has up to 4 seconds
-    to follow while the mouse stays at the target, as in late_drag. On a
+    before its own try, and a body the press grabbed has the time of
+    follow_time while the mouse stays at the target, as in late_drag. On a
     loaded machine the try failed on Bodies in two runs of six: the box on
     the floor, pulled up from under the purple platform, stops against
     its underside until the platform has passed ("from 469,587 toward
@@ -474,7 +486,7 @@ def drag(run, name):
             moved = ((nx - x) ** 2 + (ny - y) ** 2) ** 0.5
             near = ((nx - tx) ** 2 + (ny - ty) ** 2) ** 0.5
             waited = time.time() - start
-            if moved > 30 and near < moved or waited >= 4 or (waited >= 0.8 and moved < 5):
+            if moved > 30 and near < moved or waited >= follow_time(moved) or (waited >= 0.8 and moved < 5):
                 break
         run.xdo('mouseup', 1)
         time.sleep(0.4)
@@ -504,8 +516,8 @@ def late_drag(run, name):
     Each try reads where the bodies are just before it holds the engine,
     which moves nothing while it is held, so the press lands on the body;
     a try that used the places read before the first pressed beside a
-    body riding Bodies' platform. A body the press grabbed has up to 4
-    seconds to follow: Bodies' purple platform is kinematic, so nothing
+    body riding Bodies' platform. A body the press grabbed has the time of
+    follow_time to follow: Bodies' purple platform is kinematic, so nothing
     stops it, and it slides over the floor's boxes; a box pulled up from
     under it stops against its underside until it passes. (In two runs of
     the Linux package job every box a press grabbed stopped 1.4 m up, its
@@ -540,9 +552,9 @@ def late_drag(run, name):
         end = time.time() + 5
         while run.busy() and time.time() < end:
             time.sleep(0.05)
-        # (the engine handles the press, then pulls the body, for up to 4
-        # seconds while the mouse stays at the target)
-        end = time.time() + 4
+        # (the engine handles the press, then pulls the body, while the
+        # mouse stays at the target)
+        start = time.time()
         while True:
             time.sleep(0.25)
             now = dict(table(run.state().get('dynamic')))
@@ -551,7 +563,7 @@ def late_drag(run, name):
             nx, ny = now[body]
             moved = ((nx - x) ** 2 + (ny - y) ** 2) ** 0.5
             near = ((nx - tx) ** 2 + (ny - ty) ** 2) ** 0.5
-            if moved > 30 and near < moved or time.time() >= end:
+            if moved > 30 and near < moved or time.time() - start >= follow_time(moved):
                 break
         run.xdo('mouseup', 1)
         time.sleep(0.4)

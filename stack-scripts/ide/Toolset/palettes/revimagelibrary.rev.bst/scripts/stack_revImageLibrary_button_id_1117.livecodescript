@@ -17,7 +17,7 @@ on mouseUp
     answer error "A library with the same name as this library already exists." with "Cancel"
     exit mouseUp
   end if
-  put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries",true)) into tList
+  put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries",true)) into tList
   put cr & "revGeneralIcons" & cr & "revCompatibilityIcons1" after tList
   repeat for each line l in tList
     if l is empty or there is not a stack l then next repeat
@@ -39,7 +39,7 @@ on mouseUp
   reset the templateStack
   set the mainStack of stack tLibraryName to tLibraryName
   set the ID of stack tLibraryName to (max(tHighID)+1000)
-  set the fileName of stack tLibraryName to revEnvironmentUserResourcesPath("Icon Libraries") & "/" & tLibraryName & ".rev"
+  set the fileName of stack tLibraryName to oxtEnvironmentUserResourcesPath("Icon Libraries") & "/" & tLibraryName & ".rev"
   save stack tLibraryName
   lock screen
   send "preOpenCard" to this cd of stack tLibStackName

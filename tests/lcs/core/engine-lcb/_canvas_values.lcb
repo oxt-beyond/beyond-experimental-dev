@@ -1,0 +1,713 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+library com.livecode.lcs_tests.core.canvas_values
+
+use com.livecode.canvas
+
+-- Each handler makes a value of the canvas library from what the script gives it, and answers
+-- what the value says of itself. canvas-values.livecodescript calls them.
+
+-- A list in a list comes from a script as an array with the keys 1 to its number of elements
+private handler AsList(in pValue as any) returns any
+	if pValue is a string then
+		-- (a number that comes from a script on its own is its text)
+		variable tNumber as optional any
+		put pValue parsed as number into tNumber
+		if tNumber is nothing then
+			return pValue
+		end if
+		return tNumber
+	end if
+	variable tList as List
+	put the empty list into tList
+	if pValue is a list then
+		variable tElement as any
+		repeat for each element tElement in pValue
+			push AsList(tElement) onto tList
+		end repeat
+		return tList
+	end if
+	if not (pValue is an array) then
+		return pValue
+	end if
+	variable tArray as Array
+	put pValue into tArray
+	variable tIndex as Number
+	repeat with tIndex from 1 up to the number of elements in tArray
+		push AsList(tArray[tIndex formatted as string]) onto tList
+	end repeat
+	return tList
+end handler
+
+private handler ValuesOfRectangle(in pRect as Rectangle) returns List
+	return [the left of pRect, the top of pRect, the right of pRect, the bottom of pRect, \
+			the width of pRect, the height of pRect]
+end handler
+
+private handler ValuesOfColor(in pColor as Color) returns List
+	return [the red of pColor, the green of pColor, the blue of pColor, the alpha of pColor]
+end handler
+
+private handler ValuesOfPoint(in pPoint as Point) returns List
+	return [the x of pPoint, the y of pPoint]
+end handler
+
+----------
+-- Rectangles, points and colors
+
+public handler CanvasRectangle(in pList as List) returns List
+	return ValuesOfRectangle(rectangle pList)
+end handler
+
+public handler CanvasRectangleWith(in pList as List, in pProperty as String, in pValue as Number) returns List
+	variable tRect as Rectangle
+	put rectangle pList into tRect
+	if pProperty is "left" then
+		set the left of tRect to pValue
+	else if pProperty is "top" then
+		set the top of tRect to pValue
+	else if pProperty is "right" then
+		set the right of tRect to pValue
+	else if pProperty is "bottom" then
+		set the bottom of tRect to pValue
+	else if pProperty is "width" then
+		set the width of tRect to pValue
+	else if pProperty is "height" then
+		set the height of tRect to pValue
+	end if
+	return ValuesOfRectangle(tRect)
+end handler
+
+public handler CanvasPoint(in pList as List) returns List
+	return ValuesOfPoint(point pList)
+end handler
+
+public handler CanvasPointWith(in pList as List, in pX as Number, in pY as Number) returns List
+	variable tPoint as Point
+	put point pList into tPoint
+	set the x of tPoint to pX
+	set the y of tPoint to pY
+	return ValuesOfPoint(tPoint)
+end handler
+
+public handler CanvasColor(in pList as List) returns List
+	return ValuesOfColor(color pList)
+end handler
+
+public handler CanvasColorWith(in pList as List, in pRed as Number, in pGreen as Number, in pBlue as Number, in pAlpha as Number) returns List
+	variable tColor as Color
+	put color pList into tColor
+	set the red of tColor to pRed
+	set the green of tColor to pGreen
+	set the blue of tColor to pBlue
+	set the alpha of tColor to pAlpha
+	return ValuesOfColor(tColor)
+end handler
+
+----------
+-- Whether two values are equal (of two lists the engine asks that, one element after the other)
+
+public handler CanvasValuesEqual(in pKind as String, in pListA as List, in pListB as List) returns Boolean
+	if pKind is "rectangle" then
+		return [rectangle pListA] is [rectangle pListB]
+	else if pKind is "point" then
+		return [point pListA] is [point pListB]
+	else if pKind is "color" then
+		return [color pListA] is [color pListB]
+	else if pKind is "transform" then
+		return [transform with matrix pListA] is [transform with matrix pListB]
+	else if pKind is "solid paint" then
+		return [solid paint with color pListA] is [solid paint with color pListB]
+	end if
+	return false
+end handler
+
+-- No size of an effect is a rectangle, and so on: the error says what it was given
+public handler CanvasRefuseAsSize(in pKind as String) returns nothing
+	variable tProperties as Array
+	put the empty array into tProperties
+	if pKind is "rectangle" then
+		put rectangle [1,2,3,4] into tProperties["size"]
+	else if pKind is "point" then
+		put point [1,2] into tProperties["size"]
+	else if pKind is "color" then
+		put color [1,0,1,0.5] into tProperties["size"]
+	else if pKind is "opaque color" then
+		put color [1,0,1] into tProperties["size"]
+	else if pKind is "transform" then
+		put transform with matrix [1,2,3,4,5,6] into tProperties["size"]
+	else if pKind is "solid paint" then
+		put solid paint with color [1,0,1] into tProperties["size"]
+	else if pKind is "pattern" then
+		put pattern with MakeImage(1, 1, the byte with code 255 & the byte with code 0 & the byte with code 0 & the byte with code 0) into tProperties["size"]
+	else if pKind is "gradient" then
+		put MakeGradient("linear", [0, 1]) into tProperties["size"]
+	else if pKind is "gradient stop" then
+		put gradient stop at 0.5 with color [1,0,1] into tProperties["size"]
+	else if pKind is "path" then
+		put rectangle path of rectangle [1,2,3,4] into tProperties["size"]
+	else if pKind is "effect" then
+		put outer glow effect with properties the empty array into tProperties["size"]
+	else if pKind is "font" then
+		put font "Helvetica" into tProperties["size"]
+	end if
+	variable tEffect as Effect
+	put outer glow effect with properties tProperties into tEffect
+end handler
+
+----------
+-- Transforms
+
+private handler MakeTransform(in pKind as String, in pValue as any) returns Transform
+	if pKind is "scale" then
+		return transform with scale AsList(pValue)
+	else if pKind is "skew" then
+		return transform with skew AsList(pValue)
+	else if pKind is "rotation" then
+		return transform with rotation by AsList(pValue)
+	else if pKind is "translation" then
+		return transform with translation AsList(pValue)
+	else if pKind is "matrix" then
+		return transform with matrix AsList(pValue)
+	end if
+	return the identity transform
+end handler
+
+public handler CanvasTransformMatrix(in pKind as String, in pValue as any) returns List
+	return the matrix of MakeTransform(pKind, pValue)
+end handler
+
+-- What a matrix is made of: the scale, the skew, the rotation and the translation
+public handler CanvasTransformParts(in pMatrix as List) returns List
+	variable tTransform as Transform
+	put transform with matrix pMatrix into tTransform
+	return the scale of tTransform & the skew of tTransform & [the rotation of tTransform] & the translation of tTransform
+end handler
+
+public handler CanvasTransformInverse(in pMatrix as List) returns List
+	return the matrix of the inverse of transform with matrix pMatrix
+end handler
+
+-- One after another: the kinds and their values
+public handler CanvasTransformSteps(in pKinds as List, in pValues as List) returns List
+	variable tTransform as Transform
+	put the identity transform into tTransform
+	variable tIndex as Number
+	variable tKind as String
+	repeat with tIndex from 1 up to the number of elements in pKinds
+		put element tIndex of pKinds into tKind
+		if tKind is "scale" then
+			scale tTransform by AsList(element tIndex of pValues)
+		else if tKind is "skew" then
+			skew tTransform by AsList(element tIndex of pValues)
+		else if tKind is "rotation" then
+			rotate tTransform by AsList(element tIndex of pValues)
+		else if tKind is "translation" then
+			translate tTransform by AsList(element tIndex of pValues)
+		else if tKind is "concat" then
+			concat tTransform with transform with matrix AsList(element tIndex of pValues)
+		else if tKind is "times" then
+			put tTransform * transform with matrix AsList(element tIndex of pValues) into tTransform
+		end if
+	end repeat
+	return the matrix of tTransform
+end handler
+
+public handler CanvasTransformWith(in pMatrix as List, in pProperty as String, in pValue as any) returns List
+	variable tTransform as Transform
+	put transform with matrix pMatrix into tTransform
+	if pProperty is "scale" then
+		set the scale of tTransform to AsList(pValue)
+	else if pProperty is "skew" then
+		set the skew of tTransform to AsList(pValue)
+	else if pProperty is "rotation" then
+		set the rotation of tTransform to AsList(pValue)
+	else if pProperty is "translation" then
+		set the translation of tTransform to AsList(pValue)
+	else if pProperty is "matrix" then
+		set the matrix of tTransform to AsList(pValue)
+	end if
+	return the matrix of tTransform
+end handler
+
+----------
+-- Paints
+
+public handler CanvasSolidPaint(in pColor as List, in pNewColor as List) returns List
+	variable tPaint as Paint
+	put solid paint with color pColor into tPaint
+	variable tFirst as List
+	put ValuesOfColor(the color of tPaint) into tFirst
+	set the color of tPaint to color pNewColor
+	return tFirst & ValuesOfColor(the color of tPaint)
+end handler
+
+private handler MakeImage(in pWidth as Number, in pHeight as Number, in pPixels as Data) returns Image
+	return image of size [pWidth, pHeight] with pixels pPixels
+end handler
+
+public handler CanvasPattern(in pKind as String, in pValue as any, in pPixels as Data) returns List
+	variable tImage as Image
+	put MakeImage(1, 1, pPixels) into tImage
+	variable tPattern as Paint
+	if pKind is "transformed" then
+		put pattern with tImage transformed by transform with matrix AsList(pValue) into tPattern
+	else if pKind is "scaled" then
+		put pattern with tImage scaled by AsList(pValue) into tPattern
+	else if pKind is "translated" then
+		put pattern with tImage translated by AsList(pValue) into tPattern
+	else if pKind is "rotated" then
+		put pattern with tImage rotated by AsList(pValue) into tPattern
+	else
+		put pattern with tImage into tPattern
+	end if
+	return the matrix of the transform of tPattern
+end handler
+
+public handler CanvasPatternSteps(in pKinds as List, in pValues as List, in pPixels as Data) returns List
+	variable tPattern as Paint
+	put pattern with MakeImage(1, 1, pPixels) into tPattern
+	variable tIndex as Number
+	variable tKind as String
+	repeat with tIndex from 1 up to the number of elements in pKinds
+		put element tIndex of pKinds into tKind
+		if tKind is "scale" then
+			scale tPattern by AsList(element tIndex of pValues)
+		else if tKind is "rotation" then
+			rotate tPattern by AsList(element tIndex of pValues)
+		else if tKind is "translation" then
+			translate tPattern by AsList(element tIndex of pValues)
+		else if tKind is "transform" then
+			transform tPattern by transform with matrix AsList(element tIndex of pValues)
+		else if tKind is "set" then
+			set the transform of tPattern to transform with matrix AsList(element tIndex of pValues)
+		end if
+	end repeat
+	return the matrix of the transform of tPattern
+end handler
+
+-- A pattern keeps the image that it is given
+public handler CanvasPatternImage(in pPixels as Data, in pNewPixels as Data) returns List
+	variable tPattern as Paint
+	put pattern with MakeImage(1, 1, pPixels) into tPattern
+	variable tWidth as Number
+	put the width of the image of tPattern into tWidth
+	set the image of tPattern to MakeImage(2, 1, pNewPixels)
+	return [tWidth, the width of the image of tPattern]
+end handler
+
+----------
+-- Gradients
+
+private handler MakeRamp(in pOffsets as List) returns List
+	variable tRamp as List
+	put the empty list into tRamp
+	variable tOffset as Number
+	repeat for each element tOffset in pOffsets
+		push gradient stop at tOffset with color [tOffset, 0, 1] onto tRamp
+	end repeat
+	return tRamp
+end handler
+
+private handler MakeGradient(in pType as String, in pOffsets as List) returns Gradient
+	variable tRamp as List
+	put MakeRamp(pOffsets) into tRamp
+	if pType is "linear" then
+		return linear gradient with ramp tRamp
+	else if pType is "radial" then
+		return radial gradient with ramp tRamp
+	else if pType is "conical" then
+		return conical gradient with ramp tRamp
+	else if pType is "diamond" then
+		return diamond gradient with ramp tRamp
+	else if pType is "spiral" then
+		return spiral gradient with ramp tRamp
+	else if pType is "xy" then
+		return xy gradient with ramp tRamp
+	end if
+	return sqrtxy gradient with ramp tRamp
+end handler
+
+private handler OffsetsOfGradient(in pGradient as Gradient) returns List
+	variable tOffsets as List
+	put the empty list into tOffsets
+	variable tStop as GradientStop
+	repeat for each element tStop in the ramp of pGradient
+		push the offset of tStop onto tOffsets
+	end repeat
+	return tOffsets
+end handler
+
+public handler CanvasGradientStop(in pOffset as Number, in pColor as List, in pNewOffset as Number, in pNewColor as List) returns List
+	variable tStop as GradientStop
+	put gradient stop at pOffset with color pColor into tStop
+	variable tFirst as List
+	put [the offset of tStop] & ValuesOfColor(the color of tStop) into tFirst
+	set the offset of tStop to pNewOffset
+	set the color of tStop to color pNewColor
+	return tFirst & [the offset of tStop] & ValuesOfColor(the color of tStop)
+end handler
+
+public handler CanvasGradientType(in pType as String, in pNewType as String) returns List
+	variable tGradient as Gradient
+	put MakeGradient(pType, [0, 1]) into tGradient
+	variable tFirst as String
+	put the type of tGradient into tFirst
+	set the type of tGradient to pNewType
+	return [tFirst, the type of tGradient]
+end handler
+
+public handler CanvasGradientRamp(in pOffsets as List, in pNewOffsets as List) returns List
+	variable tGradient as Gradient
+	put MakeGradient("linear", pOffsets) into tGradient
+	set the ramp of tGradient to MakeRamp(pNewOffsets)
+	return OffsetsOfGradient(tGradient)
+end handler
+
+public handler CanvasGradientAddStop(in pOffsets as List, in pOffset as Number) returns List
+	variable tGradient as Gradient
+	put MakeGradient("linear", pOffsets) into tGradient
+	add gradient stop at pOffset with color [0, 0, 0] to tGradient
+	return OffsetsOfGradient(tGradient)
+end handler
+
+public handler CanvasGradientFlags(in pRepeat as Number, in pWrap as Boolean, in pMirror as Boolean) returns List
+	variable tGradient as Gradient
+	put MakeGradient("linear", [0, 1]) into tGradient
+	variable tFirst as List
+	put [the repeat of tGradient, the wrap of tGradient, the mirror of tGradient] into tFirst
+	set the repeat of tGradient to pRepeat
+	set the wrap of tGradient to pWrap
+	set the mirror of tGradient to pMirror
+	return tFirst & [the repeat of tGradient, the wrap of tGradient, the mirror of tGradient]
+end handler
+
+-- The three points of a gradient, and the matrix that they make
+public handler CanvasGradientPoints(in pFrom as List, in pTo as List, in pVia as List) returns List
+	variable tGradient as Gradient
+	put MakeGradient("linear", [0, 1]) into tGradient
+	set the from of tGradient to point pFrom
+	set the to of tGradient to point pTo
+	set the via of tGradient to point pVia
+	return ValuesOfPoint(the from of tGradient) & ValuesOfPoint(the to of tGradient) & ValuesOfPoint(the via of tGradient) & the matrix of the transform of tGradient
+end handler
+
+public handler CanvasGradientSteps(in pKinds as List, in pValues as List) returns List
+	variable tGradient as Gradient
+	put MakeGradient("linear", [0, 1]) into tGradient
+	set the transform of tGradient to the identity transform
+	variable tIndex as Number
+	variable tKind as String
+	repeat with tIndex from 1 up to the number of elements in pKinds
+		put element tIndex of pKinds into tKind
+		if tKind is "scale" then
+			scale tGradient by AsList(element tIndex of pValues)
+		else if tKind is "rotation" then
+			rotate tGradient by AsList(element tIndex of pValues)
+		else if tKind is "translation" then
+			translate tGradient by AsList(element tIndex of pValues)
+		else if tKind is "transform" then
+			transform tGradient by transform with matrix AsList(element tIndex of pValues)
+		end if
+	end repeat
+	return the matrix of the transform of tGradient
+end handler
+
+----------
+-- Images
+
+public handler CanvasImagePixels(in pSize as List, in pPixels as Data) returns List
+	variable tImage as Image
+	put image of size pSize with pixels pPixels into tImage
+	return [the width of tImage, the height of tImage, the density of tImage, the pixels of tImage]
+end handler
+
+public handler CanvasImageFromData(in pData as Data) returns List
+	variable tImage as Image
+	put image from data pData into tImage
+	return [the width of tImage, the height of tImage, the density of tImage, the pixels of tImage, the metadata of tImage]
+end handler
+
+public handler CanvasImageFromFile(in pFile as String) returns List
+	variable tImage as Image
+	put image from file pFile into tImage
+	return [the width of tImage, the height of tImage]
+end handler
+
+public handler CanvasImageFromResource(in pFile as String) returns List
+	variable tImage as Image
+	put image from resource file pFile into tImage
+	return [the width of tImage, the height of tImage]
+end handler
+
+----------
+-- Paths
+
+private handler MakePath(in pKind as String, in pValues as List) returns Path
+	if pKind is "instructions" then
+		return path AsList(element 1 of pValues)
+	else if pKind is "rectangle" then
+		return rectangle path of rectangle AsList(element 1 of pValues)
+	else if pKind is "rounded" then
+		return rounded rectangle path of rectangle AsList(element 1 of pValues) with radius AsList(element 2 of pValues)
+	else if pKind is "rounded radii" then
+		return rounded rectangle path of rectangle AsList(element 1 of pValues) with radii AsList(element 2 of pValues)
+	else if pKind is "circle" then
+		return circle path centered at point AsList(element 1 of pValues) with radius AsList(element 2 of pValues)
+	else if pKind is "ellipse" then
+		return ellipse path centered at point AsList(element 1 of pValues) with radii AsList(element 2 of pValues)
+	else if pKind is "line" then
+		return line path from point AsList(element 1 of pValues) to point AsList(element 2 of pValues)
+	else if pKind is "arc" then
+		return arc path centered at point AsList(element 1 of pValues) with radius AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "arc radii" then
+		return arc path centered at point AsList(element 1 of pValues) with radii AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "sector" then
+		return sector path centered at point AsList(element 1 of pValues) with radius AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "sector radii" then
+		return sector path centered at point AsList(element 1 of pValues) with radii AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "segment" then
+		return segment path centered at point AsList(element 1 of pValues) with radius AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "segment radii" then
+		return segment path centered at point AsList(element 1 of pValues) with radii AsList(element 2 of pValues) from AsList(element 3 of pValues) to AsList(element 4 of pValues)
+	else if pKind is "polygon" or pKind is "polyline" then
+		variable tPoints as List
+		put the empty list into tPoints
+		variable tPoint as any
+		repeat for each element tPoint in pValues
+			push point AsList(tPoint) onto tPoints
+		end repeat
+		if pKind is "polygon" then
+			return polygon path with points tPoints
+		end if
+		return polyline path with points tPoints
+	end if
+	return the empty path
+end handler
+
+public handler CanvasPathOf(in pKind as String, in pValues as List) returns String
+	return the instructions of MakePath(pKind, pValues)
+end handler
+
+public handler CanvasPathBounds(in pKind as String, in pValues as List) returns List
+	return ValuesOfRectangle(the bounding box of MakePath(pKind, pValues))
+end handler
+
+-- Points that are not points
+public handler CanvasPathWithPoints(in pPoints as List) returns String
+	return the instructions of polygon path with points pPoints
+end handler
+
+public handler CanvasSubpath(in pInstructions as String, in pFrom as Number, in pTo as Number) returns String
+	if pFrom is pTo then
+		return the instructions of subpath pFrom of path pInstructions
+	end if
+	return the instructions of subpath pFrom to pTo of path pInstructions
+end handler
+
+-- One part of a line from 0,0 to 1,1 with this path after it
+public handler CanvasSubpathOf(in pKind as String, in pValues as List, in pWhich as Number) returns String
+	variable tPath as Path
+	put path "M0,0 L1,1" into tPath
+	add MakePath(pKind, pValues) to tPath
+	return the instructions of subpath pWhich of tPath
+end handler
+
+-- A path that is drawn step by step: each step is a list of its name and its values
+public handler CanvasPathSteps(in pSteps as List) returns String
+	variable tPath as Path
+	put the empty path into tPath
+	variable tSteps as List
+	put AsList(pSteps) into tSteps
+	variable tStep as List
+	variable tKind as String
+	repeat for each element tStep in tSteps
+		put AsList(element 1 of tStep) into tKind
+		if tKind is "move" then
+			move to point AsList(element 2 of tStep) on tPath
+		else if tKind is "line" then
+			line to point AsList(element 2 of tStep) on tPath
+		else if tKind is "curve" then
+			curve through point AsList(element 2 of tStep) to point AsList(element 3 of tStep) on tPath
+		else if tKind is "cubic" then
+			curve through point AsList(element 2 of tStep) then point AsList(element 3 of tStep) to point AsList(element 4 of tStep) on tPath
+		else if tKind is "close" then
+			close path on tPath
+		else if tKind is "arc" then
+			arc through point AsList(element 2 of tStep) to point AsList(element 3 of tStep) with radius AsList(element 4 of tStep) on tPath
+		else if tKind is "elliptic" then
+			arc to point AsList(element 2 of tStep) with radii AsList(element 3 of tStep) rotated by AsList(element 4 of tStep) on tPath
+		else if tKind is "largest clockwise" then
+			arc to point AsList(element 2 of tStep) with radii AsList(element 3 of tStep) rotated by AsList(element 4 of tStep) taking largest clockwise route on tPath
+		else if tKind is "largest anticlockwise" then
+			arc to point AsList(element 2 of tStep) with radii AsList(element 3 of tStep) rotated by AsList(element 4 of tStep) taking largest anticlockwise route on tPath
+		else if tKind is "smallest clockwise" then
+			arc to point AsList(element 2 of tStep) with radii AsList(element 3 of tStep) rotated by AsList(element 4 of tStep) taking smallest clockwise route on tPath
+		else if tKind is "smallest anticlockwise" then
+			arc to point AsList(element 2 of tStep) with radii AsList(element 3 of tStep) rotated by AsList(element 4 of tStep) taking smallest anticlockwise route on tPath
+		else if tKind is "add" then
+			add path AsList(element 2 of tStep) to tPath
+		else if tKind is "scale" then
+			scale tPath by AsList(element 2 of tStep)
+		else if tKind is "rotation" then
+			rotate tPath by AsList(element 2 of tStep)
+		else if tKind is "translation" then
+			translate tPath by AsList(element 2 of tStep)
+		else if tKind is "transform" then
+			transform tPath by transform with matrix AsList(element 2 of tStep)
+		end if
+	end repeat
+	return the instructions of tPath
+end handler
+
+----------
+-- Effects
+
+private handler MakeEffect(in pType as String) returns Effect
+	if pType is "color overlay" then
+		return color overlay effect
+	else if pType is "inner shadow" then
+		return inner shadow effect
+	else if pType is "outer shadow" then
+		return outer shadow effect
+	else if pType is "inner glow" then
+		return inner glow effect
+	end if
+	return outer glow effect
+end handler
+
+private handler MakeEffectWith(in pType as String, in pProperties as Array) returns Effect
+	if pType is "color overlay" then
+		return color overlay effect with properties pProperties
+	else if pType is "inner shadow" then
+		return inner shadow effect with properties pProperties
+	else if pType is "outer shadow" then
+		return outer shadow effect with properties pProperties
+	else if pType is "inner glow" then
+		return inner glow effect with properties pProperties
+	end if
+	return outer glow effect with properties pProperties
+end handler
+
+private handler GetOfEffect(in pEffect as Effect, in pProperty as String) returns any
+	if pProperty is "type" then
+		return the type of pEffect
+	else if pProperty is "color" then
+		return ValuesOfColor(the color of pEffect)
+	else if pProperty is "blend mode" then
+		return the blend mode of pEffect
+	else if pProperty is "size" then
+		return the size of pEffect
+	else if pProperty is "spread" then
+		return the spread of pEffect
+	else if pProperty is "distance" then
+		return the distance of pEffect
+	else if pProperty is "angle" then
+		return the angle of pEffect
+	else if pProperty is "knockout" then
+		return the knockout of pEffect
+	end if
+	return the source of pEffect
+end handler
+
+public handler CanvasEffect(in pType as String, in pProperty as String) returns any
+	return GetOfEffect(MakeEffect(pType), pProperty)
+end handler
+
+-- The color comes as a list
+private handler WithColor(in pProperties as Array) returns Array
+	variable tProperties as Array
+	put pProperties into tProperties
+	if "color" is among the keys of tProperties then
+		if tProperties["color"] is an array then
+			put color AsList(tProperties["color"]) into tProperties["color"]
+		end if
+	end if
+	return tProperties
+end handler
+
+public handler CanvasEffectWithProperties(in pType as String, in pProperties as Array, in pProperty as String) returns any
+	return GetOfEffect(MakeEffectWith(pType, WithColor(pProperties)), pProperty)
+end handler
+
+public handler CanvasEffectWith(in pType as String, in pProperty as String, in pValue as any) returns any
+	variable tEffect as Effect
+	put MakeEffect(pType) into tEffect
+	if pProperty is "color" then
+		set the color of tEffect to color AsList(pValue)
+	else if pProperty is "blend mode" then
+		set the blend mode of tEffect to pValue
+	else if pProperty is "size" then
+		set the size of tEffect to AsList(pValue)
+	else if pProperty is "spread" then
+		set the spread of tEffect to AsList(pValue)
+	else if pProperty is "distance" then
+		set the distance of tEffect to AsList(pValue)
+	else if pProperty is "angle" then
+		set the angle of tEffect to AsList(pValue)
+	else if pProperty is "knockout" then
+		set the knockout of tEffect to AsList(pValue)
+	else if pProperty is "source" then
+		set the source of tEffect to AsList(pValue)
+	end if
+	return GetOfEffect(tEffect, pProperty)
+end handler
+
+public handler CanvasEffectsEqual(in pType as String, in pPropertiesA as Array, in pOtherType as String, in pPropertiesB as Array) returns Boolean
+	return [MakeEffectWith(pType, WithColor(pPropertiesA))] is [MakeEffectWith(pOtherType, WithColor(pPropertiesB))]
+end handler
+
+----------
+-- Fonts
+
+private handler ValuesOfFont(in pFont as Font) returns List
+	return [the name of pFont, the bold of pFont, the italic of pFont, the size of pFont]
+end handler
+
+public handler CanvasFont(in pStyle as String, in pName as String, in pSize as Number) returns List
+	if pSize is 0 then
+		if pStyle is "bold" then
+			return ValuesOfFont(font pName with bold style)
+		else if pStyle is "italic" then
+			return ValuesOfFont(font pName with italic style)
+		else if pStyle is "bold italic" then
+			return ValuesOfFont(font pName with bold italic style)
+		end if
+		return ValuesOfFont(font pName)
+	end if
+	if pStyle is "bold" then
+		return ValuesOfFont(font pName with bold style at size pSize)
+	else if pStyle is "italic" then
+		return ValuesOfFont(font pName with italic style at size pSize)
+	else if pStyle is "bold italic" then
+		return ValuesOfFont(font pName with bold italic style at size pSize)
+	end if
+	return ValuesOfFont(font pName at size pSize)
+end handler
+
+public handler CanvasFontWith(in pName as String, in pNewName as String, in pBold as Boolean, in pItalic as Boolean, in pSize as Number) returns List
+	variable tFont as Font
+	put font pName into tFont
+	set the name of tFont to pNewName
+	set the bold of tFont to pBold
+	set the italic of tFont to pItalic
+	set the size of tFont to pSize
+	return ValuesOfFont(tFont)
+end handler
+
+end library

@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <unistd.h>
 #include <langinfo.h>
 
@@ -86,29 +87,34 @@ static void unlink_tmp_fifo_pair(const char *p_name)
 	rmdir(p_name);
 }
 
-static int32_t open_to_slave(const char *p_name, int p_flags, pid_t p_slave)
+// OXT-Beyond: Opens both for the process that is to have more rights. open() waits for the
+// other end, which never comes when the user says no, or when there is no gksu. It was woken
+// to look by the clock of an engine with windows only, so any other one waited for ever.
+static void open_to_slave(const char *p_input_name, const char *p_output_name, pid_t p_slave, int& r_input_fd, int& r_output_fd)
 {
-	for(;;)
-	{
-		// Try to open the filename, this will be interrupted if a signal occurs
-		int t_fd;
-		t_fd = open(p_name, p_flags);
-		if (t_fd != -1)
-			return t_fd;
+	// (the other end can be opened once this one is)
+	r_input_fd = open(p_input_name, O_RDONLY | O_NONBLOCK);
+	if (r_input_fd == -1)
+		return;
 
-		// If the open failed and it wasn't interrupted then there was an error
-		if (errno != EINTR)
+	// It opens its input first, and then this one: so both are there when this is
+	for (;;)
+	{
+		r_output_fd = open(p_output_name, O_WRONLY | O_NONBLOCK);
+		if (r_output_fd != -1)
 			break;
 
-		// If the open failed due to a SIGCHLD, and our slave is still there just
-		// try again.
-		if (waitpid(p_slave, nil, WNOHANG) == 0)
-			continue;
-
-		break;
+		// (ENXIO: nobody reads from it yet)
+		if (errno != ENXIO && errno != EINTR)
+			return;
+		if (waitpid(p_slave, nil, WNOHANG) != 0)
+			return;
+		poll(nil, 0, 20);
 	}
 
-	return -1;
+	// What is read and written from here on is waited for
+	fcntl(r_input_fd, F_SETFL, 0);
+	fcntl(r_output_fd, F_SETFL, 0);
 }
 
 static bool open_tmp_fifo_pair(const char *p_name, pid_t p_slave, int32_t& r_input_fd, int32_t& r_output_fd)
@@ -122,19 +128,7 @@ static bool open_tmp_fifo_pair(const char *p_name, pid_t p_slave, int32_t& r_inp
 	t_output_fd = -1;
 
 	if (p_slave != -1)
-	{
-		struct sigaction t_action;
-		sigaction(SIGALRM, nil, &t_action);
-		t_action . sa_flags &= ~SA_RESTART;
-		sigaction(SIGALRM, &t_action, nil);
-
-		t_input_fd = open_to_slave(t_input_fifo_name, O_RDONLY, p_slave);
-		if (t_input_fd != -1)
-			t_output_fd = open_to_slave(t_output_fifo_name, O_WRONLY, p_slave);
-
-		t_action . sa_flags |= SA_RESTART;
-		sigaction(SIGALRM, &t_action, nil);
-	}
+		open_to_slave(t_input_fifo_name, t_output_fifo_name, p_slave, t_input_fd, t_output_fd);
 	else
 	{
 		t_output_fd = open(t_input_fifo_name, O_WRONLY);

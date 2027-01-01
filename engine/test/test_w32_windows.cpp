@@ -29,6 +29,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 
 #include "w32dc.h"
+#include "w32-window.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -125,15 +126,17 @@ protected:
 	// the frame
 	static MINMAXINFO sizes_of(OXTStack *p_stack, POINT& r_frame)
 	{
+		OXTWindowsStackWindow& t_window = static_cast<OXTWindowsStackWindow&>(p_stack -> getstackwindow());
+
 		uint32_t t_style, t_extended_style;
-		p_stack -> getstyle(t_style, t_extended_style);
+		t_window . GetStyle(t_style, t_extended_style);
 		RECT t_frame = {0, 0, 0, 0};
 		AdjustWindowRectEx(&t_frame, t_style, FALSE, t_extended_style);
 		r_frame . x = t_frame . right - t_frame . left;
 		r_frame . y = t_frame . bottom - t_frame . top;
 
 		MINMAXINFO t_sizes = {};
-		p_stack -> constrain(intptr_t(&t_sizes));
+		t_window . Constrain(intptr_t(&t_sizes));
 		return t_sizes;
 	}
 

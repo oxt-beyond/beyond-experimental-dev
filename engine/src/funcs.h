@@ -1141,20 +1141,6 @@ public:
 
 // platform specific functions in funcs.cpp
 
-class OXTMacSetIcon : public OXTFunction
-{
-	OXTExpression *m_icon_path;
-	OXTExpression *m_file_path;
-public:
-	OXTMacSetIcon()
-	{
-		m_icon_path = m_file_path = NULL;
-	}
-	virtual ~OXTMacSetIcon();
-	virtual Parse_stat parse(OXTScriptPoint &, Boolean the);
-	virtual void eval_ctxt(OXTExecContext &, OXTExecValue &);
-};
-
 class OXTMCISendString : public OXTFunction
 {
 	OXTExpression *string;

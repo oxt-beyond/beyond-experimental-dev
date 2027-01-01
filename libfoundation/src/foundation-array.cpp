@@ -1292,20 +1292,17 @@ void __OXTArrayDump(OXTArrayRef array)
 
 		if (t_entry -> value != UINTPTR_MIN && t_entry -> value != UINTPTR_MAX)
 		{
-			OXTNameRef t_key;
-			t_key = t_entry -> key;
-
 			OXTValueRef t_value;
 			t_value = (OXTValueRef)t_entry -> value;
 			
 			if (OXTValueGetTypeCode(t_value) == kOXTValueTypeCodeArray)
 			{
-                OXTLog("[%@]:", t_key);
+                OXTLog("[%@]:", t_entry -> key);
 				__OXTArrayDump((OXTArrayRef)t_value);
 			}
 			else
 			{
-				OXTLog("[%@] = %@", t_key, t_value);
+				OXTLog("[%@] = %@", t_entry -> key, t_value);
 			}
 		}
 	}

@@ -1,0 +1,1103 @@
+# What is seen of the windows of stacks (tools/ci/window_check.py, which also
+# writes this file: "--record")
+
+a stack is opened and closed
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, closed
+  open are none; the topStack is Exchange, the defaultStack Main
+  the window of Main: is gone
+  on the screen, from the front: the page
+  --
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+
+a stack is made
+  a script sees Main: 256x256 at 544,416, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Main *: 256x256 at 544,416, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is 240,240,240
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main *, the page
+  --
+  resizeStack(300,200,256,256) of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main *: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is 240,240,240
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  deleteStack of Main
+  a script sees Main: 
+  open are none; the topStack is Exchange, the defaultStack Exchange
+  the window of Main *: is gone
+  on the screen, from the front: the page
+
+the style is "modeless"
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 3
+  open are Main; the topStack is Exchange, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, closed
+  open are none; the topStack is Exchange, the defaultStack Exchange
+  the window of Main: is gone
+  on the screen, from the front: the page
+
+one way to be open and then another
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  a script sees Main: 300x200 at 200,150, closed
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Other; the topStack is Other, the defaultStack Other
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Other, the page
+  --
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  on the screen, from the front: Main, Other, the page
+  --
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resumeStack of Other
+  a script sees Main: 300x200 at 200,150, frame 1,23,1,1, mode 4
+  open are Other,Main; the topStack is Other, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 3
+  open are Main,Other; the topStack is Other, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  --
+  resumeStack of Other
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Other
+  a script sees Main: 300x200 at 200,150, frame 1,23,1,1, mode 4
+  open are Other,Main; the topStack is Other, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+
+"go invisible"
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,0,0,0, mode 1, not visible
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: the page
+  --
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+  --
+  focusOut of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 0,0,0,0, mode 1, not visible
+  open are Main; the topStack is Exchange, the defaultStack Main
+  the window of Main: is gone
+  on the screen, from the front: the page
+  --
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+  --
+  nothing is different
+
+another stack in the same window
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  closeCard of Main
+  closeStack of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  resizeStack(300,200,320,220) of Other
+  resumeStack of Other
+  a script sees Main: 300x200 at 200,150, closed
+  a script sees Other: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Other; the topStack is Other, the defaultStack Other
+  the window of Main: is gone
+  the window of Other: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Other, the page
+  --
+  suspendStack of Other
+  focusOut of Other
+  closeCard of Other
+  closeStack of Other
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resizeStack(300,200,300,200) of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 300x200 at 200,150, closed
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: is gone
+  on the screen, from the front: Main, the page
+
+it is deleted while it is open
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Other,Main; the topStack is Other, the defaultStack Other
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Other, Main, the page
+  --
+  closeCard of Other
+  closeStack of Other
+  focusOut of Other
+  deleteStack of Other
+  resumeStack of Main
+  a script sees Other: 
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: is gone
+  on the screen, from the front: Main, the page
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  deleteStack of Main
+  a script sees Main: 
+  open are none; the topStack is Exchange, the defaultStack Exchange
+  the window of Main: is gone
+  on the screen, from the front: the page
+
+the screen is locked
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  resizeStack(200,100,300,200) of Main
+  a script sees Main: 200x100 at 250,200, frame 1,31,1,1, mode 1
+  the window of Main: is gone
+  the window of Now: 200x100 at 250,200, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is that of Main
+  on the screen, from the front: Now, the page
+
+a script moves it
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  a script sees Main: 300x200 at 250,250, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 250,250, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  a script sees Main: 300x200 at 50,60, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 50,60, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  a script sees Main: 300x200 at -100,60, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at -100,60, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  a script sees Main: 300x200 at -100,5, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at -100,5, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  a script sees Main: 300x200 at 250,200, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 250,200, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+a script resizes it
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  resizeStack(400,200,300,200) of Main
+  a script sees Main: 400x200 at 150,150, frame 1,31,1,1, mode 1
+  the window of Main: 400x200 at 150,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(400,100,400,200) of Main
+  a script sees Main: 400x100 at 150,200, frame 1,31,1,1, mode 1
+  the window of Main: 400x100 at 150,200, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(300,200,400,100) of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(10,200,300,200) of Main
+  a script sees Main: 10x200 at 345,150, frame 1,31,1,1, mode 1
+  the window of Main: 10x200 at 345,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+smaller and larger than it may be
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  resizeStack(100,200,300,200) of Main
+  a script sees Main: 100x200 at 300,150, frame 1,31,1,1, mode 1
+  the window of Main: 100x200 at 300,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(400,200,100,200) of Main
+  a script sees Main: 400x200 at 100,150, frame 1,31,1,1, mode 1
+  the window of Main: 400x200 at 100,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(400,300,400,200) of Main
+  a script sees Main: 400x300 at 100,0, frame 1,31,1,1, mode 1
+  the window of Main: 400x300 at 100,0, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  resizeStack(350,300,400,300) of Main
+  a script sees Main: 350x300 at 100,0, frame 1,31,1,1, mode 1
+  the window of Main: 350x300 at 100,0, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+its card is scaled
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  a script sees Main: 300x200 at 200,150, frame 1,16,1,1, mode 1
+  the window of Main: 600x400 at 400,300, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  --
+  resizeStack(200,200,300,200) of Main
+  a script sees Main: 200x200 at 250,150, frame 1,16,1,1, mode 1
+  the window of Main: 400x400 at 500,300, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  a script sees Main: 200x200 at 250,150, frame 1,31,1,1, mode 1
+  the window of Main: 200x200 at 250,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+what a script sees while the screen is locked
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  resizeStack(200,150,300,200) of Main
+  220,170,420,320, with its frame 219,139,421,321
+  220,170,420,320, with its frame 199,119,501,351
+  a script sees Main: 200x150 at 220,170, frame 1,31,1,1, mode 1
+  the window of Main: 200x150 at 220,170, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  --
+  220,170,420,320, with its frame 219,154,421,321
+  220,170,420,320, with its frame 109,69,211,161
+  a script sees Main: 200x150 at 220,170, frame 1,16,1,1, mode 1
+  the window of Main: 400x300 at 440,340, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  --
+  resizeStack(150,100,200,150) of Main
+  100,100,250,200, with its frame 99,84,251,201
+  100,100,250,200, with its frame 219,154,421,321
+  a script sees Main: 150x100 at 100,100, frame 1,16,1,1, mode 1
+  the window of Main: 300x200 at 200,200, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+and in full screen
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resizeStack(1280,1024,300,200) of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  0,0,1280,1024, with its frame 0,0,1280,1024
+  0,0,1280,1024, with its frame 0,0,1280,1024
+  --
+  0,0,1280,1024, with its frame -1,-1,1281,1025
+  0,0,1280,1024, with its frame 0,-20,300,220
+  a script sees Main: 1280x1024 at 0,0, frame 0,20,980,804, mode 1, full screen
+  --
+  resizeStack(150,100,1280,1024) of Main
+  100,100,250,200, with its frame 99,100,251,201
+  100,100,250,200, with its frame 0,-20,300,220
+  a script sees Main: 150x100 at 100,100, frame 100,110,100,90, mode 1, full screen
+
+full screen
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Other,Main; the topStack is Other, the defaultStack Other
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Other, Main, the page
+  --
+  resizeStack(1280,1024,320,220) of Other
+  suspendStack of Other
+  focusOut of Other
+  resumeStack of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Other
+  a script sees Other: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, its middle is that of Other
+  the window of Other: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Other
+  --
+  suspendStack of Other
+  focusOut of Other
+  resumeStack of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Other
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+it is full screen when it opens
+  preOpenStack of Main
+  preOpenCard of Main
+  resizeStack(1280,1024,300,200) of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, closed
+  open are none; the topStack is Exchange, the defaultStack Main
+  the window of Main: is gone
+  on the screen, from the front: the page
+
+it is closed while it is full screen
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resizeStack(1280,1024,300,200) of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  a script sees Main: 1280x1024 at 0,0, closed
+  open are none; the topStack is Exchange, the defaultStack Main
+  the window of Main: is gone
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: the page
+  --
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+
+it is resized while it is full screen
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resizeStack(1280,1024,300,200) of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  nothing is different
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+full screen, exactFit
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 200,150,200,149, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+full screen, letterbox
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 200,170,200,130, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+full screen, noBorder
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 175,150,225,150, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+full screen, noScale
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 490,412, frame 980,824,0,0, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+full screen, showAll
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 200,170,200,130, mode 1, full screen
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 1280x1024 at 0,0, no title bar, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+
+it is translucent
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, opacity 0.50
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, opacity 0.10
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, opacity 0.00
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+it is translucent when it opens
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, opacity 0.50
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+it is translucent, and its card is scaled
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,21,1,1, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 450x300 at 300,225, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Main
+  on the screen, from the front: Main, the page
+  --
+  the window of Main: 450x300 at 300,225, frame 0,30,0,0, title bar with a close box, 3 edges, active, opacity 0.50
+  --
+  the window of Main: 450x300 at 300,225, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+the mouse goes through it
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, Other, the page
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, the mouse goes through
+  --
+  suspendStack of Main
+  focusOut of Main
+  open are Main,Other; the topStack is Exchange, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, the mouse goes through
+  --
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  --
+  resumeStack of Main
+  focusOut of Main
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+
+the mouse goes through it when it opens again
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Other
+  focusOut of Other
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, Other, the page
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  resumeStack of Other
+  suspendStack of Other
+  focusOut of Other
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, the mouse goes through
+  --
+  suspendStack of Main
+  focusOut of Main
+  open are Main,Other; the topStack is Exchange, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, the mouse goes through
+
+two stacks
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  open are Other,Main; the topStack is Other, the defaultStack Other
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Other, Main, the page
+  --
+  open are Main,Other; the topStack is Main, the defaultStack Main
+  on the screen, from the front: Main, Other, the page
+  --
+  open are Other,Main; the topStack is Other, the defaultStack Main
+  on the screen, from the front: Other, Main, the page
+  --
+  closeCard of Other
+  closeStack of Other
+  focusOut of Other
+  resumeStack of Main
+  a script sees Other: 320x220 at 360,260, closed
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Other: is gone
+  on the screen, from the front: Main, the page
+
+a palette over two stacks
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  preOpenStack of Palette
+  preOpenCard of Palette
+  openStack of Palette
+  openCard of Palette
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  a script sees Palette: 120x100 at 420,120, frame 1,23,1,1, mode 4
+  open are Palette,Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Palette, Other, Main, the page
+  --
+  open are Main,Palette,Other; the topStack is Main, the defaultStack Main
+  on the screen, from the front: Palette, Main, Other, the page
+  --
+  focusOut of Other
+  mouseDown(1) of Other
+  mouseUp(1) of Other
+  on the screen, from the front: Palette, Other, Main, the page
+  --
+  suspendStack of Other
+  focusOut of Other
+  focusOut of Palette
+  mouseDown(1) of Palette
+  mouseUp(1) of Palette
+  open are Palette,Main,Other; the topStack is Main, the defaultStack Main
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1, active
+  --
+  suspendStack of Palette
+  focusOut of Palette
+  open are Palette,Main,Other; the topStack is Exchange, the defaultStack Main
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  --
+  closeCard of Palette
+  closeStack of Palette
+  focusOut of Palette
+  a script sees Palette: 120x100 at 420,120, closed
+  open are Main,Other; the topStack is Exchange, the defaultStack Main
+  the window of Palette: is gone
+  on the screen, from the front: Other, Main, the page
+
+a modal stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Dialog: 240x120 at 230,190, frame 1,31,1,1, mode 5
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 230,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, disabled, its middle is that of Dialog
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Dialog, Main, the page
+  --
+  nothing is different
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  focusOut of Dialog
+  done: modal stack "Dialog"
+  resumeStack of Main
+  a script sees Dialog: 240x120 at 230,190, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: is gone
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+
+a modal stack over a palette
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Palette
+  preOpenCard of Palette
+  openStack of Palette
+  openCard of Palette
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Dialog: 240x120 at 300,200, closed
+  a script sees Palette: 120x100 at 420,120, frame 1,23,1,1, mode 4
+  open are Palette,Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Palette, Main, the page
+  --
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  suspendStack of Main
+  focusOut of Main
+  a script sees Dialog: 240x120 at 230,190, frame 1,31,1,1, mode 5
+  open are Dialog,Palette,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 230,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, disabled, its middle is that of Dialog
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1, disabled
+  on the screen, from the front: Dialog, Palette, Main, the page
+  --
+  nothing is different
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  focusOut of Dialog
+  done: modal stack "Dialog"
+  resumeStack of Main
+  a script sees Dialog: 240x120 at 230,190, closed
+  open are Main,Palette; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: is gone
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  on the screen, from the front: Palette, Main, the page
+
+a modal stack without another
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  a script sees Dialog: 240x120 at 520,452, frame 1,31,1,1, mode 5
+  open are Dialog; the topStack is Exchange, the defaultStack Exchange
+  the window of Dialog: 240x120 at 520,452, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is that of Dialog
+  on the screen, from the front: Dialog, the page
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  focusOut of Dialog
+  done: modal stack "Dialog"
+  a script sees Dialog: 240x120 at 520,452, closed
+  open are none; the topStack is Exchange, the defaultStack Exchange
+  the window of Dialog: is gone
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: the page
+
+a modal stack over another
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 100,300, closed
+  a script sees Dialog: 240x120 at 230,190, frame 1,31,1,1, mode 5
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 230,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, disabled, its middle is that of Dialog
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Dialog, Main, the page
+  --
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  suspendStack of Dialog
+  focusOut of Dialog
+  a script sees Third: 200x120 at 250,190, frame 1,31,1,1, mode 5
+  open are Third,Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 230,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, disabled, its middle is that of Third
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, disabled, its middle is that of Third
+  the window of Third: 200x120 at 250,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  on the screen, from the front: Third, Dialog, Main, the page
+  --
+  closeCard of Third
+  closeStack of Third
+  focusOut of Third
+  done: modal stack "Third"
+  resumeStack of Dialog
+  a script sees Third: 200x120 at 250,190, closed
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 230,190, frame 0,30,0,0, title bar with a close box, 3 edges, layer 2, active
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, disabled, its middle is that of Dialog
+  the window of Third: is gone
+  on the screen, from the front: Dialog, Main, the page
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  focusOut of Dialog
+  done: modal stack "Dialog"
+  resumeStack of Main
+  a script sees Dialog: 240x120 at 230,190, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: is gone
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+
+a popup
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  done: popup stack "Dialog" at 250,200
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Dialog: 240x120 at 250,200, frame 0,0,0,0, mode 8
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 250,200, no title bar, layer 3
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is that of Dialog
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Dialog, Main, the page
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  a script sees Dialog: 240x120 at 250,200, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: is gone
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Main, the page
+
+a popup of an object, with the mouse over no stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  openStack of Dialog
+  openCard of Dialog
+  done: dispatch "windowCheckPopup" to card 1 of stack "Main" with "Dialog", "100,50"
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Dialog: 240x120 at 100,50, frame 0,0,0,0, mode 8
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: 240x120 at 100,50, no title bar, layer 3
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Dialog, Main, the page
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  a script sees Dialog: 240x120 at 100,50, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Dialog: is gone
+  on the screen, from the front: Main, the page
+
+a user moves a palette
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Palette: 120x100 at 420,120, closed
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Main, the page
+  --
+  preOpenStack of Palette
+  preOpenCard of Palette
+  openStack of Palette
+  openCard of Palette
+  a script sees Palette: 120x100 at 420,120, frame 1,23,1,1, mode 4
+  open are Palette,Main; the topStack is Main, the defaultStack Main
+  the window of Palette: 120x100 at 420,120, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  on the screen, from the front: Palette, Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  moveStack(430,127) of Palette
+  moveStack(440,135) of Palette
+  moveStack(450,142) of Palette
+  moveStack(460,150) of Palette
+  a script sees Palette: 120x100 at 460,150, frame 1,23,1,1, mode 4
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Palette: 120x100 at 460,150, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1, active

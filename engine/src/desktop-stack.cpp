@@ -42,6 +42,7 @@
 #include "resolution.h"
 #include "player.h"
 #include "dispatch.h"
+#include "dragdrop.h"
 #include "redraw.h"
 
 #include "dskstack.h"
@@ -152,159 +153,240 @@ OXTMacWindowStyle OXTMacGetWindowStyle(const OXTWindowTraits& p_traits)
 	return t_style;
 }
 
-void OXTStack::realize(void)
+// What AppKit has for the window of a stack. Most of it is a property of the window there
+// (platform-window.cpp, mac-window.mm)
+class OXTMacStackWindow: public OXTDesktopStackWindow
 {
-	if (OXTStartupHasUI())
-	{
-		// Sort out fullscreen mode
-		
-		// IM-2013-08-01: [[ ResIndependence ]] scale stack rect to device coords
-		OXTRectangle t_device_rect;
-		// IM-2014-06-06: [[ Bug 12321 ]] Get the window rect from the view rather than the stack
-		t_device_rect = view_getrect();
-	
-		// Sort out name ?
-		
-		loadwindowshape();
-		
-		// (The shape counts for the style: it is loaded above)
-		OXTMacWindowStyle t_style;
-		t_style = OXTMacGetWindowStyle(getwindowtraits());
-		
-		OXTPlatformWindowRef t_window;
-		OXTPlatformCreateWindow(t_window);
-		
-		window = t_window;
-		
-		OXTPlatformSetWindowContentRect(t_window, t_device_rect);
-		
-		if (m_window_shape != nil)
-			OXTPlatformSetWindowProperty(t_window, kOXTPlatformWindowPropertyMask, kOXTPlatformPropertyTypeWindowMask, (OXTPlatformWindowMaskRef *)&m_window_shape -> handle);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyIsOpaque, isopaque());
-		OXTPlatformSetWindowProperty(t_window, kOXTPlatformWindowPropertyStyle, kOXTPlatformPropertyTypeWindowStyle, &t_style . style);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasTitleWidget, t_style . has_title);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasCloseWidget, t_style . has_close_box);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasCollapseWidget, t_style . has_collapse_box);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasZoomWidget, t_style . has_zoom_box);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasSizeWidget, t_style . has_size_box);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasShadow, (decorations & WD_NOSHADOW) == 0);
-		OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyUseLiveResizing, (decorations & WD_LIVERESIZING) != 0);
-        
-        // MW-2014-04-23: [[ Bug 12080 ]] If the window is a palette and hidePalettes is true then HideOnSuspend.
-        OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHideOnSuspend, OXTInterfaceWindowSettings() . hide_palettes && t_style . style == kOXTPlatformWindowStylePalette);
-		
-		setopacity(blendlevel * 255 / 100);
-		// OXT-Beyond: the opacity the window has (OXTStack::SetBlendLevel)
-		old_blendlevel = blendlevel;
-		
-		// Sort out drawers
-		
-		updatemodifiedmark();
-        
-        // MERG-2014-06-02: [[ IgnoreMouseEvents ]] update the window with the ignore mouse events property
-        updateignoremouseevents();
-        
-        // MW-2014-06-11: [[ Bug 12467 ]] Make sure we reset the cursor property of the window.
-        resetcursor(True);
-        
-        // MERG-2015-10-11: [[ DocumentFilename ]] update the window with the document filename property
-        OXTPlatformSetWindowProperty(t_window, kOXTPlatformWindowPropertyDocumentFilename, kOXTPlatformPropertyTypeOXTString, &m_document_filename);
-	}
-	
-	start_externals();
+public:
+	using OXTDesktopStackWindow::OXTDesktopStackWindow;
+
+	void Make(void) override;
+	void Detach(void) override;
+
+	void UpdateModifiedMark(void) override;
+	void UpdateIgnoresMouse(void) override;
+	void UpdateDocumentFilename(void) override;
+
+	void SetRect(const OXTRectangle& p_rect) override;
+	void Draw(OXTRegionRef p_region) override;
+	void DrawWith(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context) override;
+	void SetOpacity(uint8_t p_level) override;
+
+protected:
+	void DoOpen(bool p_override) override;
+	void DoClose(void) override;
+	void DoRaise(void) override;
+	void DoIconify(void) override;
+	void DoUniconify(void) override;
+	void DoSetTitle(OXTStringRef p_title) override;
+	void DoSetCursor(OXTCursorRef p_cursor) override;
+	void DoTakeKeyboard(void) override;
+	void DoDestroy(void) override;
+
+	OXTRectangle GetContentRect(void) const override;
+	void GetFrame(OXTRectangle& r_content, OXTRectangle& r_frame) const override;
+	void ShapeChanged(void) override;
+	void FreeShapeHandle(OXTWindowShape& x_shape) override;
+};
+
+OXTStackWindow *OXTStackWindow::Create(OXTStack& p_stack)
+{
+	return new (nothrow) OXTMacStackWindow(p_stack);
 }
 
-void OXTStack::view_platform_getframe(OXTRectangle& r_content, OXTRectangle& r_frame) const
+void OXTMacStackWindow::Make(void)
 {
-	OXTPlatformGetWindowFrameRect(window, r_frame);
-	OXTscreen->platform_getwindowgeometry(window, r_content);
+	if (!OXTStartupHasUI())
+		return;
+
+	// Sort out fullscreen mode
+	
+	// IM-2013-08-01: [[ ResIndependence ]] scale stack rect to device coords
+	OXTRectangle t_device_rect;
+	// IM-2014-06-06: [[ Bug 12321 ]] Get the window rect from the view rather than the stack
+	t_device_rect = m_stack.view_getrect();
+
+	// Sort out name ?
+	
+	m_stack.loadwindowshape();
+	
+	// (The shape counts for the style: it is loaded above)
+	OXTMacWindowStyle t_style;
+	t_style = OXTMacGetWindowStyle(GetTraits());
+	
+	OXTPlatformWindowRef t_window;
+	OXTPlatformCreateWindow(t_window);
+	
+	m_handle = t_window;
+	
+	OXTPlatformSetWindowContentRect(t_window, t_device_rect);
+	
+	if (GetShape() != nil)
+		ShapeChanged();
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyIsOpaque, m_stack.isopaque());
+	OXTPlatformSetWindowProperty(t_window, kOXTPlatformWindowPropertyStyle, kOXTPlatformPropertyTypeWindowStyle, &t_style . style);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasTitleWidget, t_style . has_title);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasCloseWidget, t_style . has_close_box);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasCollapseWidget, t_style . has_collapse_box);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasZoomWidget, t_style . has_zoom_box);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasSizeWidget, t_style . has_size_box);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHasShadow, (m_stack.getdecorations() & WD_NOSHADOW) == 0);
+	OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyUseLiveResizing, (m_stack.getdecorations() & WD_LIVERESIZING) != 0);
+    
+    // MW-2014-04-23: [[ Bug 12080 ]] If the window is a palette and hidePalettes is true then HideOnSuspend.
+    OXTPlatformSetWindowBoolProperty(t_window, kOXTPlatformWindowPropertyHideOnSuspend, OXTInterfaceWindowSettings() . hide_palettes && t_style . style == kOXTPlatformWindowStylePalette);
+	
+	SetOpacity(m_stack.getopacity());
+	// OXT-Beyond: the opacity the window has (OXTStack::SetBlendLevel)
+	SetBlendLevel(m_stack.getblendlevel());
+	
+	// Sort out drawers
+	
+	UpdateModifiedMark();
+    
+    // MERG-2014-06-02: [[ IgnoreMouseEvents ]] update the window with the ignore mouse events property
+    UpdateIgnoresMouse();
+    
+    // MW-2014-06-11: [[ Bug 12467 ]] Make sure we reset the cursor property of the window.
+    m_stack.resetcursor(True);
+    
+    // MERG-2015-10-11: [[ DocumentFilename ]] update the window with the document filename property
+    UpdateDocumentFilename();
 }
 
-bool OXTStack::view_platform_dirtyviewonresize() const
+////////////////////////////////////////////////////////////////////////////////
+
+void OXTMacStackWindow::DoOpen(bool p_override)
 {
-	return false;
+	// (The stack is not among those that the engine knows)
+	if (OXTdispatcher -> findstackd(m_handle) == nil)
+		return;
+
+	if (m_stack.getmode() != WM_SHEET)
+		OXTPlatformShowWindow(m_handle);
+	else
+		OXTPlatformShowWindowAsSheet(m_handle, m_stack.getparentwindow());
+}
+
+void OXTMacStackWindow::DoClose(void)
+{
+	OXTPlatformHideWindow(m_handle);
+}
+
+void OXTMacStackWindow::DoRaise(void)
+{
+	OXTPlatformRaiseWindow(m_handle);
+}
+
+void OXTMacStackWindow::DoIconify(void)
+{
+	OXTPlatformIconifyWindow(m_handle);
+}
+
+void OXTMacStackWindow::DoUniconify(void)
+{
+	OXTPlatformUniconifyWindow(m_handle);
+}
+
+void OXTMacStackWindow::DoSetTitle(OXTStringRef p_title)
+{
+	OXTPlatformSetWindowProperty(m_handle, kOXTPlatformWindowPropertyTitle, kOXTPlatformPropertyTypeOXTString, &p_title);
+}
+
+void OXTMacStackWindow::DoSetCursor(OXTCursorRef p_cursor)
+{
+	// While something is dragged over the window, the cursor is that of the drag
+	if (OXTDragDropIsTarget())
+		return;
+
+	OXTPlatformSetWindowProperty(m_handle, kOXTPlatformWindowPropertyCursor, kOXTPlatformPropertyTypeCursorRef, &p_cursor);
+}
+
+void OXTMacStackWindow::DoTakeKeyboard(void)
+{
+	OXTPlatformFocusWindow(m_handle);
+}
+
+void OXTMacStackWindow::DoDestroy(void)
+{
+	OXTPlatformReleaseWindow(m_handle);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+OXTRectangle OXTMacStackWindow::GetContentRect(void) const
+{
+	OXTRectangle t_rect;
+	OXTPlatformGetWindowContentRect(m_handle, t_rect);
+	return t_rect;
+}
+
+void OXTMacStackWindow::GetFrame(OXTRectangle& r_content, OXTRectangle& r_frame) const
+{
+	OXTPlatformGetWindowFrameRect(m_handle, r_frame);
+	r_content = GetContentRect();
 }
 
 // IM-2013-09-23: [[ FullscreenMode ]] Factor out device-specific window sizing
-void OXTStack::view_platform_setgeom(const OXTRectangle &p_rect)
+void OXTMacStackWindow::SetRect(const OXTRectangle &p_rect)
 {
-	OXTPlatformSetWindowContentRect(window, p_rect);
+	OXTPlatformSetWindowContentRect(m_handle, p_rect);
 }
 
-void OXTStack::syncscroll(void)
+void OXTMacStackWindow::Detach(void)
 {
-    // AL-2014-07-22: [[ Bug 12764 ]] Update the stack viewport after applying menu scroll
-    view_setstackviewport(rect);
-	// COCOA-TODO: Make sure contained views also scroll (?)
-
-	// IM-2017-05-04: [[ Bug 19327 ]] Notify layers of transform change after scroll sync
-	OnViewTransformChanged();
+	OXTMessagesLocked t_locked;
+	OXTPlayer::SyncPlayers(&m_stack, nil);
+	OXTPlayer::StopPlayers(&m_stack);
+	OXTStackWindow::Detach();
 }
 
-void OXTStack::start_externals()
+void OXTMacStackWindow::SetOpacity(uint8_t p_level)
 {
-	loadexternals();
-}
-
-void OXTStack::stop_externals()
-{
-	{
-		OXTMessagesLocked t_locked;
-		OXTPlayer::SyncPlayers(this, nil);
-		OXTPlayer::StopPlayers(this);
-		destroywindowshape();
-	}
-	
-	unloadexternals();
-}
-
-void OXTStack::setopacity(uint1 p_level)
-{
-	if (window == nil)
+	if (m_handle == nil)
 		return;
 	
-	OXTPlatformSetWindowFloatProperty(window, kOXTPlatformWindowPropertyOpacity, p_level / 255.0f);
+	OXTPlatformSetWindowFloatProperty(m_handle, kOXTPlatformWindowPropertyOpacity, p_level / 255.0f);
 }
 
-void OXTStack::updatemodifiedmark(void)
+void OXTMacStackWindow::UpdateModifiedMark(void)
 {
-	if (window == nil)
+	if (m_handle == nil)
 		return;
 	
-	OXTPlatformSetWindowBoolProperty(window, kOXTPlatformWindowPropertyHasModifiedMark, getextendedstate(ECS_MODIFIED_MARK) == True);
+	OXTPlatformSetWindowBoolProperty(m_handle, kOXTPlatformWindowPropertyHasModifiedMark, m_stack.getextendedstate(ECS_MODIFIED_MARK) == True);
 }
 
 // MERG-2014-06-02: [[ IgnoreMouseEvents ]] update the window with the ignore mouse events property
-void OXTStack::updateignoremouseevents(void)
+void OXTMacStackWindow::UpdateIgnoresMouse(void)
 {
-	if (window == nil)
+	if (m_handle == nil)
 		return;
 	
-	OXTPlatformSetWindowBoolProperty(window, kOXTPlatformWindowPropertyIgnoreMouseEvents, getextendedstate(ECS_IGNORE_MOUSE_EVENTS) == True);
+	OXTPlatformSetWindowBoolProperty(m_handle, kOXTPlatformWindowPropertyIgnoreMouseEvents, m_stack.getextendedstate(ECS_IGNORE_MOUSE_EVENTS) == True);
 }
 
 // MW-2011-09-11: [[ Redraw ]] Force an immediate update of the window within the given
 //   region. The actual rendering is done by deferring to the 'redrawwindow' method.
-void OXTStack::view_platform_updatewindow(OXTRegionRef p_region)
+void OXTMacStackWindow::Draw(OXTRegionRef p_region)
 {
-	if (window == nil)
+	if (m_handle == nil)
 		return;
     
-    if (!opened)
+    if (!m_stack.getopened())
         return;
     
-    if (!isvisible())
+    if (!m_stack.isvisible())
         return;
     
-	OXTPlatformInvalidateWindow(window, p_region);
-	OXTPlatformUpdateWindow(window);
+	OXTPlatformInvalidateWindow(m_handle, p_region);
+	OXTPlatformUpdateWindow(m_handle);
 }
 
-void OXTStack::view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context)
+void OXTMacStackWindow::DrawWith(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context)
 {
-	OXTStackPaintedBy t_painter(this, p_callback, p_context);
-	// IM-2013-08-29: [[ RefactorGraphics ]] simplify by calling device_updatewindow, which performs the same actions
-	view_platform_updatewindow(p_region);
+	OXTStackPaintedBy t_painter(&m_stack, p_callback, p_context);
+	Draw(p_region);
 	// The callback draws only while it is set: OXTDispatch::wredraw asks for it
 	// when the window's view draws. On macOS 11 and later the update above
 	// asks AppKit for the draw and returns before it happens (DoUpdate in
@@ -316,41 +398,34 @@ void OXTStack::view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXT
 	// ones (where this returns at once, there being nothing pending), so
 	// each frame is drawn by the callback that renders it. Only the
 	// effect's frames come this way; other updates stay asynchronous.
-	if (window != nil)
-		OXTPlatformFlushWindowPendingDraws(window);
+	if (m_handle != nil)
+		OXTPlatformFlushWindowPendingDraws(m_handle);
 }
 
-// MERG-2015-10-12: [[ DocumentFilename ]] Stub for documentFilename.
-void OXTStack::updatedocumentfilename(void)
+void OXTMacStackWindow::UpdateDocumentFilename(void)
 {
-    if (window != nil)
-        OXTPlatformSetWindowProperty(window, kOXTPlatformWindowPropertyDocumentFilename, kOXTPlatformPropertyTypeOXTString, &m_document_filename);
+	if (m_handle == nil)
+		return;
+
+	OXTStringRef t_filename;
+	t_filename = m_stack.getdocumentfilename();
+	OXTPlatformSetWindowProperty(m_handle, kOXTPlatformWindowPropertyDocumentFilename, kOXTPlatformPropertyTypeOXTString, &t_filename);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 // MW-2014-06-11: [[ Bug 12495 ]] Update windowshape by setting window property.
-void OXTStack::updatewindowshape(OXTWindowShape *p_shape)
+void OXTMacStackWindow::ShapeChanged(void)
 {
-    destroywindowshape();
-    m_window_shape = p_shape;
-    // IM-2014-10-22: [[ Bug 13746 ]] Check for platform window before setting mask
-	if (window != nil)
-		OXTPlatformSetWindowProperty(window, kOXTPlatformWindowPropertyMask, kOXTPlatformPropertyTypeWindowMask, (OXTPlatformWindowMaskRef *)&m_window_shape -> handle);
-    dirtyall();
+	// IM-2014-10-22: [[ Bug 13746 ]] Check for platform window before setting mask
+	if (m_handle != nil)
+		OXTPlatformSetWindowProperty(m_handle, kOXTPlatformWindowPropertyMask, kOXTPlatformPropertyTypeWindowMask, (OXTPlatformWindowMaskRef *)&GetShape() -> handle);
 }
 
-void OXTStack::destroywindowshape(void)
+void OXTMacStackWindow::FreeShapeHandle(OXTWindowShape& x_shape)
 {
-	if (m_window_shape == nil)
-		return;
-	
-	// (OXTImage::makewindowshape has the shape from OXTMemoryNew)
-	OXTMemoryDeallocate(m_window_shape -> data);
-	if (m_window_shape -> handle != nil)
-		OXTPlatformWindowMaskRelease((OXTPlatformWindowMaskRef)m_window_shape -> handle);
-	OXTMemoryDelete(m_window_shape);
-	m_window_shape = nil;
+	if (x_shape . handle != nil)
+		OXTPlatformWindowMaskRelease((OXTPlatformWindowMaskRef)x_shape . handle);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -21,11 +21,14 @@ on tabKey
   pass tabKey
 end tabKey
 
-on revCheckAutoFill
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtCheckAutoFill
   if the cRevStandaloneSettings["OSX,copyright"] of stack the cRevTargetStack of this stack = "" then 
     set the cRevStandaloneSettings["OSX,copyright"] of stack the cRevTargetStack of this stack to field "copyright"
   end if
-end revCheckAutoFill
+end oxtCheckAutoFill
 
 -- PM-2015-11-06: [[ Bug 16371 ]] Make sure the corrent handler is called when updating the fields of Windows group
 on WINpropertyChanged pTargetId
@@ -38,8 +41,8 @@ on WINpropertyChanged pTargetId
   end if
   
   set the cRevStandaloneSettings["Windows," & the short name of tTarget] of stack the cRevTargetStack of this stack to the text of tTarget
-  revSetEdit
-  revCheckAutoFill
+  oxtSetEdit
+  oxtCheckAutoFill
 end WINpropertyChanged
 
 

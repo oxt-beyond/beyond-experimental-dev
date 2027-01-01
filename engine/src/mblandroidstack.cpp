@@ -26,9 +26,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "stack.h"
+#include "mblstack.h"
 #include "region.h"
+#include "uidc.h"
 #include "graphics.h"
 #include "graphics_util.h"
+
+#include "globals.h"
 
 #include "mblandroidutil.h"
 #include "mblandroidthreads.h"
@@ -42,8 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// IM-2014-01-31: [[ HiDPI ]] Refactor view_platform_updatewindowwithcallback to use
-//   view_platform_updatewindow method
+// What draws a visual effect, while one is drawn (OXTMobileStackWindow::DrawWith)
 static OXTStackUpdateCallback s_updatewindow_callback = nullptr;
 static void *s_updatewindow_context = nullptr;
 
@@ -398,10 +401,15 @@ protected:
 	}
 };
 
-void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
+OXTRectangle OXTMobileStackWindow::GetRect(void) const
+{
+	return OXTscreen->screentologicalrect(OXTAndroidWindowGetBounds());
+}
+
+void OXTMobileStackWindow::DrawOnScreen(OXTRegionRef p_region)
 {
 	// Check if stack should be drawn before rendering
-	if (getextendedstate(ECS_DONTDRAW))
+	if (m_stack.getextendedstate(ECS_DONTDRAW))
 		return;
 
 	// IM-2014-01-31: [[ HiDPI ]] If using a callback, render to the Android bitmap view
@@ -423,7 +431,7 @@ void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
             if (s_updatewindow_callback != nil)
                 s_updatewindow_callback(&t_surface, (OXTRegionRef)t_region, s_updatewindow_context);
             else
-                view_surface_redrawwindow(&t_surface, t_region);
+                m_stack.view_surface_redrawwindow(&t_surface, t_region);
             
             t_surface.Unlock();
         }
@@ -453,7 +461,7 @@ void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
 		
 		if (t_surface.Lock())
 		{
-			view_surface_redrawwindow(&t_surface, t_dirty_rgn);
+			m_stack.view_surface_redrawwindow(&t_surface, t_dirty_rgn);
 			t_surface.Unlock();
 		}
 		
@@ -468,7 +476,7 @@ void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
 
 			// MW-2011-12-12: [[ Bug 9908 ]] Make sure both front and back buffers hold the same image
 			//   to prevent a flicker back to an old frame when making the opengl layer visible.
-			dirtyall();
+			m_stack.dirtyall();
 
             // MW-2015-05-06: [[ Bug 15232 ]] Prevent black flash when enabling setting acceleratedRendering to true
 			OXTAndroidEngineRemoteCall("hideBitmapViewInTime", "v", nil);
@@ -477,14 +485,12 @@ void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
 
 }
 
-// IM-2014-01-31: [[ HiDPI ]] Refactor view_platform_updatewindowwithcallback to use
-//   view_platform_updatewindow method
-void OXTStack::view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context)
+void OXTMobileStackWindow::DrawWith(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context)
 {
 	s_updatewindow_callback = p_callback;
 	s_updatewindow_context = p_context;
 
-	view_platform_updatewindow(p_region);
+	Draw(p_region);
 
 	s_updatewindow_callback = nil;
 	s_updatewindow_context = nil;
@@ -497,7 +503,10 @@ void OXTStack::view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXT
 	}
 }
 
-void OXTStack::preservescreenforvisualeffect(const OXTRectangle& p_rect)
+// MW-2012-12-09: [[ Bug 9901 ]] In OpenGL mode, we use the Android bitmap view for
+//   effects, however this will be out of sync for partial screen effects. Thus, this
+//   makes sure it contains the current contents of the screen.
+void OXTMobileStackWindow::PrepareForEffect(const OXTRectangle& p_rect)
 {
 	// If we are not in OpenGL mode, then there's nothing to sync.
 	if (!OXTAndroidOpenGLIsOn() || !OXTAndroidOpenGLIsVisible())
@@ -505,7 +514,7 @@ void OXTStack::preservescreenforvisualeffect(const OXTRectangle& p_rect)
 
 	// IM-2013-10-03: [[ FullscreenMode ]] get region in device coords for comparison
 	OXTRectangle t_device_rect;
-	t_device_rect = OXTRectangleGetTransformedBounds(p_rect, getdevicetransform());
+	t_device_rect = OXTRectangleGetTransformedBounds(p_rect, m_stack.getdevicetransform());
 	
 	// If we are doing a full screen effect, we don't need to ensure the rest
 	// of the bitmap is in sync.
@@ -530,7 +539,7 @@ void OXTStack::preservescreenforvisualeffect(const OXTRectangle& p_rect)
 		{
 			// We need the contents of the last presented framebuffer. To ensure
 			// we get that, force an (OpenGL) update before reading the pixels.
-			view_device_updatewindow((OXTRegionRef)t_actual_region);
+			DrawOnScreen((OXTRegionRef)t_actual_region);
 
 			// Fetch the contents of the framebuffer.
 			glReadPixels(0, 0, window_bitmap().width, window_bitmap().height, GL_RGBA, GL_UNSIGNED_BYTE, t_raster . pixels);

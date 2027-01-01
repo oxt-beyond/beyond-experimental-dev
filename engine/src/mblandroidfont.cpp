@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidutil.h"
 #include "skiatypeface.h"
 #include "customfont.h"
+#include "fonttext.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -286,12 +287,16 @@ static bool create_font_face_from_custom_font_name_and_style(OXTStringRef p_name
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void* OXTAndroidCustomFontCreateTypeface(OXTStringRef p_name, bool p_bold, bool p_italic)
+// The font as Android's own views take it
+void *OXTFontTextGetHandle(OXTNameRef p_name, OXTFontStyle p_style, OXTFontStruct *p_struct)
 {
+	bool t_bold = (p_style & kOXTFontStyleBold) != 0;
+	bool t_italic = (p_style & kOXTFontStyleItalic) != 0;
+
 	jobject t_typeface = nil;
 	
 	OXTCustomFont *t_font;
-	if (OXTCustomFontListLookupFont(p_name, p_bold, p_italic, t_font))
+	if (OXTCustomFontListLookupFont(OXTNameGetString(p_name), t_bold, t_italic, t_font))
 	{
 		OXTAutoStringRef t_font_path;
 		if (!OXTStringFormat(&t_font_path, "%@%@", s_font_folder, t_font->path))

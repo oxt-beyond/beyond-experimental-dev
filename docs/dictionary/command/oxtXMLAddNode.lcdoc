@@ -1,0 +1,78 @@
+Name: oxtXMLAddNode
+
+Synonyms: revXMLAddNode
+
+Type: command
+
+Syntax: oxtXMLAddNode <treeID>, <parentNode>, <nodeName>, <nodeContents>, [<location>]
+
+Summary:
+Adds a <child node> to the specified parent <node> in an <XML tree>.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLAddNode 9,"/","Balls",""
+
+Example:
+oxtXMLAddNode myTree,theNode,the short name of me,field "Contents"
+
+Parameters:
+treeID:
+The number returned by the <oxtXMLCreateTree> or 
+<oxtXMLCreateTreeFromFile> function when you created the XML tree.
+
+parentNode:
+The node whose child the node being created will be.
+
+nodeName:
+The name of the new node.
+
+nodeContents:
+The text to place in the new node.
+
+location:
+An optional argument. If it is not present or if it is equal to "after",
+the node will be added as the last child of parentNode. If location is
+"before" then the node will be added as the first child of parentNode.
+
+The result:
+If the <oxtXMLAddNode> <command> encounters an error, the <result> is
+set to an error message beginning with "xmlerr".
+
+Description:
+Use the <oxtXMLAddNode> <command> to add a <node> to an <XML tree>.
+
+>*Important:*  The <oxtXMLAddNode> <command> is part of the 
+> <XML library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLAddNode> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLMoveNode (command), oxtXMLDeleteNode (command),
+oxtXMLAppend (command), result (function), oxtXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), node (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), XML tree (glossary),
+command (glossary), child node (glossary),
+OpenXTalk custom library (glossary), XML library (library)
+
+Tags: text processing
+

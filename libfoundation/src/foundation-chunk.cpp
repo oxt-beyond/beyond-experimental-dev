@@ -938,18 +938,3 @@ OXTChunkType OXTChunkTypeSimplify(OXTStringRef p_string, OXTChunkType p_type)
     
     return p_type;
 }
-
-OXTChunkType OXTChunkTypeFromCharChunkType(OXTCharChunkType p_char_type)
-{
-    switch (p_char_type)
-    {
-        case kOXTCharChunkTypeCodeunit:
-            return kOXTChunkTypeCodeunit;
-        case kOXTCharChunkTypeCodepoint:
-            return kOXTChunkTypeCodepoint;
-        case kOXTCharChunkTypeGrapheme:
-            return kOXTChunkTypeCharacter;
-        default:
-            OXTUnreachableReturn(kOXTChunkTypeCharacter);
-    }
-}

@@ -17,6 +17,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_DESKTOP_STACK__
 #define __OXT_DESKTOP_STACK__
 
+#include "stack-window.h"
+
 // The window of a stack: what is the same about it on Windows, macOS and Linux
 // (dskstack.cpp). How each of them makes it is in w32-window.cpp, desktop-stack.cpp and
 // lnx-window.cpp.
@@ -73,6 +75,27 @@ OXTMacWindowStyle OXTMacGetWindowStyle(const OXTWindowTraits& p_traits);
 // on each side as that of the window is now, which has p_content for its contents and
 // p_frame with its frame.
 OXTRectangle OXTWindowGetRectWithFrame(const OXTRectangle& p_rect, const OXTRectangle& p_content, const OXTRectangle& p_frame);
+
+////////////////////////////////////////////////////////////////////////////////
+
+// What is the same about the window of a stack on the three of them
+class OXTDesktopStackWindow: public OXTStackWindow
+{
+public:
+	using OXTStackWindow::OXTStackWindow;
+
+	// What the stack says about its window now
+	OXTWindowTraits GetTraits(void) const;
+
+	OXTRectangle GetRect(void) const override;
+	OXTRectangle GetRectWithFrame(OXTGAffineTransform& x_transform) const override;
+
+protected:
+	// What GetRect says of a window that there is
+	virtual OXTRectangle GetContentRect(void) const = 0;
+	// The rects of the window as the system has it now, without and with its frame
+	virtual void GetFrame(OXTRectangle& r_content, OXTRectangle& r_frame) const = 0;
+};
 
 ////////////////////////////////////////////////////////////////////////////////
 

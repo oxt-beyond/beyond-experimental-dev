@@ -1,4 +1,8 @@
 ﻿script "com.livecode.pi.action.behavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /**
 This editor simply consists of a button. Its label is set to the
 label of the property to which it is associated. Clicking the 
@@ -10,9 +14,9 @@ used for actions triggerable in the property inspector.
 For example, the refresh data grid action is declared in the 
 property definition file as:
 
-refresh::revIDEDataGridAction	Refresh Data Grid	Data Grid	com.livecode.pi.action
+refresh::oxtIDEDataGridAction	Refresh Data Grid	Data Grid	com.livecode.pi.action
  
-When the button is clicked, revIDEDataGridAction is called
+When the button is clicked, oxtIDEDataGridAction is called
 with the parameters <target object>, "refresh".
 */
 

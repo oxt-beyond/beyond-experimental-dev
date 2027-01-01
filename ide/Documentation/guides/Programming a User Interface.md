@@ -1850,23 +1850,23 @@ in the *Property Profiles* pane of the *Preferences* window.
 **Switching a single object**
 
 To switch an object's profile, you can use either the object's property inspector or the
-**revProfile** property.
+**oxtProfile** property.
 
 ```
-set the revProfile of player "My Player" to "MyProfile"
+set the oxtProfile of player "My Player" to "MyProfile"
 ```
 
 **Switching all the objects on a card**
 
-To switch the profiles of all the objects on a card, use the **revSetCardProfile**
+To switch the profiles of all the objects on a card, use the **oxtSetCardProfile**
 command:
 
 ```
-revSetCardProfile "MyProfile","My Stack"
+oxtSetCardProfile "MyProfile","My Stack"
 ```
 
 The statement above sets the profile of all objects on the current card of the stack named
-"My Stack". (Although the **revSetCardProfile** command changes a card, you specify a
+"My Stack". (Although the **oxtSetCardProfile** command changes a card, you specify a
 stack name, not a card name.)
 
 If an object on the card does not have a profile with the specified name, the object is
@@ -1874,11 +1874,11 @@ left untouched.
 
 **Switching all the objects in a stack**
 
-To switch the profiles of all the objects in a stack, use the **revSetStackProfile**
+To switch the profiles of all the objects in a stack, use the **oxtSetStackProfile**
 command:
 
 ```
-revSetStackProfile "MyProfile","My Stack"
+oxtSetStackProfile "MyProfile","My Stack"
 ```
 
 The statement above sets the profile of all objects in the stack named "My Stack".
@@ -1889,10 +1889,10 @@ left untouched.
 **Switching all the objects in a stack file**
 
 To switch the profiles of all the objects in every stack in a stack file, use the
-**revSetStackFileProfile** command:
+**oxtSetStackFileProfile** command:
 
 ```
-revSetStackFileProfile "MyProfile","My Stack"
+oxtSetStackFileProfile "MyProfile","My Stack"
 ```
 
 The statement above sets the profile of all objects in the stack named "My Stack", along
@@ -1908,7 +1908,7 @@ profile in a handler.
 
 To enable creating profiles, check the "Create profiles automatically" box in the
 "Property Profiles" pane of the Preferences window. If this box is checked, setting the
-**revProfile** property of an object automatically creates the profile.
+**oxtProfile** property of an object automatically creates the profile.
 
 This ability is particularly useful if you want to create a number of profiles, as shown
 in the following example:
@@ -1917,7 +1917,7 @@ in the following example:
 on mouseUp
 	-- creates a profile for each card in the stack
 	repeat with thisCard = 1 to the number of cards
-		set the revProfile of card x to "myNewProfile"
+		set the oxtProfile of card x to "myNewProfile"
 	end repeat
 end mouseUp
 ```
@@ -1953,9 +1953,9 @@ You can add a property setting to a profile by switching to the profile, then se
 property:
 
 ```
-set the revProfile of button 1 to "MyProfile"
+set the oxtProfile of button 1 to "MyProfile"
 set the foregroundColor of button 1 to "red"
-set the revProfile of button 1 to "Master"
+set the oxtProfile of button 1 to "Master"
 ```
 
 By default, if you change a property and then switch profiles, the property you changed
@@ -2139,7 +2139,7 @@ If the **destroyStack** property is false, the stack is closed, but not unloaded
 window is closed.
 
 > **Tip:** To list all stacks in memory, whether they're open or closed, use the
-**revLoadedStacks** function.
+**oxtLoadedStacks** function.
 
 ### The states of a stack
 

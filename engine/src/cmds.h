@@ -2127,18 +2127,4 @@ private:
 	OXTExpression *m_verify_host_name;
 };
 
-class OXTMacSetIconCmd : public OXTStatement
-{
-	OXTExpression *m_icon_path;
-	OXTExpression *m_file_path;
-public:
-	OXTMacSetIconCmd()
-	{
-		m_icon_path = m_file_path = NULL;
-	}
-	virtual ~OXTMacSetIconCmd();
-	virtual Parse_stat parse(OXTScriptPoint &);
-	virtual void exec_ctxt(OXTExecContext&);
-};
-
 #endif

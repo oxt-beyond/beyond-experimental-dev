@@ -176,8 +176,8 @@ bool OXTPatternGetGeometry(OXTPatternRef p_pattern, uint32_t &r_width, uint32_t 
 	OXTGRectangle t_rect;
 	t_rect = OXTGRectangleApplyAffineTransform(OXTGRectangleMake(0, 0, t_src_width, t_src_height), t_transform);
 
-	r_width = (uint32_t)ceilf(t_rect.size.width);
-	r_height = (uint32_t)ceilf(t_rect.size.height);
+	r_width = OXTRealToInteger<uint32_t>(ceilf(t_rect.size.width));
+	r_height = OXTRealToInteger<uint32_t>(ceilf(t_rect.size.height));
 	
 	return true;
 }

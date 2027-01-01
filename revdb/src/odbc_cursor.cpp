@@ -316,20 +316,6 @@ Bool DBCursor_ODBC::getFieldsInformation()
 		
 		switch (dbtype)
 		{
-#ifdef UTF8MODE
-		case SQL_CHAR:
-			ofield->fieldType = FT_WSTRING;
-			ofield -> maxlength *= 2;
-			break;
-		case SQL_VARCHAR:
-			ofield->fieldType = FT_WSTRING;
-			ofield -> maxlength *= 2;
-			break;
-		case SQL_LONGVARCHAR:
-			ofield->maxlength = LONG_CHUNK_SIZE;
-			ofield->fieldType = FT_WSTRING;
-			break;
-#else
 		case SQL_WCHAR:
 			ofield -> maxlength *= 2;
 			ofield->fieldType = FT_WSTRING;
@@ -353,7 +339,6 @@ Bool DBCursor_ODBC::getFieldsInformation()
 			ofield->maxlength = LONG_CHUNK_SIZE;
 			ofield->fieldType = FT_STRING;
 			break;
-#endif
 		case SQL_DECIMAL:
 			ofield->fieldType = FT_FLOAT;
 			break;

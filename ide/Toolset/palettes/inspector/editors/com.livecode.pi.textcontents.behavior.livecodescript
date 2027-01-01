@@ -21,7 +21,7 @@ on editorInitialize
    set the editorExpandVertical of me to true
    -- OXT-Beyond: the grid's lines ("show grid") were as light on a dark
    -- field as on a white one
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       set the borderColor of field "htmltext" of me to "90,90,90"
    end if
 end editorInitialize
@@ -140,7 +140,7 @@ on mouseUp
          break
       case "import"
          local tFile
-         revIDEAnswerFileWithTypes "text,all"
+         oxtIDEAnswerFileWithTypes "text,all"
          put the result into tFile
          
          if tFile is not "cancel" then

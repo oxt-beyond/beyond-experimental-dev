@@ -86,6 +86,11 @@ OXTServerScript *OXTServerGetScript(void)
  set the clipboardData["text"] to quote & it & quote
 */
 
+// OXT-Beyond: what a script threw, a text or a negative number, is shown as the
+// engine's own errors are, and the "<pre>" of every error is closed. The handler failed on such a text, and
+// left early for a script that could not be read, so the page ended inside the
+// "<pre>", and only the log had the text. (A negative number was shown as one of
+// the last of the engine's errors.)
 /*
 command scriptExecutionError pStack, pFiles
   local tLine, tHint
@@ -95,6 +100,15 @@ command scriptExecutionError pStack, pFiles
   end if
 
   put line 1 of pStack into tLine
+  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 1) then
+    -- a script threw this: it is no number of an error, and has no row and no column
+    if the errorMode is "inline" then
+      put content pStack & return
+      put "</pre>" & return
+    end if
+    -- (so that the engine writes it to stderr, with the files)
+    throw pStack
+  end if
   if item 1 of tLine is 730 then
     get "file" && quote & (line (item 4 of tLine) of pFiles) & quote & return
     if the errorMode is "inline" then put content it else write it to stderr
@@ -113,6 +127,9 @@ command scriptExecutionError pStack, pFiles
       get format("  row %d, col %d: %s%s\n", item 2 of tLine, item 3 of tLine, line (item 1 of tLine) of the scriptParsingErrors, tHint)
       if the errorMode is "inline" then put content it else write it to stderr
     end repeat
+    if the errorMode is "inline" then
+      put "</pre>" & return
+    end if
     exit scriptExecutionError
   end if
   
@@ -177,6 +194,15 @@ scriptExecutionError pStack, pFiles\n\
   end if\n\
 \n\
   put line 1 of pStack into tLine\n\
+  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 1) then\n\
+    -- a script threw this: it is no number of an error, and has no row and no column\n\
+    if the errorMode is \"inline\" then\n\
+      put content pStack & return\n\
+      put \"</pre>\" & return\n\
+    end if\n\
+    -- (so that the engine writes it to stderr, with the files)\n\
+    throw pStack\n\
+  end if\n\
   if item 1 of tLine is 730 then\n\
     get \"file\" && quote & (line (item 4 of tLine) of pFiles) & quote & return\n\
     if the errorMode is \"inline\" then put content it else write it to stderr\n\
@@ -195,6 +221,9 @@ scriptExecutionError pStack, pFiles\n\
       get format(\"  row %d, col %d: %s%s\\n\", item 2 of tLine, item 3 of tLine, line (item 1 of tLine) of the scriptParsingErrors, tHint)\n\
       if the errorMode is \"inline\" then put content it else write it to stderr\n\
     end repeat\n\
+    if the errorMode is \"inline\" then\n\
+      put \"</pre>\" & return\n\
+    end if\n\
     exit scriptExecutionError\n\
   end if\n\
   \n\
@@ -347,6 +376,8 @@ bool X_init(const X_init_options& p_options)
 
 	////
     
+	OXTS_preinit();
+	OXTServerCatchSignals();
 	OXTS_init();
 
     /* Set up the path of the engine correctly - this is the path to the

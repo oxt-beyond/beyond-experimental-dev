@@ -21,7 +21,7 @@ with no build of the engine.
 
 LiveCode Builder's foreign handlers call the functions of other libraries
 with it, and it makes the callbacks that such functions are given
-(libscript/src/script-execute.cpp, libfoundation/src/foundation-handler.cpp).
+(libscript/src/script-execute.cpp, libfoundation/src/foundation-handler-ffi.cpp).
 
 The library is built from what libffi.gyp has for this machine, on Windows
 with Microsoft's compiler and assembler for 64-bit and 32-bit programs, on a

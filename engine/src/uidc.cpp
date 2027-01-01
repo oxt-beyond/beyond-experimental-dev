@@ -195,8 +195,6 @@ OXTNameRef OXTUIDC::getdisplayname()
 }
 void OXTUIDC::resetcursors()
 { }
-void OXTUIDC::setcursor(Window w, OXTCursorRef c)
-{ }
 void OXTUIDC::grabpointer(Window w)
 { }
 void OXTUIDC::ungrabpointer()
@@ -378,22 +376,7 @@ bool OXTUIDC::platform_getdisplays(bool p_effective, OXTDisplayList& x_displays)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// IM-2014-01-24: [[ HiDPI ]] Change to use logical coordinates - device coordinate conversion no longer needed
-Boolean OXTUIDC::getwindowgeometry(Window p_window, OXTRectangle &r_rect)
-{
-	if (!platform_getwindowgeometry(p_window, r_rect))
-		return False;
-	
-	return True;
-}
-
 //////////
-
-bool OXTUIDC::platform_getwindowgeometry(Window p_window, OXTRectangle &r_rect)
-{
-	r_rect = OXTU_make_rect(0, 0, 32, 32);
-	return true;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -453,20 +436,6 @@ OXTStack *OXTUIDC::platform_getstackatpoint(int32_t x, int32_t y)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTUIDC::openwindow(Window w, Boolean override)
-{ }
-void OXTUIDC::closewindow(Window window)
-{ }
-void OXTUIDC::destroywindow(Window &window)
-{ }
-void OXTUIDC::raisewindow(Window window)
-{ }
-void OXTUIDC::iconifywindow(Window window)
-{ }
-void OXTUIDC::uniconifywindow(Window window)
-{ }
-void OXTUIDC::setname(Window window, OXTStringRef newname)
-{ }
 void OXTUIDC::sync(Window w)
 { }
 
@@ -474,8 +443,6 @@ void OXTUIDC::flush(Window w)
 { }
 
 void OXTUIDC::beep()
-{ }
-void OXTUIDC::setinputfocus(Window window)
 { }
 
 uint2 OXTUIDC::getdepth(void)
@@ -1021,9 +988,9 @@ void OXTUIDC::handlemoves(real8 &curtime, real8 &eventtime)
         else
         {
             newrect.x = mptr->pts[mptr->curpt].x - (rect.width >> 1)
-                        + (int2)(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
             newrect.y = mptr->pts[mptr->curpt].y - (rect.height >> 1)
-                        + (int2)(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
         }
         if (newrect.x != rect.x || newrect.y != rect.y)
         {
@@ -1146,6 +1113,14 @@ OXTDragAction OXTUIDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actions, 
 	return DRAG_ACTION_NONE;
 }
 
+void OXTUIDC::queuedmousedown(void)
+{
+}
+
+void OXTUIDC::queuedmousemove(bool p_menu_is_open)
+{
+}
+
 //
 
 OXTScriptEnvironment *OXTUIDC::createscriptenvironment(OXTStringRef p_language)
@@ -1235,6 +1210,16 @@ void OXTUIDC::getsystemappearance(OXTSystemAppearance &r_appearance)
 bool OXTUIDC::forcelightappearance(bool p_force)
 {
 	return false;
+}
+
+bool OXTUIDC::haswhitearrowsondark(void)
+{
+	return false;
+}
+
+bool OXTUIDC::canrotateimages(void)
+{
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

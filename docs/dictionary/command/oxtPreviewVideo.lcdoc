@@ -1,0 +1,81 @@
+Name: oxtPreviewVideo
+
+Synonyms: revPreviewVideo
+
+Type: command
+
+Syntax: oxtPreviewVideo
+
+Summary:
+Displays the video input in the <video grabber> without recording it.
+
+Associations: video library
+
+Introduced: 2.0
+
+OS: windows
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+oxtPreviewVideo
+
+Example:
+if the hilite of button "Preview Only" then oxtPreviewVideo
+
+Description:
+Use the <oxtPreviewVideo> <command> to see the image from a video camera
+on the screen.
+
+You must use the oxtInitializeVideoGrabber <command> to open the 
+<video grabber> before you can use the <oxtPreviewVideo> <command>.
+
+The <oxtPreviewVideo> <command> shows the input from the video source in
+the <video grabber|video grabber window>, but does not record it. To
+save the video as a <file> while displaying it, use the <oxtRecordVideo>
+<command> instead.
+
+If the video grabber was already recording video to a file, the
+<oxtPreviewVideo> <command> stops the recording.
+
+To stop displaying the video input, use the <oxtStopPreviewingVideo>
+<command>. 
+
+>*Important:*  The <oxtPreviewVideo> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtPreviewVideo> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+The use of <QuickTime> was deprecated in version 8.1 with
+new defaults for <dontUseQT> and <dontUseQTEffects> as true on all
+systems apart from pre OS X 10.8. The Windows build no
+longer supports any <QuickTime> features and setting the <dontUseQT> and
+<dontUseQTEffects> will have no effect.
+
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+References: oxtVideoFrameImage (command), oxtRecordVideo (command),
+oxtVideoGrabIdle (command), oxtStopPreviewingVideo (command),
+execute (glossary), Standalone Application Settings (glossary),
+command (glossary), video grabber (glossary),
+standalone application (glossary), QuickTime (glossary),
+OpenXTalk custom library (glossary), file (keyword),
+Video library (library), dontUseQT (property), 
+dontUseQTEffects (property)
+
+Tags: multimedia
+

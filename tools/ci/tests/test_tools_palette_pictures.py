@@ -103,7 +103,7 @@ class ThePicturesAreThere(unittest.TestCase):
         with open(LIBRARY, encoding='utf-8') as f:
             script = f.read()
         found = set()
-        for name in ('revIDEGraphicToolControllers', 'revIDEPaintTools', 'revIDEPaintToolControllers'):
+        for name in ('oxtIDEGraphicToolControllers', 'oxtIDEPaintTools', 'oxtIDEPaintToolControllers'):
             body = re.search(r'^function %s\b(.*?)^end %s\b' % (name, name), script, re.S | re.M).group(1)
             found |= set(re.findall(r'"com\.livecode\.(tool\.\w+)"', body))
         return found
@@ -177,7 +177,7 @@ class ThePaletteChoosesThem(unittest.TestCase):
     def test_the_widgets_icons(self):
         for name in ('generatePalette', 'mouseLeave'):
             self.assertRegex(self.handler(name),
-                             r'if revIDEAppearanceIsDark\(\) then\s+set the foregroundColor of [^\n]* to 210,210,210',
+                             r'if oxtIDEAppearanceIsDark\(\) then\s+set the foregroundColor of [^\n]* to 210,210,210',
                              name)
 
 

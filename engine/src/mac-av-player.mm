@@ -138,7 +138,6 @@ private:
                                     void *displayLinkContext);
     
 	static void DoSwitch(void *context);
-    static void DoUpdateCurrentTime(void *ctxt);
     void Mirror(void);
     void Unmirror(void);
 	
@@ -645,14 +644,6 @@ CVReturn OXTAVFoundationPlayer::MyDisplayLinkCallback (CVDisplayLinkRef displayL
     
     return kCVReturnSuccess;
     
-}
-
-void OXTAVFoundationPlayer::DoUpdateCurrentTime(void *ctxt)
-{
-    OXTAVFoundationPlayer *t_player;
-	t_player = (OXTAVFoundationPlayer *)ctxt;
-    
-    t_player -> HandleCurrentTimeChanged();
 }
 
 void OXTAVFoundationPlayer::DoUpdateCurrentFrame(void *ctxt)

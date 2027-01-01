@@ -70,28 +70,7 @@ OXTDateGetTimeInfo(bool t_is_local,
 	return true;
 }
 
-#elif defined(__MAC__)
-static bool
-OXTDateGetTimeInfo(bool t_is_local,
-                  struct tm & r_timeinfo,
-                  long & r_timezone)
-{
-	time_t t_now;
-	time(&t_now);
-
-	if (NULL == (t_is_local
-	             ? localtime_r(&t_now, &r_timeinfo)
-	             : gmtime_r(&t_now, &r_timeinfo)))
-	{
-		return false;
-	}
-
-	r_timezone = r_timeinfo.tm_gmtoff;
-
-	return true;
-}
-
-#elif defined(__LINUX__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+#else
 static bool
 OXTDateGetTimeInfo(bool t_is_local,
                   struct tm & r_timeinfo,
@@ -107,15 +86,13 @@ OXTDateGetTimeInfo(bool t_is_local,
 		return false;
 	}
 
-	/* The offset east of UTC, summer time included, as on macOS. (The
-	 * global 'timezone' is the standard-time offset, west of UTC.) */
-	r_timezone = t_is_local ? r_timeinfo.tm_gmtoff : 0;
+	/* The offset east of UTC, summer time included, which is 0 for UTC itself.
+	 * (The global 'timezone' is the standard-time offset, west of UTC.) */
+	r_timezone = r_timeinfo.tm_gmtoff;
 
 	return true;
 }
 
-#else
-#	error "OXTDateGetTimeInfo() not implemented for this platform"
 #endif
 
 static void

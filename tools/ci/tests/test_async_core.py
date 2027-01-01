@@ -48,6 +48,8 @@ class CheckScript(unittest.TestCase):
     def test_builds_the_core_with_the_check(self):
         cmd = async_core_check.build_command('/tmp/x', 'g++')
         self.assertIn(os.path.join(REPO, 'engine', 'src', 'async-core.cpp'), cmd)
+        self.assertIn(os.path.join(REPO, 'engine', 'src', 'async-core-posix.cpp'), cmd)
+        self.assertNotIn(os.path.join(REPO, 'engine', 'src', 'async-core-win32.cpp'), cmd)
         self.assertIn(os.path.join(CI, 'async-core-check.cpp'), cmd)
         self.assertIn('-Werror', cmd)
         self.assertIn('-pthread', cmd)
@@ -59,6 +61,9 @@ class CheckScript(unittest.TestCase):
                       async_core_check.build_command('/tmp/x', 'g++', sanitize='address'))
         self.assertIn('-fsanitize=thread', async_core_check.build_command('/tmp/x', 'g++', sanitize='thread'))
         windows = async_core_check.build_command('/tmp/x.exe', 'g++', windows=True)
+        self.assertIn(os.path.join(REPO, 'engine', 'src', 'async-core.cpp'), windows)
+        self.assertIn(os.path.join(REPO, 'engine', 'src', 'async-core-win32.cpp'), windows)
+        self.assertNotIn(os.path.join(REPO, 'engine', 'src', 'async-core-posix.cpp'), windows)
         self.assertIn('-static', windows)
         self.assertNotIn('-pthread', windows)
 
@@ -87,33 +92,49 @@ class CheckScript(unittest.TestCase):
 
 
 class TheCore(unittest.TestCase):
-    """What lets async-core.cpp be built and checked without the engine,
-    and keeps it to what every compiler of the engine has."""
+    """What lets async-core.cpp and its parts for the systems be built and
+    checked without the engine, and keeps them to what every compiler of the
+    engine has."""
 
     def setUp(self):
         self.source = read('engine', 'src', 'async-core.cpp')
+        self.posix = read('engine', 'src', 'async-core-posix.cpp')
+        self.windows = read('engine', 'src', 'async-core-win32.cpp')
+        self.system = read('engine', 'src', 'async-core-system.h')
+        self.parts = (self.source, self.posix, self.windows, self.system)
         self.header = read('engine', 'src', 'async-core.h')
         self.thread = read('engine', 'src', 'unixthread.h')
 
     def test_includes_nothing_of_the_engine(self):
         # but how a thread is started on macOS and Linux, which includes
         # nothing itself
-        for text, own in ((self.source, ['unixthread.h', 'async-core.h']), (self.header, []), (self.thread, [])):
+        for text, own in ((self.source, ['async-core-system.h']), (self.windows, ['async-core-system.h']),
+                          (self.posix, ['async-core-system.h', 'unixthread.h']), (self.system, ['async-core.h']),
+                          (self.header, []), (self.thread, [])):
             self.assertEqual(re.findall(r'#\s*include\s+"([^"]+)"', text), own)
         for name in ('foundation', 'globdefs', 'OXTValue', 'OXTStringRef', 'OXTDataRef', 'OXTNameRef'):
-            self.assertNotIn(name, self.source)
-            self.assertNotIn(name, self.thread)
+            for text in self.parts + (self.thread,):
+                self.assertNotIn(name, text)
+
+    def test_what_is_a_system_s_is_in_its_file(self):
+        # The shared part asks only whether a process can be run, and how
+        # many threads a web page has (none)
+        asked = set(re.findall(r'(?m)^#\s*(?:el)?if\s+(.*?)\s*$', self.source))
+        self.assertEqual(asked, {'OXTASYNC_PROCESSES', 'defined(__EMSCRIPTEN__)'})
+        for text in (self.posix, self.windows):
+            self.assertNotIn('OXTASYNC_WINDOWS', text)
 
     def test_uses_no_container_thread_or_lock_of_the_library(self):
         # docs/development/C++-features.md
-        includes = set(re.findall(r'#\s*include\s+<([^>]+)>', self.source))
+        includes = set(name for text in self.parts for name in re.findall(r'#\s*include\s+<([^>]+)>', text))
         for header in ('thread', 'mutex', 'condition_variable', 'future', 'vector', 'string', 'map',
                        'memory', 'functional', 'algorithm', 'iostream'):
             self.assertNotIn(header, includes)
-        self.assertIsNone(re.search(r'\bstd::(?!atomic\b|nothrow\b)\w+', self.source),
-                          'only std::atomic and std::nothrow are used')
-        self.assertNotIn('thread_local', self.source)
-        self.assertNotRegex(self.source, r'\b(try|catch|throw)\b')
+        for text in self.parts:
+            self.assertIsNone(re.search(r'\bstd::(?!atomic\b|nothrow\b)\w+', text),
+                              'only std::atomic and std::nothrow are used')
+            self.assertNotIn('thread_local', text)
+            self.assertNotRegex(text, r'\b(try|catch|throw)\b')
 
     def test_every_job_has_its_done_event_from_the_start(self):
         # The end of a job can always be told: its event is allocated with it
@@ -126,7 +147,7 @@ class TheCore(unittest.TestCase):
         workflow = yaml.safe_load(read('.github', 'workflows', 'ci-checks-other-os.yml'))
         triggers = workflow[True] if True in workflow else workflow['on']
         for event in ('push', 'pull_request'):
-            self.assertIn('engine/src/async-core.*', triggers[event]['paths'])
+            self.assertIn('engine/src/async-core*', triggers[event]['paths'])
             self.assertIn('engine/src/unixthread.h', triggers[event]['paths'])
 
 

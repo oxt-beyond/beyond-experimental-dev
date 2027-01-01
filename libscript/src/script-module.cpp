@@ -788,18 +788,6 @@ bool OXTScriptIsModuleAWidget(OXTScriptModuleRef self)
     return self -> module_kind == kOXTScriptModuleKindWidget;
 }
 
-void
-OXTScriptSetModuleLicensed(OXTScriptModuleRef self, bool p_licensed)
-{
-    self->licensed = p_licensed;
-}
-
-bool
-OXTScriptIsModuleLicensed(OXTScriptModuleRef self)
-{
-    return self->licensed;
-}
-
 // Makes the typeinfo of a type, and those of the types that it is made of first. They may
 // come after it: a type can be used above the line that defines it.
 static bool
@@ -1304,55 +1292,6 @@ __OXTScriptCopyDefinitionsOfModule(OXTScriptModuleRef self,
 	return true;
 }
 
-bool OXTScriptListDependenciesOfModule(OXTScriptModuleRef self, /* copy */ OXTProperListRef& r_module_names)
-{
-    OXTAutoProperListRef t_modules;
-    if (!OXTProperListCreateMutable(&t_modules))
-        return false;
-    
-    for(uindex_t i = 0; i < self -> dependency_count; i++)
-        if (!OXTProperListPushElementOntoBack(*t_modules, self -> dependencies[i] . name))
-            return false;
-    
-    if (!OXTProperListCopy(*t_modules, r_module_names))
-        return false;
-    
-    return true;
-}
-
-bool OXTScriptListConstantNamesOfModule(OXTScriptModuleRef self, /* copy */ OXTProperListRef& r_constant_names)
-{
-	return __OXTScriptCopyDefinitionsOfModule(self,
-											 kOXTScriptDefinitionKindConstant,
-											 r_constant_names);
-}
-
-bool OXTScriptQueryConstantOfModule(OXTScriptModuleRef self, OXTNameRef p_constant, OXTValueRef& r_constant_value)
-{
-	OXTScriptConstantDefinition *t_constant_def = nil;
-	
-    if (!self -> is_usable)
-		return false;
-	
-	if (!OXTScriptLookupConstantDefinitionInModule(self,
-												  p_constant,
-												  t_constant_def))
-	{
-		return false;
-	}
-	
-	r_constant_value = self->values[t_constant_def->value];
-	
-	return true;
-}
-
-bool OXTScriptListPropertyNamesOfModule(OXTScriptModuleRef self, /* copy */ OXTProperListRef& r_property_names)
-{
-	return __OXTScriptCopyDefinitionsOfModule(self,
-											 kOXTScriptDefinitionKindProperty,
-											 r_property_names);
-}
-
 // The type that a property has for its getter or setter, which is numbered from 1; or nil,
 // if there is none, or it is neither a variable nor a handler of the module that can be one.
 static OXTTypeInfoRef
@@ -1395,28 +1334,6 @@ bool OXTScriptQueryPropertyOfModule(OXTScriptModuleRef self, OXTNameRef p_proper
     return true;
 }
 
-bool OXTScriptListEventNamesOfModule(OXTScriptModuleRef self, /* copy */ OXTProperListRef& r_event_names)
-{
-	return __OXTScriptCopyDefinitionsOfModule(self,
-											 kOXTScriptDefinitionKindEvent,
-											 r_event_names);
-}
-
-bool OXTScriptQueryEventOfModule(OXTScriptModuleRef self, OXTNameRef p_event, /* get */ OXTTypeInfoRef& r_signature)
-{
-    OXTScriptEventDefinition *t_def;
-    
-    if (!self -> is_usable)
-		return false;
-    
-    if (!OXTScriptLookupEventDefinitionInModule(self, p_event, t_def))
-		return false;
-    
-    r_signature = self -> types[t_def -> type] -> typeinfo;
-    
-    return true;
-}
-
 bool OXTScriptListHandlerNamesOfModule(OXTScriptModuleRef self, /* copy */ OXTProperListRef& r_handler_names)
 {
 	return __OXTScriptCopyDefinitionsOfModule(self,
@@ -1439,52 +1356,11 @@ bool OXTScriptQueryHandlerSignatureOfModule(OXTScriptModuleRef self, OXTNameRef 
     return true;
 }
 
-bool OXTScriptListHandlerParameterNamesOfModule(OXTScriptModuleRef self, OXTNameRef p_handler, /* copy */ OXTProperListRef& r_names)
-{
-    OXTScriptHandlerDefinition *t_def;
-    
-    if (!self -> is_usable)
-	{
-		return false;
-	}
-	
-    if (!OXTScriptLookupHandlerDefinitionInModule(self, p_handler, t_def))
-	{
-		return false;
-	}
-	
-	OXTAutoProperListRef t_names;
-	if (!OXTProperListCreateMutable(&t_names))
-	{
-		return false;
-	}
-	
-	for(uindex_t i = 0; i < OXTHandlerTypeInfoGetParameterCount(self->types[t_def->type]->typeinfo); i++)
-	{
-		if (!OXTProperListPushElementOntoBack(*t_names,
-											 OXTScriptGetNameOfParameterInModule(self,
-																				t_def,
-																				i)))
-		{
-			return false;
-		}
-	}
-	
-	r_names = t_names.Take();
-	
-	return true;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTScriptWriteRawModule(OXTStreamRef stream, OXTScriptModule *p_module)
 {
     return OXTPickleWrite(stream, kOXTScriptModulePickleInfo, p_module);
-}
-
-bool OXTScriptReadRawModule(OXTStreamRef stream, OXTScriptModule *p_module)
-{
-    return OXTPickleRead(stream, kOXTScriptModulePickleInfo, p_module);
 }
 
 void OXTScriptReleaseRawModule(OXTScriptModule *p_module)
@@ -1524,28 +1400,12 @@ __OXTScriptLookupDefinitionInModule(OXTScriptModuleRef self,
 	
 }
 
-bool OXTScriptLookupConstantDefinitionInModule(OXTScriptModuleRef self, OXTNameRef p_constant, OXTScriptConstantDefinition*& r_definition)
-{
-	return __OXTScriptLookupDefinitionInModule<OXTScriptConstantDefinition,
-											  kOXTScriptDefinitionKindConstant>(self,
-																			   p_constant,
-																			   r_definition);
-}
-
 bool OXTScriptLookupPropertyDefinitionInModule(OXTScriptModuleRef self, OXTNameRef p_property, OXTScriptPropertyDefinition*& r_definition)
 {
 	return __OXTScriptLookupDefinitionInModule<OXTScriptPropertyDefinition,
 											  kOXTScriptDefinitionKindProperty>(self,
 																			   p_property,
 																			   r_definition);
-}
-
-bool OXTScriptLookupEventDefinitionInModule(OXTScriptModuleRef self, OXTNameRef p_event, OXTScriptEventDefinition*& r_definition)
-{
-	return __OXTScriptLookupDefinitionInModule<OXTScriptEventDefinition,
-											  kOXTScriptDefinitionKindEvent>(self,
-																			p_event,
-																			r_definition);
 }
 
 bool OXTScriptLookupHandlerDefinitionInModule(OXTScriptModuleRef self, OXTNameRef p_handler, OXTScriptHandlerDefinition*& r_definition)
@@ -1678,14 +1538,6 @@ OXTScriptGetTypeOfLocalVariableInModule(OXTScriptModuleRef self,
 	}
 	
 	return kOXTNullTypeInfo;
-}
-
-OXTNameRef
-OXTScriptGetNameOfGlobalVariableInModule(OXTScriptModuleRef self,
-										OXTScriptVariableDefinition *p_variable_def)
-{
-	return OXTScriptGetNameOfDefinitionInModule(self,
-											   p_variable_def);
 }
 
 OXTTypeInfoRef

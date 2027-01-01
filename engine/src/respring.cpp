@@ -76,16 +76,16 @@ Software Foundation. */
 #include "image.h"
 #include "osspec.h"
 
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 #include "respring.h"
-#else /* OXT-TOM: Windows */
-#include "respring.h"
+
+#ifndef _MACOSX
 #include "license.h"
 
 extern uint4 OXTstartupstack_length;
 extern uint1 OXTstartupstack[];
 extern bool OXTFiltersDecompress(OXTDataRef p_source, OXTDataRef& r_result);
-#endif /* OXT-TOM */
+extern void send_startup_message(bool p_do_relaunch = true);
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -108,10 +108,6 @@ static struct OXTRespringRegistrar {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-extern void send_startup_message(bool p_do_relaunch = true);
-
-////////////////////////////////////////////////////////////////////////////////
-
 OXTInternalRespring::OXTInternalRespring(void)
 {
 }
@@ -126,128 +122,37 @@ Parse_stat OXTInternalRespring::parse(OXTScriptPoint& sp)
 }
 
 void OXTInternalRespring::exec_ctxt(OXTExecContext &ctxt)
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 {
     // Set the respring flag. The actual work happens in
-    // OXTRespringDoRespring() after the handler chain has unwound.
-#else /* OXT-TOM: Windows */
-{
-    // Just set the flag. The main loop checks it before each iteration.
-    // Do NOT quit here — the unwind path crashes on Windows.
-#endif /* OXT-TOM */
-#if defined(_MACOSX) /* OXT-TOM: macOS */
+    // OXTRespringDoRespring() after the handler chain has unwound:
+    // the main loop checks the flag before each iteration.
     s_respring_pending = True;
 
+#ifdef _MACOSX
     // Trigger the same quit/exitall mechanism the engine uses for
     // the "quit" command. This causes OXTHandler::exec to break out
     // of its statement loop and unwind cleanly back to X_main_loop.
+    // (Not elsewhere: this way out crashes on Windows.)
     OXTEngineQuitAndExitHandlers();
-#else /* OXT-TOM: Windows */
-    s_respring_pending = True;
-#endif /* OXT-TOM */
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-//
-//  OXTRespringDoRespring — called from the main loop after the handler
-//  chain has fully unwound (the quit caused X_main_loop to exit).
-//
-//  Phase 1: Teardown — close all stacks and clear per-session state.
-//  Phase 2: Reload — re-run startup() to load the home stack afresh.
-//
-//  Returns true on success, false on failure.
-//
-////////////////////////////////////////////////////////////////////////////////
 
-Boolean OXTRespringDoRespring(void)
+// Load the home stack again, as at the start of the engine
+#ifdef _MACOSX
+static Boolean OXTRespringReload(void)
 {
-    // Clear the pending flag
-    s_respring_pending = False;
-
-    //
-    // Phase 1: Teardown
-    //
-
-    // Lock messages so no scripts fire during teardown
-    OXTMessagesSetLocked(true);
-
-    // Close all open stack windows
-    OXTOpenStacksCloseAll();
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-#else /* OXT-TOM: Windows */
-
-    // Closing the home stack quits — the engine goes on
-    OXTEngineCancelQuit();
-    OXTExitToTop::SetAsked(false);
-
-#endif /* OXT-TOM */
-    // The closed stacks that wait to be destroyed
-    OXTClosedStacksDestroy();
-#if !defined(_MACOSX) /* OXT-TOM: Windows */
-
-    // Once more, in case destroy triggered it
-    OXTEngineCancelQuit();
-#endif /* OXT-TOM */
-
-    // Clear selection and undo state
-    OXTSelectedObjectsClear(false);
-    OXTUndoForget();
-
-    // Clear card history lists
-    OXTRecentCardsForgetAll();
-
-    // Clear front/backscript lists (these are object reference chains)
-    OXTMessagePathForgetScripts();
-
-    // No stack is the default stack, in front or has the mouse or the keyboard
-    OXTCurrentStacksForgetAll();
-    OXTInputSetMouseStack(nil);
-    OXTInputSetClickStack(nil);
-
-    // Clear the message stack reference of the clip that plays
-    if (OXTAudioClip::getplaying() != nil)
-        OXTAudioClip::setmessagestack(nil);
-
-    // Destroy all loaded stacks from the dispatcher's internal list.
-    // This deletes all mainstack and substack objects but keeps the
-    // dispatcher itself alive.
-    OXTdispatcher->clearstacks();
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-    // Reset image cache
-    OXTCachedImageRep::init();
-
-#else /* OXT-TOM: Windows */
-
-#endif /* OXT-TOM */
-    //
-    // Phase 2: Reload
-    //
-
-    // Reset quit/exit flags so the engine doesn't shut down
-    OXTEngineCancelQuit();
-    OXTExitToTop::SetAsked(false);
-    OXTDebugger::SetTraceAbort(false);
-    OXTDebugger::SetTraceReturn(false);
-
-    // Unlock messages before startup (scripts need to run)
-    OXTMessagesSetLocked(false);
-
-    // Clear the result
-    OXTScriptResultClear();
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
     // Re-run the dispatcher's startup sequence.
     // In development mode this decompresses and loads the embedded
     // startup stack (the IDE environment stack).
-    IO_stat t_stat;
-    t_stat = OXTdispatcher->startup();
-    if (t_stat != IO_NORMAL)
-#else /* OXT-TOM: Windows */
-
+    return OXTdispatcher->startup() == IO_NORMAL;
+}
+#else
+static Boolean OXTRespringReload(void)
+{
     // Re-load the environment following the same sequence as
-    // OXTDispatch::startup() in mode_development.cpp, but without
+    // OXTDispatch::startup() in mode_development_startup.cpp, but without
     // entering a nested X_main_loop().
     //
     // Normal boot order:
@@ -258,9 +163,6 @@ Boolean OXTRespringDoRespring(void)
     //   4. Load the home stack by name from "the result"
     //   5. send_startup_message(false) on the home stack
     //   6. Open the home stack
-
-    // Re-init image cache
-    OXTCachedImageRep::init();
 
     OXTStack *sptr = nil;
 
@@ -302,10 +204,6 @@ Boolean OXTRespringDoRespring(void)
     if (OXTEngineIsQuitting())
     {
         OXTEngineCancelQuit();
-#endif /* OXT-TOM */
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-        return False;
-#else /* OXT-TOM: Windows */
         return False;
     }
 
@@ -358,7 +256,94 @@ Boolean OXTRespringDoRespring(void)
         if (!OXTEngineIsQuitting())
             sptr -> open();
     }
-#endif /* OXT-TOM */
 
     return True;
+}
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+//
+//  OXTRespringDoRespring — called from the main loop after the handler
+//  chain has fully unwound (the quit caused X_main_loop to exit).
+//
+//  Phase 1: Teardown — close all stacks and clear per-session state.
+//  Phase 2: Reload — re-run startup() to load the home stack afresh.
+//
+//  Returns true on success, false on failure.
+//
+////////////////////////////////////////////////////////////////////////////////
+
+Boolean OXTRespringDoRespring(void)
+{
+    // Clear the pending flag
+    s_respring_pending = False;
+
+    //
+    // Phase 1: Teardown
+    //
+
+    // Lock messages so no scripts fire during teardown
+    OXTMessagesSetLocked(true);
+
+    // Close all open stack windows
+    OXTOpenStacksCloseAll();
+
+#ifndef _MACOSX
+    // Closing the home stack quits — the engine goes on
+    OXTEngineCancelQuit();
+    OXTExitToTop::SetAsked(false);
+#endif
+
+    // The closed stacks that wait to be destroyed
+    OXTClosedStacksDestroy();
+
+#ifndef _MACOSX
+    // Once more, in case destroy triggered it
+    OXTEngineCancelQuit();
+#endif
+
+    // Clear selection and undo state
+    OXTSelectedObjectsClear(false);
+    OXTUndoForget();
+
+    // Clear card history lists
+    OXTRecentCardsForgetAll();
+
+    // Clear front/backscript lists (these are object reference chains)
+    OXTMessagePathForgetScripts();
+
+    // No stack is the default stack, in front or has the mouse or the keyboard
+    OXTCurrentStacksForgetAll();
+    OXTInputSetMouseStack(nil);
+    OXTInputSetClickStack(nil);
+
+    // Clear the message stack reference of the clip that plays
+    if (OXTAudioClip::getplaying() != nil)
+        OXTAudioClip::setmessagestack(nil);
+
+    // Destroy all loaded stacks from the dispatcher's internal list.
+    // This deletes all mainstack and substack objects but keeps the
+    // dispatcher itself alive.
+    OXTdispatcher->clearstacks();
+
+    // Reset image cache
+    OXTCachedImageRep::init();
+
+    //
+    // Phase 2: Reload
+    //
+
+    // Reset quit/exit flags so the engine doesn't shut down
+    OXTEngineCancelQuit();
+    OXTExitToTop::SetAsked(false);
+    OXTDebugger::SetTraceAbort(false);
+    OXTDebugger::SetTraceReturn(false);
+
+    // Unlock messages before startup (scripts need to run)
+    OXTMessagesSetLocked(false);
+
+    // Clear the result
+    OXTScriptResultClear();
+
+    return OXTRespringReload();
 }

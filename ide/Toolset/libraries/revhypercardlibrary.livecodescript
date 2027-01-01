@@ -1,7 +1,7 @@
 script "revHyperCardLibrary"
 -- OXT-Beyond: the end of an imported HyperCard stack's message path.
 --
--- revHyperCardFixScripts (revhypercardscriptlibrary.livecodescript) puts
+-- oxtHyperCardFixScripts (revhypercardscriptlibrary.livecodescript) puts
 -- this script in the substack "HyperCard Library (<the stack's name>)" of
 -- a stack imported with File > Import Stack and makes that substack the
 -- stack's behavior, so that it comes after the stack's own script, where
@@ -38,7 +38,7 @@ function hcDoText pText, pRenamed
       put empty into tStack
    end try
    try
-      put revHyperCardDoText(pText, pRenamed, tStack) into tText
+      put oxtHyperCardDoText(pText, pRenamed, tStack) into tText
    catch tText
       return pText
    end try
@@ -439,7 +439,7 @@ private function _HCInfo pWhat, pItem
    if tObject is empty then return empty
    -- (a standalone has no inspector)
    if the environment is "development" then
-      dispatch "revIDEInspectObjects" with tObject
+      dispatch "oxtIDEInspectObjects" with tObject
       if it is "handled" then return empty
    end if
    return "doMenu" && quote & pItem & quote && "not implemented"
@@ -1215,7 +1215,7 @@ private function _HCFindSibling pStack, pName, pNear
    end if
    if tSet["image"] is empty or there is not a file tSet["image"] then return empty
    try
-      put revHyperCardImageStacks(tSet["image"]) into tStacks
+      put oxtHyperCardImageStacks(tSet["image"]) into tStacks
    catch tError
       -- (the disk image library is the IDE's, and the Stack Player's)
       return empty
@@ -1253,7 +1253,7 @@ private function _HCFindSibling pStack, pName, pNear
    if tPath is empty then return empty
    put the temporary folder & "/oxt-hypercard-" & the milliseconds into tFolder
    create folder tFolder
-   put revHyperCardImageExtract(tSet["image"], tPath, tFolder) into tFile
+   put oxtHyperCardImageExtract(tSet["image"], tPath, tFolder) into tFile
    if the result is not empty then return empty
    -- (the copy goes once the stack is imported: _HCImport)
    return tFile & return & tSet["image"] & return & tPath
@@ -1308,7 +1308,7 @@ private function _HCImport pFile
          set the uHyperCard["image"] of tStack to line 2 of pFile
          set the uHyperCard["imagepath"] of tStack to line 3 of pFile
          -- a name Windows refuses for a file was copied out under
-         -- another (revHyperCardImageExtract): the stack gets its own
+         -- another (oxtHyperCardImageExtract): the stack gets its own
          if the platform is "Win32" then
             set the itemDelimiter to colon
             put the last item of line 3 of pFile into tEach
@@ -1330,7 +1330,7 @@ private function _HCImport pFile
       end try
       try
          -- (the IDE's, and the Stack Player's)
-         get revHyperCardFixScripts(tStack)
+         get oxtHyperCardFixScripts(tStack)
       catch tError
       end try
    end if
@@ -2422,7 +2422,7 @@ private command _HCPrintStack pStack, pText
    put max(72, item 4 of tPaper - item 2 of tPaper - item 2 of tMargins - item 4 of tMargins) into tHeight
    get _HCNewHiddenStack(pStack)
    set the defaultStack to pStack
-   -- (text laid out as it prints, as the IDE's revPrintText lays out its
+   -- (text laid out as it prints, as the IDE's oxtPrintText lays out its
    -- own)
    if the printerName is not "pdf" then
       set the formatForPrinting of stack pStack to true
@@ -3607,7 +3607,7 @@ function hcX_Files pPath, pTypes, pWhat
    set the itemDelimiter to tab
    if item 1 of tWhere is "image" then
       try
-         put revHyperCardImageFolder(item 2 of tWhere, item 3 of tWhere) into tList
+         put oxtHyperCardImageFolder(item 2 of tWhere, item 3 of tWhere) into tList
       catch tError
          -- (the disk image library is the IDE's, and the Stack Player's)
          return empty
@@ -3742,14 +3742,14 @@ end _HCFilesFolder
 -- Whether a disk image has the folder at the HFS path pFolder
 private function _HCImageHasFolder pImage, pFolder
    try
-      get revHyperCardImageFolder(pImage, pFolder)
+      get oxtHyperCardImageFolder(pImage, pFolder)
    catch tError
       return false
    end try
    return the result is empty
 end _HCImageHasFolder
 
--- A folder here, listed as revHyperCardImageFolder lists one on a disk
+-- A folder here, listed as oxtHyperCardImageFolder lists one on a disk
 -- image: a line per folder, then per file, by name; a file's type the
 -- one in its MacBinary header, else STAK for a HyperCard stack and TEXT
 -- for a .txt file. What a Mac would not have shown is left out: names
@@ -3984,7 +3984,7 @@ on FileToField pField, pPath
    end if
    if item 1 of tWhere is "image" then
       try
-         put revHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tText
+         put oxtHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tText
       catch tError
          return "Error: can't read" && pPath
       end try
@@ -4129,7 +4129,7 @@ private function _HCFileAt pPath
       return empty
    end if
    try
-      put revHyperCardImageFolder(tImage, tFolder) into tList
+      put oxtHyperCardImageFolder(tImage, tFolder) into tList
    catch tError
       return empty
    end try
@@ -4297,7 +4297,7 @@ private command _HCCopyFile pFrom, pTo, pReplace, pMove
    end if
    if item 1 of tWhere is "image" then
       try
-         put revHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tData
+         put oxtHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tData
       catch tError
          return "Error: can't read" && pFrom
       end try
@@ -4377,7 +4377,7 @@ private function _HCSecondsHere pSeconds
    return pSeconds + tOffset
 end _HCSecondsHere
 
--- A date of the disk image (revHyperCardImageFileInfo), counted as the
+-- A date of the disk image (oxtHyperCardImageFileInfo), counted as the
 -- seconds function counts them here. An HFS date is already HyperCard's,
 -- in the local time of the Mac that wrote it, which the disk image
 -- library gives as 2082844800 less: where hyperTalkCompatible is true
@@ -4399,7 +4399,7 @@ private function _HCFileModDate pPath, pCreated
    if item 1 of tWhere is "image" then
       if item 4 of tWhere is not "file" then return empty
       try
-         put revHyperCardImageFileInfo(item 2 of tWhere, item 3 of tWhere) into tInfo
+         put oxtHyperCardImageFileInfo(item 2 of tWhere, item 3 of tWhere) into tInfo
       catch tError
          return empty
       end try
@@ -4511,7 +4511,7 @@ private function _HCGetDir pKind, pImageOrFolder, pHFS, pWhat, pDeep, pType, pPa
    local tList, tLine, tName, tPath, tOut, tSep
    if pKind is "image" then
       try
-         put revHyperCardImageFolder(pImageOrFolder, pHFS) into tList
+         put oxtHyperCardImageFolder(pImageOrFolder, pHFS) into tList
       catch tError
          return empty
       end try
@@ -5412,7 +5412,7 @@ private function _HCResourceFork pFile
    set the itemDelimiter to tab
    if item 1 of tSource is "image" then
       try
-         put revHyperCardImageReadFork(item 2 of tSource, item 3 of tSource, "resource") into tFork
+         put oxtHyperCardImageReadFork(item 2 of tSource, item 3 of tSource, "resource") into tFork
       catch tError
          return "Error : File not found"
       end try
@@ -5824,7 +5824,7 @@ on PrintField pField
       end try
    end try
    try
-      revPrintField tField
+      oxtPrintField tField
    catch tError
       return "Printing is not available"
    end try
@@ -6163,7 +6163,7 @@ private function _HCFileBytes pPath
    end if
    if item 1 of tWhere is "image" then
       try
-         put revHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tData
+         put oxtHyperCardImageReadFork(item 2 of tWhere, item 3 of tWhere, "data") into tData
       catch tError
          return "Error: can't read" && pPath for error
       end try
@@ -7769,7 +7769,7 @@ end _HCPopUp
 local sHCSpeechText
 
 -- In a browser (the Stack Player) by the page's speech synthesis, else
--- by revSpeak. The text is kept for hcSpeech
+-- by oxtSpeak. The text is kept for hcSpeech
 private function _HCSpeak pText
    put pText into sHCSpeechText
    if the platform is "web" then
@@ -7781,7 +7781,7 @@ private function _HCSpeak pText
       return empty
    end if
    try
-      revSpeak pText
+      oxtSpeak pText
    catch tError
       return "Speech is not available"
    end try
@@ -7797,7 +7797,7 @@ function hcSpeech
    local tSpeaking
    put false into tSpeaking
    try
-      put revIsSpeaking() is true into tSpeaking
+      put oxtIsSpeaking() is true into tSpeaking
    catch tError
    end try
    if tSpeaking then return sHCSpeechText
@@ -7807,7 +7807,7 @@ end hcSpeech
 function hcVoices
    local tVoices
    try
-      put revSpeechVoices() into tVoices
+      put oxtSpeechVoices() into tVoices
    catch tError
    end try
    return tVoices
@@ -7815,7 +7815,7 @@ end hcVoices
 
 on hcStopSpeech
    try
-      revStopSpeech
+      oxtStopSpeech
    catch tError
    end try
 end hcStopSpeech

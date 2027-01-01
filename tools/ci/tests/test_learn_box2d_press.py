@@ -257,6 +257,14 @@ class LateDrag(unittest.TestCase):
         self.assertEqual(result, [(True, self.LABEL, '')])
         self.assertEqual(len(world.pressed), 1)
 
+    def test_a_box_that_misses_the_platforms_turn_gets_the_next(self):
+        # (on a slow machine: held down for more than the 4 seconds that
+        # the platform takes to slide to and fro)
+        world = World([('a', (560, 587))], under={'a': (532, 7.0)})
+        run, result = self.run_it(world)
+        self.assertEqual(result, [(True, self.LABEL, '')])
+        self.assertEqual(len(world.pressed), 1)
+
     def test_a_box_held_down_longer_is_not_followed(self):
         world = World([('a', (560, 587))], under={'a': (532, 99)})
         run, result = self.run_it(world)
@@ -332,6 +340,14 @@ class Drag(unittest.TestCase):
 
     def test_a_box_under_the_platform_follows_once_it_has_passed(self):
         world = World([('a', (560, 587))], under={'a': (532, 2.0)})
+        run, result = self.run_it(world)
+        self.assertEqual(result, [(True, self.LABEL, '')])
+        self.assertEqual(len(world.pressed), 1)
+
+    def test_a_box_that_misses_the_platforms_turn_gets_the_next(self):
+        # (on a slow machine: held down for more than the 4 seconds that
+        # the platform takes to slide to and fro)
+        world = World([('a', (560, 587))], under={'a': (532, 7.0)})
         run, result = self.run_it(world)
         self.assertEqual(result, [(True, self.LABEL, '')])
         self.assertEqual(len(world.pressed), 1)

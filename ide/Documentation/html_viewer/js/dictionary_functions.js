@@ -1220,14 +1220,29 @@
 		return tData;
 	}
 
+	// Whether pName, in small letters, is a synonym of the entry
+	function entryHasSynonym(pEntry, pName) {
+		return pEntry.hasOwnProperty("synonyms") && $.grep(pEntry["synonyms"], function (value) {
+			return typeof value === 'string' && value.toLowerCase() == pName;
+		}).length > 0;
+	}
+
+	// OXT-Beyond: the entry that has the name, or if there is none, the one
+	// that has it as a synonym. revCopyFile finds the entry oxtCopyFile
 	function entryNameToIndex(pName,pType,pPriorityLibrary){
+		var tIndex = entryNameToIndexBy(false,pName,pType,pPriorityLibrary);
+		return isDefined(tIndex) ? tIndex : entryNameToIndexBy(true,pName,pType,pPriorityLibrary);
+	}
+
+	function entryNameToIndexBy(pSynonym,pName,pType,pPriorityLibrary){
 		pName = pName.toLowerCase();
 		pType = pType.toLowerCase();
 		pPriorityLibrary = pPriorityLibrary.toLowerCase();
 
 		var tIndex;
 		$.each(dataGet(), function(index, value) {
-			if (value.name.toLowerCase() != pName
+			if (pSynonym ? !entryHasSynonym(value, pName)
+			    : value.name.toLowerCase() != pName
 			    && value["display name"].toLowerCase() != pName)
 			{
 				// Continue loop

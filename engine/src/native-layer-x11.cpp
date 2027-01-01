@@ -292,27 +292,33 @@ void OXTNativeLayerX11::doRelayer()
     // Ensure that the input mask for the widget is up to date
     updateInputShape();
     
-    // Find which native layer this should be inserted below
-    OXTObject *t_before;
-    t_before = findNextLayerAbove(m_object);
-    
     // Insert the widget in the correct place (but only if the card is current)
     if (isAttached() && m_object->getstack()->getcard() == m_object->getstack()->getcurcard())
     {
-        // If t_before_window == NULL, this will put the widget on the bottom layer
-        OXTNativeLayerX11 *t_before_layer;
-        GdkWindow* t_before_window;
-        if (t_before != NULL)
-        {
-            t_before_layer = reinterpret_cast<OXTNativeLayerX11*>(t_before->getNativeLayer());
-            t_before_window = gtk_widget_get_window(GTK_WIDGET(t_before_layer->m_child_window));
-        }
+        // OXT-Beyond: The one that it goes below. All of them are in the stack's window, those of
+        // groups too. With none above it, it is the one in front. (It went behind all the others.)
+        OXTObject *t_before = m_object;
+        GtkWindow *t_before_window = NULL;
+        while (t_before_window == NULL && (t_before = findNextLayerAboveOnCard(t_before)) != NULL)
+            // (one that has not been shown yet has no window)
+            t_before_window = reinterpret_cast<OXTNativeLayerX11*>(t_before->getNativeLayer())->m_child_window;
+
+        GdkWindow *t_window = gtk_widget_get_window(GTK_WIDGET(m_child_window));
+        if (t_before_window != NULL)
+            gdk_window_restack(t_window, gtk_widget_get_window(GTK_WIDGET(t_before_window)), FALSE);
         else
-        {
-            t_before_layer = NULL;
-            t_before_window = NULL;
-        }
-        gdk_window_restack(gtk_widget_get_window(GTK_WIDGET(m_child_window)), t_before_window, FALSE);
+            gdk_window_raise(t_window);
+
+#ifdef _LINUX_GTK3
+        // GTK 3 cuts out of a window what those above it cover, but does not see to that when they
+        // change places. It does when a window's shape is set (to all of it here, and to none).
+        GdkRectangle t_all = { 0, 0, INT16_MAX, INT16_MAX };
+        GdkRegion *t_shape = gdk_region_new();
+        gdk_region_union_with_rect(t_shape, &t_all);
+        gdk_window_shape_combine_region(t_window, t_shape, 0, 0);
+        gdk_window_shape_combine_region(t_window, NULL, 0, 0);
+        gdk_region_destroy(t_shape);
+#endif
     }
 }
 

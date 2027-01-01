@@ -65,53 +65,6 @@ private:
 	HWND m_parent_window;
 };
 
-// IM-2014-03-25: [[ revBrowserCEF ]] Return path containing the revbrowser dll
-const char *OXTCefWin32GetExternalPath(void)
-{
-	static char *s_external_path = nil;
-
-	if (s_external_path == nil)
-	{
-		bool t_success;
-		t_success = true;
-
-		HMODULE t_hm;
-		t_hm = nil;
-
-		t_success = 0 != GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR) &OXTCefWin32GetExternalPath, &t_hm);
-
-		int32_t t_buffer_size, t_name_size;
-		t_buffer_size = 32;
-
-		char *t_buffer;
-		t_buffer = nil;
-
-		do
-		{
-			t_buffer_size *= 2;
-			t_success = OXTMemoryReallocate(t_buffer, t_buffer_size, t_buffer);
-
-			if (t_success)
-				t_success = 0 != (t_name_size = GetModuleFileNameA(t_hm, t_buffer, t_buffer_size));
-		} while (t_success && t_name_size == t_buffer_size);
-
-		if (t_success)
-		{
-			// remove dll component from path
-			uint32_t t_index;
-			if (OXTCStringLastIndexOf(t_buffer, '\\', t_index))
-				t_buffer[t_index] = '\0';
-		}
-
-		if (t_success)
-			s_external_path = t_buffer;
-		else if (t_buffer != nil)
-			OXTMemoryDeallocate(t_buffer);
-	}
-
-	return s_external_path;
-}
-
 bool OXTCefPlatformCreateBrowser(int p_window_id, OXTCefBrowserBase *&r_browser)
 {
 	OXTCefWin32Browser *t_browser;

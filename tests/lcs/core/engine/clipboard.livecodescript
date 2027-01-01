@@ -213,6 +213,24 @@ on TestClipboardImageTypes
    set the fullClipboardData["image"] to _TinyJPEG()
    TestAssert "JPEG image is detected", "jpeg" is among the lines of the keys of the fullClipboardData and fullClipboardData["jpeg"] is _TinyJPEG()
 
+   -- A JPEG begins with one of several things: JFIF, or as a camera writes it Exif, or a
+   -- profile, a comment or a table
+   local tMarker, tPicture
+   repeat for each item tMarker in "E0,E1,E2,EE,FE"
+      put byte 1 to 2 of _TinyJPEG() & numToByte(255) & numToByte(baseConvert(tMarker, 16, 10)) & \
+            numToByte(0) & numToByte(8) & "Exif" & numToByte(0) & numToByte(0) & byte 3 to -1 of _TinyJPEG() into tPicture
+      set the fullClipboardData to empty
+      try
+         set the fullClipboardData["image"] to tPicture
+      end try
+      TestAssert "JPEG image that begins with" && tMarker && "is detected", "jpeg" is among the lines of the keys of the fullClipboardData and fullClipboardData["jpeg"] is tPicture
+   end repeat
+   set the fullClipboardData to empty
+   try
+      set the fullClipboardData["image"] to byte 1 to 2 of _TinyJPEG() & "and something else"
+   end try
+   TestAssert "what goes on with no marker is no JPEG", not ("jpeg" is among the lines of the keys of the fullClipboardData)
+
    set the fullClipboardData to empty
    unlock the clipboard
 end TestClipboardImageTypes
@@ -357,6 +375,39 @@ on TestClipboardPageWithACharset
    set the fullClipboardData to empty
    unlock the clipboard
 end TestClipboardPageWithACharset
+
+-- Another program may copy only a page, or only RTF. Its words are the text. ("text" was
+-- among the keys, and was empty.)
+on TestClipboardTextOfAPageAndOfRTF
+   local tForm, tData
+   lock the clipboard
+   repeat for each item tForm in "html,rtf"
+      if tForm is "html" then
+         put "<p>some <b>bold</b> words</p>" & return & "<p>caf&eacute;</p>" into tData
+      else
+         put "{\rtf1\ansi some {\b bold} words\par caf\'e9}" into tData
+      end if
+      set the fullClipboardData to empty
+      set the fullClipboardData[tForm] to tData
+      TestAssertIs tForm & ": the clipboard", the clipboard, "text"
+      TestAssertIs tForm & ": text is among the keys", "text" is among the keys of the clipboardData, true
+      TestAssertIs tForm & ": the text", the clipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssertIs tForm & ": as UTF-16", textDecode(the clipboardData["unicode"], "UTF-16"), "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssertIs tForm & ": the full text", the fullClipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssert tForm & ": the styles are still there", the clipboardData["html"] contains "some <b>bold</b> words"
+
+      set the fullDragData to empty
+      set the fullDragData[tForm] to tData
+      TestAssertIs tForm & ": what is dragged", the dragData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      set the fullDragData to empty
+
+      -- (the text of its own comes first)
+      set the fullClipboardData["text"] to "its own"
+      TestAssertIs tForm & ": with a text of its own", the clipboardData["text"], "its own"
+   end repeat
+   set the fullClipboardData to empty
+   unlock the clipboard
+end TestClipboardTextOfAPageAndOfRTF
 
 -- What is copied replaces what was there, and is all that other programs get. (The
 -- text that this program had copied before was still there for them.)

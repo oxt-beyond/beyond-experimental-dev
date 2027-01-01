@@ -486,7 +486,6 @@ public:
 	
 	// Iterate through all controls
 	static bool List(OXTNativeControlListCallback callback, void *context);
-    static bool GetControlList(OXTStringRef &r_list);
     
 	// Create an instance with the given type
 	static bool CreateWithType(OXTNativeControlType p_type, OXTNativeControl*& r_control);

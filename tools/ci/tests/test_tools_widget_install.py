@@ -59,8 +59,8 @@ class WidgetInstallTest(unittest.TestCase):
 
     def test_palette_hears_extensions_changed(self):
         body = code(handler(self.text, 'registerForMessages'))
-        self.assertRegex(body, re.compile(r'^\s*revIDESubscribe "ideExtensionsChanged"\s*$', re.M))
-        self.assertNotIn('-- revIDESubscribe "ideExtensionsChanged"', handler(self.text, 'registerForMessages'))
+        self.assertRegex(body, re.compile(r'^\s*oxtIDESubscribe "ideExtensionsChanged"\s*$', re.M))
+        self.assertNotIn('-- oxtIDESubscribe "ideExtensionsChanged"', handler(self.text, 'registerForMessages'))
 
     def test_extension_library_still_sends_it(self):
         self.assertIn('ideMessageSend "ideExtensionsChanged"', code(read(EXTENSIONS)))
@@ -73,7 +73,7 @@ class WidgetInstallTest(unittest.TestCase):
 
     def test_signature_reads_what_the_palette_reads(self):
         sig = code(handler(self.text, 'toolsWidgetSignature'))
-        self.assertIn('put revIDEWidgets() into tData', sig)
+        self.assertIn('put oxtIDEWidgets() into tData', sig)
         self.assertIn('sort lines of tKeys', sig)
         for key in ('version', 'title', 'icon', 'svgicon'):
             self.assertIn('tData[tKey]["%s"]' % key, sig)
@@ -116,10 +116,10 @@ class WidgetInstallTest(unittest.TestCase):
         # Extension Manager's Uninstall, which both end in the extension
         # library's batched ideExtensionsChanged
         lib = read(EXTENSIONS)
-        for name in ('revIDEExtensionInstall', 'revIDEExtensionUninstall'):
+        for name in ('oxtIDEExtensionInstall', 'oxtIDEExtensionUninstall'):
             self.assertIn('__extensionsChanged', code(handler(lib, name)))
         dev = read(os.path.join(REPO, 'ide', 'Toolset', 'libraries', 'revidedeveloperextensionlibrary.livecodescript'))
-        self.assertIn('revIDEExtensionInstall tPackage', code(handler(dev, 'revIDEDeveloperExtensionInstall')))
+        self.assertIn('oxtIDEExtensionInstall tPackage', code(handler(dev, 'oxtIDEDeveloperExtensionInstall')))
         tour = read(TOUR)
         body = handler(tour, 'tour_tools_widget_builder')
         for needle in ('revIDEDeveloperExtensionInstall tFolder', 'revIDEExtensionUninstall kTourBuilderWidget',
@@ -175,7 +175,7 @@ class ExtensionManagerHiliteTest(unittest.TestCase):
 
     def test_list_uses_it(self):
         body = code(handler(self.text, 'setUpExtensionList'))
-        self.assertRegex(body, r'viewProp\["hilite color"\][^\n]*to \\\s*extensionsHiliteColor\(ideColorGet\("pb_line_selected"\), revIDEAppearanceIsDark\(\)\)')
+        self.assertRegex(body, r'viewProp\["hilite color"\][^\n]*to \\\s*extensionsHiliteColor\(ideColorGet\("pb_line_selected"\), oxtIDEAppearanceIsDark\(\)\)')
         self.assertNotRegex(body, r'viewProp\["hilite color"\][^\n]*to ideColorGet')
 
     def mirror(self, color, dark):

@@ -12,8 +12,8 @@ on mouseup
    --
    set the backgroundColor of me to myColor
    put myColor into field "bkgndValue" of stack "CustomScriptCol"
-   revIDESetPreference "cScriptEditor," & "editor,backgroundcolor", myColor
-   revIDESetPreference "cScriptEditor," & "editor,debugBackgroundcolor", myColor
+   oxtIDESetPreference "cScriptEditor," & "editor,backgroundcolor", myColor
+   oxtIDESetPreference "cScriptEditor," & "editor,debugBackgroundcolor", myColor
    updateOpenScriptEditors
    send "getSEBkgndCol" to button "update" of this stack
 end mouseup

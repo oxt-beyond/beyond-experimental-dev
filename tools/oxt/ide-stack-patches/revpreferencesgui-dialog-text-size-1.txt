@@ -2,7 +2,7 @@
 # dialogs, which drew their words at 12 or 13 points however large the
 # rest of the IDE was (LittleNemo, openxtalk.org p=27667, on Raspberry Pi
 # OS and a Mac). "Default" is the platform's size as it was, so nothing
-# changes until another is picked (revIDEDialogTextSize in revidelibrary;
+# changes until another is picked (oxtIDEDialogTextSize in revidelibrary;
 # the dialogs read the preference cDialogTextSize, answer-dialog-text-size.txt
 # and ask-dialog-text-size.txt).
 #

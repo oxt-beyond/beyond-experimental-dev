@@ -13,7 +13,7 @@
 -- the user ticks Edit > Options > Autocomplete (the preference
 -- "editor,showautocomplete", false until then), so typing is what it always
 -- was for everyone else. The calls below stood behind
--- revEnvironmentEditionProperty("autocomplete"), which is false in this
+-- oxtEnvironmentEditionProperty("autocomplete"), which is false in this
 -- edition, so they ran for no one before.
 --------------------------------------------------------------------------------
 
@@ -165,7 +165,7 @@ end getDirty
 command setObjectID pObjectID
    if pObjectID is not empty then
       local tRuggedID
-      put revRuggedId(pObjectID) into tRuggedID
+      put oxtRuggedId(pObjectID) into tRuggedID
       if tRuggedID is not sObjectID then
          put tRuggedID into sObjectID
          if exists(sObjectId) and \
@@ -217,7 +217,7 @@ command clearCache pObject, pDontCheckId
    if pDontCheckId then
       put pObject into tObject
    else
-      put revRuggedId(pObject) into tObject
+      put oxtRuggedId(pObject) into tObject
    end if
    delete variable sScriptCache[tObject]
 
@@ -1211,13 +1211,13 @@ command textReplace pOffset, pOldText, pNewText, pObject, pDontGroup, pDontSelec
    # When the script has been edited, the breakpoints should be suspended until it is applied again.
    # Because this command is called as the user types, we could a send in time for this, as its not that urgent.
    try
-      revDebuggerSuspendBreakpoints tObject
+      oxtDebuggerSuspendBreakpoints tObject
    end try
    
    # If the specified object to replace in is the current object being edited, we perform the replace
    # directly on the script editing field using textReplaceRaw. Otherwise we perform it on the
    # script cache stored for the object.
-   if tObject is empty or revRuggedId(tObject) is sObjectId then
+   if tObject is empty or oxtRuggedId(tObject) is sObjectId then
       local tSelectedLength, tNewLength
       put length(pOldText) into tSelectedLength
       put length(pNewText) into tNewLength
@@ -1288,12 +1288,12 @@ command textReplace pOffset, pOldText, pNewText, pObject, pDontGroup, pDontSelec
       end if
    else
       local tCache
-      put sScriptCache[revRuggedId(tObject)] into tCache
+      put sScriptCache[oxtRuggedId(tObject)] into tCache
       if tCache is empty then
          put the script of tObject into tCache
       end if
       textReplaceRawInVariable tCache, pOffset, pOldText, pNewText
-      put tCache into sScriptCache[revRuggedId(tObject)]
+      put tCache into sScriptCache[oxtRuggedId(tObject)]
    end if
    
    set the caseSensitive to true
@@ -1410,7 +1410,7 @@ on textUndo
    subtract 1 from sTextGroupIndex[sObjectId]
    
    if there is a sObjectId then
-      revDebuggerSuspendBreakpoints sObjectId
+      oxtDebuggerSuspendBreakpoints sObjectId
       seSetObjectState sObjectId, "edited"
    end if
    
@@ -1440,7 +1440,7 @@ on textRedo
    
    add tOperations to sTextOperationIndex[sObjectId]
    if there is a sObjectId then
-      revDebuggerSuspendBreakpoints sObjectId
+      oxtDebuggerSuspendBreakpoints sObjectId
       seSetObjectState sObjectId, "edited"
    end if
    textMark "Insert"
@@ -3431,7 +3431,7 @@ command actionPaste
    unlock screen
 end actionPaste
 
--- OXT-Beyond: inserts pText for revSEInsertText (revsestackbehavior). It
+-- OXT-Beyond: inserts pText for oxtSEInsertText (revsestackbehavior). It
 -- uses the last selection that saveLastSelections kept, not the
 -- selectedChunk, because the caller's window has the focus when this runs.
 -- Before the script has been clicked in, the text goes at the end.
@@ -3924,14 +3924,14 @@ end getSelectedLine
 #   otherwise returns the script of the specified object in the state it was last left in
 #   by the user. I.e. if the script is not applied, the edited one is returned.
 command scriptGet pObject
-   if pObject is empty or revRuggedId(pObject) is revRuggedId(sObjectID) then
+   if pObject is empty or oxtRuggedId(pObject) is oxtRuggedId(sObjectID) then
       return textGetScript()
    end if
    
    # If not the current script, we need to retrieve the script from a cache, as it
    # is no longer in the field.
    local tCachedScript
-   put sScriptCache[revRuggedId(pObject)] into tCachedScript
+   put sScriptCache[oxtRuggedId(pObject)] into tCachedScript
    if tCachedScript is empty and exists(pObject) then
       return the script of pObject
    else
@@ -3940,12 +3940,12 @@ command scriptGet pObject
 end scriptGet
 
 command scriptGetCache pObject
-   return sScriptCache[revRuggedId(pObject)]
+   return sScriptCache[oxtRuggedId(pObject)]
 end scriptGetCache
 
 command cacheScript pObject, pScript
    if exists(pObject) then
-      put pScript into sScriptCache[revRuggedId(pObject)]
+      put pScript into sScriptCache[oxtRuggedId(pObject)]
    end if
 end cacheScript
 

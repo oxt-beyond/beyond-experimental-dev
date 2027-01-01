@@ -7,7 +7,7 @@ script "stack_App_Browser_button_id_4148"
 on menuPick pWhich
   local tSelvideoIDs, tvideoclipTabs, tLine, tTab
   lock screen
-  put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
+  put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
   if pWhich is "Reset Columns" then
     set the cvideoclipTabs of grp "videoclip tabs" to 1,2,3,4,5
   else
@@ -22,10 +22,10 @@ on menuPick pWhich
     end if
   end if
   
-  revUpdatevideoclips true, revvideoOffsets(tSelvideoIDs)  
+  oxtUpdatevideoclips true, oxtvideoOffsets(tSelvideoIDs)  
   put the cLastTab of grp "Videoclip Tabs" into tTab
   set the rect of btn tTab of grp "Videoclip Tabs" to the topLeft of btn tTab of grp "Videoclip Tabs", \
-      revLastTabRight(the long id of fld "videoclips"), \
+      oxtLastTabRight(the long id of fld "videoclips"), \
       the bottom of btn tTab of grp "videoclip Tabs"
   unlock screen   
 end menuPick

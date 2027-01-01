@@ -653,61 +653,6 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetExecUnplaceWidget(OXTWidgetRef p_widg
 
 //////////
 
-#if WIDGET_LCB_SNAPSHOT
-extern "C" bool OXTProperListFetchAsArrayOfFloat(OXTProperListRef p_list, uindex_t p_size, float32_t *x_floats);
-
-static OXTCanvasImageRef OXTWidgetExecSnapshotWidgetAtSize(OXTWidgetRef p_widget, OXTGSize p_size)
-{
-    OXTGContextRef t_gcontext;
-    if (!OXTGContextCreate(ceilf(p_size . width), ceilf(p_size . height), true, t_gcontext))
-        return nil;
-    
-    OXTGRectangle t_frame;
-    t_frame = OXTWidgetGetFrame(p_widget);
-    
-    OXTGContextScaleCTM(t_gcontext, p_size . width / t_frame . size . width, p_size . height / t_frame . size . height);
-    OXTGContextTranslateCTM(t_gcontext, -t_frame . origin . x, -t_frame . origin . y);
-    
-    OXTGImageRef t_gimage;
-    OXTImageRep *t_imagerep;
-    OXTCanvasImageRef t_image;
-    t_gimage = nil;
-    t_imagerep = nil;
-    if (!OXTWidgetOnPaint(p_widget, t_gcontext) ||
-        !OXTGContextCopyImage(t_gcontext, t_gimage) ||
-        !OXTImageRepCreateWithGImage(t_gimage, t_imagerep) ||
-        !OXTCanvasImageCreateWithImageRep(t_imagerep, t_image))
-        t_image = nil;
-    
-    OXTGContextRelease(t_gcontext);
-    if (t_imagerep != nil)
-        t_imagerep -> Release();
-    if (t_gimage != nil)
-        OXTGImageRelease(t_gimage);
-
-    return t_image;
-}
-
-extern "C" OXT_DLLEXPORT_DEF OXTCanvasImageRef OXTWidgetExecSnapshotWidgetAtSizeAsList(OXTWidgetRef p_widget, OXTProperListRef p_size)
-{
-    float32_t t_size[2];
-    if (!OXTProperListFetchAsArrayOfFloat(p_size, 2, t_size))
-	{
-		OXTCanvasThrowError(kOXTCanvasImageSizeListFormatErrorTypeInfo);
-		return nil;
-	}
-    
-    return OXTWidgetExecSnapshotWidgetAtSize(p_widget, OXTGSizeMake(t_size[0], t_size[1]));
-}
-
-extern "C" OXT_DLLEXPORT_DEF OXTCanvasImageRef OXTWidgetExecSnapshotWidget(OXTWidgetRef p_widget)
-{
-    return OXTWidgetExecSnapshotWidgetAtSize(p_widget, OXTWidgetGetFrame(p_widget) . size);
-}
-#endif
-
-//////////
-
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetPropertyOfWidget(OXTStringRef p_property, OXTWidgetRef p_widget, OXTValueRef& r_value)
 {
     if (!OXTWidgetEnsureCanManipulateWidget(p_widget))

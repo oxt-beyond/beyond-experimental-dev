@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 
 #include "mblstore.h"
+#include "mblnames.h"
 
 static struct {const char *name; Properties property;} s_purchase_properties[] =
 {

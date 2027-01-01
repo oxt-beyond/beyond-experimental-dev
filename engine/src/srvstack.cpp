@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "card.h"
 #include "group.h"
 #include "image.h"
@@ -88,49 +89,9 @@ void OXTResPlatformHandleScaleChange(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTStack *OXTStack::findstackd(Window w)
+OXTStackWindow *OXTStackWindow::Create(OXTStack& p_stack)
 {
-	if (w == window)
-		return this;
-	if (substacks != NULL)
-	{
-		OXTStack *tptr = substacks;
-		do
-		{
-			if (w == tptr->window)
-				return tptr;
-			tptr = (OXTStack *)tptr->next();
-		}
-		while (tptr != substacks);
-	}
-	return NULL;
-}
-
-
-void OXTStack::realize(void)
-{
-	start_externals();
-}
-
-void OXTStack::setsizehints(void)
-{
-}
-
-void OXTStack::sethints(void)
-{
-}
-
-void OXTStack::destroywindowshape(void)
-{
-}
-
-bool OXTStack::view_platform_dirtyviewonresize() const
-{
-	return false;
-}
-
-void OXTStack::view_platform_setgeom(const OXTRectangle &p_rect)
-{
+	return new (nothrow) OXTStackWindow(p_stack);
 }
 
 void OXTStack::setgeom(void)
@@ -138,80 +99,10 @@ void OXTStack::setgeom(void)
 	state &= ~CS_NEED_RESIZE;
 }
 
-void OXTStack::start_externals()
-{
-	loadexternals();
-}
-
-void OXTStack::stop_externals()
-{
-	unloadexternals();
-}
-
-void OXTStack::platform_openwindow(Boolean override)
-{
-	OXTscreen -> openwindow(window, override);
-}
-
-void OXTStack::setopacity(unsigned char p_level)
-{
-}
-
-void OXTStack::updatemodifiedmark(void)
-{
-}
-
-// MERG-2014-06-02: [[ IgnoreMouseEvents ]] Stub for ignoreMouseEvents.
-void OXTStack::updateignoremouseevents(void)
-{
-}
-
-void OXTStack::view_platform_updatewindow(OXTRegionRef region)
-{
-}
-
-void OXTStack::clearscroll(void)
-{
-}
-
-void OXTStack::applyscroll(void)
-{
-}
-
 void OXTStack::effectrect(const OXTRectangle& p_rect, Boolean& r_abort)
 {
 	// There are no visual effects in server mode
 	OXTEffectsForget();
-}
-
-// MM-2013-03-06: [[ RefactorGraphics ]] Added to allow server engines to compile.
-OXTRectangle OXTStack::view_platform_getwindowrect(OXTGAffineTransform&) const
-{
-	return rect;	
-}
-
-void OXTStack::redrawicon(void)
-{
-}
-
-void OXTStack::enablewindow(bool enable)
-{
-}
-
-// MERG-2015-10-12: [[ DocumentFilename ]] Stub for documentFilename.
-void OXTStack::updatedocumentfilename(void)
-{
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool OXTStack::configure_window_buffer()
-{
-	return true;
-}
-
-void OXTStack::release_window_buffer()
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////

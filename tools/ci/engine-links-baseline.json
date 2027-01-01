@@ -8,11 +8,11 @@
   "src/alarm.cpp",
   "src/areachoice.cpp",
   "src/array-legacy.cpp",
+  "src/async-core-posix.cpp",
   "src/async-core.cpp",
   "src/async.cpp",
   "src/attachedmenu.cpp",
   "src/bitmapeffect.cpp",
-  "src/bitmapeffectblur.cpp",
   "src/block.cpp",
   "src/button.cpp",
   "src/buttondraw.cpp",
@@ -136,12 +136,17 @@
   "src/exec.cpp",
   "src/express.cpp",
   "src/external.cpp",
+  "src/externalfile.cpp",
+  "src/externalv1-nomac.cpp",
+  "src/externalv1-notify.cpp",
+  "src/facecolors-nomac.cpp",
+  "src/facecolors-noweb.cpp",
   "src/facecolors.cpp",
-  "src/fiber.cpp",
   "src/field.cpp",
   "src/fieldf.cpp",
   "src/fieldh.cpp",
   "src/fieldhtml.cpp",
+  "src/fieldkeys.cpp",
   "src/fieldmarkdown.cpp",
   "src/fieldrtf.cpp",
   "src/fields.cpp",
@@ -157,6 +162,7 @@
   "src/font.cpp",
   "src/fonttable-build.cpp",
   "src/fonttable.cpp",
+  "src/fonttext-desktop.cpp",
   "src/foundation-legacy.cpp",
   "src/funcsm.cpp",
   "src/gradient.cpp",
@@ -183,7 +189,6 @@
   "src/image_rep_densitymapped.cpp",
   "src/image_rep_encoded.cpp",
   "src/image_rep_find.cpp",
-  "src/image_rep_gimage.cpp",
   "src/image_rep_mutable.cpp",
   "src/image_rep_resampled.cpp",
   "src/imagebitmap.cpp",
@@ -206,6 +211,7 @@
   "src/library-load.cpp",
   "src/license.cpp",
   "src/line.cpp",
+  "src/linux-locale.cpp",
   "src/linux-theme.cpp",
   "src/literal.cpp",
   "src/lnx-appearance.cpp",
@@ -334,12 +340,14 @@
   "src/sha3.cpp",
   "src/sha512.cpp",
   "src/socket_address.cpp",
+  "src/socket_events-posix.cpp",
   "src/socket_events.cpp",
   "src/socket_io.cpp",
   "src/socket_list.cpp",
   "src/socket_open.cpp",
   "src/socket_resolve.cpp",
   "src/stack-surface.cpp",
+  "src/stack-window.cpp",
   "src/stack.cpp",
   "src/stack2.cpp",
   "src/stack3.cpp",
@@ -370,7 +378,6 @@
   "src/styledtext.cpp",
   "src/surface.cpp",
   "src/syntaxfactory.cpp",
-  "src/syslnxfs.cpp",
   "src/syslnxregion.cpp",
   "src/sysspec-url.cpp",
   "src/sysspec.cpp",
@@ -434,6 +441,9 @@
   "src/mac-core.mm",
   "src/mac-cursor.mm",
   "src/mac-dialog.mm",
+  "src/mac-externalv1.cpp",
+  "src/mac-facecolors.cpp",
+  "src/mac-fieldkeys.cpp",
   "src/mac-font.mm",
   "src/mac-keyboard.mm",
   "src/mac-menu.mm",
@@ -443,6 +453,7 @@
   "src/mac-printer.mm",
   "src/mac-screens.mm",
   "src/mac-scripting.mm",
+  "src/mac-seticon.cpp",
   "src/mac-snapshot.mm",
   "src/mac-sound.mm",
   "src/mac-surface.mm",
@@ -460,7 +471,6 @@
   "src/osximage.cpp",
   "src/osxmisc.mm",
   "src/osxprinter-drawing.cpp",
-  "src/osxstack.cpp",
   "src/osxtheme.mm",
   "src/platform-surface.cpp",
   "src/platform-window.cpp",
@@ -478,12 +488,15 @@
   "src/em-clipsound.cpp",
   "src/em-dialog.cpp",
   "src/em-event.cpp",
+  "src/em-exec-dialog.cpp",
   "src/em-externals.cpp",
+  "src/em-facecolors.cpp",
   "src/em-filehandle.cpp",
   "src/em-font.cpp",
   "src/em-fontlist.cpp",
   "src/em-javascript.cpp",
   "src/em-liburl.cpp",
+  "src/em-locale.cpp",
   "src/em-native-layer.cpp",
   "src/em-osspec-misc.cpp",
   "src/em-osspec-network.cpp",
@@ -499,12 +512,15 @@
   "src/em-view.cpp",
   "src/em-window.cpp",
   "src/em-xtalk-web.cpp",
+  "src/exec-dialog-screen.cpp",
   "src/exec-sensor.cpp",
+  "src/fonttext-freetype.cpp",
   "src/freetype-font.cpp",
   "src/minizip.cpp",
   "src/skiatypeface.cpp"
  ],
  "windows": [
+  "src/async-core-win32.cpp",
   "src/desktop.cpp",
   "src/dskw32.cpp",
   "src/dskw32files.cpp",
@@ -519,7 +535,7 @@
   "src/platform.cpp",
   "src/player-platform.cpp",
   "src/player-popups.cpp",
-  "src/sysw32fs.cpp",
+  "src/socket_events-win32.cpp",
   "src/sysw32network.cpp",
   "src/sysw32region.cpp",
   "src/sysw32registry.cpp",
@@ -577,6 +593,7 @@
   "src/dskmain.cpp",
   "src/eventdispatch.cpp",
   "src/exec-debugging.cpp",
+  "src/exec-dialog-stacks.cpp",
   "src/exec-dialog.cpp",
   "src/exec-graphics.cpp",
   "src/exec-interface.cpp",
@@ -597,6 +614,7 @@
   "src/lnxpsprinter.cpp",
   "src/main.cpp",
   "src/mode_standalone.cpp",
+  "src/mode_standalone_startup.cpp",
   "src/module-engine.cpp",
   "src/newobj.cpp",
   "src/object-host.cpp",
@@ -693,7 +711,6 @@
    "src/dskstack.cpp",
    "src/exec-interface-stack.cpp",
    "src/lnx-window.cpp",
-   "src/lnxstack.cpp",
    "src/recentcards-go.cpp",
    "src/redraw.cpp",
    "src/stack.cpp",
@@ -760,6 +777,13 @@
    "src/scrollmessages.cpp"
   ],
   [
+   "src/opensslsocket.cpp",
+   "src/socket_events-posix.cpp",
+   "src/socket_events.cpp",
+   "src/socket_io.cpp",
+   "src/socket_list.cpp"
+  ],
+  [
    "src/control.cpp",
    "src/controldrag.cpp",
    "src/exec-interface-control.cpp",
@@ -770,12 +794,6 @@
    "src/font.cpp",
    "src/linux-theme.cpp",
    "src/lnxflst.cpp"
-  ],
-  [
-   "src/opensslsocket.cpp",
-   "src/socket_events.cpp",
-   "src/socket_io.cpp",
-   "src/socket_list.cpp"
   ],
   [
    "src/chunk.cpp",
@@ -796,6 +814,10 @@
    "src/image_rep.cpp",
    "src/image_rep_encoded.cpp",
    "src/image_rep_resampled.cpp"
+  ],
+  [
+   "src/async-core-posix.cpp",
+   "src/async-core.cpp"
   ],
   [
    "src/cardcontrols.cpp",
@@ -836,9 +858,12 @@
  ],
  "android": [
   "src/customfont.cpp",
+  "src/exec-dialog-android.cpp",
+  "src/exec-dialog-screen.cpp",
   "src/exec-sensor.cpp",
   "src/freetype-font.cpp",
   "src/glcontext.cpp",
+  "src/locale-android.cpp",
   "src/mblad.cpp",
   "src/mblandroid-clipboard.cpp",
   "src/mblandroid-theme.cpp",
@@ -887,6 +912,7 @@
   "src/mblcontrol.cpp",
   "src/mbldialog.cpp",
   "src/mblflst.cpp",
+  "src/mblhooks.cpp",
   "src/mblnotification.cpp",
   "src/mblsensor.cpp",
   "src/mblsound.cpp",
@@ -894,7 +920,9 @@
   "src/mblstack.cpp",
   "src/mblstore.cpp",
   "src/mbltheme.cpp",
+  "src/mbltouch.cpp",
   "src/native-layer-android.cpp",
+  "src/nativechars-android.cpp",
   "src/skiatypeface.cpp",
   "src/tilecachegl3.x.cpp"
  ],
@@ -997,9 +1025,9 @@
     "src/stackview.cpp"
    ],
    [
+    "src/em-facecolors.cpp",
     "src/exec-interface-dispatch.cpp",
     "src/exec-interface-object.cpp",
-    "src/facecolors.cpp",
     "src/groupcontrols.cpp",
     "src/imagelist.cpp",
     "src/object.cpp",
@@ -1064,7 +1092,6 @@
     "src/hc.cpp",
     "src/osxcoreimage.cpp",
     "src/osxmisc.mm",
-    "src/osxstack.cpp",
     "src/recentcards-go.cpp",
     "src/redraw.cpp",
     "src/stack.cpp",
@@ -1090,9 +1117,9 @@
    [
     "src/exec-interface-dispatch.cpp",
     "src/exec-interface-object.cpp",
-    "src/facecolors.cpp",
     "src/groupcontrols.cpp",
     "src/imagelist.cpp",
+    "src/mac-facecolors.cpp",
     "src/object.cpp",
     "src/stackfile-object.cpp"
    ],
@@ -1130,6 +1157,22 @@
   ],
   "windows": [
    [
+    "src/dskw32.cpp",
+    "src/dskw32process.cpp",
+    "src/dskw32wait.cpp",
+    "src/exec-network.cpp",
+    "src/notify.cpp",
+    "src/opensslsocket.cpp",
+    "src/socket_address.cpp",
+    "src/socket_events-win32.cpp",
+    "src/socket_events.cpp",
+    "src/socket_io.cpp",
+    "src/socket_list.cpp",
+    "src/socket_open.cpp",
+    "src/socket_resolve.cpp",
+    "src/sysw32network.cpp"
+   ],
+   [
     "src/dispatchsearch.cpp",
     "src/dskstack.cpp",
     "src/exec-interface-stack.cpp",
@@ -1145,21 +1188,6 @@
     "src/w32stack.cpp"
    ],
    [
-    "src/dskw32.cpp",
-    "src/dskw32process.cpp",
-    "src/dskw32wait.cpp",
-    "src/exec-network.cpp",
-    "src/notify.cpp",
-    "src/opensslsocket.cpp",
-    "src/socket_address.cpp",
-    "src/socket_events.cpp",
-    "src/socket_io.cpp",
-    "src/socket_list.cpp",
-    "src/socket_open.cpp",
-    "src/socket_resolve.cpp",
-    "src/sysw32network.cpp"
-   ],
-   [
     "src/w32-eventqueue.cpp",
     "src/w32-keyboard.cpp",
     "src/w32-mouse.cpp",
@@ -1169,6 +1197,10 @@
     "src/dispatchfonts.cpp",
     "src/font.cpp",
     "src/w32flst.cpp"
+   ],
+   [
+    "src/async-core-win32.cpp",
+    "src/async-core.cpp"
    ],
    [
     "src/exec-interface-player.cpp",
@@ -1189,6 +1221,10 @@
    [
     "src/resolution.cpp",
     "src/w32-screens.cpp"
+   ],
+   [
+    "src/w32-backdrop.cpp",
+    "src/w32dcs.cpp"
    ]
   ]
  }

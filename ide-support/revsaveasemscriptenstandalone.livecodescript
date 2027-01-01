@@ -23,6 +23,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- Support for creating HTML5 standalones using Emscripten
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 private command logDebug pStep, pMessage
    write "[" & pStep & "]" && pMessage & return to stderr
 end logDebug
@@ -31,7 +34,7 @@ end logDebug
 -- Standalone generation
 ----------------------------------------------------------------
 
-command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
+command oxtSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
    
    logDebug "top", "----- Begin Emscripten standalone"
    
@@ -54,17 +57,17 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
    local tName
    put pSettings["name"] into tName
    
-   revStandaloneResetWarnings
+   oxtStandaloneResetWarnings
    
    -- If we're searching for inclusions, do it here 
    if pSettings["inclusions"] is "search" then 
-      revSBSearchForInclusions pStack, pSettings
+      oxtSBSearchForInclusions pStack, pSettings
    end if
    
    -- Make sure all dependencies are included
-   revSBUpdateForDependencies "emscripten",,, pSettings
+   oxtSBUpdateForDependencies "emscripten",,, pSettings
    
-   revSBUpdateSettingsForExtensions "emscripten", pSettings
+   oxtSBUpdateSettingsForExtensions "emscripten", pSettings
    
    -- OXT-Beyond: the engine with the xTalk Suite's libraries only for a
    -- stack that uses one of them (usesXTalkWebLibraries), or when the
@@ -79,11 +82,11 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
    end if
    
    local tResolvedFileData
-   revSBResolveCopyFilesList tBaseFolder, "emscripten", pSettings, tResolvedFileData
+   oxtSBResolveCopyFilesList tBaseFolder, "emscripten", pSettings, tResolvedFileData
    
    local tDeploy
    -- Update the deploy params with script library and extension inclusions
-   revSBUpdateDeployParams pStack, "emscripten", pSettings, tDeploy
+   oxtSBUpdateDeployParams pStack, "emscripten", pSettings, tDeploy
    
    -- OXT-Beyond: the externals the standalone loads at startup, of those
    -- the web engine has
@@ -92,7 +95,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
    local tError
    try
       ---------- Check deployment entitlement
-      revStandaloneProgress "Checking deployment entitlement..."
+      oxtStandaloneProgress "Checking deployment entitlement..."
       
       if not isPermittedDeployment() then
          throw "license does not permit HTML5 deployment"
@@ -105,14 +108,14 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       logDebug "top", "Output folder: " && pOutputFolder
       
       ---------- Create new zip archive
-      revStandaloneProgress "Creating standalone archive..."
+      oxtStandaloneProgress "Creating standalone archive..."
       
       local tBuildZip
       put tBuildFolder & slash & "standalone.zip" into tBuildZip
       
       logDebug "top", "Archive:" && tBuildZip
       
-      revZipOpenArchive tBuildZip, "write"
+      oxtZipOpenArchive tBuildZip, "write"
       
       if the result is not empty then
          throw "could not create standalone archive"
@@ -125,7 +128,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       repeat for each element tZipTemplateFile in getStandaloneTemplateFiles()
          put tZipTemplateFolder & slash & tZipTemplateFile into tZipTemplatePath
          logDebug "template", "Storing" && tZipTemplatePath
-         revZipAddUncompressedItemWithFile tBuildZip, tZipTemplateFile, tZipTemplatePath
+         oxtZipAddUncompressedItemWithFile tBuildZip, tZipTemplateFile, tZipTemplatePath
          if the result is not empty then
             throw "could not store template files in standalone archive"
          end if
@@ -140,7 +143,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       if pSettings["emscripten,fonts"] is "desktop" then
          storeDesktopFonts tBuildZip
       else if pSettings["emscripten,fonts"] is not empty then
-         revStandaloneAddWarning "HTML5: unknown fonts setting:" && pSettings["emscripten,fonts"]
+         oxtStandaloneAddWarning "HTML5: unknown fonts setting:" && pSettings["emscripten,fonts"]
       end if
       
       -- Define some paths within the zip archive
@@ -157,18 +160,18 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       storeAssets tBuildZip, tResolvedFileData, tStandalonePath, tBaseFolder
       
       -- Close zip file
-      revZipCloseArchive tBuildZip
+      oxtZipCloseArchive tBuildZip
       if the result is not empty then
          throw "could not create standalone archive:" && the result
       end if
       
       ---------- Copy the engine into the build folder
-      revStandaloneProgress "Preparing engine files..."
+      oxtStandaloneProgress "Preparing engine files..."
       local tEngineFile
       repeat for each element tEngineFile in getEngineFiles(tLean)
          logDebug "engine", "Copying" && tEngineFile
-         revSBCopyFileToFolder tEngineFile, tBuildFolder, \
-               "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFileToFolder tEngineFile, tBuildFolder, \
+               "oxtStandaloneProgressCallback", the long id of me
          
          if the result is not empty then
             throw "could not copy engine file" && the result
@@ -179,7 +182,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
 
       -- OXT-Beyond: the engine's page, with its title and the page's
       -- settings of the HTML5 pane (createHtmlPage)
-      revStandaloneProgress "Preparing HTML page..."
+      oxtStandaloneProgress "Preparing HTML page..."
 
       local tHtmlFile
       put tBuildFolder & slash & tName & ".html" into tHtmlFile
@@ -193,7 +196,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       
       -- Cleanup on failure
       if there is a folder pOutputFolder then
-         revDeleteFolder pOutputFolder
+         oxtDeleteFolder pOutputFolder
       end if
    end try
    
@@ -210,7 +213,7 @@ command revSaveAsEmscriptenStandalone pStack, pOutputFolder, pSettings
       throw tError
    end if
    
-end revSaveAsEmscriptenStandalone
+end oxtSaveAsEmscriptenStandalone
 
 ----------------------------------------------------------------
 -- Standalone deployment
@@ -256,7 +259,7 @@ private command storeDeployedStack pZip, pDeployPath, pBuildFolder, pMainStack, 
    put it into tDeployData
    close file tTempDeployPath
    
-   revZipAddUncompressedItemWithData pZip, pDeployPath, "tDeployData"
+   oxtZipAddUncompressedItemWithData pZip, pDeployPath, "tDeployData"
    if the result is not empty then
       throw "could not store startup stack in standalone archive:" && the result
    end if
@@ -311,7 +314,7 @@ constant kWebDatabaseDrivers = "SQLite"
 -- database driver the settings include, which a browser cannot run.
 private function getWebExternals pSettings
    local tMapping, tName, tExternals
-   put revSBExternalsMapping() into tMapping
+   put oxtSBExternalsMapping() into tMapping
    repeat for each line tLibrary in pSettings["scriptLibraries"]
       -- An external's inclusion is its title in the mapping, as
       -- "revxml XML"; other inclusions are script libraries
@@ -331,17 +334,17 @@ private function getWebExternals pSettings
          end if
          put tName after tExternals
       else
-         revStandaloneAddWarning "HTML5:" && tLibrary && "is not available in a browser"
+         oxtStandaloneAddWarning "HTML5:" && tLibrary && "is not available in a browser"
       end if
    end repeat
    
    repeat for each line tExternal in pSettings["externals"]
-      revStandaloneAddWarning "HTML5: the external" && tExternal && "is not available in a browser"
+      oxtStandaloneAddWarning "HTML5: the external" && tExternal && "is not available in a browser"
    end repeat
    
    repeat for each line tDriver in pSettings["databaseDrivers"]
       if tDriver is not among the items of kWebDatabaseDrivers then
-         revStandaloneAddWarning "HTML5: the" && tDriver && "database driver is not available in a browser"
+         oxtStandaloneAddWarning "HTML5: the" && tDriver && "database driver is not available in a browser"
       end if
    end repeat
    
@@ -449,7 +452,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
          put toLower(the last item of tIcon) into tExtension
          set the itemDelimiter to comma
          if tExtension is not among the items of "png,ico,svg,gif,jpg,jpeg,webp" then
-            revStandaloneAddWarning "HTML5: the page's icon is not a PNG, ICO, SVG, GIF, JPEG or WebP image:" && tIcon
+            oxtStandaloneAddWarning "HTML5: the page's icon is not a PNG, ICO, SVG, GIF, JPEG or WebP image:" && tIcon
          else
             put url ("binfile:" & tIcon) into url ("binfile:" & pBuildFolder & "/icon." & tExtension)
             if the result is not empty then
@@ -458,7 +461,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
             put "<link rel=" & quote & "icon" & quote && "href=" & quote & "icon." & tExtension & quote & ">" after tHead
          end if
       else
-         revStandaloneAddWarning "HTML5: the page's icon does not exist:" && tIcon
+         oxtStandaloneAddWarning "HTML5: the page's icon does not exist:" && tIcon
       end if
    end if
 
@@ -476,7 +479,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
             put "#status{color:#cccccc}" after tStyle
          end if
       else
-         revStandaloneAddWarning "HTML5: the page's colour is not #RRGGBB:" && tColor
+         oxtStandaloneAddWarning "HTML5: the page's colour is not #RRGGBB:" && tColor
       end if
    end if
 
@@ -493,7 +496,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
          end if
          break
       default
-         revStandaloneAddWarning "HTML5: unknown appearance of the page:" && pSettings["emscripten,appearance"]
+         oxtStandaloneAddWarning "HTML5: unknown appearance of the page:" && pSettings["emscripten,appearance"]
          break
    end switch
 
@@ -504,7 +507,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
          put "<meta name=" & quote & "oxt-field-background" & quote && "content=" & quote & "card" & quote & ">" after tHead
          break
       default
-         revStandaloneAddWarning "HTML5: unknown background of the page's fields:" && pSettings["emscripten,fieldBackground"]
+         oxtStandaloneAddWarning "HTML5: unknown background of the page's fields:" && pSettings["emscripten,fieldBackground"]
          break
    end switch
 
@@ -522,7 +525,7 @@ private function getPageHead pSettings, pBaseFolder, pBuildFolder
          put "#stack{margin:0}" after tStyle
          break
       default
-         revStandaloneAddWarning "HTML5: unknown place of the stack in the page:" && pSettings["emscripten,position"]
+         oxtStandaloneAddWarning "HTML5: unknown place of the stack in the page:" && pSettings["emscripten,position"]
          break
    end switch
 
@@ -552,14 +555,14 @@ private function getSplashHead pSplash, pBaseFolder, pBuildFolder
       put pBaseFolder & slash before pSplash
    end if
    if there is not a file pSplash then
-      revStandaloneAddWarning "HTML5: the page's splash image does not exist:" && pSplash
+      oxtStandaloneAddWarning "HTML5: the page's splash image does not exist:" && pSplash
       return empty
    end if
    set the itemDelimiter to "."
    put toLower(the last item of pSplash) into tExtension
    set the itemDelimiter to comma
    if tExtension is not among the items of "png,svg,gif,jpg,jpeg,webp" then
-      revStandaloneAddWarning "HTML5: the page's splash image is not a PNG, SVG, GIF, JPEG or WebP image:" && pSplash
+      oxtStandaloneAddWarning "HTML5: the page's splash image is not a PNG, SVG, GIF, JPEG or WebP image:" && pSplash
       return empty
    end if
    put url ("binfile:" & pSplash) into tData
@@ -746,7 +749,7 @@ private command storeAssets pZip, pFileData, pStandalonePath, pBaseFolder
       logDebug "asset", "Storing" && tFileInfo["resolved"]
       
       put pStandalonePath & slash & tFileInfo["dest"] into tZipPath
-      revZipAddUncompressedItemWithFile pZip, tZipPath, tFileInfo["resolved"]
+      oxtZipAddUncompressedItemWithFile pZip, tZipPath, tFileInfo["resolved"]
       if the result is not empty then
          throw "could not store asset file in standalone archive"
       end if
@@ -770,7 +773,7 @@ private function getPreparedStackAsData pStackFile, pBuildFolder
    local tName
    put the short name of stack pStackFile into tName
    try
-      if revIDEStackNameIsIDEStack(the name of tStack) then
+      if oxtIDEStackNameIsIDEStack(the name of tStack) then
          -- Don't manipulate IDE stacks if for some reason someone
          -- tries to put one into a standalone
          put the filename of tStack into tTempFile
@@ -783,7 +786,7 @@ private function getPreparedStackAsData pStackFile, pBuildFolder
          put true into tCleanTempFile
          
          -- Clear standalone settings
-         if not revEnvironmentEditionProperty("open_source_required") then
+         if not oxtEnvironmentEditionProperty("open_source_required") then
             set the customProperties["cRevStandaloneSettings"] of tStack to empty
          else
             -- For Community edition deployment to retain everything
@@ -851,7 +854,7 @@ private function mapBinPath pPath
       return pPath
    end if
    
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       -- We're running from an installed version of LiveCode
       return getRuntimeFolder() & slash & pPath
    else
@@ -867,7 +870,7 @@ private function mapResPath pPath
       return pPath
    end if
 
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       return getRuntimeFolder() & slash & pPath
    else
       return getRepoResourceFolder() & slash & pPath
@@ -887,13 +890,13 @@ private function scanFolder pFolder
    put 0 into tCount
    put empty into tFiles
    
-   revIDEPushDefaultFolder pFolder
+   oxtIDEPushDefaultFolder pFolder
    try
       scanFolder_recurse tCount, tFiles, empty
    catch tError
    end try
    
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    
    if tError is not empty then
       throw tError
@@ -938,9 +941,9 @@ private command scanFolder_recurse @xCount, @xFiles, pRelPath
    set the defaultFolder to tSaveFolder
 end scanFolder_recurse
 
-function revGetEmscriptenFiles
+function oxtGetEmscriptenFiles
    return getEngineFiles(false)
-end revGetEmscriptenFiles
+end oxtGetEmscriptenFiles
 
 -- Return a number-indexed array of engine files that need to be
 -- copied into the standalone output folder: the engine of this
@@ -994,7 +997,7 @@ private function usesXTalkWebLibraries pSettings
          logDebug "engine", tExtensionA["id"] && "uses the xTalk Suite libraries"
          return true
       end if
-      put revIDEExtensionFileData(tExtensionA["id"]) into tFileA
+      put oxtIDEExtensionFileData(tExtensionA["id"]) into tFileA
       if tFileA["type"] is not "lcb" or there is no file tFileA["file"] then
          next repeat
       end if
@@ -1036,7 +1039,7 @@ private command storeDesktopFonts pBuildZip
       if item -1 of tFile is not "ttf" then next repeat
       set the itemDelimiter to comma
       logDebug "template", "Storing desktop font" && tFolder & slash & tFile
-      revZipAddUncompressedItemWithFile pBuildZip, "boot/standalone/" & tFile, tFolder & slash & tFile
+      oxtZipAddUncompressedItemWithFile pBuildZip, "boot/standalone/" & tFile, tFolder & slash & tFile
       if the result is not empty then
          throw "could not store the desktop fonts in standalone archive"
       end if
@@ -1044,7 +1047,7 @@ private command storeDesktopFonts pBuildZip
    end repeat
    set the itemDelimiter to comma
    if tCount is 0 then
-      revStandaloneAddWarning "HTML5: this web runtime has no desktop fonts; text draws in Droid Sans"
+      oxtStandaloneAddWarning "HTML5: this web runtime has no desktop fonts; text draws in Droid Sans"
    end if
 end storeDesktopFonts
 
@@ -1075,7 +1078,7 @@ private function getRuntimeFolder
    
    put slash & "Emscripten" & slash & "js" into tRelFolder
    
-   put revOverrideRuntimePath() into tOverridePath
+   put oxtOverrideRuntimePath() into tOverridePath
    if tOverridePath is not empty then
       put tRelFolder after tOverridePath
       if there is a folder tOverridePath then
@@ -1083,7 +1086,7 @@ private function getRuntimeFolder
       end if
    end if
    
-   put revEnvironmentUserRuntimePath() into tUserPath
+   put oxtEnvironmentUserRuntimePath() into tUserPath
    if tUserPath is not empty then
       put tRelFolder after tUserPath
       if there is a folder tUserPath then
@@ -1093,19 +1096,19 @@ private function getRuntimeFolder
    
    -- OXT-Beyond: then the runtime pack installed for this version of the
    -- IDE, only when the program's Runtime folder has no web runtime
-   -- (revSBRuntimeRootFor), so a runtime found before is still the one used
-   return revSBRuntimeRootFor("Emscripten/js") & tRelFolder
+   -- (oxtSBRuntimeRootFor), so a runtime found before is still the one used
+   return oxtSBRuntimeRootFor("Emscripten/js") & tRelFolder
 end getRuntimeFolder
 
 -- Get the directory where Emscripten binaries end up (specifically,
 -- the engine's JavaScript file).
 private function getRepoBinariesFolder
-	return revEnvironmentRepositoryPath() & slash & "emscripten-bin"
+	return oxtEnvironmentRepositoryPath() & slash & "emscripten-bin"
 end getRepoBinariesFolder
 
 -- Get the directory where Emscripten resources are kept
 private function getRepoResourceFolder
-   return revEnvironmentRepositoryPath() & slash & "engine" & slash & "rsrc"
+   return oxtEnvironmentRepositoryPath() & slash & "engine" & slash & "rsrc"
 end getRepoResourceFolder
 
 -- Get a temporary filename in <pBuildFolder> with the extension
@@ -1136,7 +1139,7 @@ end isPermittedDeployment
 
 -- Check if deploying a commercial standalone
 private function isCommercialDeployment
-   if revLicenseType() is "community" then
+   if oxtLicenseType() is "community" then
       return false
    else
       return true

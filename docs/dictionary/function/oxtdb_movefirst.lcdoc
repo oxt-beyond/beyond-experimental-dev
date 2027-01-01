@@ -1,0 +1,70 @@
+Name: oxtdb_movefirst
+
+Synonyms: revdb_movefirst
+
+Type: function
+
+Syntax: oxtdb_movefirst(<recordSetID>)
+
+Summary:
+<execute|Executes> the <oxtMoveToFirstRecord> <command>.
+
+Associations: database library
+
+Introduced: 1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtdb_movefirst(savedResults)
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase or oxtQueryDatabaseBLOB
+function when the record set was created.
+
+Returns:
+The <oxtdb_movefirst> <function> returns true if it successfully moved
+to the first <record>, false if it could not move to the first <record>
+because there are no <record|records> in the <record set>.
+
+Description:
+Use the <oxtdb_movefirst> <function> to move around within the selected
+set of <record|records>.
+
+Evaluating the <oxtdb_movefirst> <function> has the same effect as
+<execute|executing> the <oxtMoveToFirstRecord> <command>. The only
+difference is that one is a <function call> and the other is a
+<command>. 
+
+>*Important:*  The <oxtdb_movefirst> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtdb_movefirst> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtMoveToLastRecord (command), oxtMoveToFirstRecord (command),
+oxtMoveToNextRecord (command), function (control structure),
+oxtCurrentRecord (function), oxtCurrentRecordIsFirst (function),
+oxtCurrentRecordIsLast (function), OpenXTalk custom library (glossary),
+execute (glossary), record set (glossary),
+record (glossary), Standalone Application Settings (glossary),
+standalone application (glossary), function call (glossary),
+command (glossary), Database library (library)
+
+Tags: database
+

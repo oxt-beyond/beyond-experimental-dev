@@ -1,7 +1,7 @@
 # The older copy of Replicate (revreplicate.rev), kept alike: the two padlock (link) buttons
 # between the h and v fields of "Offset by" and "Scale by" show dark
 # icons, made for the light appearance; on the dark window they were dim
-# grey. In the dark appearance (revIDEAppearanceIsDark) they are tinted
+# grey. In the dark appearance (oxtIDEAppearanceIsDark) they are tinted
 # light with a colour overlay when the dialog opens, as the IDE tints its
 # other icon buttons (revcorestackbehavior); in the light one the overlay
 # is cleared, so they look as they did. An IDE without the function (a
@@ -14,16 +14,16 @@ replace:
 |end preOpenStack|
 with:
 |  set the loc of stack "revReplicate" to the loc of the topStack|
-|  revReplicateLockIconColours|
+|  oxtReplicateLockIconColours|
 |  unlock messages|
 |end preOpenStack|
 ||
 |-- OXT-Beyond: the padlocks' icons are tinted light in the dark appearance|
-|on revReplicateLockIconColours|
+|on oxtReplicateLockIconColours|
 |  local tDark, tError, tLock|
 |  put false into tDark|
 |  try|
-|    put revIDEAppearanceIsDark() into tDark|
+|    put oxtIDEAppearanceIsDark() into tDark|
 |  catch tError|
 |  end try|
 |  repeat for each item tLock in "offsetLockButton,scaleLockButton"|
@@ -34,4 +34,4 @@ with:
 |      set the colorOverlay of btn tLock of me to empty|
 |    end if|
 |  end repeat|
-|end revReplicateLockIconColours|
+|end oxtReplicateLockIconColours|

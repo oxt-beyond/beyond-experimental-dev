@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "mblstack.h"
 #include "card.h"
 #include "group.h"
 #include "image.h"
@@ -50,49 +51,59 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "resolution.h"
 
-OXTStack *OXTStack::findstackd(Window w)
+OXTStackWindow *OXTStackWindow::Create(OXTStack& p_stack)
 {
-	if (w == window)
-		return this;
-	if (substacks != NULL)
-	{
-		OXTStack *tptr = substacks;
-		do
-		{
-			if (w == tptr->window)
-				return tptr;
-			tptr = (OXTStack *)tptr->next();
-		}
-		while (tptr != substacks);
-	}
-	return NULL;
+	return new (nothrow) OXTMobileStackWindow(p_stack);
 }
 
-
-void OXTStack::realize(void)
+void OXTMobileStackWindow::Make(void)
 {
 	// IM-2014-07-21: [[ Bug 12860 ]] Initialize window backing scale to the pixel scale
-	view_setbackingscale(OXTResGetPixelScale());
-	
-	start_externals();
+	m_stack.view_setbackingscale(OXTResGetPixelScale());
 
 	// For now, we just use the OXTStack* as the window handle...
-	window = (Window)this;
+	m_handle = (Window)&m_stack;
 
 	// And by default don't draw anything
-	setextendedstate(true, ECS_DONTDRAW);
+	m_stack.setextendedstate(true, ECS_DONTDRAW);
 }
 
-void OXTStack::setsizehints(void)
+// MW-2014-03-14: [[ Bug 11813 ]] The stack is its own window, also when it has taken that of
+//   another one.
+void OXTMobileStackWindow::Take(OXTStackWindow& x_other)
 {
+	OXTStackWindow::Take(x_other);
+	m_handle = (Window)&m_stack;
 }
 
-void OXTStack::sethints(void)
+void OXTMobileStackWindow::LeaveScreen(void)
 {
+	static_cast<OXTScreenDC *>(OXTscreen)->close_window((Window)&m_stack);
 }
 
-void OXTStack::destroywindowshape(void)
+void OXTMobileStackWindow::DoOpen(bool p_override)
 {
+	static_cast<OXTScreenDC *>(OXTscreen)->open_window(m_handle);
+}
+
+void OXTMobileStackWindow::DoClose(void)
+{
+	LeaveScreen();
+}
+
+void OXTMobileStackWindow::DoRaise(void)
+{
+	static_cast<OXTScreenDC *>(OXTscreen)->open_window(m_handle);
+}
+
+void OXTMobileStackWindow::DoTakeKeyboard(void)
+{
+	static_cast<OXTScreenDC *>(OXTscreen)->focus_window(m_handle);
+}
+
+OXTRectangle OXTMobileStackWindow::GetRectWithFrame(OXTGAffineTransform& x_transform) const
+{
+	return m_stack.view_getrect();
 }
 
 // IM-2013-09-30: [[ FullscreenMode ]] Mobile version of setgeom now calls view methods
@@ -117,73 +128,10 @@ void OXTStack::setgeom(void)
 	
 }
 
-void OXTStack::start_externals()
-{
-	loadexternals();
-}
-
-void OXTStack::stop_externals()
-{
-	unloadexternals();
-}
-
-void OXTStack::platform_openwindow(Boolean override)
-{
-	OXTscreen -> openwindow(window, override);
-}
-
-void OXTStack::setopacity(unsigned char p_level)
-{
-}
-
-void OXTStack::updatemodifiedmark(void)
-{
-}
-
-// MERG-2014-06-02: [[ IgnoreMouseEvents ]] Stub for ignoreMouseEvents.
-void OXTStack::updateignoremouseevents(void)
-{
-}
-
-void OXTStack::redrawicon(void)
-{
-}
-
-void OXTStack::enablewindow(bool enable)
-{
-}
-
-void OXTStack::applyscroll(void)
-{
-}
-
-void OXTStack::clearscroll(void)
-{
-}
-
-// MERG-2015-10-12: [[ DocumentFilename ]] Stub for documentFilename.
-void OXTStack::updatedocumentfilename(void)
-{
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTStack::view_platform_dirtyviewonresize() const
-{
-	return false;
-}
-
-OXTRectangle OXTStack::view_platform_getwindowrect(OXTGAffineTransform&) const
-{
-	return view_getrect();
-}
-
-void OXTStack::view_platform_setgeom(const OXTRectangle &p_rect)
-{
-}
-
 // IM-2014-01-30: [[ HiDPI ]] Platform wrapper converts logical to screen coords
-void OXTStack::view_platform_updatewindow(OXTRegionRef p_dirty_region)
+void OXTMobileStackWindow::Draw(OXTRegionRef p_dirty_region)
 {
 	OXTRegionRef t_scaled_region;
 	t_scaled_region = nil;
@@ -202,21 +150,10 @@ void OXTStack::view_platform_updatewindow(OXTRegionRef p_dirty_region)
 	else
 		t_screen_region = p_dirty_region;
 	
-	view_device_updatewindow(t_screen_region);
+	DrawOnScreen(t_screen_region);
 	
 	if (t_scaled_region != nil)
 		OXTRegionDestroy(t_scaled_region);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool OXTStack::configure_window_buffer()
-{
-	return true;
-}
-
-void OXTStack::release_window_buffer()
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////

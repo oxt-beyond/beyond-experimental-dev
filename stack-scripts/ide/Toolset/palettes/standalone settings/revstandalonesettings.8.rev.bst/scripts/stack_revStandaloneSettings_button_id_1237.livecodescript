@@ -9,7 +9,7 @@ on mouseUp
   put the hilitedStackFiles of fld "stackfiles" into tStackFiles
   repeat for each line tStackFile in tStackFiles
     set the cRevStandaloneSettings["moveSubstacks"] of stack tStackFile to the hilite of me
-    revSetEdit the short name of stack tStackFile
+    oxtSetEdit the short name of stack tStackFile
   end repeat
   set the enabled of group "moveSubstacks" to the hilite of me
 end mouseUp

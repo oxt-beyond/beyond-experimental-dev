@@ -19,14 +19,14 @@ script "oxtBeyondUpdater"
 -- never a pre-release) and takes the highest version of both.
 --
 -- Linux has two downloads: one whose engine uses GTK 2, and one whose engine
--- uses GTK 3 (-gtk3 in its files' names). The release page names the GTK 2
--- one first, so someone whose copy uses GTK 3 is told the name of the file
--- that keeps it so.
+-- uses GTK 3. The release page names one of them first, and the files of the
+-- other say which GTK it is (-gtk2 or -gtk3 in their names). So someone whose
+-- copy uses that one is told the name of the file that keeps it so.
 --
 -- Only one check runs at a time: a check started while another one is still
 -- waiting for GitHub returns the status "busy" at once.
 --
--- The IDE loads this library at startup (revInternal__InitialiseLibraries in
+-- The IDE loads this library at startup (oxtInternal__InitialiseLibraries in
 -- home.livecodescript). It inserts itself as a front script, which makes its
 -- commands available everywhere and lets it answer the update messages of the
 -- Preferences window's "Automatic Updates" card (a binary stack still wired to
@@ -45,7 +45,8 @@ script "oxtBeyondUpdater"
 --       Checks without any user interface and returns an array: status
 --       ("update", "current", "newer", "norelease", "busy" or "error"),
 --       current, latest, tag, name, url, notes, error, and download (the
---       release's file for this copy, only where the copy uses GTK 3).
+--       release's file for this copy, only where it uses the GTK of Linux's
+--       second download) with gtk (2 or 3, which that is).
 --    oxtBeyondCompareVersions(pA, pB)
 --       -1, 0 or 1 as version pA is lower than, equal to or higher than pB
 --       (semantic versioning order), or empty if either is not a version.
@@ -192,7 +193,7 @@ function oxtBeyondLatestRelease
 end oxtBeyondLatestRelease
 
 private function oxtbLatestRelease
-   local tInfo, tBody, tStatus, tHeaders, tError, tRelease, tList, tBest, tCompare, tAllowPre, tAnswers
+   local tInfo, tBody, tStatus, tHeaders, tError, tRelease, tList, tBest, tCompare, tAllowPre, tAnswers, tGTK
    put oxtbCurrentVersion() into tInfo["current"]
    put kReleasesPageUrl into tInfo["url"]
    -- Someone running a pre-release is also told about newer pre-releases.
@@ -247,7 +248,8 @@ private function oxtbLatestRelease
    put tBest["name"] into tInfo["name"]
    put tBest["notes"] into tInfo["notes"]
    put oxtbStripV(tBest["tag"]) into tInfo["latest"]
-   put oxtbOwnDownload(tInfo["latest"], tAnswers) into tInfo["download"]
+   put oxtbOwnDownload(tInfo["latest"], tAnswers, tGTK) into tInfo["download"]
+   put tGTK into tInfo["gtk"]
    -- Only open pages of this project's releases.
    if tBest["url"] begins with (kReleasesPageUrl & "/") then
       put tBest["url"] into tInfo["url"]
@@ -266,21 +268,29 @@ private function oxtbLatestRelease
    return tInfo
 end oxtbLatestRelease
 
--- The file of the release pVersion that keeps a copy which uses GTK 3 on
--- GTK 3: an AppImage, the Core package or the whole one, as this copy is, for
--- this processor. Empty for every other copy, and when the release has no
--- such file. pAnswers is what GitHub answered about the releases, which has
--- the names of all their files.
-private function oxtbOwnDownload pVersion, pAnswers
+-- The file of the release pVersion that keeps this copy on the GTK it uses,
+-- where the release's first download for Linux uses the other one: an AppImage,
+-- the Core package or the whole one, as this copy is, for this processor. Empty
+-- for every other copy, and when the release has no such file. rGTK is the GTK
+-- that this copy uses. pAnswers is what GitHub answered about the releases,
+-- which has the names of all their files.
+private function oxtbOwnDownload pVersion, pAnswers, @rGTK
    local tRoot, tList, tFile
+   put empty into rGTK
    if the platform is not "Linux" then return empty
-   -- The launcher's list of the system's libraries: a package of the GTK 3
-   -- build names GTK 3's, and no other does (tools/oxt/package.py)
+   -- The launcher's list of the system's libraries: a package names those of
+   -- the GTK that its engine uses, and never both (tools/oxt/package.py)
    put oxtbRootFolder() into tRoot
-   put url ("binfile:" & tRoot & "/linux/libraries.txt") into tList
-   if not ((numToCodepoint(10) & tList) contains (numToCodepoint(10) & "libgtk-3.so.0")) then return empty
+   put numToCodepoint(10) & url ("binfile:" & tRoot & "/linux/libraries.txt") into tList
+   if tList contains (numToCodepoint(10) & "libgtk-3.so.0") then
+      put 3 into rGTK
+   else if tList contains (numToCodepoint(10) & "libgtk-x11-2.0.so.0") then
+      put 2 into rGTK
+   else
+      return empty
+   end if
 
-   put "OXT-Beyond-" & pVersion & "-linux-" & the processor & "-gtk3" into tFile
+   put "OXT-Beyond-" & pVersion & "-linux-" & the processor & "-gtk" & rGTK into tFile
    if $APPDIR is not empty and tRoot begins with ($APPDIR & "/") then
       put ".AppImage" after tFile
    else if oxtbIsCore() then
@@ -332,10 +342,15 @@ end oxtbUnreadable
 
 private command oxtbShowUpdate pInfo
    local tPrompt, tExcerpt, tName, tKitText, tChoice, tOwnFile
-   -- (above the notes: they name the GTK 2 download, and are longer than
+   -- (above the notes: they name the other download, and are longer than
    -- the window)
    if pInfo["download"] is not empty then
-      put "This copy uses GTK 3. To stay on GTK 3, take" && pInfo["download"] && "from the release page." into tOwnFile
+      if pInfo["gtk"] is 2 then
+         put "This copy uses GTK 2, and the first download for Linux uses GTK 3 now. To stay on GTK 2, take" into tOwnFile
+      else
+         put "This copy uses GTK 3. To stay on GTK 3, take" into tOwnFile
+      end if
+      put " " & pInfo["download"] && "from the release page." after tOwnFile
    end if
    put kProductName && pInfo["latest"] && "is available. You have" && pInfo["current"] & "." into tPrompt
    -- The release job titles releases "OXT-Beyond Experimental <version>", which the first
@@ -381,7 +396,7 @@ private command oxtbShowUpdate pInfo
 end oxtbShowUpdate
 
 -- OXT-Beyond: the update check's messages in the look of Learn, Home and
--- the About window (the IDE's revIDEKitDialog). Each returns false when
+-- the About window (the IDE's oxtIDEKitDialog). Each returns false when
 -- that dialog is not shown (with the Option (Alt) key down, in the web
 -- IDE, when the IDE has no such dialog), and the caller shows its answer
 -- dialog as before. rChoice gets the button pressed, as answer's it.
@@ -402,7 +417,7 @@ private function oxtbKitAsk pHeading, pSubheading, pText, pButtons, pIcon, pTone
    put pIcon into tSpec["icon"]
    put pTone into tSpec["tone"]
    try
-      put revIDEKitDialog(tSpec, rChoice) into tShown
+      put oxtIDEKitDialog(tSpec, rChoice) into tShown
    catch tError
       put false into tShown
    end try

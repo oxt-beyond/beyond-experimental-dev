@@ -107,6 +107,7 @@
 			'src/oxtutility.cpp',
 			'src/nativechars.cpp',
 			'src/nomemory.cpp',
+			'src/nativechars-android.cpp',
 			'src/numbertext.cpp',
 			'src/objectstream.cpp',
 			'src/operator.cpp',
@@ -125,6 +126,9 @@
 			'src/statemnt.cpp',
 			'src/syntaxfactory.cpp',
 			'src/syscfdate.cpp',
+			'src/linux-locale.cpp',
+			'src/locale-android.cpp',
+			'src/em-locale.cpp',
 			'src/sysspec.cpp',
 			'src/sysunxdate.cpp',
 			'src/sysunxdatelocale.cpp',
@@ -143,12 +147,12 @@
 			# Group "Core - Graphics"
 			'include/customprinter.h',
 			'src/bitmapeffect.h',
-			'src/bitmapeffectblur.h',
 			'src/color.h',
 			'src/context.h',
 			'src/customfont.h',
 			'src/customprinter-context.h',
 			'src/font.h',
+			'src/fonttext.h',
 			'src/freetype-font.h',
 			'src/gradient.h',
 			'src/graphics_util.h',
@@ -167,7 +171,6 @@
 			'src/textlayout.h',
 			'src/tilecache.h',
 			'src/bitmapeffect.cpp',
-			'src/bitmapeffectblur.cpp',
 			'src/color.cpp',
 			'src/combiners.cpp',
 			'src/customfont.cpp',
@@ -175,6 +178,9 @@
 			'src/customprinter-context.cpp',
 			'src/customprinter-text.cpp',
 			'src/font.cpp',
+			'src/fonttext-desktop.cpp',
+			'src/fonttext-freetype.cpp',
+			'src/fonttext-win32.cpp',
 			'src/loadedfonts.cpp',
 			'src/fonttable.cpp',
 			'src/fonttable-build.cpp',
@@ -199,6 +205,7 @@
 			'src/resolution.cpp',
 			'src/skiatypeface.cpp',
 			'src/stack-surface.cpp',
+			'src/stack-window.cpp',
 			'src/surface.cpp',
 			'src/tilecache.cpp',
 			'src/tilecachecg.cpp',
@@ -229,10 +236,17 @@
 			'src/cmdsp.cpp',
 			'src/cmdss.cpp',
 			'src/external.cpp',
+			'src/externalfile.cpp',
+			'src/externalfile-android.cpp',
 			'src/externalv0.cpp',
 			'src/externalv1.cpp',
+			'src/externalv1-android.cpp',
+			'src/externalv1-nomac.cpp',
+			'src/externalv1-notify.cpp',
+			'src/mac-externalv1.cpp',
 			'src/externalv1.mm',
 			'src/macicon.mm',
+			'src/mac-seticon.cpp',
 			'src/funcs.cpp',
 			'src/oxtmessagedigest.cpp',
 			'src/newobj.cpp',
@@ -254,7 +268,6 @@
 			'src/engine-host.h',
 			'src/eventqueue.h',
 			'src/eventqueue-events.h',
-			'src/fiber.h',
 			'src/filedefs.h',
 			'src/flst.h',
 			'src/flst.cpp',
@@ -271,6 +284,7 @@
 			'src/alarm.h',
 			'src/async.h',
 			'src/async-core.h',
+			'src/async-core-system.h',
 			'src/closedstacks.h',
 			'src/currentstacks.h',
 			'src/lockmessages.h',
@@ -312,7 +326,6 @@
 			'src/engine-host.cpp',
 			'src/eventdispatch.cpp',
 			'src/eventqueue.cpp',
-			'src/fiber.cpp',
 			'src/globals.cpp',
 			'src/language-host.cpp',
 			'src/oxtssl.cpp',
@@ -323,6 +336,8 @@
 			'src/alarm.cpp',
 			'src/async.cpp',
 			'src/async-core.cpp',
+			'src/async-core-posix.cpp',
+			'src/async-core-win32.cpp',
 			'src/closedstacks.cpp',
 			'src/currentstacks.cpp',
 			'src/lockmessages.cpp',
@@ -431,6 +446,7 @@
 			'src/stack.h',
 			'src/stack-host.h',
 			'src/stack-surface.h',
+			'src/stack-window.h',
 			'src/stackfileformat.h',
 			'src/stacklst.h',
 			'src/styledtext.h',
@@ -453,6 +469,8 @@
 			'src/button.cpp',
 			'src/buttondraw.cpp',
 			'src/facecolors.cpp',
+			'src/facecolors-nomac.cpp',
+			'src/facecolors-noweb.cpp',
 			'src/card.cpp',
 			'src/cardcontrols.cpp',
 			'src/cardlst.cpp',
@@ -474,6 +492,8 @@
 			'src/eps.cpp',
 			'src/field.cpp',
 			'src/fieldf.cpp',
+			'src/fieldkeys.cpp',
+			'src/mac-fieldkeys.cpp',
 			'src/fieldsinuse.cpp',
 			'src/fieldh.cpp',
 			'src/fieldhtml.cpp',
@@ -502,7 +522,6 @@
 			'src/image_rep_densitymapped.cpp',
 			'src/image_rep_find.cpp',
 			'src/image_rep_encoded.cpp',
-			'src/image_rep_gimage.cpp',
 			'src/image_rep_mutable.cpp',
 			'src/image_rep_resampled.cpp',
 			'src/imagebitmap.cpp',
@@ -541,6 +560,7 @@
 			'src/player.cpp',
 			'src/player-legacy.cpp',
 			'src/player-legacy.h',
+			'src/player-none.cpp',
 			'src/player-platform.cpp',
 			'src/player-popups.cpp',
 			'src/props.cpp',
@@ -668,6 +688,10 @@
 			'src/exec-calendar.cpp',
 			'src/exec-debugging.cpp',
 			'src/exec-dialog.cpp',
+			'src/exec-dialog-android.cpp',
+			'src/exec-dialog-screen.cpp',
+			'src/exec-dialog-stacks.cpp',
+			'src/em-exec-dialog.cpp',
 			'src/exec-engine.cpp',
 			'src/exec-extension.cpp',
 			'src/exec-files.cpp',
@@ -729,6 +753,8 @@
 			'src/mblsensor.h',
 			'src/mblstore.h',
 			'src/mblsyntax.h',
+			'src/mblnames.h',
+			'src/mbltouch.h',
 			'src/mblad.cpp',
 			'src/mblcalendar.cpp',
 			'src/mblcamera.cpp',
@@ -743,9 +769,13 @@
 			'src/mblsensor.cpp',
 			'src/mblspec.cpp',
 			'src/mblstack.cpp',
+			'src/mblstack.h',
 			'src/mblstore.cpp',
 			'src/mblsound.cpp',
 			'src/mbltheme.cpp',
+			'src/mblhooks.cpp',
+			'src/mblnames.cpp',
+			'src/mbltouch.cpp',
 			
 			# Group "Mobile - Android"
 			'src/mblandroid.h',
@@ -805,7 +835,6 @@
 			'src/sysdefs.h',
 			'src/system.h',
 			'src/typedefs.h',
-			'src/syslnxfs.cpp',
 			'src/syslnxregion.cpp',
 			'src/sysosxnetwork.cpp',
 			'src/sysspec-url.cpp',
@@ -814,7 +843,6 @@
 			'src/sysunxpipe.h',
 			'src/sysunxsocketwatch.cpp',
 			'src/sysunxsocketwatch.h',
-			'src/sysw32fs.cpp',
 			'src/sysw32network.cpp',
 			'src/sysw32region.cpp',
 			'src/sysw32registry.cpp',
@@ -852,6 +880,8 @@
 			# Group "Sockets"
 			'src/socket_address.cpp',
 			'src/socket_events.cpp',
+			'src/socket_events-posix.cpp',
+			'src/socket_events-win32.cpp',
 			'src/socket_io.cpp',
 			'src/socket_list.cpp',
 			'src/socket_open.cpp',
@@ -987,6 +1017,8 @@
 			'src/lnxtextlayout.cpp',
 			
 			# Group "Desktop - Mac"
+			'src/mac-control.cpp',
+			'src/mac-facecolors.cpp',
 			'src/mac-internal.h',
 			'src/mac-modifier-keys.h',
 			'src/osxprefix.h',
@@ -1026,7 +1058,6 @@
 			'src/osxmisc.mm',
 			'src/osxprinter.cpp',
 			'src/osxprinter-drawing.cpp',
-			'src/osxstack.cpp',
 			'src/osxtheme.mm',
 			'src/visualeffect.h',
 			
@@ -1059,6 +1090,7 @@
 			'src/w32-screens.cpp',
 			'src/w32-snapshot.cpp',
 			'src/w32-window.cpp',
+			'src/w32-window.h',
 			'src/w32dce.cpp',
 			'src/w32dcs.cpp',
 			'src/w32dcw32.cpp',
@@ -1087,6 +1119,7 @@
 			'src/w32-core-compat.cpp',
 
 			# Group "Desktop - Emscripten"
+			'src/em-facecolors.cpp',
 			'src/em-async.h',
 			'src/em-async.js',
 			'src/em-callstack.cpp',
@@ -1179,7 +1212,6 @@
 			'src/bsdiff_build.cpp',
 			'src/deploy.cpp',
 			'src/deploy_capsule.cpp',
-			'src/deploy_dmg.cpp',
 			'src/deploy_emscripten.cpp',
 			'src/deploy_file.cpp',
 			'src/deploy_linux.cpp',
@@ -1191,6 +1223,8 @@
 			'src/internal_development.cpp',
 			'src/mode_development.cpp',
 			'src/mode_development_stack.cpp',
+			'src/mode_development_startup.cpp',
+			'src/em-development-startup.cpp',
 			'src/mode_development_w32.cpp',
 			'src/respring.h',
 			'src/respring.cpp',
@@ -1207,8 +1241,10 @@
 		'engine_installer_mode_source_files':
 		[
 			'src/bsdiff_apply.cpp',
+			'src/mode_installer.h',
 			'src/mode_installer.cpp',
 			'src/mode_installer_stack.cpp',
+			'src/mode_installer-nomac.cpp',
 			'src/mode_installer_lnx.cpp',
 			'src/mode_installer_osx.mm',
 			'src/mode_installer_w32.cpp',
@@ -1217,8 +1253,12 @@
 		# Sources for the standalone engine
 		'engine_standalone_mode_source_files':
 		[
+			'src/mode_standalone.h',
 			'src/mode_standalone.cpp',
 			'src/mode_standalone_stack.cpp',
+			'src/mode_standalone_startup.cpp',
+			'src/mode_standalone_startup-android.cpp',
+			'src/em-standalone-startup.cpp',
 			'src/mode_standalone_w32.cpp',
 		],
 		
@@ -1247,7 +1287,6 @@
 			'src/srvspec.cpp',
 			'src/srvstack.cpp',
 			'src/native-layer-srv.cpp',
-			'src/player-srv-stubs.cpp',
 		],
 		
 		# Java sources for Android
@@ -1337,7 +1376,6 @@
 		[
 			'src/player-platform.cpp',
 			'src/player-popups.cpp',
-			'src/player-legacy.cpp',
 			'src/stacke.cpp',
 		],
 		
@@ -1432,6 +1470,10 @@
 			'test/test_audio_files.cpp',
 			'test/test_system_files.cpp',
 			'test/test_property_lookup.cpp',
+			'test/test_property_values.cpp',
+			'test/test_button_drawing.cpp',
+			'test/test_opening_stacks.cpp',
+			'test/test_script_parsing.cpp',
 			'test/test_pending_messages.cpp',
 			'test/test_notification_queue.cpp',
 			'test/test_notify.cpp',
@@ -1467,6 +1509,7 @@
 			'test/test_closedstacks.cpp',
 			'test/test_currentstacks.cpp',
 			'test/test_openstacks.cpp',
+			'test/test_stack_window.cpp',
 			'test/test_system_clipboards.cpp',
 			'test/test_cursors.cpp',
 			'test/test_debugger.cpp',
@@ -1475,10 +1518,12 @@
 			'test/test_effects.cpp',
 			'test/test_extension_functions.cpp',
 			'test/test_extension_modules.cpp',
+			'test/test_externals.cpp',
 			'test/test_script_language.cpp',
 			'test/test_field_in_use.cpp',
 			'test/test_image_host.cpp',
 			'test/test_imagebitmap.cpp',
+			'test/test_event_queue.cpp',
 			'test/test_inputstate.cpp',
 			'test/test_lockmessages.cpp',
 			'test/test_message_target.cpp',
@@ -1496,6 +1541,7 @@
 			'test/test_w32_clipboard.cpp',
 			'test/test_w32_theme.cpp',
 			'test/test_w32_windows.cpp',
+			'test/test_deploy_errors.cpp',
 			'test/test_desktop_application.cpp',
 			'test/test_desktop_stack.cpp',
 			'test/test_linux_events.cpp',
@@ -1640,10 +1686,11 @@
 					
 					'sources!':
 					[
-						'src/fiber.cpp',
+						'src/nativechars.cpp',
+						'src/async-core-posix.cpp',
+						'src/socket_events-posix.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
-						'src/player-legacy.cpp',
 						
 						'src/desktop-ans.cpp',
 						'src/desktop-backdrop.cpp',
@@ -1664,7 +1711,10 @@
 				{
 					'sources!':
 					[
-						'src/player-legacy.cpp',
+						'src/nativechars.cpp',
+						'src/externalv1-nomac.cpp',
+						'src/fieldkeys.cpp',
+						'src/mode_installer-nomac.cpp',
 						'src/sysunxdate.cpp',
 						'src/sysunxdatelocale.cpp',
 						'src/tilecachegl3.x.cpp',
@@ -1692,13 +1742,16 @@
 					],
 				},
 			],
-			# Exclude freetype / skia font handling code used by Android & Emscripten
+			# What only Android and the web page have: the font handling with freetype
+			# and skia, and a dialog of their own for "ask"
 			[
 				'OS != "android" and OS != "emscripten"',
 				{
 					'sources!':
 					[
+						'src/exec-dialog-screen.cpp',
 						'src/customfont.cpp',
+						'src/fonttext-freetype.cpp',
 						'src/freetype-font.cpp',
 						'src/skiatypeface.cpp',
 					],
@@ -1735,6 +1788,11 @@
 				{
 					'sources!':
 					[
+						'src/exec-dialog-stacks.cpp',
+						'src/nativechars.cpp',
+						'src/externalfile.cpp',
+						'src/externalv1-notify.cpp',
+						'src/mode_standalone_startup.cpp',
 						'src/player-platform.cpp',
 						'src/player-popups.cpp',
 						'src/sysunxnetwork.cpp',
@@ -1760,6 +1818,7 @@
 				{
 					'sources!':
 					[
+						'src/fonttext-desktop.cpp',
 						'src/srvposix.cpp',
 					],
 				},
@@ -1769,12 +1828,16 @@
 				{
 					'sources!':
 					[
+						'src/exec-dialog-stacks.cpp',
+						'src/mode_development_startup.cpp',
+						'src/mode_standalone_startup.cpp',
 						'src/notificationqueue.cpp',
 						'src/notify.cpp',
 						'src/player-platform.cpp',
 						'src/player-popups.cpp',
 						'src/socket_address.cpp',
 						'src/socket_events.cpp',
+						'src/socket_events-posix.cpp',
 						'src/socket_io.cpp',
 						'src/socket_open.cpp',
 						'src/sysunxpipe.cpp',

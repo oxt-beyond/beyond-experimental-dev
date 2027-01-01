@@ -6,12 +6,12 @@ Type: library
 
 Description:
 The <custom library> that supports
-animations created with the Animation Builder. The <revGoToFramePaused>,
-<revPlayAnimation>, and <revStopAnimation> <command|commands> are part
+animations created with the Animation Builder. The <oxtGoToFramePaused>,
+<oxtPlayAnimation>, and <oxtStopAnimation> <command|commands> are part
 of the Animation library.
 
-References: revGoToFramePaused (command), revPlayAnimation (command),
-revStopAnimation (command), command (glossary),
+References: oxtGoToFramePaused (command), oxtPlayAnimation (command),
+oxtStopAnimation (command), command (glossary),
 custom library (glossary)
 
 Tags: multimedia

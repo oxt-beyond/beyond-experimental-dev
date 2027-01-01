@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "interface-settings.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "stacklst.h"
 #include "uidc.h"
 
@@ -68,7 +69,7 @@ void OXTOpenStacksRaisePalettes(OXTStack *p_stack)
 	}
 
 	// MW-2004-11-16: Make sure all palettes are TrasientFor the new topstack
-	// MW-2004-11-24: Added explicit raisewindow to force WM to act
+	// MW-2004-11-24: Added explicit Raise to force WM to act
 	// OXT-Beyond: not under labwc for a stack that has not the keyboard:
 	// there the palettes stay with the one that has (lnxmisc.cpp)
 	extern bool OXTLinuxPaletteIsKeptFrom(OXTStack *p_palette, OXTStack *p_stack);
@@ -83,7 +84,7 @@ void OXTOpenStacksRaisePalettes(OXTStack *p_stack)
 			    t_stack -> getwindow() != nil && !OXTLinuxPaletteIsKeptFrom(t_stack, t_owner))
 			{
 				OXTLinuxWindowSetTransientFor(t_stack -> getwindow(), t_owner -> getwindow());
-				OXTscreen -> raisewindow(t_stack -> getwindow());
+				t_stack -> getstackwindow() . Raise();
 			}
 		}
 #endif

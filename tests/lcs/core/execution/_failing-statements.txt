@@ -1,0 +1,2800 @@
+# words that run
+convert BAD to seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONVERT_CANTGET
+doMenu BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DOMENU_BADEXP
+do BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DO_BADEXP
+do "put )"	1,1	DO_BADCOMMAND
+do "get 1/BAD"	1,1	DO_BADCOMMAND
+do "x" as BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DO_BADLANG
+do "put 1" in button 1	1,1	DO_BADWIDGETEXP
+find BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FIND_BADSTRING
+mark cards by finding BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MARK_BADSTRING
+mark card 99	1,1	CHUNK_NOCARD MARK_BADCARD
+mark button 1	1,1	MARK_BADCARD
+put BAD into t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PUT_BADEXP
+put 1 into a[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX
+put 1 into t[1][BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX
+put 1 into field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT
+put 1 into char BAD of t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK
+put 1 into graphic 1	1,1	CHUNK_SETNOTACONTAINER
+put 1 into card 1	1,1	CHUNK_SETNOTACONTAINER
+put unicode 1 into button 1	1,1	CHUNK_CANTSETUNICODEDEST
+get BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP
+set the foo of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the foo of button 9 to 1	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the foo[BAD] of button 1 to 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION SET_BADSET
+set the rect of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the rect of button 1 to "1,2"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the rect of button 1 to "a,b,c,d"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the loc of button 1 to "1"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the loc of button 1 to "a,b"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the visible of button 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the width of button 1 to "wide"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the backColor of button 1 to "no such colour"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the style of button 1 to "no such style"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textStyle of button 1 to "no such style"	1,1	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textSize of button 1 to "big"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the textFont of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the layer of button 1 to "high"	1,1	OBJECT_LAYERNAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the id of button 1 to "one"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the shadow of button 1 to "much"	1,1	OBJECT_NAB PROPERTY_CANTSETOBJECT SET_BADSET
+set the ink of button 1 to "no such ink"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the blendLevel of button 1 to "much"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the threeD of button 1 to 3	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the behavior of button 1 to the long id of button 1	1,33	PARENTSCRIPT_CYCLICOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the itemDelimiter to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the numberFormat to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the defaultStack to "no such stack"	1,1	PROPERTY_NODEFAULTSTACK SET_BADSET
+set the defaultStack to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the lockScreen to "maybe"	1,1	SET_BADSET
+set the userLevel to "high"	1,1	PROPERTY_NAN SET_BADSET
+set the tool to "no such tool"	1,1	CHOOSE_BADTOOL SET_BADSET
+set the brushColor to "no such colour"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the penColor to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the brushPattern to "no such pattern"	1,1	PROPERTY_NAN SET_BADSET
+set the lineSize to "thick"	1,1	PROPERTY_NAN SET_BADSET
+set the dialogData to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the number of button 1 to 3	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the points of button 1 to "1,1"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedLines of button 1 to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the thumbPosition of scrollbar 1 to "far"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the startValue of scrollbar 1 to "far"	1,1	OBJECT_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the scrollbarWidth of field 1 to "wide"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the text of button 9 to 1	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the htmlText of button 1 to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the foo of char 1 of button 1 to 1	1,13	CHUNK_NOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the textStyle of char 1 of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the textStyle["bold"] of char 1 of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the decorations of this stack to "no such thing"	1,1	STACK_BADDECORATION PROPERTY_CANTSETOBJECT SET_BADSET
+set the style of this stack to "no such style"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the password of this stack to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the name of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the maxWidth of this stack to "wide"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the mark of button 1 to true	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the mark of card 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+reset the templateButton of me	1,11	STATEMENT_BADCOMMAND
+sort lines of button 9	1,1	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT SORT_BADTARGET
+sort field 9	1,1	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT SORT_BADTARGET
+sort this card	1,1	SORT_CANTSORT
+wait BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WAIT_BADEXP
+wait for BAD seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WAIT_BADEXP
+wait until BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WAIT_BADEXP
+wait while BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WAIT_BADEXP
+
+# Linux: words that run
+choose BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHOOSE_BADEXP
+choose nonsense tool	1,1	CHOOSE_BADTOOL
+convert t to long date		no error
+doMenu "Nonsense"		no error
+do "x" as "no such language"		no error
+do "put 1" in widget 1	1,1	CHUNK_NOOBJECT DO_BADWIDGETEXP
+find "a" in button 1		no error
+find "a" in field 9		no error
+mark cards where BAD		no error
+mark cards by finding "a" in field 9		no error
+unmark cards where BAD		no error
+put a into char 1 of t		no error
+put 1 into url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADEXPRESSION
+put BAD into url "file:x"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PUT_BADEXP
+put unicode "a" into field 1		no error
+set the width of button 1 to 1.5		no error
+set the id of button 1 to 0		no error
+set the id of button 1 to 1		no error
+set the behavior of button 1 to "nonsense"		no error
+set the itemDelimiter to "ab"		no error
+set the itemDelimiter to empty		no error
+set the lineDelimiter to empty		no error
+set the cursor to "no such cursor"	1,1	SET_BADSET
+set the cursor to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the points of graphic 1 to "1,a"		no error
+set the imageData of image 1 to "a"		no error
+set the text of image 1 to "nonsense"		no error
+set the key of this stack to "nonsense"		no error
+set the name of this stack to "a/b"		no error
+set the windowShape of this stack to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+sort lines of button 1		no error
+sort cards by BAD		no error
+sort button 1		no error
+sort marked cards by BAD		no error
+
+# images, libraries and messages
+cancel BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CANCEL_IDNAN
+cancel "a"	1,1	CANCEL_IDNAN
+insert the script of button 9 into front	1,1	CHUNK_NOOBJECT INSERT_BADTARGET
+insert the script of button 9 into back	1,1	CHUNK_NOOBJECT INSERT_BADTARGET
+remove the script of button 9 from front	1,1	CHUNK_NOOBJECT REMOVE_NOOBJECT
+dispatch BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DISPATCH_BADMESSAGEEXP
+dispatch "y" to button 9	1,1	CHUNK_NOOBJECT DISPATCH_BADTARGET
+dispatch "y" to button 1 with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP STATEMENT_BADPARAM
+dispatch BAD to button 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DISPATCH_BADMESSAGEEXP
+dispatch function "y" to button 1 with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE
+send BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+send BAD to button 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+send "y" to button 9	1,1	CHUNK_NOOBJECT SEND_BADTARGET
+send "y" to button 1 in BAD seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADINEXP
+send "y" to button 1 in "a" seconds	1,1	SEND_BADINEXP
+send BAD to button 1 in 1 second	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+send "y" & return to button 9 in 1 second	1,1	CHUNK_NOOBJECT SEND_BADTARGET
+send "y )" to button 1	1,1	
+log BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP STATEMENT_BADPARAM
+
+# Linux: images, libraries and messages
+include BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT INCLUDE_BADFILENAME
+require BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT INCLUDE_BADFILENAME
+include "no such file"	1,1	INCLUDE_BADCONTEXT
+require "no such file"	1,1	REQUIRE_BADCONTEXT
+resolve image "a" relative to button 9	0,0	CHUNK_NOOBJECT
+focus on button 9	1,1	CHUNK_NOOBJECT FOCUS_BADOBJECT
+focus on card 1	1,1	FOCUS_BADOBJECT
+focus on nothing		no error
+focus on button 1		no error
+insert the script of me into front|remove the script of me from front		no error
+remove the script of button 1 from front		no error
+remove the script of button 1 from back		no error
+dispatch "put" to button 1		no error
+send "y" to program BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADPROGRAMEXP
+send BAD to program "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+send "y" to program "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+reply BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLY_BADMESSAGEEXP
+reply "a" with keyword BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLY_BADKEYWORDEXP
+reply error BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLY_BADMESSAGEEXP
+request BAD of program "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REQUEST_BADMESSAGEEXP
+request "a" from program BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REQUEST_BADPROGRAMEXP
+request appleEvent data with keyword BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REQUEST_BADKEYWORDEXP
+
+# moving, playing, starting and stopping
+stop moving button 9	1,1	CHUNK_NOOBJECT STOP_BADTARGET
+start moving button 9	1,1	CHUNK_NOOBJECT START_BADTARGET
+start editing group 9	1,1	CHUNK_NOBACKGROUND START_BADTARGET
+start editing button 1	1,1	START_NOTABACKGROUND
+stop editing button 1	1,1	STOP_NOTABACKGROUND
+stop editing group 9	1,1	CHUNK_NOBACKGROUND STOP_BADTARGET
+
+# Linux: moving, playing, starting and stopping
+move button 9 to "1,1"	1,1	CHUNK_NOOBJECT MOVE_BADOBJECT
+move button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOVE_BADENDLOC
+move button 1 to "a"	1,1	MOVE_ENDNAP
+move button 1 from BAD to "1,1"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOVE_BADSTARTLOC
+move button 1 from "a" to "1,1"	1,1	MOVE_BADSTARTLOC
+move button 1 to "1,1" in BAD seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOVE_BADDURATION
+move button 1 to "1,1" in "a" seconds	1,1	MOVE_BADDURATION
+move button 1 relative BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOVE_BADENDLOC
+move button 1 relative "a"	1,1	MOVE_ENDNAP
+move button 1 to the points of button 9	1,18	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP MOVE_BADENDLOC
+move card 1 to "1,1"		no error
+move button 1 to empty		no error
+prepare videoClip "none"		no error
+prepare videoClip file BAD	1,1	OVER_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE PLAY_BADCLIP
+prepare image file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PLAY_BADCLIP
+prepare image file "none"		no error
+start using BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT START_BADTARGET
+start using stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP START_BADTARGET
+start using stack "none"	1,1	CHUNK_NOSTACK START_BADTARGET
+start using button 1	1,1	START_BADTARGET
+start using font file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONT_BADFILEEXP
+start using font file "none"		no error
+start using font file BAD globally	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONT_BADFILEEXP
+stop using font file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONT_BADFILEEXP
+stop using font file "none"		no error
+stop using BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT STOP_BADTARGET
+stop using stack "none"	1,1	CHUNK_NOSTACK STOP_BADTARGET
+stop using button 1	1,1	START_BADTARGET
+start player 9	1,1	CHUNK_NOOBJECT START_BADTARGET
+stop player 9	1,1	CHUNK_NOOBJECT STOP_BADTARGET
+start player "none"	1,1	CHUNK_NOOBJECT START_BADTARGET
+start recording button 9	1,1	CHUNK_NOOBJECT START_BADTARGET
+stop recording		no error
+stop playing audioClip "none"	1,1	CHUNK_NOOBJECT STOP_BADTARGET
+
+# copying, making and deleting
+clone button 9	1,1	CHUNK_NOOBJECT CLONE_NOTARGET
+clone button 1 as BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLONE_BADNAME
+clone card 99	1,1	CHUNK_NOCARD CLONE_NOTARGET
+clone stack "none"	1,1	CHUNK_NOSTACK CLONE_NOTARGET
+clone this card as BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLONE_BADNAME
+create stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create stack "x" with group 9	1,1	CHUNK_NOBACKGROUND CREATE_BADBGORCARD
+create stack "x" with button 1	1,1	CREATE_BADBGORCARD
+create button BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create button "x" in group 9	1,1	CHUNK_NOBACKGROUND CREATE_BADBGORCARD
+create button "x" in button 1	1,1	CREATE_BADBGORCARD
+create button "x" in stack "c"	1,1	CREATE_BADBGORCARD
+create card BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create card "x" in button 1	1,1	CREATE_BADBGORCARD
+create card "x" in stack "none"	1,1	CHUNK_NOSTACK CREATE_BADBGORCARD
+create group BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create script only stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create image BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+delete button 9	1,1	CHUNK_NOOBJECT
+delete button 1 and button 9	1,1	CHUNK_NOOBJECT
+delete char 1 of button 9	1,1	CHUNK_NOOBJECT
+delete char 1 of card 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK
+delete button 1 and char 1 of t	1,1	CHUNK_BADOBJECTEXP
+delete char 1 of t and button 1	1,1	CLIPBOARD_BADMIX
+delete char 1 of field 1 and button 1	1,1	CLIPBOARD_BADMIX
+delete char 1 of field 1 and char 1 of t	1,1	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT
+delete char BAD of t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK
+delete line BAD of field 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK
+delete word 1 of button 1 and word 1 of card 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK
+delete stack "none"	1,1	CHUNK_NOSTACK
+delete card 99	1,1	CHUNK_NOCARD
+delete menuItem 3 of button 9	1,1	CHUNK_NOOBJECT
+delete variable a[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX
+delete group 9	1,1	CHUNK_NOBACKGROUND
+disable button 9	1,1	CHUNK_NOOBJECT DISABLE_NOOBJ
+disable menuItem 2 of button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT DISABLE_NOOBJ
+disable menuItem 2 of field 1	1,1	DISABLE_NOOBJ
+disable menuItem BAD of button 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK DISABLE_NOOBJ
+disable line 1 of field 1	1,1	DISABLE_NOOBJ
+disable card 99	1,1	CHUNK_NOCARD DISABLE_NOOBJ
+enable button 9	1,1	CHUNK_NOOBJECT DISABLE_NOOBJ
+enable menuItem 2 of field 1	1,1	DISABLE_NOOBJ
+hilite button 9	1,1	CHUNK_NOOBJECT DISABLE_NOOBJ
+unhilite field 9	1,1	CHUNK_NOOBJECT DISABLE_NOOBJ
+flip image 9 vertical	1,1	CHUNK_NOOBJECT FLIP_NOIMAGE
+flip button 1 vertical	1,1	FLIP_NOTIMAGE
+
+# Linux: copying, making and deleting
+clone audioClip "none"	1,1	CHUNK_NOOBJECT CLONE_NOTARGET
+clone group 1|delete last group		no error
+copy button 9	1,1	CHUNK_NOOBJECT
+copy button 9 to card 2	1,1	CHUNK_NOOBJECT
+copy button 1 to button 9	1,1	CHUNK_NOOBJECT CLIPBOARD_BADOBJ
+copy button 1 to button 2	1,1	CHUNK_NOOBJECT CLIPBOARD_BADOBJ
+copy button 1 to card 99	1,1	CHUNK_NOCARD CLIPBOARD_BADOBJ
+copy button 1 and button 9	1,1	CHUNK_NOOBJECT CLIPBOARD_BADOBJ
+copy button 1 and char 1 of field 1	1,1	CLIPBOARD_BADMIX
+copy char 1 of field 1 and button 1	1,1	CLIPBOARD_BADMIX
+copy char 1 of button 1	1,1	CHUNK_BADCONTAINER
+copy char 1 of field 1 and char 2 of field 1	1,1	CLIPBOARD_BADMIX
+copy card 99	1,1	CHUNK_NOCARD
+copy this stack to card 1	1,1	CLIPBOARD_BADDEST
+copy card 1 to button 1	1,1	CLIPBOARD_BADDEST
+cut button 9	1,1	CHUNK_NOOBJECT
+cut char 1 of button 1	1,1	CHUNK_BADCONTAINER
+cut button 1 and char 1 of field 1	1,1	CLIPBOARD_BADMIX
+cut stack "none"	1,1	CHUNK_NOSTACK
+paste		no error
+create stack BAD in window "none"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create folder BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create folder "/no/such/folder"		no error
+create alias BAD to file "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADFILEEXP
+create alias "a" to file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create alias "/no/such/a" to file "b"		no error
+create widget BAD as "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create widget "x" as BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CREATE_BADEXP
+create widget "x" as "no.such.kind"		no error
+create widget "x" as "com.livecode.widget.none" in button 9	1,1	CHUNK_NOOBJECT CREATE_BADBGORCARD
+create widget "x" as "com.livecode.widget.none" in group 9	1,1	CHUNK_NOBACKGROUND CREATE_BADBGORCARD
+delete char 1 of button 1		no error
+delete file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DELETE_BADFILEEXP
+delete file "/no/such/file"		no error
+delete folder BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DELETE_BADFILEEXP
+delete folder "/no/such/folder"		no error
+delete url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DELETE_BADFILEEXP
+delete url "file:/no/such/file"		no error
+delete url "nonsense:a"		no error
+delete audioClip "none"	1,1	CHUNK_NOOBJECT
+delete extension BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP STATEMENT_BADPARAM
+disable word 1 of button 1		no error
+flip image 1 horizontal		no error
+grab button 9	1,1	CHUNK_NOOBJECT GRAB_NOOBJ
+grab card 1	1,1	GRAB_NOOBJ
+grab stack "none"	1,1	CHUNK_NOSTACK GRAB_NOOBJ
+
+# starting programs, loading and naming
+place group 9 onto card 1	1,1	CHUNK_NOBACKGROUND PLACE_NOBACKGROUND
+place button 1 onto card 1	1,1	PLACE_NOTABACKGROUND
+place group 1 onto card 99	1,1	CHUNK_NOCARD PLACE_NOCARD
+place group 1 onto button 1	1,1	PLACE_NOTACARD
+place group 1 onto card 1	1,1	PLACE_ALREADY
+place card 1 onto card 2	1,1	PLACE_NOTABACKGROUND
+remove group 9 from card 1	1,1	CHUNK_NOBACKGROUND REMOVE_NOOBJECT
+remove button 1 from card 1	1,1	REMOVE_NOTABACKGROUND
+remove group 1 from card 99	1,1	CHUNK_NOCARD REMOVE_NOOBJECT
+remove group 1 from button 1	1,1	REMOVE_NOTACARD
+
+# Linux: starting programs, loading and naming
+launch BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LAUNCH_BADAPPEXP
+launch BAD with "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LAUNCH_BADAPPEXP
+launch document BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LAUNCH_BADAPPEXP
+launch url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LAUNCH_BADAPPEXP
+launch url "http://a" in widget 9	1,1	CHUNK_NOOBJECT LAUNCH_BADWIDGETEXP
+launch url "http://a" in button 1	1,1	LAUNCH_BADWIDGETEXP
+launch url "http://a" in widget "none"	1,1	CHUNK_NOOBJECT LAUNCH_BADWIDGETEXP
+launch url BAD in widget "none"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LAUNCH_BADAPPEXP
+load url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADURLEXP
+load url "http://a" with message BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADMESSAGEEXP
+load extension from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADEXTENSION
+load extension from file "none"		no error
+load extension from file "a" with resource path BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADRESOURCEPATH
+load extension from data BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADEXTENSION
+load extension from data "nonsense"		no error
+load extension from data "nonsense" with resource path BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADRESOURCEPATH
+unload url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADURLEXP
+unload extension BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOAD_BADURLEXP
+unload extension "none"		no error
+post BAD to url "http://a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT POST_BADSOURCEEXP
+post "a" to url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT POST_BADDESTEXP
+remove group 1 from card 2		no error
+rename file BAD to "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RENAME_BADSOURCE
+rename file "a" to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RENAME_BADDEST
+rename file "/no/such/a" to "/no/such/b"		no error
+rename folder "/no/such/a" to "/no/such/b"		no error
+
+# changing text, images and layers
+replace BAD with "a" in t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLACE_BADPATTERN
+replace "a" with BAD in t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLACE_BADREPLACEMENT
+replace "a" with "b" in button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT REPLACE_BADCONTAINER
+replace empty with "b" in t	1,1	REPLACE_BADPATTERN
+replace "a" with "b" in button 1 preserving styles	1,1	REPLACE_BADFIELDCHUNK
+replace "a" with "b" in field 9 preserving styles	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT REPLACE_BADFIELDCHUNK
+replace "a" with "b" in t preserving styles	1,1	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT REPLACE_BADFIELDCHUNK
+replace "a" with "b" in t replacing styles	1,1	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT REPLACE_BADFIELDCHUNK
+rotate image 9 by 90	1,1	CHUNK_NOOBJECT ROTATE_NOTIMAGE
+rotate button 1 by 90	1,15	STATEMENT_BADCOMMAND
+rotate image 1 by BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ROTATE_BADANGLE
+rotate image 1 by "a"	1,1	ROTATE_BADANGLE
+crop image 9 to "1,1,2,2"	1,1	CHUNK_NOOBJECT CROP_NOTIMAGE
+crop button 1 to "1,1,2,2"	1,13	STATEMENT_BADCOMMAND
+crop image 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CROP_CANTGETRECT
+crop image 1 to "a"	1,1	CROP_CANTGETRECT
+select button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SELECT_BADTARGET
+select button 1 and button 9	1,1	CHUNK_NOOBJECT SELECT_BADTARGET
+select char 1 of button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SELECT_BADTARGET
+select text of button 9	1,1	CHUNK_NOOBJECT SELECT_BADTARGET
+select text of graphic 1	1,1	CHUNK_BADCONTAINER
+select text of card 1	1,1	CHUNK_BADCONTAINER
+select char 1 of graphic 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK SELECT_BADTARGET
+select char 1 of card 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK SELECT_BADTARGET
+select char BAD of field 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK SELECT_BADTARGET
+select before text of button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SELECT_BADTARGET
+select line 1 of field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SELECT_BADTARGET
+select empty of button 9	1,8	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PARAM_BADEXP STATEMENT_BADPARAM
+group button 1 and button 9	1,1	CHUNK_NOOBJECT
+group button 1 and card 1	1,1	
+group button 9	1,1	CHUNK_NOOBJECT
+ungroup button 1	1,1	UNGROUP_NOTAGROUP
+ungroup group 9	1,1	CHUNK_NOBACKGROUND UNGROUP_NOGROUP
+relayer button 1 before button 9	1,1	CHUNK_NOOBJECT RELAYER_NOTARGET
+relayer button 1 after card 1	1,1	RELAYER_TARGETNOTCONTROL
+relayer button 1 to front of group 9	1,1	CHUNK_NOBACKGROUND RELAYER_NOTARGET
+relayer button 1 to front of button 1	1,1	RELAYER_TARGETNOTCONTAINER
+relayer button 1 to back of field 1	1,1	RELAYER_TARGETNOTCONTAINER
+compact stack "none"	1,1	CHUNK_NOSTACK COMPACT_NOTARGET
+compact button 1	1,1	COMPACT_NOTASTACK
+
+# Linux: changing text, images and layers
+replace "a" with "b" in url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETDEST REPLACE_BADCONTAINER
+revert stack "none"	1,1	CHUNK_NOSTACK SAVE_NOTARGET
+revert stack "c"	0,0	OBJECT_CANTREMOVE
+revert button 1	1,1	REVERT_NOSTACK
+select after char 1 of button 1		no error
+select word 1 of button 1		no error
+select the text of button 1		no error
+select card 1		no error
+relayer button 1 before button 1		no error
+
+# going to cards
+
+# Linux: going to cards
+go card BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADCARDEXP
+go card 99		no error
+go card "none"		no error
+go card id BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADCARDEXP
+go card id 99		no error
+go stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADSTACKEXP
+go stack "no such stack"	1,1	
+go stack 99	1,1	
+go card 1 of stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADSTACKEXP
+go card 1 of stack "none"	1,1	
+go card 99 of stack "c"		no error
+go url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETDEST GO_BADCARDEXP
+go url "a" in widget 9	1,12	STATEMENT_BADCOMMAND
+go url "a" in button 1	1,12	STATEMENT_BADCOMMAND
+go url BAD in widget 9	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETDEST GO_BADCARDEXP
+go forward in widget 9	1,1	CHUNK_NOOBJECT GO_BADWIDGETEXP
+go back in widget "none"	1,1	CHUNK_NOOBJECT GO_BADWIDGETEXP
+go stack "c" in window BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADWINDOWEXP
+go stack "c" in window "none"	1,1	GO_BADWINDOWEXP
+go BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADSTACKEXP
+go "no such thing at all"	1,1	
+go line 9 of t		no error
+go marked card 3		no error
+go next marked card		no error
+go first marked card		no error
+go stack id 99		no error
+go card 1 as option	1,1	GO_CANTATTACH
+go card 1 as pullDown	1,1	GO_CANTATTACH
+go card 1 as sheet	1,1	GO_BADWINDOWEXP
+go back BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADCARDEXP
+go forth BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADCARDEXP
+
+# showing, hiding and locking
+hide button 9	1,1	CHUNK_NOOBJECT HIDE_NOOBJ
+hide stack "none"	1,1	CHUNK_NOSTACK HIDE_NOOBJ
+show button 9	1,1	CHUNK_NOOBJECT SHOW_NOOBJ
+show button 1 at BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SHOW_NOLOCATION
+show button 1 at "a"	1,1	SHOW_NOLOCATION
+show button 9 at "1,1"	1,1	CHUNK_NOOBJECT SHOW_NOOBJ
+show BAD cards	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE SHOW_BADNUMBER
+show "a" cards	1,1	SHOW_BADNUMBER
+show stack "none"	1,1	CHUNK_NOSTACK SHOW_NOOBJ
+show stack "none" at "1,1"	1,1	CHUNK_NOSTACK SHOW_NOOBJ
+pop card into field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT POP_CANTSET
+pop card into char BAD of t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK POP_CANTSET
+push card 99	1,1	CHUNK_NOCARD PUSH_NOTARGET
+push button 1	1,1	PUSH_NOTACARD
+push stack "none"	1,1	CHUNK_NOSTACK PUSH_NOTARGET
+push card BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADCARDEXP PUSH_NOTARGET
+
+# Linux: showing, hiding and locking
+hide button 1 with visual effect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP HIDE_BADEFFECT
+hide button 9 with visual effect dissolve	1,1	CHUNK_NOOBJECT HIDE_NOOBJ
+hide button 1 with visual effect dissolve with sound BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP HIDE_BADEFFECT
+show button 1 with visual effect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP SHOW_BADEFFECT
+show titleBar		no error
+lock screen for visual effect in rect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOCK_BADRECT
+lock screen for visual effect in rect "a"	1,1	LOCK_BADRECT
+unlock screen with visual effect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP UNLOCK_BADEFFECT
+unlock screen with visual effect dissolve with sound BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP UNLOCK_BADEFFECT
+visual effect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP
+visual effect dissolve with sound BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP
+visual effect BAD to inverse	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VISUAL_BADEXP
+pop card		no error
+save stack "none"	1,1	CHUNK_NOSTACK SAVE_NOTARGET
+save button 1	1,1	SAVE_NOTASTACK
+save this stack as BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SAVE_BADNOFILEEXP
+save this stack as "/no/such/folder/a"		no error
+save this stack as "a" with format BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SAVE_BADNOFORMATEXP
+save this stack as "a" with format "99"	1,1	PROPERTY_STACKFILEBADVERSION
+save this stack as "a" with format "nonsense"	1,1	PROPERTY_STACKFILEBADVERSION
+save this stack as "/no/such/folder/a" with format "7.0"		no error
+save this stack as "/no/such/folder/a" with newest format		no error
+modal stack "none"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+modal stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+modal BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE SUBWINDOW_BADEXP
+modeless stack "none"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+palette stack "none"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+topLevel stack "none"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+topLevel button 1	1,1	SUBWINDOW_NOSTACK
+drawer stack "none" at left	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+drawer stack "c" at left of stack "none"	1,18	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP SUBWINDOW_BADEXP
+drawer stack "c" at BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+drawer stack "c" at nonsense		no error
+drawer stack "c" at left aligned to BAD	1,18	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+sheet stack "none" in stack "c"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+sheet stack "c" in stack "none"	1,1	SUBWINDOW_BADEXP
+popup stack "none"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+popup button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+popup field 1		no error
+popup widget "no.such.kind"	1,1	SUBWINDOW_NOSTACK
+popup widget BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+popup widget "a" at BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+popup widget "a" with properties BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+popup button 1 at BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBWINDOW_BADEXP
+popup stack "none" at "1,1"	1,1	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT SUBWINDOW_BADEXP
+
+# numbers and arrays
+add BAD to t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ADD_BADSOURCE ADD_BADSOURCE
+add 1 to button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT ADD_BADDEST
+add 1 to field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT ADD_BADDEST
+add 1 to graphic 1	1,1	CHUNK_OBJECTNOTCONTAINER ADD_BADDEST
+add a to t	1,1	ADD_MISMATCH
+add "a" to t	1,1	ADD_BADSOURCE
+add 1 to word BAD of t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART ADD_BADDEST
+add 1 to a[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ADD_BADDEST
+put "x" into t|add 1 to t	2,1	ADD_BADDEST
+subtract BAD from t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SUBTRACT_BADSOURCE SUBTRACT_BADSOURCE
+subtract 1 from field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT SUBTRACT_BADDEST
+subtract a from t	1,1	SUBTRACT_MISMATCH
+subtract "a" from t	1,1	SUBTRACT_BADSOURCE
+subtract 1 from a[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX SUBTRACT_BADDEST
+subtract 1 from graphic 1	1,1	CHUNK_OBJECTNOTCONTAINER SUBTRACT_BADDEST
+subtract 1 from word BAD of t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART SUBTRACT_BADDEST
+put "x" into t|subtract 1 from t	2,1	SUBTRACT_BADDEST
+multiply t by BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MULTIPLY_BADSOURCE MULTIPLY_BADSOURCE
+multiply field 9 by 1	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT MULTIPLY_BADDEST
+multiply t by a	1,1	MULTIPLY_MISMATCH
+multiply t by "a"	1,1	MULTIPLY_BADSOURCE
+multiply a[BAD] by 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX MULTIPLY_BADDEST
+multiply graphic 1 by 2	1,1	CHUNK_OBJECTNOTCONTAINER MULTIPLY_BADDEST
+multiply word BAD of t by 3	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART MULTIPLY_BADDEST
+put "x" into t|multiply t by 2	2,1	MULTIPLY_BADDEST
+divide t by BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DIVIDE_BADSOURCE DIVIDE_BADSOURCE
+divide t by 0	1,1	MATH_ZERO
+divide field 9 by 1	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT DIVIDE_BADDEST
+divide t by a	1,1	DIVIDE_MISMATCH
+divide t by "a"	1,1	DIVIDE_BADSOURCE
+divide a[BAD] by 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX DIVIDE_BADDEST
+divide graphic 1 by 2	1,1	CHUNK_OBJECTNOTCONTAINER DIVIDE_BADDEST
+divide word BAD of t by 3	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART DIVIDE_BADDEST
+divide a by 0	1,1	MATH_ZERO
+put "x" into t|divide t by 2	2,1	DIVIDE_BADDEST
+combine a using BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+combine a using "," and BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+combine a[BAD] using ","	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+split t by BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+split t by "," and BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+split a[BAD] by ","	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+union a with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+union a with a[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+union a[BAD] with a	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+union a with a into t[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX
+intersect a with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+intersect a[BAD] with a	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+difference a with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+difference a[BAD] with a	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+symmetric difference a with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+symmetric difference a[BAD] with a	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX ARRAYOP_BADEXP
+union BAD with a into t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYOP_BADEXP
+
+# Linux: numbers and arrays
+add 1 to a		no error
+add 1 to field 1		no error
+add 1 to url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETDEST ADD_BADDEST
+add a to a		no error
+subtract a from a		no error
+multiply a by a		no error
+divide a by a		no error
+combine a using ",,"		no error
+combine a by row		no error
+combine t using ","		no error
+split a by ","		no error
+split t by ",,"		no error
+split t with "," and ",,"		no error
+split t by row		no error
+split t by column		no error
+union a with t		no error
+intersect a with t		no error
+
+# printing
+
+# Linux: printing
+reset printing		no error
+cancel printing		no error
+close printing		no error
+
+# files, processes and sockets
+close stack "none"	1,1	CHUNK_NOSTACK CLOSE_NOOBJ
+close stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CLOSE_NOOBJ
+close button 1	1,1	CLOSE_NOOBJ
+close this card	1,1	CLOSE_NOOBJ
+
+# Linux: files, processes and sockets
+open file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+open file "a" for BAD read	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADENCODING
+open file "a" for "no such encoding" text read	1,1	OPEN_BADENCODING
+open file "/no/such/a"		no error
+open file "/no/such/a" for write		no error
+open file empty		no error
+open process BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+open process empty		no error
+open process "/no/such/program"		no error
+open driver BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+open driver "/no/such/driver"		no error
+open elevated process BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+open secure socket BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+open secure socket "a" with message "b" without verification for host BAD	1,49	OVER_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE PARAM_BADEXP STATEMENT_BADPARAM
+open secure socket "127.0.0.1:1" with message "b" with verification for host BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADHOST
+close file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLOSE_BADNAME
+close file "a"		no error
+close process BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLOSE_BADNAME
+close process "a"		no error
+close socket BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLOSE_BADNAME
+close socket "a"		no error
+close driver BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CLOSE_BADNAME
+close driver "a"		no error
+read from file BAD for 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+read from file "a" for 1		no error
+read from file "a" for BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_NONUMBER
+read from file "a" at BAD for 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_BADAT
+read from file "a" at "x" for 1		no error
+read from file "a" until BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_NOCHARACTER
+read from file "a" for 1 in BAD seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_BADEXP
+read from file "a" for "x"	1,1	READ_NONUMBER
+read from process BAD until eof	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+read from process "a" until eof		no error
+read from process "a" for 1 in BAD seconds	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_BADEXP
+read from socket "a" for BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_NONUMBER
+read from socket "a" until BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_NOCHARACTER
+read from socket "a" for 1 with message BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+read from driver BAD for 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+read from driver "a" for 1		no error
+seek to 1 in file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEEK_BADNAME
+seek to 1 in file "a"	1,1	SEEK_NOFILE
+seek to "x" in file "a"	1,1	SEEK_BADWHERE
+seek relative 1 in file "a"	1,1	SEEK_NOFILE
+write BAD to file "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to file "a"		no error
+write "a" to file "a" at BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to file "a" at "x"		no error
+write BAD to process "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to process BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to process "a"		no error
+write BAD to socket "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to socket BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to socket "a"		no error
+write "a" to socket "a" with message BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+write "a" to driver "a"		no error
+write BAD to driver "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRITE_BADEXP
+kill BAD process "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT KILL_BADNUMBER
+kill process BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT KILL_BADNAME
+kill process "a"		no error
+kill "nonsense" process "a"		no error
+secure socket BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SECURE_BADNAME
+secure socket "a"		no error
+secure socket "a" with verification for host BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SECURE_BADHOST
+
+# encryption, export, import and filter
+filter BAD with "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGET
+filter t with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGETPATTERN
+filter t without BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGETPATTERN
+filter t with regex "("	1,1	MATCH_BADPATTERN FILTER_CANTSET
+filter lines of t where BAD	1,1	CHUNK_CANTMARK FILTER_CANTSET
+filter lines of field 9 with "a"	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT FILTER_CANTGET
+filter lines of button 9 with "a"	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT FILTER_CANTGET
+filter keys of BAD with "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGET
+filter elements of a with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGETPATTERN
+filter elements of a with regex "("	1,1	MATCH_BADPATTERN FILTER_CANTSET
+filter lines of t with "a" into field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT FILTER_CANTSET
+filter lines of t with "a" into t[BAD]	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX FILTER_CANTSET
+filter items of BAD with "a" into t	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILTER_CANTGET
+filter elements of a with "a" into field 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT FILTER_CANTSET
+
+# Linux: encryption, export, import and filter
+encrypt BAD using "aes-256-cbc" with password "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_BADAT
+encrypt "a" using BAD with password "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using "aes-256-cbc" with password BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using "aes-256-cbc" with password "a" and salt BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using "aes-256-cbc" with key "a" and iv BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using "aes-256-cbc" with key "a" at BAD bit	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using "aes-256-cbc" with key "a" at "x" bit	1,1	OPEN_BADNAME
+encrypt BAD using rsa with public key "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using rsa with public key BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+encrypt "a" using rsa with private key "a" and passphrase BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+decrypt BAD using "aes-256-cbc" with password "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT READ_BADAT
+decrypt "a" using BAD with password "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+decrypt "a" using rsa with private key BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OPEN_BADNAME
+export snapshot from rect BAD to t as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+export snapshot from rect "a" to t as png	1,1	IMPORT_BADNAME
+export snapshot from rect "1,1,2,2" of window BAD to t as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_NOSELECTED
+export snapshot from rect "1,1,2,2" of window "a" to t as png	1,1	EXPORT_NOSELECTED
+export snapshot from rect "1,1,2,2" of button 9 to t as png	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export snapshot from button 9 to t as png	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export snapshot from button 1 at size BAD to t as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_NOSELECTED
+export snapshot from button 1 at size "a" to t as png	1,1	EXPORT_NOSELECTED
+export snapshot from button 1 at size "0,0" to t as png	1,1	EXPORT_CANTWRITE
+export snapshot from button 1 with metadata BAD to t as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_NOSELECTED
+export snapshot from button 1 with metadata "a" to t as png		no error
+export snapshot from button 1 to file BAD as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_BADNAME
+export snapshot from button 1 to file "/no/such/a" as png	1,1	EXPORT_CANTOPEN
+export snapshot from button 1 to field 9 as png	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT EXPORT_CANTWRITE
+export snapshot from button 1 to t[BAD] as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX EXPORT_CANTWRITE
+export image 9 to t as png	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export button 1 to t as png		no error
+export button 9 to t as png	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export image 1 to file BAD as png	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_BADNAME
+export image 1 to file "a" with mask BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_BADNAME
+export image 1 to file "/no/such/a" as png		no error
+export image 1 to field 9 as png		no error
+export image 1 to t as gif with palette BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_BADPALETTE
+export image 1 to t as gif with palette "nonsense"	1,1	EXPORT_BADPALETTE
+export image 1 to t as gif with BAD color optimized palette	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXPORT_BADPALETTESIZE
+export image 1 to t as gif with 1 color optimized palette		no error
+export image 1 to t as gif with 999 color optimized palette	1,1	EXPORT_BADPALETTESIZE
+export widget "none" to array t	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export button 1 to array t		no error
+export audioClip "none" to t	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export audioClip "none" to file "a"	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export videoClip "none" to t	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export button 1 to file "a"		no error
+filter keys of t with "a"		no error
+filter keys of a with "[" into t		no error
+import snapshot from rect BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import snapshot from rect "a"	1,1	IMPORT_BADNAME
+import snapshot from rect "1,1,2,2" of window BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import snapshot from rect "1,1,2,2" of window "a"	1,1	IMPORT_BADNAME
+import snapshot from button 9	1,1	CHUNK_NOOBJECT IMPORT_BADNAME
+import snapshot from rect "1,1,2,2" of button 9	1,1	CHUNK_NOOBJECT IMPORT_BADNAME
+import snapshot from rect "1,1,2,2" of stack "none"	1,1	IMPORT_BADNAME
+import snapshot from button 1 at size BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_NOSELECTED
+import snapshot from button 1 at size "a"	1,1	IMPORT_NOSELECTED
+import paint from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import paint from file "/no/such/a"	1,1	IMPORT_CANTOPEN
+import paint from file "/no/such/a" with mask BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import paint from file "/no/such/a" with mask "/no/such/b"	1,1	IMPORT_CANTOPEN
+import paint from file "/no/such/a" into button 1	1,1	CREATE_BADBGORCARD
+import paint from file "/no/such/a" into group 9	1,1	CHUNK_NOBACKGROUND CREATE_BADBGORCARD
+import audioClip from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import audioClip from file "/no/such/a"	1,1	IMPORT_CANTOPEN
+import videoClip from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import videoClip from file "/no/such/a"	1,1	IMPORT_CANTOPEN
+import EPS from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import EPS from file "/no/such/a"	1,1	IMPORT_CANTOPEN
+import stack from file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADNAME
+import stack from file "/no/such/a"	1,1	IMPORT_CANTOPEN
+import widget from array BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IMPORT_BADARRAY
+import widget from array "a"	1,1	IMPORT_NOTANOBJECTARRAY
+import widget from array a	1,1	IMPORT_NOTANOBJECTARRAY
+import widget from array a into group 9	1,1	CHUNK_NOBACKGROUND CREATE_BADBGORCARD
+import widget from array a into button 1	1,1	CREATE_BADBGORCARD
+put "no.such.kind" into a["$kind"]|put a into a["$state"]|import widget from array a		no error
+
+# conditions, loops and results
+if BAD then put 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IF_BADCOND IF_BADCOND
+repeat BAD times|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADFORCOND
+repeat until BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADUNTILCOND REPEAT_BADUNTILCOND
+repeat while BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADUNTILCOND REPEAT_BADUNTILCOND
+repeat with i = BAD to 3|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADWITHSTART REPEAT_BADWITHSTART
+repeat with i = 1 to BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADWITHSTART
+repeat with i = 1 to 3 step BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADWITHSTEP REPEAT_BADWITHSTEP
+repeat with i = "a" to 3|end repeat	1,1	REPEAT_BADWITHSTART REPEAT_BADWITHSTART
+repeat with i = 1 to "a"|end repeat	1,1	REPEAT_BADWITHSTART
+repeat with i = 1 to 3 step "a"|end repeat	1,1	REPEAT_BADWITHSTEP REPEAT_BADWITHSTEP
+repeat with i = 1 to 3 step 0|exit repeat|end repeat	1,1	REPEAT_BADWITHSTEP
+repeat for each line i in BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADFORCOND
+repeat for each element i in BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADFORCOND
+repeat for each key i in BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADFORCOND
+repeat for each byte i in BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADFORCOND
+repeat with i = 1 to 3|get BAD|end repeat	2,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP REPEAT_BADSTATEMENT
+repeat|get BAD|end repeat	2,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP REPEAT_BADSTATEMENT
+switch BAD|case 1|end switch	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SWITCH_BADCOND
+switch 1|case BAD|end switch	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SWITCH_BADCASE
+switch 1|case 1|get BAD|end switch	3,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP SWITCH_BADSTATEMENT
+switch|case BAD|end switch	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SWITCH_BADCASE
+try|get BAD|catch e|get BAD|end try	4,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP
+try|get BAD|finally|get BAD|end try	4,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP
+throw BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THROW_BADERROR
+throw "my own"		my own
+throw empty		
+return BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RETURN_BADEXP
+return BAD for error	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RETURN_BADEXP
+return BAD for value	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RETURN_BADEXP
+return 1 with urlResult BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RETURN_BADEXP
+noSuchHandler	1,1	STATEMENT_BADCOMMAND
+noSuchHandler BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP STATEMENT_BADPARAM
+get noSuchFunction(1)	1,5	FUNCTION_BADFUNCTION GET_BADEXP
+get noSuchFunction(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE GET_BADEXP
+
+# Linux: conditions, loops and results
+if "maybe" then put 1		no error
+if t then put 1		no error
+repeat "a" times|end repeat		no error
+repeat while "maybe"|end repeat		no error
+pass x		no error
+
+# questions to the person
+
+# Linux: questions to the person
+ask BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ASK_BADREPLY
+ask "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ASK_BADREPLY
+ask "a" titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+ask password BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ASK_BADREPLY
+ask password "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ASK_BADREPLY
+ask file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+ask file "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+ask file "a" with "b" with filter BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+ask file "a" with "b" with type BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+ask file "a" titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADRESPONSE
+answer "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADRESPONSE
+answer "a" with "b" or BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADRESPONSE
+answer "a" titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer file "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer file "a" with "b" with filter BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer file "a" with "b" with type BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer file "a" titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer folder BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer folder "a" with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADQUESTION
+answer folder "a" titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer color with BAD		no error
+answer color titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer page setup titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer printer titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+answer effect titled BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANSWER_BADTITLE
+
+# functions
+get annuity(BAD, 1)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANNUITY_BADRATE GET_BADEXP
+get annuity(1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANNUITY_BADPERIODS GET_BADEXP
+get arrayDecode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYDECODE_BADSOURCE GET_BADEXP
+get arrayDecode("nonsense")	1,1	GET_BADEXP
+get arrayEncode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYENCODE_BADSOURCE GET_BADEXP
+get arrayEncode(a, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ARRAYENCODE_BADSOURCE GET_BADEXP
+get arrayEncode(a, "99")	1,1	PROPERTY_STACKFILEBADVERSION GET_BADEXP
+get atan2(BAD, 1)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ATAN2_BADS1 GET_BADEXP
+get atan2(1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ATAN2_BADS2 GET_BADEXP
+get average(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE AVERAGE_BADSOURCE GET_BADEXP
+get average("a", 1)	1,1	FUNCTION_BADSOURCE AVERAGE_BADSOURCE GET_BADEXP
+get base64Decode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BASE64DECODE_BADSOURCE GET_BADEXP
+get base64Encode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BASE64ENCODE_BADSOURCE GET_BADEXP
+get baseConvert(BAD, 10, 16)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BASECONVERT_BADSOURCE GET_BADEXP
+get baseConvert(1, BAD, 16)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BASECONVERT_BADSOURCEBASE GET_BADEXP
+get baseConvert(1, 10, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BASECONVERT_BADDESTBASE GET_BADEXP
+get baseConvert("z", 10, 16)	1,1	BASECONVERT_CANTCONVERT GET_BADEXP
+get baseConvert(1, 1, 16)	1,1	BASECONVERT_BADSOURCEBASE GET_BADEXP
+get baseConvert(1, 10, 99)	1,1	BASECONVERT_BADDESTBASE GET_BADEXP
+get binaryDecode(BAD, "a", t)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP BINARYD_BADSOURCE GET_BADEXP
+get binaryDecode("a", BAD, t)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP BINARYD_BADPARAM GET_BADEXP
+get binaryDecode("a", "a", t[BAD])	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX BINARYD_BADDEST GET_BADEXP
+get binaryDecode("?", "a", t)	1,1	BINARYD_BADFORMAT GET_BADEXP
+get binaryEncode(BAD, 1)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP BINARYE_BADSOURCE GET_BADEXP
+get binaryEncode("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP BINARYE_BADPARAM GET_BADEXP
+get binaryEncode("i", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("s", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("C", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("m", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("f", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("d", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("b", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("h", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("H", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("B", "2")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("?", "x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("aa", "x")	1,1	BINARYE_BADPARAM GET_BADEXP
+get byteOffset(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADPART GET_BADEXP
+get byteToNum(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BYTETONUM_BADSOURCE GET_BADEXP
+get byteToNum("ab")	1,1	BYTETONUM_BADSOURCE GET_BADEXP
+get charToNum(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHARTONUM_BADSOURCE GET_BADEXP
+get codepointOffset("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADWHOLE GET_BADEXP
+get codepointProperty(BAD, "Name")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CODEPOINTPROPERTY_BADCODEPOINT GET_BADEXP
+get codepointProperty("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CODEPOINTPROPERTY_BADPROPERTY GET_BADEXP
+get codepointProperty("ab", "Name")	1,1	CODEPOINTPROPERTY_BADCODEPOINT GET_BADEXP
+get codepointProperty("a", "nonsense")	1,1	CODEPOINTPROPERTY_BADPROPERTY GET_BADEXP
+get codepointToNum(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHARTONUM_BADSOURCE GET_BADEXP
+get codepointToNum("ab")	1,1	GET_BADEXP
+get commandArguments(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT COMMANDARGUMENTS_BADPARAM GET_BADEXP
+get commandArguments("a")	1,1	COMMANDARGUMENTS_BADPARAM GET_BADEXP
+get compound(BAD, 1)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT COMPOUND_BADRATE GET_BADEXP
+get compound(1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT COMPOUND_BADRATE GET_BADEXP
+get compress(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT COMPRESS_BADSOURCE GET_BADEXP
+get controlAtLoc(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONTROLATLOC_NAP GET_BADEXP
+get controlAtLoc("a")	1,1	CONTROLATLOC_NAP GET_BADEXP
+get controlAtScreenLoc(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONTROLATLOC_NAP GET_BADEXP
+get decompress(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DECOMPRESS_BADSOURCE GET_BADEXP
+get decompress("nonsense")	1,1	DECOMPRESS_NOTCOMPRESSED GET_BADEXP
+get directories(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FOLDERS_BADFOLDER GET_BADEXP
+get event(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE GET_BADEXP
+get exp(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXP_BADSOURCE GET_BADEXP
+get exp1("a")	1,1	EXP1_BADSOURCE GET_BADEXP
+get exp2("a")	1,1	EXP2_BADSOURCE GET_BADEXP
+get exp10("a")	1,1	EXP10_BADSOURCE GET_BADEXP
+get extents(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT EXTENTS_BADSOURCE GET_BADEXP
+get format(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FORMAT_BADSOURCE GET_BADEXP
+get format("%d", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FORMAT_BADSOURCE GET_BADEXP
+get format("%d", "x")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%d")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%f", "x")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%c", "x")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%y", 1)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get globalLoc(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GLOBALLOC_NAP GET_BADEXP
+get globalLoc("a")	1,1	GLOBALLOC_NAP GET_BADEXP
+get intersect(button 9, button 1)	1,1	CHUNK_NOOBJECT INTERSECT_NOOBJECT GET_BADEXP
+get intersect(button 1, button 9)	1,1	CHUNK_NOOBJECT INTERSECT_NOOBJECT GET_BADEXP
+get intersect(button 1, button 1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT INTERSECT_BADTHRESHOLD GET_BADEXP
+get intersect(button 1, button 1, "nonsense")	1,1	INTERSECT_ILLEGALTHRESHOLD GET_BADEXP
+get isNumber(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ISNUMBER_BADSOURCE GET_BADEXP
+get isoToMac(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ISOTOMAC_BADSOURCE GET_BADEXP
+get itemOffset(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADPART GET_BADEXP
+get itemOffset("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADWHOLE GET_BADEXP
+get itemOffset("a", "a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADOFFSET GET_BADEXP
+get itemOffset("a", "a", "b")	1,1	OFFSET_BADOFFSET GET_BADEXP
+get length(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LENGTH_BADSOURCE GET_BADEXP
+get lineOffset("a", "a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADOFFSET GET_BADEXP
+get ln(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LN_BADSOURCE GET_BADEXP
+get ln(0)	1,1	MATH_ZERO GET_BADEXP
+get ln(-1)	1,1	MATH_DOMAIN GET_BADEXP
+get ln1("a")	1,1	LN1_BADSOURCE GET_BADEXP
+get log2("a")	1,1	LOG2_BADSOURCE GET_BADEXP
+get log10("a")	1,1	LOG10_BADSOURCE GET_BADEXP
+get localLoc(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LOCALLOC_NAP GET_BADEXP
+get localLoc("a")	1,1	LOCALLOC_NAP GET_BADEXP
+get macToISO(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MACTOISO_BADSOURCE GET_BADEXP
+get matchChunk(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP MATCH_BADPARAM GET_BADEXP
+get matchChunk("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP MATCH_BADPATTERN GET_BADEXP
+get matchChunk("a", "(a)", t[BAD], t)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX MATCH_BADDEST GET_BADEXP
+get matchText(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP MATCH_BADPARAM GET_BADEXP
+get matchText("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP MATCH_BADPATTERN GET_BADEXP
+get matchText("a", "(a)", t[BAD])	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX MATCH_BADDEST GET_BADEXP
+get matchText("a", "(")	1,1	MATCH_BADPATTERN GET_BADEXP
+get matrixMultiply(BAD, a)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MATRIXMULT_BADSOURCE GET_BADEXP
+get matrixMultiply(a, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MATRIXMULT_BADSOURCE GET_BADEXP
+get matrixMultiply(a, a)	1,1	MATRIXMULT_MISMATCH GET_BADEXP
+get matrixMultiply("a", a)	1,1	MATRIXMULT_MISMATCH GET_BADEXP
+get max(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE MAX_BADSOURCE GET_BADEXP
+get max("a", 1)	1,1	FUNCTION_BADSOURCE MAX_BADSOURCE GET_BADEXP
+get max(1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE MAX_BADSOURCE GET_BADEXP
+get md5Digest(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MD5DIGEST_BADSOURCE GET_BADEXP
+get median(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE MEDIAN_BADSOURCE GET_BADEXP
+get merge(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MERGE_BADSOURCE GET_BADEXP
+get messageDigest("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MESSAGEDIGEST_BADTYPE GET_BADEXP
+get messageDigest("a", "nonsense")	1,1	MESSAGEDIGEST_BADTYPE GET_BADEXP
+get min(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE MIN_BADSOURCE GET_BADEXP
+get mouse(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOUSE_BADSOURCE GET_BADEXP
+get mouse("a")	1,1	MOUSE_BADSOURCE GET_BADEXP
+get nativeCharToNum(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHARTONUM_BADSOURCE GET_BADEXP
+get normalizeText(BAD, "NFC")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NORMALIZETEXT_BADTEXT GET_BADEXP
+get normalizeText("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NORMALIZETEXT_BADFORM GET_BADEXP
+get normalizeText("a", "nonsense")	1,1	NORMALIZETEXT_BADFORM GET_BADEXP
+get numToByte(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NUMTOBYTE_BADSOURCE GET_BADEXP
+get numToByte("a")	1,1	NUMTOBYTE_BADSOURCE GET_BADEXP
+get numToChar(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NUMTOCHAR_BADSOURCE GET_BADEXP
+get numToChar("a")	1,1	NUMTOCHAR_BADSOURCE GET_BADEXP
+get numToCodepoint(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NUMTOCHAR_BADSOURCE GET_BADEXP
+get numToCodepoint("a")	1,1	NUMTOCHAR_BADSOURCE GET_BADEXP
+get numToNativeChar("a")	1,1	NUMTOCHAR_BADSOURCE GET_BADEXP
+get offset(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADPART GET_BADEXP
+get offset("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADWHOLE GET_BADEXP
+get offset("a", "a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADOFFSET GET_BADEXP
+get param(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADINDEX GET_BADEXP
+get param("a")	1,1	PARAM_BADINDEX GET_BADEXP
+get random(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RANDOM_BADSOURCE GET_BADEXP
+get random("a")	1,1	RANDOM_BADSOURCE GET_BADEXP
+get random(0)	1,1	RANDOM_BADSOURCE GET_BADEXP
+get randomBytes(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RANDOMBYTES_BADCOUNT GET_BADEXP
+get randomBytes("a")	1,1	RANDOMBYTES_BADCOUNT GET_BADEXP
+get replaceText(BAD, "a", "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLACETEXT_BADSOURCE GET_BADEXP
+get replaceText("a", BAD, "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLACETEXT_BADPATTERN GET_BADEXP
+get replaceText("a", "b", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPLACETEXT_BADSOURCE GET_BADEXP
+get replaceText("a", "(", "b")	1,1	REPLACETEXT_BADPATTERN GET_BADEXP
+get round(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ROUND_BADSOURCE GET_BADEXP
+get round("a")	1,1	ROUND_BADSOURCE GET_BADEXP
+get round(1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ROUND_BADSOURCE GET_BADEXP
+get selectedButton of card family BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SELECTEDBUTTON_BADFAMILY GET_BADEXP
+get the selectedButton of card family 1 of button 9	1,1	CHUNK_NOOBJECT SELECTEDBUTTON_BADPARENT GET_BADEXP
+get the selectedChunk of button 9	1,1	CHUNK_NOOBJECT SELECTED_BADSOURCE GET_BADEXP
+get the selectedChunk of graphic 1	1,1	SELECTED_BADSOURCE GET_BADEXP
+get the selectedLine of button 9	1,1	CHUNK_NOOBJECT SELECTED_BADSOURCE GET_BADEXP
+get the selectedLine of graphic 1	1,1	SELECTED_BADSOURCE GET_BADEXP
+get the selectedLoc of button 9	1,1	CHUNK_NOOBJECT SELECTED_BADSOURCE GET_BADEXP
+get the selectedLoc of graphic 1	1,1	SELECTED_BADSOURCE GET_BADEXP
+get the selectedText of button 9	1,1	CHUNK_NOOBJECT SELECTED_BADSOURCE GET_BADEXP
+get the selectedText of graphic 1	1,1	SELECTED_BADSOURCE GET_BADEXP
+get sha1Digest(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SHA1DIGEST_BADSOURCE GET_BADEXP
+get sin(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SIN_BADSOURCE GET_BADEXP
+get cos("a")	1,1	COS_BADSOURCE GET_BADEXP
+get tan("a")	1,1	TAN_BADSOURCE GET_BADEXP
+get asin(2)	1,1	MATH_DOMAIN GET_BADEXP
+get acos(2)	1,1	MATH_DOMAIN GET_BADEXP
+get atan("a")	1,1	ATAN_BADSOURCE GET_BADEXP
+get sqrt(-1)	1,1	MATH_DOMAIN GET_BADEXP
+get sqrt(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SQRT_BADSOURCE GET_BADEXP
+get standardDeviation("a")	1,1	FUNCTION_BADSOURCE STDDEV_BADSOURCE GET_BADEXP
+get statRound(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ROUND_BADSOURCE GET_BADEXP
+get sum(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE SUM_BADSOURCE GET_BADEXP
+get sum("a", 1)	1,1	FUNCTION_BADSOURCE SUM_BADSOURCE GET_BADEXP
+get systemError(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PARAM_BADEXP FUNCTION_BADSOURCE GET_BADEXP
+get textDecode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TEXTDECODE_BADDATA GET_BADEXP
+get textDecode("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TEXTDECODE_BADENCODING GET_BADEXP
+get textDecode("a", "nonsense")	1,1	TEXTDECODE_BADENCODING GET_BADEXP
+get textEncode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TEXTENCODE_BADTEXT GET_BADEXP
+get textEncode("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TEXTENCODE_BADENCODING GET_BADEXP
+get textEncode("a", "nonsense")	1,1	TEXTENCODE_BADENCODING GET_BADEXP
+get textHeightSum(button 9)	1,1	CHUNK_NOOBJECT TEXT_HEIGHT_SUM_NOOBJECT GET_BADEXP
+get toLower(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TOLOWER_BADSOURCE GET_BADEXP
+get toUpper(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TOUPPER_BADSOURCE GET_BADEXP
+get tokenOffset("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADWHOLE GET_BADEXP
+get topStack(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TOPSTACK_BADSOURCE GET_BADEXP
+get topStack("a")	1,1	TOPSTACK_BADSOURCE GET_BADEXP
+get transpose(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TRANSPOSE_BADSOURCE GET_BADEXP
+get transpose("a")	1,1	TRANSPOSE_MISMATCH GET_BADEXP
+get trunc(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TRUNC_BADSOURCE GET_BADEXP
+get trunc("a")	1,1	TRUNC_BADSOURCE GET_BADEXP
+get uniDecode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UNIDECODE_BADSOURCE GET_BADEXP
+get uniDecode("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UNIDECODE_BADLANGUAGE GET_BADEXP
+get uniEncode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UNIENCODE_BADSOURCE GET_BADEXP
+get uniEncode("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UNIENCODE_BADLANGUAGE GET_BADEXP
+get URLDecode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT URLDECODE_BADSOURCE GET_BADEXP
+get URLEncode(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT URLENCODE_BADSOURCE GET_BADEXP
+get URLStatus(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT URLSTATUS_BADSOURCE GET_BADEXP
+get uuid(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UUID_BADTYPE GET_BADEXP
+get uuid("nonsense")	1,1	UUID_UNKNOWNTYPE GET_BADEXP
+get uuid("md5", BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UUID_BADNAMESPACEID GET_BADEXP
+get uuid("md5", "a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT UUID_BADNAME GET_BADEXP
+get uuid("md5", "a", "b")	1,1	UUID_NAMESPACENOTAUUID GET_BADEXP
+get uuid("md5")	1,1	UUID_TOOMANYPARAMS GET_BADEXP
+get value(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VALUE_BADSOURCE GET_BADEXP
+get value(")")	1,1	VALUE_ERROR GET_BADEXP
+get value("1", button 9)	1,1	CHUNK_NOOBJECT VALUE_NOOBJ GET_BADEXP
+get variance("a")	1,1	FUNCTION_BADSOURCE VARIANCE_BADSOURCE GET_BADEXP
+get vectorDotProduct(BAD, a)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VECTORDOT_BADLEFT GET_BADEXP
+get vectorDotProduct(a, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VECTORDOT_BADRIGHT GET_BADEXP
+get within(button 9, "1,1")	1,1	CHUNK_NOOBJECT WITHIN_NOCONTROL GET_BADEXP
+get within(button 1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WITHIN_NAP GET_BADEXP
+get within(button 1, "a")	1,1	WITHIN_NAP GET_BADEXP
+get wordOffset("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADWHOLE GET_BADEXP
+get sentenceOffset(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADPART GET_BADEXP
+get paragraphOffset("a", "a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADOFFSET GET_BADEXP
+get trueWordOffset("a", "a", "b")	1,1	OFFSET_BADOFFSET GET_BADEXP
+get codeunitOffset(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OFFSET_BADPART GET_BADEXP
+get the owner of button 9	1,1	CHUNK_NOOBJECT GET_BADEXP
+
+# Linux: functions
+get aliasReference(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ALIASREFERENCE_BADSOURCE GET_BADEXP
+get arrayEncode("a")		no error
+get binaryDecode("aa", "a", t)		no error
+get copyResource(BAD, "a", "b", "c")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get copyResource("a", BAD, "b", "c")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get copyResource("a", "b", BAD, "c")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get copyResource("a", "b", "c", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get copyResource("a", "b", "c", "d", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get deleteRegistry(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SETREGISTRY_BADEXP GET_BADEXP
+get deleteResource(BAD, "a", "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get deleteResource("a", BAD, "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get deleteResource("a", "b", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get exists(button BAD)		no error
+get extents("a")		no error
+get files(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILES_BADFOLDER GET_BADEXP
+get files("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FILES_BADKIND GET_BADEXP
+get files("a", "nonsense")	1,1	FILES_BADKIND GET_BADEXP
+get folders(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FOLDERS_BADFOLDER GET_BADEXP
+get folders("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FOLDERS_BADKIND GET_BADEXP
+get folders("a", "nonsense")	1,1	FOLDERS_BADKIND GET_BADEXP
+get fontLanguage(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONTLANGUAGE_BADFONTNAME GET_BADEXP
+get fontSizes(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONTSIZES_BADFONTNAME GET_BADEXP
+get fontStyles(BAD, 12)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONTSTYLES_BADFONTNAME GET_BADEXP
+get fontStyles("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FONTSTYLES_BADFONTSIZE GET_BADEXP
+get getResource(BAD, "a", "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get getResource("a", BAD, "b")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get getResource("a", "b", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get getResources(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get getResources("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get hostAddress(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT HOSTADDRESS_BADSOCKET GET_BADEXP
+get hostAddressToName(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT HOSTATON_BADADDRESS GET_BADEXP
+get hostNameToAddress(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT HOSTNTOA_BADNAME GET_BADEXP
+get keys(BAD)		no error
+get listRegistry(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SETREGISTRY_BADEXP GET_BADEXP
+get longFilePath(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT LONGFILEPATH_BADSOURCE GET_BADEXP
+get matchText(a, "a")		no error
+get MCISendString(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MCISENDSTRING_BADSOURCE GET_BADEXP
+get measureText(BAD, field 1)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADTEXT GET_BADEXP
+get measureText("a", field 9)	1,1	CHUNK_NOOBJECT MEASURE_TEXT_NOOBJECT GET_BADEXP
+get measureText("a", field 1, BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADTEXT GET_BADEXP
+get measureText("a", field 1, "nonsense")	1,1	GET_BADEXP
+get merge("[[)]]")		no error
+get merge("<? ) ?>")		no error
+get numToCodepoint(-1)		no error
+get numToCodepoint(99999999)		no error
+get param(99)		no error
+get peerAddress(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT HOSTADDRESS_BADSOCKET GET_BADEXP
+get peerAddress("a")		no error
+get hostAddress("a")		no error
+get queryRegistry(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT QUERYREGISTRY_BADEXP GET_BADEXP
+get queryRegistry("a", t[BAD])	1,1	OVER_BADRIGHT GROUPING_BADRIGHT VARIABLE_BADINDEX QUERYREGISTRY_BADDEST GET_BADEXP
+get randomBytes(-1)		no error
+get the selectedText of field 1		no error
+get setRegistry(BAD, "a")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SETREGISTRY_BADEXP GET_BADEXP
+get setRegistry("a", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SETREGISTRY_BADEXP GET_BADEXP
+get setRegistry("a", "b", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SETREGISTRY_BADEXP GET_BADEXP
+get setResource(BAD, "t", 1, "n", "f", "v")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", BAD, 1, "n", "f", "v")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", "t", BAD, "n", "f", "v")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", "t", 1, BAD, "f", "v")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", "t", 1, "n", BAD, "v")	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", "t", 1, "n", "f", BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT RESOURCES_BADPARAM GET_BADEXP
+get setResource("a", "t", empty, empty, "f", "v")	1,1	RESOURCES_BADPARAM GET_BADEXP
+get shortFilePath(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SHORTFILEPATH_BADSOURCE GET_BADEXP
+get specialFolderPath(BAD)	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SPECIALFOLDERPATH_BADPARAM GET_BADEXP
+get textHeightSum(button 1)		no error
+get uniDecode("aa", "nonsense")		no error
+get uniEncode("a", "nonsense")		no error
+get value("the foo of me", button 1)		no error
+get vectorDotProduct(a, a)		no error
+get vectorDotProduct("a", a)		no error
+get the keys of BAD		no error
+get the keys of button 9		no error
+
+# operators and parts of a text
+get BAD + 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PLUS_BADLEFT GET_BADEXP
+get 1 + BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PLUS_BADRIGHT GET_BADEXP
+get "a" + 1	1,1	PLUS_BADLEFT GET_BADEXP
+get 1 + "a"	1,1	PLUS_BADRIGHT GET_BADEXP
+get a + "a"	1,1	PLUS_BADRIGHT GET_BADEXP
+get "a" + a	1,1	PLUS_BADLEFT GET_BADEXP
+get BAD - 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MINUS_BADLEFT GET_BADEXP
+get 1 - BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MINUS_BADRIGHT GET_BADEXP
+get "a" - 1	1,1	MINUS_BADLEFT GET_BADEXP
+get a - "a"	1,1	MINUS_BADRIGHT GET_BADEXP
+get 1 - a	1,1	MINUS_MISMATCH GET_BADEXP
+get 2 * BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TIMES_BADRIGHT GET_BADEXP
+get BAD * 2	1,1	OVER_BADRIGHT GROUPING_BADRIGHT TIMES_BADLEFT GET_BADEXP
+get "a" * 2	1,1	TIMES_BADLEFT GET_BADEXP
+get a * "a"	1,1	TIMES_BADRIGHT GET_BADEXP
+get 1 / 0	1,1	MATH_ZERO GET_BADEXP
+get 1 / "a"	1,1	OVER_BADRIGHT GET_BADEXP
+get "a" / 1	1,1	OVER_BADLEFT GET_BADEXP
+get a / 0	1,1	MATH_ZERO GET_BADEXP
+get a / "a"	1,1	OVER_BADRIGHT GET_BADEXP
+get 1 / a	1,1	OVER_MISMATCH GET_BADEXP
+get 1 div 0	1,1	MATH_ZERO GET_BADEXP
+get 1 div BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DIV_BADRIGHT GET_BADEXP
+get BAD div 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DIV_BADLEFT GET_BADEXP
+get "a" div 1	1,1	DIV_BADLEFT GET_BADEXP
+get a div 0	1,1	MATH_ZERO GET_BADEXP
+get 1 div a	1,1	DIV_MISMATCH GET_BADEXP
+get 1 mod 0	1,1	MATH_ZERO GET_BADEXP
+get 1 mod BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOD_BADRIGHT GET_BADEXP
+get BAD mod 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MOD_BADLEFT GET_BADEXP
+get "a" mod 1	1,1	MOD_BADLEFT GET_BADEXP
+get a mod 0	1,1	MATH_ZERO GET_BADEXP
+get 1 mod a	1,1	MOD_MISMATCH GET_BADEXP
+get 1 wrap 0	1,1	MATH_ZERO GET_BADEXP
+get 1 wrap BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT WRAP_BADRIGHT GET_BADEXP
+get "a" wrap 1	1,1	WRAP_BADLEFT GET_BADEXP
+get 1 wrap a	1,1	WRAP_MISMATCH GET_BADEXP
+get a wrap 0	1,1	MATH_ZERO GET_BADEXP
+get 2 ^ BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT POW_BADRIGHT GET_BADEXP
+get BAD ^ 2	1,1	OVER_BADRIGHT GROUPING_BADRIGHT POW_BADLEFT GET_BADEXP
+get "a" ^ 2	1,1	POW_BADLEFT GET_BADEXP
+get 2 ^ "a"	1,1	POW_BADRIGHT GET_BADEXP
+get (-1) ^ 0.5	1,1	MATH_DOMAIN GET_BADEXP
+get 10 ^ 1000	1,1	MATH_RANGE GET_BADEXP
+get - BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MINUS_BADRIGHT GET_BADEXP
+get - "a"	1,1	MINUS_BADRIGHT GET_BADEXP
+get + BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PLUS_BADRIGHT GET_BADEXP
+get 1 bitAnd BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANDBITS_BADRIGHT GET_BADEXP
+get BAD bitAnd 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ANDBITS_BADLEFT GET_BADEXP
+get "a" bitAnd 1	1,1	ANDBITS_BADLEFT GET_BADEXP
+get 1 bitOr BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ORBITS_BADRIGHT GET_BADEXP
+get BAD bitOr 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT ORBITS_BADLEFT GET_BADEXP
+get "a" bitOr 1	1,1	ORBITS_BADLEFT GET_BADEXP
+get 1 bitXor BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT XORBITS_BADRIGHT GET_BADEXP
+get BAD bitXor 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT XORBITS_BADLEFT GET_BADEXP
+get 1 bitXor "a"	1,1	XORBITS_BADRIGHT GET_BADEXP
+get bitNot BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NOTBITS_BADRIGHT GET_BADEXP
+get bitNot "a"	1,1	NOTBITS_BADRIGHT GET_BADEXP
+get not BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT NOT_BADRIGHT GET_BADEXP
+get true and BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT AND_BADRIGHT GET_BADEXP
+get BAD and true	1,1	OVER_BADRIGHT GROUPING_BADRIGHT AND_BADLEFT GET_BADEXP
+get false or BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OR_BADRIGHT GET_BADEXP
+get BAD or false	1,1	OVER_BADRIGHT GROUPING_BADRIGHT OR_BADLEFT GET_BADEXP
+get BAD & "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCAT_BADLEFT GET_BADEXP
+get "a" & BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCAT_BADRIGHT GET_BADEXP
+get BAD && "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCATSPACE_BADLEFT GET_BADEXP
+get "a" && BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCATSPACE_BADRIGHT GET_BADEXP
+get BAD, "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCAT_BADLEFT GET_BADEXP
+get "a", BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONCAT_BADRIGHT GET_BADEXP
+get BAD = 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 = BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD <> 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 <> BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD < 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 < BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD > 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 > BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD <= 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 <= BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD >= 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADLEFT GET_BADEXP
+get 1 >= BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT FACTOR_BADRIGHT GET_BADEXP
+get BAD contains "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONTAINS_BADLEFT GET_BADEXP
+get "a" contains BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CONTAINS_BADRIGHT GET_BADEXP
+get BAD is in "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get "a" is in BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADRIGHT GET_BADEXP
+get BAD is not in "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD begins with "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BEGINSENDS_BADLEFT GET_BADEXP
+get "a" begins with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BEGINSENDS_BADRIGHT GET_BADEXP
+get BAD ends with "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BEGINSENDS_BADLEFT GET_BADEXP
+get "a" ends with BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT BEGINSENDS_BADRIGHT GET_BADEXP
+get "a" matches regex "("	1,1	MATCH_BADPATTERN GET_BADEXP
+get BAD matches wildcard "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT MATCHES_BADLEFT GET_BADEXP
+get BAD is a number	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is not an integer	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is a point	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is a date	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is an array	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is strictly nothing	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is strictly a string	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is an ascii string	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is among the lines of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get "a" is among the lines of BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADRIGHT GET_BADEXP
+get "a" is not among the items of BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADRIGHT GET_BADEXP
+get BAD is not among the items of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is among the keys of a	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is among the bytes of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get "a" is among the bytes of BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADRIGHT GET_BADEXP
+get BAD is within "1,1,2,2"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get "1,1" is within BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADRIGHT GET_BADEXP
+get "a" is within "1,1,2,2"	1,1	IS_BADLEFT GET_BADEXP
+get "1,1" is within "a"	1,1	IS_BADRIGHT GET_BADEXP
+get BAD is not within "1,1,2,2"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD as string	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP
+get a as integer	1,5	STATEMENT_BADCOMMAND
+get "a" as number	1,5	STATEMENT_BADCOMMAND
+get a as string	1,5	STATEMENT_BADCOMMAND
+get BAD as array	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GET_BADEXP
+get char BAD of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART GET_BADEXP
+get char 1 to BAD of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGEEND GET_BADEXP
+get char "a" of "b"	1,1	CHUNK_BADRANGESTART GET_BADEXP
+get char 1 of BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE GET_BADEXP
+get word 1 to "b" of "a"	1,1	CHUNK_BADRANGEEND GET_BADEXP
+get byte BAD of "a"	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART GET_BADEXP
+get byte 1 of BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE GET_BADEXP
+get element 1 of a	1,1	CHUNK_OBJECTNOTCONTAINER GET_BADEXP
+get element BAD of a	1,1	CHUNK_OBJECTNOTCONTAINER GET_BADEXP
+get line BAD of field 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART GET_BADEXP
+get char 1 of button 9	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT GET_BADEXP
+get char 1 of graphic 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART GET_BADEXP
+get the textStyle of char 1 of button 1	1,19	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the textStyle of char BAD of field 1	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADRANGESTART CHUNK_CANTMARK PROPERTY_NOPROP GET_BADEXP
+get the foo of char 1 of button 1	1,13	CHUNK_NOPROP PROPERTY_NOPROP GET_BADEXP
+get the number of lines of BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE CHUNK_BADEXPRESSION GET_BADEXP
+get the number of bytes of BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE CHUNK_BADEXPRESSION GET_BADEXP
+get the number of elements of BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETSOURCE CHUNK_BADEXPRESSION GET_BADEXP
+get the number of cards of stack "none"	1,5	CHUNK_NOSTACK GET_BADEXP
+get the number of chars of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT CHUNK_BADEXPRESSION GET_BADEXP
+get the number of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the number of keys of t	1,5	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+
+# Linux: operators and parts of a text
+get 1 + a		no error
+get a + 1		no error
+get a + a		no error
+get a - a		no error
+get 2 * a		no error
+get a * a		no error
+get a / a		no error
+get a div a		no error
+get a mod a		no error
+get a wrap a		no error
+get not "maybe"		no error
+get "maybe" and true		no error
+get true and "maybe"		no error
+get "maybe" or false		no error
+get false or "maybe"		no error
+get BAD is a color	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get "a" is among the keys of BAD		no error
+get BAD is among the keys of the clipboardData	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is among the keys of the dragData	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get BAD is among the keys of the fullClipboardData	1,1	OVER_BADRIGHT GROUPING_BADRIGHT IS_BADLEFT GET_BADEXP
+get there is a button BAD		no error
+get there is a file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THERE_BADSOURCE GET_BADEXP
+get there is not a file BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THERE_BADSOURCE GET_BADEXP
+get there is a folder BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THERE_BADSOURCE GET_BADEXP
+get there is no folder BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THERE_BADSOURCE GET_BADEXP
+get there is a url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT THERE_BADSOURCE GET_BADEXP
+get there is no stack BAD		no error
+get there is a card BAD		no error
+get char 1 of a		no error
+get line 1 of a		no error
+get the formattedRect of char 1 of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get url BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_CANTGETDEST GET_BADEXP
+get url "nonsense:"		no error
+get url "file:/no/such/a"		no error
+get url "binfile:/no/such/a"		no error
+get url "resfile:/no/such/a"		no error
+get the number of buttons of card 99		no error
+get the number of cards of button 1		no error
+get the number of cards of BAD		no error
+
+# properties and objects
+get the foo of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the foo[BAD] of button 1	1,5	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION PROPERTY_NOPROP GET_BADEXP
+get the foo of "nonsense"	1,5	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the foo of t	1,5	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the rect of t	1,5	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the script of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the points of button 1	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the textStyle["a"] of button 1	0,0	OBJECT_BADSTYLE PROPERTY_NOPROP GET_BADEXP
+get the long id of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the number of card 99	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button id "a"	1,5	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button "none"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button id 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of first button of card 99	1,5	CHUNK_NOCARD CHUNK_OBJECTNOTCONTAINER CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADCARDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADCARDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card "none"	1,5	CHUNK_NOCARD CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card 1 of stack BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card 1 of stack id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of card 1 of stack id 99	1,5	CHUNK_NOSTACK CHUNK_BADCARDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of group 9	1,5	CHUNK_NOBACKGROUND CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of group BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADBACKGROUNDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of group id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADBACKGROUNDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of button 1 of group "none"	1,5	CHUNK_NOBACKGROUND CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of bg 9	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of bg BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADBACKGROUNDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of bg id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADBACKGROUNDEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of bg id 99	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of bg "none" of stack "c"	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of stack BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of stack id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of next card of stack "none"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of stack "a" of stack "none"	1,5	CHUNK_NOSTACK CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of stack "a" of stack "c"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of stack 1 of stack "c"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of this card of stack "none"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the foo of the target of me	1,20	STATEMENT_BADCOMMAND
+get the name of the mouseControl	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the selectedField	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the selectedImage	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the clickField	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the clickStack	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the mouseStack	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the foundField	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the menuObject	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the defaultMenuBar	1,17	CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the owner of stack "c"	1,5	CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the foo of me of stack "none"	1,16	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PARAM_BADEXP STATEMENT_BADPARAM
+get the name of control 99	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of control id 99	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of control BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of control "none"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of any control of card 99	1,5	CHUNK_NOCARD CHUNK_OBJECTNOTCONTAINER CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of last card of stack "none"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of char 1 of field 1	1,14	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the kind of button 1	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the globalProperties of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the customKeys["a"] of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the customProperties["a"] of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+set the customProperties of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the customProperties["a"] of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the customKeys of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the customPropertySet of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the customPropertySets of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the props of button 9 to a	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the properties of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the revAvailableHandlers of button 1 to 3	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the patterns of button 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow["nonsense"] of button 1 to 1	0,0	BITMAPEFFECT_BADKEY PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow["opacity"] of button 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow["blendMode"] of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow["filter"] of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow[BAD] of button 1 to 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION SET_BADSET
+get the dropShadow["nonsense"] of button 1	0,0	BITMAPEFFECT_BADKEY PROPERTY_NOPROP GET_BADEXP
+set the fillGradient["nonsense"] of graphic 1 to 1	0,0	GRAPHIC_BADGRADIENTKEY PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["ramp"] of graphic 1 to "nonsense"	1,1	GRAPHIC_BADGRADIENTRAMP PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["from"] of graphic 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["to"] of graphic 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["via"] of graphic 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["mirror"] of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["wrap"] of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["repeat"] of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["quality"] of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the tabStops of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the tabStops of field 1 to "-1"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the tabAlign of field 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the margins of field 1 to "a"	1,1	OBJECT_MARGINNAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the margins of field 1 to "1,2"	1,1	OBJECT_MARGINNAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the listStyle of line 1 of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textAlign of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the firstIndent of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the spaceAbove of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the linkColor of this stack to "nonsense"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the destroyWindow of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the menuBar of this stack to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the accelKey of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the menuMode of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the menuHistory of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the menuLines of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the family of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the orientation of scrollbar 1 to "nonsense"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the style of scrollbar 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the style of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the style of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the startArrow of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the startAngle of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the arcAngle of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the roundRadius of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the lineSize of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the polySides of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the joinStyle of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the capStyle of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the miterLimit of graphic 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the antialiased of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the currentFrame of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the repeatCount of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the angle of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the resizeQuality of image 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the filename of image 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the hotSpot of image 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the paintCompression to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the unboundedHScroll of group 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hScroll of group 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the boundingRect of group 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the backgroundBehavior of group 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedButton of group 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedButtonID of group 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedButtonName of group 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the acceleratedRendering of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fullScreenMode of this stack to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the scaleFactor of this stack to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the scaleFactor of this stack to 0	1,1	STACK_BADSCALEFACTOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the editMenus of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the substacks of this stack to "nonsense"	1,1	STACK_BADSUBSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+set the decorations of this stack to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the passkey of this stack to "a"	0,0	STACK_PASSWORD_NOT_SUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the syncRate to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the moveSpeed to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the blinkRate to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the idleRate to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the repeatRate to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the effectRate to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the eraser to "nonsense"	1,1	SET_BADSET
+set the shellCommand to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the socketTimeoutInterval to "a"	1,1	SET_BADSET
+set the defaultNetworkInterface to "a"	1,1	PROPERTY_BADNETWORKINTERFACE SET_BADSET
+set the serialControlString to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the stackFileVersion to "nonsense"	1,1	PROPERTY_STACKFILEBADVERSION SET_BADSET
+set the stackFileVersion to "99"	1,1	PROPERTY_STACKFILEBADVERSION SET_BADSET
+set the sslCertificates to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the httpHeaders to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the httpProxy to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the jpegQuality to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the privateColors to "maybe"	1,1	SET_BADSET
+set the emacsKeyBindings to "maybe"	1,1	SET_BADSET
+set the convertOctals to "maybe"	1,1	SET_BADSET
+set the useSystemDate to "maybe"	1,1	SET_BADSET
+set the centuryCutoff to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the twelveHourTime to "maybe"	1,1	SET_BADSET
+set the dontUseNS to "maybe"	1,1	SET_BADSET
+set the allowDatagramBroadcasts to "maybe"	1,1	SET_BADSET
+set the cantAbort of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the cantModify of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the resizable of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the startUpIconic of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the charset of this stack to "maybe"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the unicodeText of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the rtfText of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the styledText of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the formattedStyledText of field 1 to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the htmlText of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the text of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the scroll of field 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fixedLineHeight of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the textHeight of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the toggleHilites of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedLine of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the keyboardType of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the returnKeyType of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the linkText of char 1 of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the imageSource of char 1 of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the metadata of char 1 of field 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the flagged of char 1 of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the flaggedRanges of field 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the textShift of char 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the backColor of char 1 of field 1 to "nonsense"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the foreColor of line 1 of field 1 to "nonsense"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the borderWidth of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+
+# Linux: properties and objects
+get the visible of audioClip BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of audioClip id BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of audioClip 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of audioClip id 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of videoClip BAD	1,5	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the visible of videoClip id 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the dragSource	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of the dragDestination	1,5	CHUNK_NOTARGET CHUNK_NOTARGET CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of widget 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the imageData of button 1	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the playRate of field 1	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+set the textStyle["bold"] of button 1 to true		no error
+set the clipboardData to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the clipboardData["nonsense"] to "a"		no error
+set the clipboardData["text"] to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the dragData to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the dragData["nonsense"] to 1		no error
+set the fullClipboardData["text"] to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the rawClipboardData["text"] to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+get the clipboardData[BAD]	1,5	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION GET_BADEXP
+get the dragData[BAD]	1,5	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION GET_BADEXP
+get the fullClipboardData[BAD]	1,5	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION CLIPBOARD_BADREP GET_BADEXP
+get the rawClipboardData[BAD]	1,5	OVER_BADRIGHT GROUPING_BADRIGHT PROPERTY_BADEXPRESSION CLIPBOARD_NOTLOCKED GET_BADEXP
+set the properties of button 1 to "a"		no error
+set the colors of button 1 to "nonsense"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the font of button 1 to "a,b"		no error
+set the dropShadow of button 1 to "a"		no error
+set the dropShadow["color"] of button 1 to "no such colour"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient of graphic 1 to "a"		no error
+set the fillGradient["type"] of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the icon of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the accelMods of button 1 to "nonsense"		no error
+set the lineSize of graphic 1 to -1		no error
+set the dashes of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the markerPoints of graphic 1 to "a"		no error
+set the alphaData of image 1 to "a"		no error
+set the maskData of image 1 to "a"		no error
+set the compositorType of this stack to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the compositorTileSize of this stack to 3	1,1	COMPOSITOR_INVALIDTILESIZE PROPERTY_CANTSETOBJECT SET_BADSET
+set the compositorCacheLimit of this stack to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the stackFiles of this stack to "nonsense"		no error
+set the externals of this stack to "nonsense"		no error
+set the dragSpeed to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the recordFormat to "nonsense"		no error
+set the recordRate to "a"	1,1	SET_BADSET
+set the recordChannels to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the recordSampleSize to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the recordCompression to "nonsense"		no error
+set the playLoudness to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the beepLoudness to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the lookAndFeel to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the printScale to "a"	1,1	SET_BADSET
+set the printMargins to "a"	1,1	PROPERTY_NOTAINTQUAD SET_BADSET
+set the printRowsFirst to "maybe"	1,1	SET_BADSET
+set the printPaperSize to "a"	1,1	PROPERTY_NOTAINTPAIR SET_BADSET
+set the printPaperOrientation to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the printDuplex to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the printCopies to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the printRanges to "nonsense"	1,1	PROPERTY_BADPRINTPROP SET_BADSET
+set the printTextAlign to "nonsense"		no error
+set the printFontTable to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the directory to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the processType to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the fileType to "toolong"		no error
+set the stackFileType to "toolong"		no error
+set the jpegQuality to 200		no error
+set the screenGamma to "a"	1,1	SET_BADSET
+set the screenMouseLoc to "a"	1,1	SET_BADSET
+set the screenMouseLoc to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the iconic of this stack to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the styledText of field 1 to "a"		no error
+set the autoCapitalizationType of field 1 to "nonsense"		no error
+set the playDestination to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the loop of player 1 to true	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+
+# a stack that is locked, closed, or has the wrong things
+set the cantModify of this stack to true|create card	2,1	CREATE_LOCKED
+set the cantModify of this stack to true|create button	2,1	CREATE_LOCKED
+set the cantModify of this stack to true|clone button 1	2,1	CLONE_LOCKED
+set the cantModify of this stack to true|clone this card	2,1	CLONE_LOCKED
+set the cantModify of this stack to true|start editing group 1	2,1	START_LOCKED
+set the cantModify of this stack to true|delete this card	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+set the cantDelete of this card to true|delete this card	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+set the cantDelete of group 1 to true|delete group 1	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+set the cantDelete of this stack to true|delete this stack	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+set the password of this stack to "a"|set the cantModify of this stack to true	0,0	STACK_PASSWORD_NOT_SUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the password of this stack to "a"|set the password of this stack to "b"	0,0	STACK_PASSWORD_NOT_SUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the password of this stack to "a"|set the scriptOnly of this stack to true	0,0	STACK_PASSWORD_NOT_SUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the backgroundBehavior of group 1 to true|group group 1 and button 1	2,1	GROUP_NOBG
+set the backgroundBehavior of group 1 to true|place group 1 onto card 2|group group 1 and button 1	3,1	GROUP_NOBG
+set the sharedBehavior of group 1 to true|place group 1 onto card 2|group group 1 and button 1	3,1	GROUP_NOBG
+set the sharedBehavior of group 1 to true|place group 1 onto card 2|place group 1 onto card 2	3,1	PLACE_ALREADY
+create button "in" in group 1|group button "in" and field 1	2,1	GROUP_NOTGROUPABLE
+create group "in" in group 1|place group "in" onto card 2	2,1	PLACE_NOTABACKGROUND
+create group "in" in group 1|remove group "in" from card 1	2,1	GROUP_CANNOTBEBGORSHARED
+create group "in" in group 1|set the backgroundBehavior of group "in" to true	2,1	GROUP_CANNOTBEBGORSHARED PROPERTY_CANTSETOBJECT SET_BADSET
+create group "in" in group 1|set the sharedBehavior of group "in" to true	2,1	GROUP_CANNOTBEBGORSHARED PROPERTY_CANTSETOBJECT SET_BADSET
+ungroup	1,1	UNGROUP_NOTAGROUP
+start editing group 1|start editing group 1	2,1	CHUNK_NOBACKGROUND START_BADTARGET
+start editing group 1|set the id of button 1 to 3000	2,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+start editing group 1|group button 1 and field 1	2,1	CHUNK_NOOBJECT
+set the id of this stack to 1	1,1	STACK_BADID PROPERTY_CANTSETOBJECT SET_BADSET
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the mainStack of stack "in" to "none"	3,1	STACK_NOMAINSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the mainStack of stack "c" to "in"	3,1	STACK_NOTMAINSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the fileName of stack "in" to "x"	3,1	STACK_NOTMAINSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the substacks of stack "in" to "x"	3,1	STACK_NOTMAINSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the mainStack of stack "c" to "Home"	3,1	STACK_NOMAINSTACK PROPERTY_CANTSETOBJECT SET_BADSET
+set the defaultCursor to 99999	1,1	PROPERTY_CURSORNOIMAGE SET_BADSET
+set the endValue of scrollbar 1 to "far"	1,1	OBJECT_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the lineIncrement of scrollbar 1 to "far"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the pageIncrement of scrollbar 1 to "far"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the showValue of scrollbar 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilite of button 1 to "maybe"	1,1	OBJECT_NAB PROPERTY_CANTSETOBJECT SET_BADSET
+set the backgroundPattern of button 1 to "nonsense"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+
+# Linux: a stack that is locked, closed, or has the wrong things
+set the cantModify of this stack to true|create widget as "com.livecode.widget.none"	2,1	CREATE_LOCKED
+set the cantModify of this stack to true|import snapshot from rect "1,1,2,2"	2,1	IMPORT_LOCKED
+set the cantModify of this stack to true|import snapshot from button 1	2,1	IMPORT_LOCKED
+set the cantModify of this stack to true|import paint from file "/no/such/a"	2,1	IMPORT_LOCKED IMPORT_CANTOPEN
+set the cantModify of this stack to true|import widget from array a	2,1	CREATE_LOCKED
+set the cantModify of this stack to true|group button 1 and field 1		no error
+set the cantModify of this stack to true|ungroup group 1		no error
+set the cantModify of this stack to true|delete button 1		no error
+set the cantModify of this stack to true|cut button 1		no error
+set the cantModify of this stack to true|copy button 1 to card 2		no error
+set the cantModify of this stack to true|paste		no error
+set the cantModify of this stack to true|place group 1 onto card 2		no error
+set the cantModify of this stack to true|remove group 1 from card 1		no error
+set the cantModify of this stack to true|choose button tool		no error
+revert	0,0	OBJECT_CANTREMOVE
+set the id of this stack to 999999		no error
+create invisible stack "in"|set the mainStack of stack "in" to "c"|set the name of stack "in" to "c"		no error
+create invisible stack "in"|set the name of stack "in" to "Home"		no error
+set the documentFilename of this stack to "~nobodyatall/x"		no error
+set the compositorType of this stack to "opengl"	1,1	COMPOSITOR_NOTSUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the compositorType of this stack to "coregraphics"	1,1	COMPOSITOR_NOTSUPPORTED PROPERTY_CANTSETOBJECT SET_BADSET
+set the cursor to 99999	1,1	PROPERTY_CURSORNOIMAGE SET_BADSET
+set the processType to "background"		no error
+set the usePixelScaling to true	1,1	PROPERTY_USEPIXELSCALENOTSUPPORTED SET_BADSET
+set the usePixelScaling to "maybe"	1,1	SET_BADSET
+set the dashes of graphic 1 to "1,300"	1,1	GRAPHIC_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the dashes of graphic 1 to "1,-3"	1,1	GRAPHIC_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the numberFormat of scrollbar 1 to "nonsense"		no error
+set the hilite of button 1 to "mixed"|get the hilite of button 1		no error
+set the rawClipboardData["text"] to "a"	1,1	CLIPBOARD_NOTLOCKED SET_BADSET
+get the rawClipboardData["text"]	1,5	CLIPBOARD_NOTLOCKED GET_BADEXP
+get the keys of the rawClipboardData	1,1	CLIPBOARD_NOTLOCKED GET_BADEXP
+get the number of elements of the rawClipboardData	1,31	CLIPBOARD_NOTLOCKED CHUNK_CANTGETSOURCE CHUNK_BADEXPRESSION GET_BADEXP
+get the rawDragData["text"]	1,5	CLIPBOARD_BADREP GET_BADEXP
+set the rawDragData["text"] to "a"		no error
+get the keys of the rawDragData		no error
+set the clipboardData to "a"		no error
+set the clipboardData["styles"] to "nonsense"		no error
+set the clipboardData["rtf"] to "nonsense"		no error
+set the clipboardData["image"] to "nonsense"	1,1	SET_BADSET
+set the clipboardData["objects"] to "nonsense"		no error
+set the clipboardData["files"] to "nonsense"|get the clipboardData["files"]		no error
+set the clipboardData["private"] to "nonsense"|get the clipboardData["private"]		no error
+get the clipboardData["nonsense"]		no error
+get the clipboardData		no error
+get the fullClipboardData	1,5	CLIPBOARD_BADREP GET_BADEXP
+get the rawClipboardData	1,5	CLIPBOARD_NOTLOCKED GET_BADEXP
+get the dragData		no error
+set the clipboardData["text"] to a		no error
+set the allowableDragActions to "nonsense"		no error
+set the dragAction to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the dragImage to "nonsense"	1,1	SET_BADSET
+set the dragImageOffset to "a"	1,1	SET_BADSET
+set the dragDelta to "a"	1,1	PROPERTY_NAN SET_BADSET
+
+# the go command in and out of windows
+create invisible stack "in"|select text of field 1 of stack "in"	2,1	CHUNK_NOOBJECT SELECT_BADTARGET
+create button "x" in card 2|select text of button "x" of card 2	2,1	CHUNK_NOTOPEN
+create field "x" in card 2|select text of field "x" of card 2	2,1	CHUNK_NOTOPEN
+
+# Linux: the go command in and out of windows
+go card 2 in window "c"		no error
+modal stack "c"		no error
+sheet stack "c" in stack "c"		no error
+drawer stack "c" in stack "c"		no error
+popup stack "c"	1,1	SUBWINDOW_BADEXP
+create invisible stack "in"|sheet stack "in" in stack "c"		no error
+create invisible stack "in"|drawer stack "in" at left of stack "c"		no error
+create invisible stack "in"|go card 1 of stack "c" in window "in"		no error
+create invisible stack "in"|set the defaultStack to "in"|clone button 1 of stack "c"		no error
+create invisible stack "in"|set the cantModify of stack "in" to true|set the defaultStack to "in"|clone button 1 of stack "c"		no error
+create invisible stack "in"|create field "x" in card 1 of stack "in"		no error
+go card 3		no error
+go card "two" of stack "c"		no error
+go last card of stack "c"		no error
+go to next card of stack "none"	1,1	
+go to any card of stack "c"		no error
+go to middle card of stack "c"		no error
+go to this card		no error
+go to second card		no error
+go to tenth card		no error
+go to recent card		no error
+go to start		no error
+go to finish		no error
+go to home		no error
+go to help		no error
+go to back		no error
+go to forth		no error
+go to stack id the id of stack "c"		no error
+go to card id the id of card 2		no error
+go to card id "x"		no error
+go to card id -1		no error
+go to bg 1		no error
+go to background 1		no error
+go to first bg		no error
+go to bg "g"		no error
+go to bg id 3		no error
+go to bg id the id of group 1		no error
+go to bg BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADBACKGROUNDEXP
+go to bg id BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT GO_BADBACKGROUNDEXP
+go to card 1 of bg 1		no error
+go to card 1 of bg "none"		no error
+go to card 1 of bg id the id of group 1		no error
+go to card "two" of bg id the id of group 1		no error
+go to card id the id of card 1 of bg id the id of group 1		no error
+go to last card of bg id the id of group 1		no error
+go to first stack	1,1	
+go to this stack		no error
+go to next stack	1,1	
+go invisible stack "c"		no error
+go visible stack "c"		no error
+go invisible to card 2		no error
+go stack "c" as palette		no error
+go stack "c" as modeless		no error
+go stack "c" as topLevel		no error
+go to the name of card 2		no error
+go to "card 2 of stack" && quote & "c" & quote		no error
+go to "card 99 of stack" && quote & "c" & quote	1,1	
+go to the owner of button 1		no error
+go to empty		no error
+go to card empty		no error
+go to url "file:/no/such/a"		no error
+go to url "nonsense"		no error
+go to url empty		no error
+set the style of stack "c" to "modal"|go stack "c"		no error
+
+# a handler that is private, or that is not there
+call "y" of button 1	0,1	STATEMENT_BADCOMMAND
+call "y" of button 9	1,1	CHUNK_NOOBJECT SEND_BADTARGET
+call BAD of button 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+call "y 1/0" of button 1	0,1	MATH_ZERO PARAM_BADEXP STATEMENT_BADPARAM
+send "y 1/0" to button 1	0,1	MATH_ZERO PARAM_BADEXP STATEMENT_BADPARAM
+send "put 1/0" to button 1	0,1	MATH_ZERO PUT_BADEXP
+send "y" to button 1 in 1 nonsense	1,25	STATEMENT_BADCOMMAND
+send "y" to button 1 with "a"	0,1	STATEMENT_BADCOMMAND
+send script "put 1/0" to button 1	0,1	MATH_ZERO PUT_BADEXP
+send script ")" to button 1	1,1	
+send script BAD to button 1	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SEND_BADEXP
+send script "y" to button 9	1,1	CHUNK_NOOBJECT SEND_BADTARGET
+do ")" in caller	1,1	DO_NOCOMMAND
+do BAD in caller	1,1	OVER_BADRIGHT GROUPING_BADRIGHT DO_BADEXP
+do "on y" & return & "end y"	1,1	DO_BADCOMMAND
+get value("1/0")	1,1	MATH_ZERO HANDLER_BADEXP VALUE_ERROR GET_BADEXP
+get value("1" & return & "2")	1,1	VALUE_ERROR GET_BADEXP
+get value("the no such")	1,1	VALUE_ERROR GET_BADEXP
+get value("noSuchFunction()")	0,1	FUNCTION_BADFUNCTION HANDLER_BADEXP VALUE_ERROR GET_BADEXP
+get value("the long id of button 9")	0,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP HANDLER_BADEXP VALUE_ERROR GET_BADEXP
+get value("1", card 9)	1,1	CHUNK_NOCARD VALUE_NOOBJ GET_BADEXP
+get value("1/0", button 1)	0,1	MATH_ZERO RETURN_BADEXP
+
+# Linux: a handler that is private, or that is not there
+send empty to button 1		no error
+send empty to button 1 in 1 second		no error
+send "y" to button 1 in -1 seconds		no error
+do "return 1"		no error
+do empty		no error
+do a		no error
+get value(empty)		no error
+
+# an object that is not there, by every way to name one
+get the name of stack id 99 of stack "c"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card 9 of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card id 9 of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card "nine" of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of any card of stack "none"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of marked card 1 of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of first marked card of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card 9 of bg 1 of stack "c"	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card 9 of bg id the id of group 1	1,33	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card "nine" of bg id the id of group 1	1,38	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card id 9 of bg id the id of group 1	1,36	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of bg 9 of stack "c"	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of bg "nine" of stack "c"	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of bg id 9 of stack "c"	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 1 of bg 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 9 of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button "nine" of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button id 9 of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of last button of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 9 of card 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button "nine" of card 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button id 9 of card 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button id 9 of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button "nine" of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 1 of bg 9	1,5	CHUNK_NOBACKGROUND CHUNK_BADOBJECTEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 1 of this bg	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of stack "a" of stack "c" of stack "d"	1,5	CHUNK_NOSTACK CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of stack id 1 of stack "c"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of stack 1 of stack "c"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of first stack	1,5	CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button (-1)	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 0	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card 0	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of card (-1)	1,5	CHUNK_NOCARD CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of part 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of part 1 of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of tenth part	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of word 1 of card 1	1,5	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK PROPERTY_NOPROP GET_BADEXP
+get the number of bg 9	1,5	CHUNK_NOBACKGROUND CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the number of bgs of stack "none"	1,5	CHUNK_NOSTACK GET_BADEXP
+get the number of audioClips of stack "none"	1,5	CHUNK_NOSTACK GET_BADEXP
+get the number of marked cards of stack "none"	1,5	CHUNK_NOSTACK GET_BADEXP
+get the number of words of field 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT CHUNK_BADEXPRESSION GET_BADEXP
+get the number of items of button 9	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT CHUNK_BADEXPRESSION GET_BADEXP
+get the number of char 1 of field 1	1,16	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+get the number of this card of stack "none"	1,5	CHUNK_NOSTACK CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+
+# Linux: an object that is not there, by every way to name one
+get the name of the templateButton		no error
+get the name of audioClip 1 of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of audioClip "a" of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of audioClip id 1 of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of any audioClip of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of videoClip 1 of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of videoClip "a" of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of videoClip id 1 of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of last videoClip of stack "c"	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of last player of card 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of button 1 of stack "c"		no error
+get the name of any player of group 1	1,5	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_NOPROP GET_BADEXP
+get the name of this bg		no error
+get the name of next bg		no error
+get the number of bgs of card 9		no error
+get the number of groups of bg 9		no error
+get the number of cards of bg 9		no error
+get the number of cards of bg 1		no error
+get the number of parts of group 9		no error
+get the number of controls of this stack		no error
+get the number of chars of a		no error
+get the number of lines of a		no error
+get the number of stack "c"		no error
+
+# every function with a picture, a text or an array where it cannot use one
+get format("%*d", "x", 1)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%.*d", "x", 1)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%*d")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%.*f", 2)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%s")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%d", a)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%f", a)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%c", a)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%f")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%c")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%x", "x")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%5")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%")	1,1	FORMAT_BADSOURCE GET_BADEXP
+get format("%5z", 1)	1,1	FORMAT_BADSOURCE GET_BADEXP
+get binaryEncode("a")	1,1	BINARYE_BADPARAM GET_BADEXP
+get binaryEncode("x")	1,1	BINARYE_BADPARAM GET_BADEXP
+get binaryEncode("i")	1,1	BINARYE_BADPARAM GET_BADEXP
+get binaryEncode("n2", 1)	1,1	BINARYE_BADPARAM GET_BADEXP
+get binaryEncode("n2", "1,x")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("H*", "zz")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("b*", "3")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("u{nonsense}", "a")	1,1	GET_BADEXP
+get binaryEncode("u{utf-8", "a")	1,1	GET_BADEXP
+get binaryEncode("@x", "a")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryEncode("X9", "a")	1,1	BINARYE_BADFORMAT GET_BADEXP
+get binaryDecode("i", "abcd")	1,1	BINARYD_BADDEST GET_BADEXP
+get binaryDecode("i2", "abcdabcd", t)	1,1	BINARYD_BADPARAM GET_BADEXP
+get binaryDecode("@9", "a", t)	1,1	BINARYD_BADFORMAT GET_BADEXP
+get binaryDecode("X9", "a", t)	1,1	BINARYD_BADFORMAT GET_BADEXP
+get binaryDecode("u{nonsense}a", "a", t)	1,1	GET_BADEXP
+get transpose(a)	1,1	TRANSPOSE_MISMATCH GET_BADEXP
+get matrixMultiply(a, "a")	1,1	MATRIXMULT_MISMATCH GET_BADEXP
+get sum(a, 1)	1,1	FUNCTION_BADSOURCE SUM_BADSOURCE GET_BADEXP
+get median("a", 2)	1,1	FUNCTION_BADSOURCE MEDIAN_BADSOURCE GET_BADEXP
+get avgDev("a")	1,1	FUNCTION_BADSOURCE AVERAGE_BADSOURCE GET_BADEXP
+get popStdDev("a")	1,1	FUNCTION_BADSOURCE POP_STDDEV_BADSOURCE GET_BADEXP
+get popVariance("a")	1,1	FUNCTION_BADSOURCE POP_VARIANCE_BADSOURCE GET_BADEXP
+get geometricMean("a")	1,1	FUNCTION_BADSOURCE GEO_MEAN_BADSOURCE GET_BADEXP
+get harmonicMean("a")	1,1	FUNCTION_BADSOURCE HAR_MEAN_BADSOURCE GET_BADEXP
+get numToChar(a)	1,1	NUMTOCHAR_BADSOURCE GET_BADEXP
+get textEncode("a", a)	1,1	TEXTENCODE_BADENCODING GET_BADEXP
+get decompress(a)	1,1	DECOMPRESS_NOTCOMPRESSED GET_BADEXP
+get uuid("md5", "nonsense", "a")	1,1	UUID_NAMESPACENOTAUUID GET_BADEXP
+get uuid("sha1", "nonsense", "a")	1,1	UUID_NAMESPACENOTAUUID GET_BADEXP
+get uuid("sha1", empty, "a")	1,1	UUID_NAMESPACENOTAUUID GET_BADEXP
+get uuid(a)	1,1	UUID_UNKNOWNTYPE GET_BADEXP
+get random(a)	1,1	RANDOM_BADSOURCE GET_BADEXP
+get randomBytes(a)	1,1	RANDOMBYTES_BADCOUNT GET_BADEXP
+get round(a)	1,1	ROUND_BADSOURCE GET_BADEXP
+get round(1, "a")	1,1	ROUND_BADSOURCE GET_BADEXP
+get trunc(a)	1,1	TRUNC_BADSOURCE GET_BADEXP
+get abs(a)	1,1	ABS_BADSOURCE GET_BADEXP
+get sqrt(a)	1,1	SQRT_BADSOURCE GET_BADEXP
+get exp(1000)	1,1	MATH_RANGE GET_BADEXP
+get exp10(1000)	1,1	MATH_RANGE GET_BADEXP
+get ln(a)	1,1	LN_BADSOURCE GET_BADEXP
+get ln1(-1)	1,1	MATH_ZERO GET_BADEXP
+get ln1(-2)	1,1	MATH_DOMAIN GET_BADEXP
+get log2(0)	1,1	MATH_ZERO GET_BADEXP
+get log10(0)	1,1	MATH_ZERO GET_BADEXP
+get log10(-1)	1,1	MATH_DOMAIN GET_BADEXP
+get tan(a)	1,1	TAN_BADSOURCE GET_BADEXP
+get annuity(-1, 1)	1,1	MATH_ZERO GET_BADEXP
+get compound("a", 1)	1,1	COMPOUND_BADRATE GET_BADEXP
+get compound(1, "a")	1,1	COMPOUND_BADRATE GET_BADEXP
+get annuity("a", 1)	1,1	ANNUITY_BADRATE GET_BADEXP
+get annuity(1, "a")	1,1	ANNUITY_BADPERIODS GET_BADEXP
+get annuity(a, 1)	1,1	ANNUITY_BADRATE GET_BADEXP
+get atan2(a, 1)	1,1	ATAN2_BADS1 GET_BADEXP
+get atan2("a", 1)	1,1	ATAN2_BADS1 GET_BADEXP
+get atan2(1, "a")	1,1	ATAN2_BADS2 GET_BADEXP
+get codepointProperty("a", a)	1,1	CODEPOINTPROPERTY_BADPROPERTY GET_BADEXP
+get codepointProperty("", "Name")	1,1	CODEPOINTPROPERTY_BADCODEPOINT GET_BADEXP
+get normalizeText("a", a)	1,1	NORMALIZETEXT_BADFORM GET_BADEXP
+get baseConvert(a, 10, 16)	1,1	BASECONVERT_CANTCONVERT GET_BADEXP
+get baseConvert("9999999999999999999999", 10, 16)	1,1	BASECONVERT_CANTCONVERT GET_BADEXP
+get baseConvert(empty, 10, 16)	1,1	BASECONVERT_CANTCONVERT GET_BADEXP
+get baseConvert(1, "a", 16)	1,1	BASECONVERT_BADSOURCEBASE GET_BADEXP
+get arrayDecode(a)	1,1	GET_BADEXP
+get arrayDecode(numToByte(0))	1,1	GET_BADEXP
+get arrayDecode(numToByte(5) & "a")	1,1	GET_BADEXP
+get arrayDecode(numToByte(6) & "abcdef")	1,1	GET_BADEXP
+get arrayDecode(empty)	1,1	GET_BADEXP
+get arrayEncode(a, 7)	1,1	PROPERTY_STACKFILEBADVERSION GET_BADEXP
+get arrayEncode(a, "nonsense")	1,1	PROPERTY_STACKFILEBADVERSION GET_BADEXP
+get param(a)	1,1	PARAM_BADINDEX GET_BADEXP
+get within(button 1, "1")	1,1	WITHIN_NAP GET_BADEXP
+get globalLoc("1")	1,1	GLOBALLOC_NAP GET_BADEXP
+get localLoc("1")	1,1	LOCALLOC_NAP GET_BADEXP
+get globalLoc("1,1,1")	1,1	GLOBALLOC_NAP GET_BADEXP
+get event("1")	1,5	FUNCTION_BADFUNCTION GET_BADEXP
+get the selectedButton of family "a"	1,1	SELECTEDBUTTON_BADFAMILY GET_BADEXP
+get the selectedButton of family 1 of bg 1	1,1	SELECTEDBUTTON_BADPARENT GET_BADEXP
+get the selectedLoc of card 1	1,1	SELECTED_BADSOURCE GET_BADEXP
+
+# Linux: every function with a picture, a text or an array where it cannot use one
+get format("%s", a)		no error
+get format("%u", -1)		no error
+get format("%i", 99999999999)		no error
+get binaryEncode("n", 1, 2)		no error
+get binaryEncode("n", 99999999)		no error
+get binaryEncode("N", -1)		no error
+get binaryEncode("U", a)		no error
+get binaryDecode("n", "a", t)		no error
+get binaryDecode("d", "a", t)		no error
+get binaryDecode("H9", "a", t)		no error
+get binaryDecode("a*", "a", t[1][2])		no error
+get matchText("a", "(a)(b)?", t, a)		no error
+get matchText("a", "(a)", t[1][2])		no error
+get matchChunk("a", "(a)", t[1][2], t)		no error
+get matchChunk("a", "(a)", t)		no error
+get matchChunk("a", "a", t)		no error
+get matchText("a", a)		no error
+get replaceText(a, "a", "b")		no error
+get replaceText("a", a, "b")		no error
+get keys("a")		no error
+get the extents of a		no error
+get sum(a)		no error
+get max(a)		no error
+get average(empty)		no error
+get charToNum(a)		no error
+get length(a)		no error
+get toUpper(a)		no error
+get offset(a, "a")		no error
+get offset("a", a)		no error
+get offset("a", "a", -1)		no error
+get itemOffset("a", a)		no error
+get textEncode(a)		no error
+get textDecode(a)		no error
+get textDecode(numToByte(216), "UTF-16")		no error
+get base64Encode(a)		no error
+get compress(a)		no error
+get md5Digest(a)		no error
+get messageDigest(a, "sha-256")		no error
+get uuid("md5", "6ba7b810-9dad-11d1-80b4-00c04fd430c8", a)		no error
+get random(99999999999999)		no error
+get randomBytes(99999999999)		no error
+get round(1, 400)		no error
+get annuity(0, 0)		no error
+get annuity(1, -1)		no error
+get normalizeText(a, "NFC")		no error
+get isNumber(a)		no error
+get uniEncode(a)		no error
+get uniDecode(a)		no error
+get uniDecode("a")		no error
+get uniEncode("a", "japanese")		no error
+get macToISO(a)		no error
+get isoToMac(a)		no error
+get URLEncode(a)		no error
+get URLDecode(a)		no error
+get URLDecode("%zz%")		no error
+get baseConvert("-1", 10, 16)		no error
+get arrayEncode(empty)		no error
+get extents(a)		no error
+get param(-1)		no error
+get mouse(1)		no error
+get mouse(99)		no error
+get files("/no/such/folder")		no error
+get folders("/no/such/folder")		no error
+get files("/", "detailed")		no error
+get files("/", a)		no error
+get folders("/", "detailed")		no error
+get specialFolderPath(a)		no error
+get getResource("/no/such/a", "b", "c")		no error
+get getResources("/no/such/a")		no error
+get copyResource("/no/such/a", "/no/such/b", "c", "d")		no error
+get deleteResource("/no/such/a", "b", "c")		no error
+get setResource("/no/such/a", "t", 1, "n", "f", "v")		no error
+get setRegistry("nonsense", "a")		no error
+get queryRegistry("nonsense")		no error
+get queryRegistry("nonsense", t)		no error
+get deleteRegistry("nonsense")		no error
+get listRegistry("nonsense")		no error
+get MCISendString("nonsense")		no error
+get aliasReference("/no/such/a")		no error
+get longFilePath("/no/such/a")		no error
+get shortFilePath("/no/such/a")		no error
+get hostNameToAddress(a)		no error
+get hostAddressToName("nonsense")		no error
+get peerAddress("127.0.0.1:1")		no error
+get fontSizes("nonsense")		no error
+get fontStyles("nonsense", 12)		no error
+get fontLanguage("nonsense")		no error
+get measureText("a", button 1)		no error
+get measureText("a", card 1, "size")		no error
+get measureText(a, field 1)		no error
+get measureText("a", graphic 1)		no error
+get measureText("a", stack "c")		no error
+get textHeightSum(field 1)		no error
+get intersect(button 1, card 1)		no error
+get intersect(button 1, button 1, "bounds")		no error
+get intersect(button 1, button 1, 300)		no error
+get intersect(button 1, button 1, -1)		no error
+get intersect(button 1, image 1, "opaque pixels")		no error
+get intersect(button 1, button 1, "pixels")		no error
+get within(card 1, "1,1")		no error
+get within(stack "c", "1,1")		no error
+get topStack(5)		no error
+get HTTPProxyForURL("http://a", "b", "nonsense")		no error
+get HTTPProxyForURL("http://a", "b", "function FindProxyForURL(u,h) { return 1/0")		no error
+get HTTPProxyForURL("http://a", "b", "function FindProxyForURL(u,h) { return h; }")		no error
+get selectedButton of family 1		no error
+get the selectedButton of family 1		no error
+get the selectedLoc of field 1		no error
+get the selectedLine of field 1		no error
+get the selectedChunk of field 1		no error
+get the selectedText of button 1		no error
+get the selectedLine of button 1		no error
+get the selectedChunk of button 1		no error
+get the selectedLoc of button 1		no error
+
+# operators with an array, and numbers that are too big
+get 1 bitAnd a	1,1	ANDBITS_BADRIGHT GET_BADEXP
+get a bitAnd 1	1,1	ANDBITS_BADLEFT GET_BADEXP
+get 1 bitOr a	1,1	ORBITS_BADRIGHT GET_BADEXP
+get a bitOr 1	1,1	ORBITS_BADLEFT GET_BADEXP
+get 1 bitXor a	1,1	XORBITS_BADRIGHT GET_BADEXP
+get a bitXor 1	1,1	XORBITS_BADLEFT GET_BADEXP
+get bitNot a	1,1	NOTBITS_BADRIGHT GET_BADEXP
+get -a	1,1	MINUS_MISMATCH GET_BADEXP
+get a ^ 2	1,1	POW_BADLEFT GET_BADEXP
+get 2 ^ a	1,1	POW_BADRIGHT GET_BADEXP
+get a ^ a	1,1	POW_BADLEFT GET_BADEXP
+get a mod "a"	1,1	MOD_BADRIGHT GET_BADEXP
+get "a" mod a	1,1	MOD_BADLEFT GET_BADEXP
+get 1 mod "a"	1,1	MOD_BADRIGHT GET_BADEXP
+get 1 div "a"	1,1	DIV_BADRIGHT GET_BADEXP
+get a div "a"	1,1	DIV_BADRIGHT GET_BADEXP
+get "a" div a	1,1	DIV_BADLEFT GET_BADEXP
+get a wrap "a"	1,1	WRAP_BADRIGHT GET_BADEXP
+get "a" wrap a	1,1	WRAP_BADLEFT GET_BADEXP
+get 1 wrap "a"	1,1	WRAP_BADRIGHT GET_BADEXP
+get "a" * a	1,1	TIMES_BADLEFT GET_BADEXP
+get "a" - a	1,1	MINUS_BADLEFT GET_BADEXP
+get "a" / a	1,1	OVER_BADLEFT GET_BADEXP
+get 1 - "a"	1,1	MINUS_BADRIGHT GET_BADEXP
+get 2 * "a"	1,1	TIMES_BADRIGHT GET_BADEXP
+get 1.0e308 * 10	1,1	MATH_RANGE GET_BADEXP
+get 1.0e308 + 1.0e308	1,1	MATH_RANGE GET_BADEXP
+get -1.0e308 - 1.0e308	1,1	MATH_RANGE GET_BADEXP
+get 1.0e308 / 0.1	1,1	MATH_RANGE GET_BADEXP
+get 1.0e308 div 0.1	1,1	MATH_RANGE GET_BADEXP
+get 1.0e-308 mod 0	1,1	MATH_ZERO GET_BADEXP
+get 0 / 0	1,1	MATH_ZERO GET_BADEXP
+get a is within "1,1,2,2"	1,1	IS_BADLEFT GET_BADEXP
+get "1,1" is within a	1,1	IS_BADRIGHT GET_BADEXP
+get char a of "b"	1,1	CHUNK_BADRANGESTART GET_BADEXP
+get char 1 to a of "b"	1,1	CHUNK_BADRANGEEND GET_BADEXP
+get element 1 of t	1,1	CHUNK_OBJECTNOTCONTAINER GET_BADEXP
+get element "x" of a	1,1	CHUNK_OBJECTNOTCONTAINER GET_BADEXP
+get word 1 of item a of "b"	1,1	CHUNK_BADRANGESTART GET_BADEXP
+
+# Linux: operators with an array, and numbers that are too big
+get 1 bitAnd -1		no error
+get 99999999999 bitAnd 1		no error
+get not a		no error
+get a and true		no error
+get a or true		no error
+get true and a		no error
+get false or a		no error
+get a - 1		no error
+get a * 1		no error
+get a / 1		no error
+get a div 1		no error
+get a mod 1		no error
+get a wrap 1		no error
+get a & "a"		no error
+get "a" & a		no error
+get a && "a"		no error
+get a, "a"		no error
+get a < 1		no error
+get 1 < a		no error
+get a = 1		no error
+get a contains "a"		no error
+get "a" contains a		no error
+get a begins with "a"		no error
+get "a" begins with a		no error
+get "a" ends with a		no error
+get "a" is in a		no error
+get a is in "a"		no error
+get a is among the items of "a"		no error
+get "a" is among the items of a		no error
+get "a" is among the keys of t		no error
+get a is among the keys of a		no error
+get a is a number		no error
+get a is a point		no error
+get a is a date		no error
+get char 1 to 2 of a		no error
+get byte 1 to 2 of a		no error
+
+# putting into places that take nothing
+put 1 into scrollbar 1	1,1	CHUNK_SETNOTACONTAINER
+put 1 into group 1	1,1	CHUNK_SETNOTACONTAINER
+put 1 into stack "c"	1,1	CHUNK_SETNOTACONTAINER
+put 1 into char 1 of scrollbar 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK
+put 1 into element 1 of a	1,1	CHUNK_SETNOTACONTAINER
+put 1 after graphic 1	1,1	CHUNK_SETNOTACONTAINER
+put unicode "ab" into char 1 of button 1	1,1	CHUNK_CANTSETUNICODEDEST
+put unicode "ab" into image 1	1,1	CHUNK_CANTSETUNICODEDEST
+
+# Linux: putting into places that take nothing
+put a into field 1		no error
+put a into button 1		no error
+put a into image 1		no error
+put a into t|put a into line 1 of t		no error
+put 1 into word 1 of button 1		no error
+put 1 into line 1 of image 1		no error
+put 1 into player 1	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT
+put 1 into url "nonsense"		no error
+put 1 into url "file:/no/such/a"		no error
+put 1 into url "binfile:/no/such/a"		no error
+put 1 into url "resfile:/no/such/a"		no error
+put a into url "file:/no/such/a"		no error
+put 1 into url empty		no error
+put 1 after a[1][2]		no error
+put 1 before a[1][2][3]		no error
+put 1 into line 2 of a[1]		no error
+put 1 into line 2 of a[1][2]		no error
+put a into a[1]		no error
+put a into a[1][2]		no error
+put a after field 1		no error
+put 1 after url "file:/no/such/a"		no error
+put unicode "ab" after field 1		no error
+
+# deleting and sorting what cannot be
+delete char 1 of graphic 1	1,1	CHUNK_OBJECTNOTCONTAINER CHUNK_BADRANGESTART CHUNK_CANTMARK
+delete t	1,1	CHUNK_BADOBJECTEXP
+delete a	1,1	CHUNK_BADOBJECTEXP
+delete a[1]	1,1	CHUNK_BADOBJECTEXP
+delete a[1][2]	1,1	CHUNK_BADOBJECTEXP
+delete card 1|delete card 1	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+delete stack "c"	0,0	OBJECT_CANTREMOVE CHUNK_CANTDELETEOBJECT
+delete group 1 of card 2	1,1	CHUNK_NOBACKGROUND
+delete bg 9	1,1	CHUNK_NOBACKGROUND
+sort lines of image 1	1,1	SORT_CANTSORT
+sort cards	1,1	SORT_CANTSORT
+sort cards by BAD|sort cards of stack "none"	2,1	CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT SORT_BADTARGET
+sort cards of stack "none" by 1	1,1	CHUNK_BADSTACKEXP CHUNK_CANTFINDOBJECT SORT_BADTARGET
+replace "a" with "b" in card 1	1,1	CHUNK_OBJECTNOTCONTAINER REPLACE_BADCONTAINER
+replace a with "b" in t	1,1	REPLACE_BADPATTERN
+filter a with "a" into graphic 1	1,1	CHUNK_SETNOTACONTAINER FILTER_CANTSET
+filter lines of t without regex "("	1,1	MATCH_BADPATTERN FILTER_CANTSET
+filter lines of t where each	1,1	CHUNK_CANTMARK FILTER_CANTSET
+filter lines of t where each / "a" > 1	1,1	CHUNK_CANTMARK FILTER_CANTSET
+filter keys of a where each / "x" > 1	1,1	CHUNK_CANTMARK FILTER_CANTSET
+filter elements of a where each / "x" > 1	1,1	CHUNK_CANTMARK FILTER_CANTSET
+
+# Linux: deleting and sorting what cannot be
+delete char 1 of image 1		no error
+delete line 1 of field 1 and line 1 of button 1		no error
+delete variable t		no error
+delete variable a[1]		no error
+delete variable t[1]		no error
+delete local t		no error
+delete url "file:/no/such"		no error
+delete image 1 and field 1		no error
+delete last card		no error
+sort t by 1/each		no error
+sort lines of t numeric by "a"		no error
+sort items of t datetime by "a"		no error
+sort lines of field 1 by BAD		no error
+sort lines of button 1 by BAD		no error
+sort lines of a		no error
+sort a		no error
+sort field 1 by each		no error
+sort cards by field 9		no error
+sort marked cards by 1		no error
+sort cards of button 1 by 1		no error
+sort lines of url "file:/no/such/a"		no error
+replace "a" with "b" in a		no error
+replace "a" with "b" in image 1		no error
+replace "a" with "b" in url "file:/no/such/a"		no error
+replace "a" with a in t		no error
+filter a with "a"		no error
+filter a with regex "a"		no error
+filter lines of image 1 with "a"		no error
+filter lines of t matching wildcard "["		no error
+filter lines of t matching pattern "("		no error
+filter elements of a without "1"|filter elements of t with "a"		no error
+split t by a		no error
+split a by row		no error
+split a by column		no error
+split t by "," and a		no error
+split a[1] by "," and ":"		no error
+combine a by column		no error
+combine a by a		no error
+combine a using "," and a		no error
+combine a[1] using ","		no error
+combine t by row		no error
+put a into a[2]|combine a by return		no error
+put a into a[2]|combine a by row		no error
+intersect a with a recursively		no error
+intersect a[1] with a		no error
+union a with a recursively		no error
+union t with a		no error
+union a[1] with a		no error
+union a with field 1		no error
+intersect t with a		no error
+difference t with a		no error
+symmetric difference t with a		no error
+symmetric difference a with t		no error
+difference a with t		no error
+union a with a into t		no error
+union t with a into t		no error
+union a with t into a		no error
+
+# encryption with what it cannot use
+
+# Linux: encryption with what it cannot use
+encrypt "a" using "nonsense" with password "a"		no error
+encrypt "a" using "aes-256-cbc" with key "short"		no error
+encrypt "a" using "aes-256-cbc" with key "short" at 999 bit		no error
+encrypt "a" using "aes-256-cbc" with password "a" and salt "s" at 999 bit		no error
+encrypt "a" using "aes-256-cbc" with key "a" and iv "b"		no error
+encrypt a using "aes-256-cbc" with password "a"		no error
+decrypt "a" using "nonsense" with password "a"		no error
+decrypt "a" using "aes-256-cbc" with password "a"		no error
+decrypt "a" using "aes-256-cbc" with key "short"		no error
+decrypt a using "aes-256-cbc" with password "a"		no error
+encrypt "a" using rsa with public key "nonsense"		no error
+encrypt "a" using rsa with private key "nonsense"		no error
+encrypt "a" using rsa with public key "nonsense" and passphrase "b"		no error
+decrypt "a" using rsa with public key "nonsense"		no error
+decrypt "a" using rsa with private key "nonsense"		no error
+decrypt "a" using rsa with private key "nonsense" and passphrase "b"		no error
+
+# printing what cannot be
+
+# Linux: printing what cannot be
+set the printerOutput to "file:/no/such/a"		no error
+set the printerOutput to "nonsense"	1,1	PROPERTY_BADPRINTPROP SET_BADSET
+set the printerOutput to "nonsense:a"	1,1	PROPERTY_BADPRINTPROP SET_BADSET
+set the printerOutput to "preview"		no error
+set the printColors to "maybe"	1,1	SET_BADSET
+set the printCollate to "maybe"	1,1	SET_BADSET
+set the printTitle to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the printRotated to "maybe"	1,1	SET_BADSET
+set the printCardBorders to "maybe"	1,1	SET_BADSET
+set the printGutters to "a"	1,1	PROPERTY_NOTAINTPAIR SET_BADSET
+set the printCommand to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the printRanges to "1-a"	1,1	PROPERTY_BADPRINTPROP SET_BADSET
+set the printRanges to "1-2,x"	1,1	PROPERTY_BADPRINTPROP SET_BADSET
+set the printRectangle to "1,1,2,2"	1,1	PROPERTY_CANTSET SET_BADSET
+set the printPaperRectangle to "1,1,2,2"	1,1	PROPERTY_CANTSET SET_BADSET
+set the printPaperScale to "a"	1,1	SET_BADSET
+set the printPaperSize to "1"	1,1	PROPERTY_NOTAINTPAIR SET_BADSET
+
+# reading and writing nothing
+
+# Linux: reading and writing nothing
+open file "/" for read|put the result into t|close file "/"|throw t		
+open file "/etc" for write		no error
+open file "/dev/null" for update|read from file "/dev/null" for 1|close file "/dev/null"		no error
+open file "/dev/null" for write|read from file "/dev/null" for 1|put the result into t|close file "/dev/null"|throw t		file is not open for read
+open file "/dev/null" for read|write "a" to file "/dev/null"|put the result into t|close file "/dev/null"|throw t		file is not open for write
+open file "/dev/null" for read|open file "/dev/null" for read|put the result into t|close file "/dev/null"|throw t		
+open file "/dev/null" for read|seek to "x" in file "/dev/null"	2,1	SEEK_BADWHERE
+open file "/dev/null" for read|seek to -5 in file "/dev/null"|put the result into t|close file "/dev/null"|throw t		
+open file "/dev/null" for read|seek relative -5 in file "/dev/null"|put the result into t|close file "/dev/null"|throw t		
+open file "/dev/null" for write|write "1,x" to file "/dev/null" as int2	2,1	FUNCTION_NAN
+open file "/dev/null" for write|write "x" to file "/dev/null" as int2	2,1	FUNCTION_NAN
+open file "/dev/null" for write|write "1,x" to file "/dev/null" as real8	2,1	FUNCTION_NAN
+open file "/dev/null" for read|read from file "/dev/null" for a|close file "/dev/null"	2,1	READ_NONUMBER
+open file "/dev/null" for read|read from file "/dev/null" for -1|put the result into t|close file "/dev/null"|throw t		
+open file "/dev/null" for read|read from file "/dev/null" for 1 int4|put the result into t|close file "/dev/null"|throw t		eof
+open file "/dev/null" for read|read from file "/dev/null" for "x" int4|close file "/dev/null"	2,1	READ_NONUMBER
+open file "/dev/null" for read|read from file "/dev/null" until a|close file "/dev/null"		no error
+open file "/dev/null" for read|read from file "/dev/null" until empty|put the result into t|close file "/dev/null"|throw t		eof
+open file "/dev/null" for read|read from file "/dev/null" for 1 in "x" seconds|close file "/dev/null"	2,1	READ_BADEXP
+open file a		no error
+open file "/tmp/x" for a text read	1,1	OPEN_BADENCODING
+open process "no_such_program_at_all" for read|read from process "no_such_program_at_all" until eof|put it & the result into t|close process "no_such_program_at_all"|throw t		eof
+open process "cat" for write|read from process "cat" for 1|put the result into t|close process "cat"|throw t		process is not open for read
+open process "cat -u" for read|write "a" to process "cat -u"|put the result into t|close process "cat -u"|throw t		process is not open for write
+open process "cat -v" for read|open process "cat -v" for read|put the result into t|close process "cat -v"|throw t		process is already open
+open process "cat -n" for neither|put the result into t|close process "cat -n"|throw t		
+kill 99 process "cat"		no error
+kill -9 process "cat"		no error
+open driver "/dev/null" for update		no error
+close driver "/dev/null"		no error
+secure socket "a" with verification		no error
+rename file a to "a"		no error
+delete file a		no error
+delete file "/proc/version"		no error
+delete folder "/proc"		no error
+create folder "/proc/nope"		no error
+create folder a		no error
+create alias "/proc/nope" to file "/etc/hostname"		no error
+launch "no_such_program_at_all"		no error
+launch document "/no/such/a"		no error
+get url "file:"		no error
+get url "binfile:/"		no error
+get url "file:/"		no error
+put url "file:/no/such/a" into t|throw the result		can't open file
+
+# importing and exporting what cannot be
+crop image 1 to "1,1"	1,1	CROP_CANTGETRECT
+
+# Linux: importing and exporting what cannot be
+import paint from file "/dev/null"	1,1	IMPORT_CANTREAD
+import paint from file "/etc/hostname"	1,1	IMPORT_CANTREAD
+import paint from file "/etc"	1,1	IMPORT_CANTREAD
+import paint from file "/etc/hostname" with mask "/etc/hostname"	1,1	IMPORT_CANTREAD
+import audioClip from file "/dev/null"	1,1	IMPORT_CANTREAD
+import audioClip from file "/etc/hostname"		no error
+import videoClip from file "/dev/null"		no error
+import videoClip from file "/etc/hostname"		no error
+import EPS from file "/dev/null"		no error
+import EPS from file "/etc/hostname"		no error
+import stack from file "/etc/hostname"	1,1	IMPORT_CANTREAD
+import snapshot from rect "1,1,1,1" of stack "c"	1,1	IMPORT_BADNAME
+import snapshot from rect "0,0,0,0"	1,1	SNAPSHOT_FAILED
+import snapshot from rect "1,1,50,50" of button 1	1,1	IMPORT_EMPTYRECT
+import snapshot from image 1		no error
+import snapshot from card 2		no error
+import snapshot from rect "0,0,9,9" of window 99999999	1,1	SNAPSHOT_FAILED
+export snapshot from rect "0,0,9,9" of window 99999999 to t as png	1,1	EXPORT_NOSELECTED
+export snapshot from rect "0,0,9,9" of stack "c" to t as png	1,1	EXPORT_NOSELECTED
+export snapshot from rect "0,0,0,0" of button 1 to t as png	1,1	EXPORT_EMPTYRECT
+export snapshot from card 2 to t as png		no error
+export snapshot from button 1 to file "/etc" as png	1,1	EXPORT_CANTOPEN
+export snapshot from button 1 to file "/proc/nope" as jpeg	1,1	EXPORT_CANTOPEN
+export snapshot from button 1 to t as gif with 0 color optimized palette		no error
+export snapshot from button 1 to t as gif with 300 color optimized palette	1,1	EXPORT_BADPALETTESIZE
+export image 1 to t as png		no error
+export image 1 to graphic 1 as png		no error
+export image 1 to file "/proc/nope" as png		no error
+export image 1 to file "/tmp/_x" with mask "/proc/nope"		no error
+export button 1 to array a		no error
+export button 1 to array t[1]		no error
+export button 1 to array field 1		no error
+export selection to t as png	1,1	CHUNK_NOTARGET CHUNK_NOTARGET EXPORT_NOSELECTED
+export selection to array t	1,1	CHUNK_NOTARGET CHUNK_NOTARGET EXPORT_NOSELECTED
+export audioClip 1 to t	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+export videoClip 1 to t	1,1	CHUNK_NOOBJECT EXPORT_NOSELECTED
+put "com.livecode.widget.none" into a["$kind"]|import widget from array a	2,1	IMPORT_NOTANOBJECTARRAY
+crop image 1 to "0,0,0,0"		no error
+rotate image 1 by 400		no error
+flip image 1 vertical		no error
+set the imageData of image 1 to empty		no error
+set the text of image 1 to "P3 1 1 255 0 0 0"		no error
+set the text of image 1 to "GIF89a"		no error
+set the text of image 1 to numToByte(137) & "PNG" & crlf & numToByte(26) & return		no error
+set the text of image 1 to numToByte(255) & numToByte(216) & numToByte(255)		no error
+set the text of image 1 to "BM"		no error
+set the text of image 1 to "/* XPM */"		no error
+set the text of image 1 to "%!PS-Adobe-3.0 EPSF-3.0"		no error
+set the text of image 1 to "II*" & null		no error
+set the text of image 1 to "<svg></svg>"		no error
+set the text of image 1 to "<svg>"		no error
+set the filename of image 1 to "/etc/hostname"		no error
+set the filename of image 1 to "/no/such/a"		no error
+set the filename of image 1 to "/etc"		no error
+set the alphaData of image 1 to empty		no error
+set the currentFrame of image 1 to 9		no error
+set the currentFrame of image 1 to -1		no error
+
+# loops, switches and errors inside of them
+repeat with i = 1 to 2|put a into field 9|end repeat	2,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT REPEAT_BADSTATEMENT
+repeat for each word i in field 9|end repeat	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT REPEAT_BADFORCOND
+repeat for each line i in "1" & return & "2"|put 1/0 into t|end repeat	2,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat for each element i in a|put 1/0 into t|end repeat	2,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat for each key i in a|put 1/0 into t|end repeat	2,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat with i = a to 3|end repeat	1,1	REPEAT_BADWITHSTART REPEAT_BADWITHSTART
+repeat with i = 1 to a|end repeat	1,1	REPEAT_BADWITHSTART
+repeat with i = 1 to 3 step a|end repeat	1,1	REPEAT_BADWITHSTEP REPEAT_BADWITHSTEP
+repeat with i = 3 down to BAD|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADWITHSTART
+repeat with i = BAD down to 1|end repeat	1,1	OVER_BADRIGHT GROUPING_BADRIGHT REPEAT_BADWITHSTART REPEAT_BADWITHSTART
+repeat with i = 3 down to 1|put 1/0 into t|end repeat	2,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat until t > 9|add 1 to t|put 1/0 into a|end repeat	3,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat while t < 9|add 1 to t|put 1/0 into a|end repeat	3,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+repeat forever|put 1/0 into a|end repeat	2,1	MATH_ZERO PUT_BADEXP REPEAT_BADSTATEMENT
+switch 1|default|put 1/0 into t|end switch	3,1	MATH_ZERO PUT_BADEXP SWITCH_BADSTATEMENT
+switch|case t > 1|put 1/0 into t|end switch	3,1	MATH_ZERO PUT_BADEXP SWITCH_BADSTATEMENT
+if false then|put 1|else|put 1/0 into t|end if	4,1	MATH_ZERO PUT_BADEXP IF_BADSTATEMENT
+try|throw "a"|catch e|throw e & "b"|end try		ab
+try|put 1/0 into t|finally|throw "last"|end try		last
+throw a		
+throw 1		1
+return 1/0	1,1	MATH_ZERO RETURN_BADEXP
+exit repeat	1,1	
+next repeat	1,1	
+
+# Linux: loops, switches and errors inside of them
+repeat for each line i in a|end repeat		no error
+repeat for each element i in t|end repeat		no error
+repeat for each key i in t|end repeat		no error
+repeat for each item i in a|end repeat		no error
+repeat for each byte i in a|end repeat		no error
+repeat for each codepoint i in a|end repeat		no error
+repeat a times|end repeat		no error
+repeat -1 times|end repeat		no error
+repeat until a|exit repeat|end repeat		no error
+repeat while a|exit repeat|end repeat		no error
+if a then put 1		no error
+if a is 1 then put 1/0 into t		no error
+exit x		no error
+break		no error
+pass "x"		no error
+pass x to top		no error
+
+# talking to other programs, and sounds
+
+# Linux: talking to other programs, and sounds
+send "a" to program "b"		no error
+send "a" to program "b" with "abcd"	1,1	SEND_BADEXP
+send "a" to program "b" with "abcd" without reply	1,1	SEND_BADEXP
+send a to program "b"		no error
+request "a" from program "b"		no error
+request "a" of program "b"		no error
+request appleEvent class		no error
+request appleEvent sender with keyword "a"		no error
+request appleEvent data		no error
+request appleEvent data with keyword "abcd"		no error
+reply "a"		no error
+reply error "a"		no error
+reply "a" with keyword "abcd"		no error
+reply a		no error
+do "1" as "AppleScript"		no error
+do "1" as "nonsense"		no error
+prepare image file "/no/such/a"		no error
+stop moving button 1		no error
+stop using stack "c"		no error
+start using stack "c"|stop using stack "c"|stop using stack "c"		no error
+start using "none"	1,1	START_BADTARGET
+stop using "none"	1,1	START_BADTARGET
+start using a	1,1	START_BADTARGET
+stop using a	1,1	START_BADTARGET
+start player 1	1,1	CHUNK_NOOBJECT START_BADTARGET
+stop player 1	1,1	CHUNK_NOOBJECT STOP_BADTARGET
+set the playLoudness to 200		no error
+set the playLoudness to -1		no error
+set the playDestination to "external"		no error
+set the beepSound to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the beepDuration to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the beepPitch to "a"	1,1	PROPERTY_NAN SET_BADSET
+
+# library and message path
+insert the script of card 9 into back	1,1	CHUNK_NOCARD INSERT_BADTARGET
+library stack "none"	1,1	CHUNK_NOSTACK START_BADTARGET
+library stack BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT CHUNK_BADSTACKEXP START_BADTARGET
+library stack a	1,1	CHUNK_NOSTACK START_BADTARGET
+library button 1	1,1	START_BADTARGET
+
+# Linux: library and message path
+insert the script of button 1 into front|insert the script of button 1 into front		no error
+insert the script of button 1 into back|insert the script of button 1 into back		no error
+insert script of button 1 into front		no error
+include "/no/such/a.lc"	1,1	INCLUDE_BADCONTEXT
+require "/no/such/a.lc"	1,1	REQUIRE_BADCONTEXT
+include empty	1,1	INCLUDE_BADCONTEXT
+include a	1,1	INCLUDE_BADCONTEXT
+resolve image "a" relative to card 1		no error
+resolve image id 1 relative to card 1		no error
+resolve image id "a" relative to card 1	0,0	RESOLVE_IMG_BADEXP
+resolve image BAD relative to card 1	0,0	OVER_BADRIGHT GROUPING_BADRIGHT RESOLVE_IMG_BADEXP
+resolve image id BAD relative to card 1	0,0	OVER_BADRIGHT GROUPING_BADRIGHT RESOLVE_IMG_BADEXP
+resolve image "a" relative to stack "c"		no error
+load extension from file "/etc/hostname"		no error
+load extension from file "/etc/hostname" with resource path "/etc"		no error
+load extension from data a		no error
+unload extension a		no error
+unload extension "com.livecode.library.none"		no error
+
+# what a wrong number, place or colour gives
+set the rect of this stack to "1,2"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the rect of this stack to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the loc of this stack to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the topLeft of button 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the topRight of button 1 to "1"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the bottomLeft of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the bottomRight of button 1 to "1,b"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the top of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the left of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the bottom of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the right of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the height of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the width of button 1 to 99999999	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the layer of card 1 to "a"	1,1	OBJECT_LAYERNAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the number of card 1 to "a"	1,1	OBJECT_LAYERNAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the layer of stack "c" to 1	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the traversalOn of button 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the tabGroupBehavior of group 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the layerMode of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the toolTip of button 1 to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the labelWidth of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the mnemonic of button 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the textAlign of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textColor of button 1 to "1,2"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the textColor of button 1 to "#12"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the hiliteColor of button 1 to "#GGGGGG"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the brushPattern to 99999	1,1	PROPERTY_NAN SET_BADSET
+set the penPattern to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the textStyle of field 1 to "bold,nonsense"	1,1	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textStyle of word 1 of field 1 to "nonsense"	1,1	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textStyle["nonsense"] of field 1 to true	0,0	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textStyle["nonsense"] of char 1 of field 1 to true	0,0	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textSize of button 1 to 99999	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the hScroll of field 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the vScroll of group 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hiliteFill of field 1 to "maybe"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the listBehavior of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the multipleHilites of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the noncontiguousHilites of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hilitedLines of field 1 to "x"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the vGrid of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the lockText of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the dontWrap of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the sharedText of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the cursorMovement of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the textDirection of field 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the encoding of field 1 to "nonsense"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the tabWidths of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the padding of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the leftIndent of line 1 of field 1 to 99999	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the listDepth of line 1 of field 1 to 99	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the listDepth of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the listIndex of line 1 of field 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the listLabel of line 1 of field 1 to a	1,19	CHUNK_NOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the invisible of line 1 of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the hidden of line 1 of field 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the formattedWidth of field 1 to 5	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the encoding of char 1 of field 1 to "unicode"	1,18	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the ink of graphic 1 to a	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the rect of graphic 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the angle of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the foreColor of graphic 1 to "nonsense"	1,1	PROPERTY_BADCOLOR PROPERTY_CANTSETOBJECT SET_BADSET
+set the markerDrawn of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the markerLineSize of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the arrowSize of graphic 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the editMode of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillRule of graphic 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the filled of graphic 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["ramp"] of graphic 1 to "1,2"	1,1	GRAPHIC_BADGRADIENTRAMP PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["ramp"] of graphic 1 to "0,red" & return & "x,blue"	1,1	GRAPHIC_BADGRADIENTRAMP PROPERTY_CANTSETOBJECT SET_BADSET
+set the fillGradient["from"] of graphic 1 to "1"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+get the fillGradient["nonsense"] of graphic 1	0,0	GRAPHIC_BADGRADIENTKEY PROPERTY_NOPROP GET_BADEXP
+set the innerShadow["size"] of button 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the outerGlow["range"] of button 1 to "a"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the innerGlow["source"] of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the properties of button 9 to a	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the decorations of stack "c" to "title,nonsense"	1,1	STACK_BADDECORATION PROPERTY_CANTSETOBJECT SET_BADSET
+set the blendLevel of stack "c" to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the minWidth of stack "c" to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the maxHeight of stack "c" to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the formatForPrinting of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the alwaysBuffer of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the dynamicPaths of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the destroyStack of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the liveResizing of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the systemWindow of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the metal of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the shadow of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the fullScreen of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the currentCard of stack "c" to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the ignoreMouseEvents of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the allowInterrupts to "maybe"	1,1	SET_BADSET
+set the textStyle of stack "c" to "nonsense"	1,1	OBJECT_BADSTYLE PROPERTY_CANTSETOBJECT SET_BADSET
+set the mainStack of stack "c" to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the externalPackages of stack "c" to 3	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the recentCards to "a"	1,1	PROPERTY_CANTSET SET_BADSET
+set the recentNames to "a"	1,1	PROPERTY_CANTSET SET_BADSET
+set the hiliteColor to "nonsense"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the accentColor to "nonsense"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the linkHiliteColor to "nonsense"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the linkVisitedColor to "nonsense"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the underlineLinks to "maybe"	1,1	SET_BADSET
+set the underlineLinks of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the selectionHandleColor to "nonsense"	1,1	PROPERTY_BADCOLOR SET_BADSET
+set the magnify to "maybe"	1,1	CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the grid to "maybe"	1,1	SET_BADSET
+set the gridSize to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the brush to "a"	1,1	SET_BADSET
+set the brush to 99999	1,1	PROPERTY_BRUSHNOIMAGE SET_BADSET
+set the spray to "a"	1,1	SET_BADSET
+set the pattern to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the slices to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the polySides to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the roundRadius to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the startAngle to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the arcAngle to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the centered to "maybe"	1,1	SET_BADSET
+set the filled to "maybe"	1,1	SET_BADSET
+set the multiple to "maybe"	1,1	SET_BADSET
+set the multiSpace to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the roundEnds to "maybe"	1,1	SET_BADSET
+set the paintCompression to a	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the selectGroupedControls to "maybe"	1,1	SET_BADSET
+set the selectionMode to "nonsense"	1,1	PROPERTY_BADENUMVALUE SET_BADSET
+set the idleTicks to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the doubleClickDelta to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the doubleClickInterval to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the toolTipDelay to "a"	1,1	PROPERTY_NAN SET_BADSET
+set the extendKey to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the lockColormap to "maybe"	1,1	SET_BADSET
+set the lockCursor to "maybe"	1,1	SET_BADSET
+set the lockMenus to "maybe"	1,1	SET_BADSET
+set the lockMessages to "maybe"	1,1	SET_BADSET
+set the lockMoves to "maybe"	1,1	SET_BADSET
+set the lockRecent to "maybe"	1,1	SET_BADSET
+set the sessionLifetime to "a"	1,1	SET_BADSET
+set the sessionSavePath to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the sessionCookieName to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the rowDelimiter to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the columnDelimiter to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the caseSensitive to "maybe"	1,1	SET_BADSET
+set the formSensitive to "maybe"	1,1	SET_BADSET
+set the wholeMatches to "maybe"	1,1	SET_BADSET
+set the useUnicode to "maybe"	1,1	SET_BADSET
+set the convertOctals to a	1,1	SET_BADSET
+set the useSystemDate to a	1,1	SET_BADSET
+set the explicitVariables to "maybe"	1,1	SET_BADSET
+set the preserveVariables to "maybe"	1,1	SET_BADSET
+set the longWindowTitles to "maybe"	1,1	SET_BADSET
+set the blindTyping to "maybe"	1,1	SET_BADSET
+set the editBackground to "maybe"	1,1	SET_BADSET
+set the editBackground of stack "c" to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the navigationArrows to "maybe"	1,1	SET_BADSET
+set the powerKeys to "maybe"	1,1	SET_BADSET
+set the proportionalThumbs to "maybe"	1,1	SET_BADSET
+set the hidePalettes to "maybe"	1,1	SET_BADSET
+set the raiseMenus to "maybe"	1,1	SET_BADSET
+set the raisePalettes to "maybe"	1,1	SET_BADSET
+set the raiseWindows to "maybe"	1,1	SET_BADSET
+set the activatePalettes to "maybe"	1,1	SET_BADSET
+set the dontDither of image 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the dontResize of button 1 to "maybe"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the constantMask of image 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the xHot of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the yHot of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the frameRate of image 1 to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the palindromeFrames of image 1 to "maybe"	1,1	PROPERTY_CANTSETOBJECT SET_BADSET
+set the pixmapId of image 1 to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+set the maskPixmapId of image 1 to "a"	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+create scrollbar "x"|set the showBorder of scrollbar "x" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+
+# Linux: what a wrong number, place or colour gives
+set the height of button 1 to -5		no error
+set the layer of button 1 to -1		no error
+set the layer of button 1 to 99		no error
+set the layer of button 1 to "top"		no error
+set the layer of card 1 to 99		no error
+set the toolTip of button 1 to a		no error
+set the label of button 1 to a		no error
+set the hiliteIcon of button 1 to "nonsense"		no error
+set the visitedIcon of button 1 to -5		no error
+set the iconGravity of button 1 to "nonsense"	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the menuName of button 1 to "nonsense"		no error
+set the accelText of button 1 to a		no error
+set the textColor of button 1 to "300,1,1"		no error
+set the textColor of button 1 to a		no error
+set the colors of button 1 to a		no error
+set the backPattern of button 1 to -1		no error
+set the textSize of button 1 to -1		no error
+set the textFont of button 1 to a		no error
+set the textHeight of button 1 to -1		no error
+set the scroll of field 1 to -5		no error
+set the hilitedLines of field 1 to "9"		no error
+set the text of field 1 to a		no error
+set the htmlText of field 1 to a		no error
+set the rtfText of field 1 to a		no error
+set the rtfText of field 1 to "{nonsense"		no error
+set the unicodeText of field 1 to a		no error
+set the styledText of field 1 to a		no error
+set the styledText of char 1 of field 1 to a		no error
+set the style of button 1 to a		no error
+set the points of graphic 1 to a		no error
+set the relativePoints of graphic 1 to "a"		no error
+set the angle of graphic 1 to -500		no error
+set the fillGradient of graphic 1 to a		no error
+set the strokeGradient of graphic 1 to a		no error
+set the strokeGradient["type"] of graphic 1 to a	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the dropShadow of button 1 to a		no error
+set the colorOverlay["blendMode"] of button 1 to a	1,1	PROPERTY_BADENUMVALUE PROPERTY_CANTSETOBJECT SET_BADSET
+set the customProperties of button 1 to "a"		no error
+set the customProperties[empty] of button 1 to "a"		no error
+set the customPropertySet of button 1 to a		no error
+set the customPropertySets of button 1 to a		no error
+set the customKeys of button 1 to a		no error
+set the properties of button 1 to a		no error
+set the style of stack "c" to "modal"		no error
+set the style of stack "c" to "sheet"		no error
+set the windowShape of stack "c" to 99999		no error
+set the icon of stack "c" to 99999	1,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+set the blendLevel of stack "c" to 300		no error
+set the minHeight of stack "c" to -1		no error
+set the resizeBackup of stack "c" to "a"		no error
+set the currentCard of stack "c" to "nine"		no error
+set the label of stack "c" to a		no error
+set the name of stack "c" to empty		no error
+set the name of stack "c" to "Home"		no error
+set the name of stack "c" to a		no error
+set the name of card 1 to a		no error
+set the name of button 1 to empty		no error
+set the lowResolutionImages of this card to "maybe"		no error
+set the allowKeyInField to "maybe"		no error
+set the stackFiles of stack "c" to a		no error
+set the externals of stack "c" to a		no error
+set the substacks of stack "c" to "c"		no error
+set the fileName of stack "c" to a		no error
+set the windowBoundingRect to "a"	1,1	SET_BADSET
+set the windowBoundingRect to "1,2,3"	1,1	SET_BADSET
+set the linkColor to a		no error
+set the gridSize to 0		no error
+set the colorMap to a		no error
+set the screenNoPixmaps to "maybe"	1,1	SET_BADSET
+set the screenSharedMemory to "maybe"	1,1	SET_BADSET
+set the bufferMode to "nonsense"		no error
+set the vcPlayer to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the sessionId to "a"		no error
+set the lineDelimiter to a		no error
+set the itemDelimiter to a		no error
+set the numberFormat to a		no error
+set the centuryCutoff to 200		no error
+set the serialControlString to a		no error
+set the httpHeaders to a		no error
+set the socketTimeoutInterval to -1		no error
+set the editScripts to "maybe"		no error
+set the iconMenu to "a"		no error
+set the iconMenu to 99999		no error
+set the statusIcon to 99999		no error
+set the statusIcon to "a"	1,1	SET_BADSET
+set the statusIconMenu to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the statusIconToolTip to BAD	1,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+set the markerPoints of graphic 1 to a		no error
+set the frameRate of player 1 to "a"	1,1	CHUNK_NOOBJECT CHUNK_CANTFINDOBJECT PROPERTY_CANTSETOBJECT SET_BADSET
+set the animated of image 1 to "maybe"		no error
+set the remapColor to "maybe"		no error
+set the windowId of stack "c" to 5	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the filename of player "p" to BAD	2,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+create player "p"|set the loop of player "p" to "maybe"		no error
+create player "p"|set the currentTime of player "p" to "a"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the playRate of player "p" to "a"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the startTime of player "p" to "a"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the endTime of player "p" to "a"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the playLoudness of player "p" to "a"	2,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the callbacks of player "p" to a		no error
+create player "p"|set the showController of player "p" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the alwaysBuffer of player "p" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the showSelection of player "p" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the playSelection of player "p" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the trackCount of player "p" to 5	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the enabledTracks of player "p" to "a"	2,1	PROPERTY_NAN PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the duration of player "p" to 5	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|set the dontUseQT of player "p" to "maybe"	2,1	PROPERTY_CANTSETOBJECT SET_BADSET
+create player "p"|start player "p"|stop player "p"		no error
+create player "p"|play player "p"		no error
+create player "p"|get the currentTime of player "p"		no error
+create player "p"|get the duration of player "p"		no error
+create player "p"|get the timeScale of player "p"		no error
+create player "p"|get the tracks of player "p"		no error
+create player "p"|get the status of player "p"	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+create player "p"|get the mediaTypes of player "p"		no error
+create player "p"|get the hotSpots of player "p"		no error
+create player "p"|get the nodes of player "p"		no error
+create player "p"|get the properties of player "p"		no error
+create eps "e"|set the postScript of eps "e" to "nonsense"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the prolog of eps "e" to BAD	2,1	OVER_BADRIGHT GROUPING_BADRIGHT SET_BADEXP
+create eps "e"|set the angle of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the currentPage of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the scale of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the xScale of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the xExtent of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the xOffset of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the yScale of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the scaleIndependently of eps "e" to "maybe"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|set the boundingBox of eps "e" to "a"	0,0	OBJECT_SETNOPROP PROPERTY_CANTSETOBJECT SET_BADSET
+create eps "e"|get the pageCount of eps "e"	0,0	OBJECT_GETNOPROP PROPERTY_NOPROP GET_BADEXP
+create eps "e"|get the properties of eps "e"		no error

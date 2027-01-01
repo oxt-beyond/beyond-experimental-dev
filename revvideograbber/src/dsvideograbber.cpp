@@ -28,30 +28,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "Vfw.h"
 
 
-#ifdef FIREAPI
-#include "FireAPI/fiint.h"
-#include "FireAPI/ficommon.h"
-
-
-
-FIREAPI_CAMERA_PROPERTY_ENTRY g_FireAPICameraPropertyEntries[FIREAPI_PROPERTIES] = {
-    { FiExpoControl_Autoexp + EXPO_PROPERTIES_OFFSET, 0},
-    { FiExpoControl_Shutter + EXPO_PROPERTIES_OFFSET, 0 },
-    { FiExpoControl_Gain + EXPO_PROPERTIES_OFFSET, 0 },
-    { FiExpoControl_Iris + EXPO_PROPERTIES_OFFSET, 0 },
-    { FiColorControl_UB + COLOR_PROPERTIES_OFFSET, 0 },
-    { FiColorControl_VR + COLOR_PROPERTIES_OFFSET, 0 },
-    { FiColorControl_Hue + COLOR_PROPERTIES_OFFSET, 0 },
-    { FiColorControl_Saturation + COLOR_PROPERTIES_OFFSET, 0 },
-    { FiBasicControl_Focus + BASIC_PROPERTIES_OFFSET, 0 },
-    { FiBasicControl_Zoom + BASIC_PROPERTIES_OFFSET, 0 },
-    { FiBasicControl_Brightness + BASIC_PROPERTIES_OFFSET, 0 },
-    { FiBasicControl_Sharpness + BASIC_PROPERTIES_OFFSET, 0 },
-    { FiBasicControl_Gamma + BASIC_PROPERTIES_OFFSET, 0 }
-};
-#endif
-
-
 int CDirectXVideoGrabber::winid = 177;
 
 //! Constructor
@@ -1453,20 +1429,7 @@ BOOL CDirectXVideoGrabber::GetVideoProcAmpbyDialog(ICaptureGraphBuilder2* pBuild
 		}
 		m_stSetting.m_bUseProcAmp = TRUE;
     }
-#ifdef FIREAPI
-	m_stSetting.hasfireapiprops = True;
-	for (int i = 0; i < FIREAPI_PROPERTIES; i++){
-		m_stSetting.fireapiprops[i].usPropertyID = g_FireAPICameraPropertyEntries[i].usPropertyID;
-		if (FAILED(FiGetCameraPropertyFlags(pVCap,g_FireAPICameraPropertyEntries[i].usPropertyID, 
-			&m_stSetting.fireapiprops[i].value,&m_stSetting.fireapiprops[i].flags))){
-			;
-		//	m_stSetting.hasfireapiprops = False;	
-		//	break;
-		}
-	}
-#else
 	m_stSetting.hasfireapiprops = False;
-#endif
 	if (pVPA){
 	hr = pVPA->Release();
 	}
@@ -1845,18 +1808,6 @@ HRESULT CDirectXVideoGrabber::InitStillGraph( )
         return E_FAIL;
     }
 
-#ifdef FIREAPI
-	if (m_stSetting.hasfireapiprops){
-		for (int i = 0; i < FIREAPI_PROPERTIES; i++){
-			m_stSetting.fireapiprops[i].usPropertyID = g_FireAPICameraPropertyEntries[i].usPropertyID;
-			FiSetCameraPropertyFlags(pVCap,g_FireAPICameraPropertyEntries[i].usPropertyID, 
-				m_stSetting.fireapiprops[i].value,m_stSetting.fireapiprops[i].flags);
-			//	break;
-		}
-
-	}
-#endif
-
     // set up the preview window to be in our dialog
     // instead of floating popup
     //
@@ -2069,16 +2020,6 @@ HRESULT CDirectXVideoGrabber::InitCaptureGraph( TCHAR * pFilename)
 
 
 	
-#ifdef FIREAPI
-	if (m_stSetting.hasfireapiprops){
-		for (int i = 0; i < FIREAPI_PROPERTIES; i++){
-			m_stSetting.fireapiprops[i].usPropertyID = g_FireAPICameraPropertyEntries[i].usPropertyID;
-			FiSetCameraProperty(pVCap,g_FireAPICameraPropertyEntries[i].usPropertyID, 
-				m_stSetting.fireapiprops[i].value);
-		}
-	}
-#endif
-
 	//render stream for capture
 	hr = pBuilder->RenderStream( &PIN_CATEGORY_CAPTURE,
 		&MEDIATYPE_Video,

@@ -77,9 +77,12 @@ local sRelayout, sPlaced
 # Opening and closing
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Opens Learn at pSection (and, for the lessons and guides, page pPage),
 -- or brings it to the front there
-command revLearnShow pSection, pPage
+command oxtLearnShow pSection, pPage
    if pSection is not among the items of kSections then
       put "lessons" into pSection
    end if
@@ -87,7 +90,7 @@ command revLearnShow pSection, pPage
    -- (the stack's own kit may not be its behavior yet: the property is
    -- read, not lkHosted)
    if the cHubPlaces of me is empty and leOpenInHome(pSection, pPage) then
-      exit revLearnShow
+      exit oxtLearnShow
    end if
    if the mode of me is 0 then
       put pSection into sSection
@@ -97,7 +100,7 @@ command revLearnShow pSection, pPage
       go me
       leShowSection pSection, pPage
    end if
-end revLearnShow
+end oxtLearnShow
 
 on preOpenStack
    leUseKit
@@ -143,7 +146,7 @@ private function leEdited pStack
       if tName is empty then
          next repeat
       end if
-      dispatch function "revIDEStackIsEdited" to stack "revIDELibrary" with tName
+      dispatch function "oxtIDEStackIsEdited" to stack "revIDELibrary" with tName
       if the result is true then
          return true
       end if
@@ -254,7 +257,7 @@ private command lePlace
    put the rect of me into sPlaced
    if there is a stack "revWebIDELibrary" then
       try
-         revWebIDEKeepOnPage the long id of me, empty, true
+         oxtWebIDEKeepOnPage the long id of me, empty, true
       catch tError
       end try
    end if
@@ -330,14 +333,14 @@ private function leOpenInHome pSection, pPage
       return false
    end if
    try
-      dispatch "revHubShow" to stack tPath with lePlaceOf(pSection), pPage
+      dispatch "oxtHubShow" to stack tPath with lePlaceOf(pSection), pPage
    catch tError
       return false
    end try
    return it is "handled"
 end leOpenInHome
 
-on revHubAttach pPlace, pPage
+on oxtHubAttach pPlace, pPage
    local tSection
    put leSectionOf(pPlace) into tSection
    put tSection into sSection
@@ -346,31 +349,31 @@ on revHubAttach pPlace, pPage
    get lkReadAppearance()
    leBuild
    leLayout
-end revHubAttach
+end oxtHubAttach
 
-on revHubStart pPlace, pPage
+on oxtHubStart pPlace, pPage
    lkStartTicking
    lkFollowAppearance
    leShowSection sSection, sPage[sSection]
-end revHubStart
+end oxtHubStart
 
-on revHubNavigate pPlace, pPage
+on oxtHubNavigate pPlace, pPage
    local tSection
    put leSectionOf(pPlace) into tSection
    if tSection is sSection and pPage is empty then
-      exit revHubNavigate
+      exit oxtHubNavigate
    end if
    leShowSection tSection, pPage
-end revHubNavigate
+end oxtHubNavigate
 
-on revHubDetach
+on oxtHubDetach
    lkStopTicking
    if sRelayout is not empty then
       cancel sRelayout
       put empty into sRelayout
    end if
    leUnload
-end revHubDetach
+end oxtHubDetach
 
 ################################################################################
 #
@@ -1051,14 +1054,14 @@ end lkAction
 private command leOpenAcademy
    local tPath
    if lkHosted() then
-      revHubGo "academy"
+      oxtHubGo "academy"
       exit leOpenAcademy
    end if
    put leToolset() & "/palettes/academy/revacademy.livecodescript" into tPath
    if there is no file tPath then
       exit leOpenAcademy
    end if
-   dispatch "revAcademyShow" to stack tPath
+   dispatch "oxtAcademyShow" to stack tPath
 end leOpenAcademy
 
 -- Goes to a page: next pushes left, back pushes right, a jump dissolves
@@ -2811,7 +2814,7 @@ end leExampleCard
 private command leOpenGuidePdf
    local tError
    try
-      revIDELaunchResource "User Guide"
+      oxtIDELaunchResource "User Guide"
    catch tError
       leToast "The User Guide PDF could not be opened.", "bad"
    end try

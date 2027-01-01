@@ -124,7 +124,7 @@ private function updateGetContext pOffset, pSelectedLine, pOldNumber, pNewNumber
    # or we are in debug mode.
    # OK-2009-06-23: Bug 7954
    local tArray
-   put revDebuggerParseExecutionContext(line 1 of seDebugContexts()) into tArray
+   put oxtDebuggerParseExecutionContext(line 1 of seDebugContexts()) into tArray
    
    local tDefaultObject
    put tArray["object"] into tDefaultObject
@@ -132,7 +132,7 @@ private function updateGetContext pOffset, pSelectedLine, pOldNumber, pNewNumber
    --put item 2 to -3 of line 1 of seDebugContexts() into tDefaultObject
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    if (there is an image "Current Line" of me) or ((tDefaultObject is not empty and (seGetRuggedId(tObject) is seGetRuggedId(tDefaultObject) and tMode is "debug"))) then
@@ -231,7 +231,7 @@ private command initializeMutables
    # be the script editor or this command will fail, preventing the script editor from initializing. 
    local tOldDefaultStack
    put the defaultStack into tOldDefaultStack
-   set the defaultStack to revTargetStack(the long id of me)
+   set the defaultStack to oxtTargetStack(the long id of me)
    
    create group "Mutables" in me
    
@@ -265,16 +265,16 @@ private command updateCurrentLine pContext
    end if
    
    # The current line indicator should stay tied to the current debugger line, rather than the line that the user
-   # is currently viewing in the script editor. To acheive this, we use the revDebuggerGetContext() and extract
+   # is currently viewing in the script editor. To acheive this, we use the oxtDebuggerGetContext() and extract
    # the line number from it.
    --   local tLine
    --   put getLastGoneToLine() into tLine
    
    local tDebugContext
-   put revDebuggerGetContext() into tDebugContext
+   put oxtDebuggerGetContext() into tDebugContext
    
    local tArray
-   put revDebuggerParseExecutionContext(tDebugContext) into tArray
+   put oxtDebuggerParseExecutionContext(tDebugContext) into tArray
    
    local tDebugObject
    local tDebugLine
@@ -407,7 +407,7 @@ private command updateBreakpointPositions pObject, pOffset, pOldNumber, pNewNumb
    end if
    
    local tBreakpoints
-   put revDebuggerListBreakpoints(pObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(pObject) into tBreakpoints
    
    local tLineIndex
    put the lineIndex of char pOffset of getScriptField() into tLineIndex
@@ -427,7 +427,7 @@ private command updateBreakpointPositions pObject, pOffset, pOldNumber, pNewNumb
             # This means that the user has added a return before the beginning of the line containing the breakpoint. We move the breakpoint
             # to follow the line.
             if word 1 of tBefore is empty then
-               revDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
+               oxtDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
             end if
          end if
          
@@ -439,18 +439,18 @@ private command updateBreakpointPositions pObject, pOffset, pOldNumber, pNewNumb
          
          # If the line that contained the breakpoint was below the added text, move the breakpoint down by the number of lines added.
          if item -1 of tBreakpoint > tLineIndex then
-            revDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
+            oxtDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
          end if
       end repeat
    else
       local tScript
       put textGetScript() into tScript
       repeat for each line tBreakpoint in tBreakpoints
-         if (item -1 of tBreakpoint > tLineIndex and item -1 of tBreakpoint <= (tLineIndex - (pNewNumber - pOldNumber))) and revDebuggerNextAvailableBreakpoint(tScript, item -1 of tBreakpoint - 1 + (pNewNumber - pOldNumber)) <> item -1 of tBreakpoint + (pNewNumber - pOldNumber) then
-            revDebuggerRemoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint
+         if (item -1 of tBreakpoint > tLineIndex and item -1 of tBreakpoint <= (tLineIndex - (pNewNumber - pOldNumber))) and oxtDebuggerNextAvailableBreakpoint(tScript, item -1 of tBreakpoint - 1 + (pNewNumber - pOldNumber)) <> item -1 of tBreakpoint + (pNewNumber - pOldNumber) then
+            oxtDebuggerRemoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint
          else if item -1 of tBreakpoint >= (tLineIndex - (pNewNumber - pOldNumber)) then
             # If the breakpoint was below the removed lines, move it up
-            revDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
+            oxtDebuggerMoveBreakpoint item 1 to -2 of tBreakpoint, item -1 of tBreakpoint, item 1 to -2 of tBreakpoint, item -1 of tBreakpoint + (pNewNumber - pOldNumber)
          end if
       end repeat
    end if
@@ -475,12 +475,12 @@ private command updateBreakpoints pOffset, pOldNumber, pNewNumber, pTextChanged,
       updateBreakpointPositions tObject, pOffset, pOldNumber, pNewNumber
    end if
    
-   # Get a list of the breakpoints set on the current object using revDebuggerListBreakpoints.
+   # Get a list of the breakpoints set on the current object using oxtDebuggerListBreakpoints.
    local tBreakpoints
-   put revDebuggerListBreakpoints(tObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(tObject) into tBreakpoints
    
    local tConditions
-   put revDebuggerListBreakpointConditions(tObject) into tConditions
+   put oxtDebuggerListBreakpointConditions(tObject) into tConditions
 
    local tHorizontal, tVertical
    put item 1 of the loc of me into tHorizontal
@@ -676,7 +676,7 @@ end mouseUp
 
 on gutterMouseUp pTarget, pClickLoc
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    if the cBreakpoint of pTarget or the short name of pTarget is "Current Line" then
@@ -691,14 +691,14 @@ on gutterMouseUp pTarget, pClickLoc
       end if
       
       if the cState of pTarget is "active" then
-         revDebuggerRemoveBreakpoint tObject, (the cLine of pTarget)
+         oxtDebuggerRemoveBreakpoint tObject, (the cLine of pTarget)
       else
          # A breakpoint is invalid if it is not currently placed on a valid line of executable code,
          # e.g. a commented line, variable declaration etc.
-         if the cInvalid of pTarget or not revDebuggerEnabled() or seGetObjectState(tObject) is not "applied" then
-            revDebuggerRemoveBreakpoint tObject, (the cLine of pTarget)
+         if the cInvalid of pTarget or not oxtDebuggerEnabled() or seGetObjectState(tObject) is not "applied" then
+            oxtDebuggerRemoveBreakpoint tObject, (the cLine of pTarget)
          else
-            revDebuggerActivateBreakpoint tObject, (the cLine of pTarget)
+            oxtDebuggerActivateBreakpoint tObject, (the cLine of pTarget)
          end if
       end if
    else
@@ -709,12 +709,12 @@ on gutterMouseUp pTarget, pClickLoc
          # Adjust the line number to find the next available breakpoint
          local tScript
          put textGetScript() into tScript
-         put revDebuggerNextAvailableBreakpoint(tScript, tLineNumber - 1) into tLineNumber
+         put oxtDebuggerNextAvailableBreakpoint(tScript, tLineNumber - 1) into tLineNumber
          
          # There may be no available lines left for a breakpoint
          if tLineNumber <> 0 then
-            revDebuggerAddBreakpoint tObject, tLineNumber
-            revDebuggerActivateBreakpoint tObject, tLineNumber
+            oxtDebuggerAddBreakpoint tObject, tLineNumber
+            oxtDebuggerActivateBreakpoint tObject, tLineNumber
             # OK-2008-08-12 : Bug 6887 - Scroll down if breakpoint has been created off-screen
             if lineNumberToVerticalLoc(tLineNumber) = 0 then
                goLine tLineNumber, false
@@ -740,7 +740,7 @@ on menuPick pItemName
    --  end if
    
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    # The cTarget of the breakpoint menu will contain the long id of the breakpoint image the user clicked on.
@@ -749,13 +749,13 @@ on menuPick pItemName
    
    switch pItemName
       case "Disable"
-         revDebuggerDeactivateBreakpoint tObject, (the cLine of tImage)
+         oxtDebuggerDeactivateBreakpoint tObject, (the cLine of tImage)
          break
       case "Enable"
-         revDebuggerActivateBreakpoint tObject, (the cLine of tImage)
+         oxtDebuggerActivateBreakpoint tObject, (the cLine of tImage)
          break
       case "Remove"
-         revDebuggerRemoveBreakpoint tObject, (the cLine of tImage)
+         oxtDebuggerRemoveBreakpoint tObject, (the cLine of tImage)
          break
       case "Edit..."
          seEditBreakpointDialog "breakpoint", the cLine of tImage,,, the cCondition of tImage, tObject

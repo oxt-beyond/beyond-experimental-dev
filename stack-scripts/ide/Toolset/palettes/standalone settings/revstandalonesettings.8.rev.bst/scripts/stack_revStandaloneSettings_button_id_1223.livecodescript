@@ -14,6 +14,6 @@ on mouseUp
     else
       set the cRevStandaloneSettings["password"] of stack tStack to ""
     end if
-    revSetEdit the mainstack of stack tStack
+    oxtSetEdit the mainstack of stack tStack
   end repeat
 end mouseUp

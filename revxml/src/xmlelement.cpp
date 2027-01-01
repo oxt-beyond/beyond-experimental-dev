@@ -687,26 +687,6 @@ int CXMLElement::ChildCount(char *childname, int maxdepth)
 	return childcount;
 }
 
-/*AttributeCount - returns total count of attributes.
-attributename - filter by attributename. NULL to count any attribute.
-*/
-// MDW-2013-07-09: [[ RevXmlXPath ]]
-int CXMLElement::AttributeCount(char *attributename)
-{
-	if (!isinited()) return 0;
-	CXMLAttribute tattribute;
-	int attributecount = 0;
-	if (GetFirstAttribute(&tattribute)){
-		do {
-			if (!attributename || 
-				util_strnicmp(tattribute.GetName(),attributename,(int)strlen(attributename)) == 0)
-				attributecount++;
-		} while (tattribute.GoNext());
-	}
-	return attributecount;
-}
-
-
 /*SetAttribute - set attribute value in element
 attname-attribute name
 tdata - new value

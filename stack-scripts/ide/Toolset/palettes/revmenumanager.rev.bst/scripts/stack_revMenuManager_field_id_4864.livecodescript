@@ -44,11 +44,14 @@ on keyUp pKey
     pass keyUp
   end if
   set the defaultStack to "revMenuManager"
-  revSetShortCut  
+  oxtSetShortCut  
   pass keyUp
 end keyUp
   
-on revSetShortCut  --keyboard shortcut
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtSetShortCut  --keyboard shortcut
    local tHilitedLine, tMenuLine, tMenuItem, tScroll, tText
    global gREVActiveMenuButton, gREVMMMenuItems
    lock screen
@@ -70,14 +73,14 @@ on revSetShortCut  --keyboard shortcut
    put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
    set the text of gREVActiveMenuButton to tText
    put tText into btn "Preview"     
-   revUpdateField
+   oxtUpdateField
    set the hilitedLines of fld "Menu Items" to tHilitedLine
    set the vScroll of fld "Menu Items" to tScroll
    --if the text of me is empty then unhilite btn "Shortcut Checkbox"  --TL 12/22, created unhilite/hilite loop
    --else hilite btn "Shortcut Checkbox"  --TL 12/22, btn already hilited
    updateMenuLine
    unlock screen
-end revSetShortCut
+end oxtSetShortCut
 
 on returnInField
   lock screen

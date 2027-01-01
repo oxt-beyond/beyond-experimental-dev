@@ -48,11 +48,6 @@ void OXTColorMatrix3x3Set(OXTColorMatrix3x3 &x_matrix,
 	x_matrix.m[2][2] = i;
 }
 
-void OXTColorMatrix3x3Copy(const OXTColorMatrix3x3 &p_matrix, OXTColorMatrix3x3 &r_copy)
-{
-	OXTMemoryCopy(&r_copy, &p_matrix, sizeof(OXTColorMatrix3x3));
-}
-
 bool OXTColorMatrix3x3Inverse(const OXTColorMatrix3x3 &p_matrix, OXTColorMatrix3x3 &r_inverse)
 {
 	OXTGFloat a, b, c;

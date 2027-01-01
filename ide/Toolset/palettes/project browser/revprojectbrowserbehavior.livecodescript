@@ -9,6 +9,9 @@ local sDisplayArray, sLongIDToRow, sObjectToParent
 -- stack file no stack in memory has (pbRebuildIfStale)
 local sRebuildingStale
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on arrowKey pDirection
    local tHilitedRow
    put the dvHilitedRows of group "objectList" of me into tHilitedRow
@@ -46,7 +49,7 @@ on returnKey
          if the shiftKey is down then
             edit the script of tDataA["long id"]
          else if the commandKey is down then
-            revIDEInspectObjects tDataA["long id"]
+            oxtIDEInspectObjects tDataA["long id"]
          else
             goToObject tDataA["long id"]
          end if
@@ -56,11 +59,11 @@ on returnKey
 end returnKey
 
 on preOpenStack   
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of this me
    set the zoomBox of this stack to false
    clearFrameData
    
-   revIDEUpdatePBPreferences
+   oxtIDEUpdatePBPreferences
    
    # Navigation
    
@@ -96,50 +99,50 @@ on preOpenStack
    -- OXT-Beyond: two choices asked for on the forum (LittleNemo,
    -- openxtalk.org p=27532), both off until chosen: the Project Browser
    -- opens when OXT-Beyond starts (home.livecodescript,
-   -- revInternal__OpenProjectBrowserAtStart), and stacks chosen under Hide
+   -- oxtInternal__OpenProjectBrowserAtStart), and stacks chosen under Hide
    -- stacks are left out of its list. Its choices are the stacks it can
    -- list (pbUpdateHideStacksMenu)
    addFrameItem "pb_openAtStartup","header","preference","Open when OXT-Beyond starts","boolean","","preferenceChanged",the long id of me
    addFrameItem "pb_hiddenStacks","header","preference","Hide stacks","set","","preferenceChanged",the long id of me
    
-   revIDESubscribe "ideSelectedObjectChanged"
-   revIDESubscribe "ideNewControl"
-   revIDESubscribe "ideNewCard"
-   revIDESubscribe "ideNewStack"
-   revIDESubscribe "ideOpenStack"
-   revIDESubscribe "ideResumeStack"
-   revIDESubscribe "ideDestroyStack"
+   oxtIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "ideNewControl"
+   oxtIDESubscribe "ideNewCard"
+   oxtIDESubscribe "ideNewStack"
+   oxtIDESubscribe "ideOpenStack"
+   oxtIDESubscribe "ideResumeStack"
+   oxtIDESubscribe "ideDestroyStack"
    
-   revIDESubscribe "ideControlDeleted"
-   revIDESubscribe "ideCardDeleted"
-   revIDESubscribe "ideStackDeleted"
+   oxtIDESubscribe "ideControlDeleted"
+   oxtIDESubscribe "ideCardDeleted"
+   oxtIDESubscribe "ideStackDeleted"
    
-   revIDESubscribe "ideLibraryStack"
-   revIDESubscribe "ideReleaseStack"
+   oxtIDESubscribe "ideLibraryStack"
+   oxtIDESubscribe "ideReleaseStack"
    
-   revIDESubscribe "ideNameChanged"
-   revIDESubscribe "ideMainstackChanged"
+   oxtIDESubscribe "ideNameChanged"
+   oxtIDESubscribe "ideMainstackChanged"
    -- OXT-Beyond: sent when a stack is saved under another file name
    -- (File > Save As), which is when its rows stop naming a stack in
    -- memory (pbStackInMemory)
-   revIDESubscribe "ideRecentFilesChanged"
+   oxtIDESubscribe "ideRecentFilesChanged"
    
-   revIDESubscribe "idePreferenceChanged:cShowRevolutionStacks"
+   oxtIDESubscribe "idePreferenceChanged:cShowRevolutionStacks"
    
-   revIDESubscribe "idePreferenceChanged:pb_indicator"
-   revIDESubscribe "idePreferenceChanged:pb_sections"
-   revIDESubscribe "idePreferenceChanged:pb_stackSort"
-   revIDESubscribe "idePreferenceChanged:pb_cardSort"
-   revIDESubscribe "idePreferenceChanged:pb_controlSort"
-   revIDESubscribe "idePreferenceChanged:pb_textSize"
-   revIDESubscribe "idePreferenceChanged:pb_hiddenStacks"
+   oxtIDESubscribe "idePreferenceChanged:pb_indicator"
+   oxtIDESubscribe "idePreferenceChanged:pb_sections"
+   oxtIDESubscribe "idePreferenceChanged:pb_stackSort"
+   oxtIDESubscribe "idePreferenceChanged:pb_cardSort"
+   oxtIDESubscribe "idePreferenceChanged:pb_controlSort"
+   oxtIDESubscribe "idePreferenceChanged:pb_textSize"
+   oxtIDESubscribe "idePreferenceChanged:pb_hiddenStacks"
    
-   revIDESubscribe "ideShowInProjectBrowser"
+   oxtIDESubscribe "ideShowInProjectBrowser"
    -- OXT-Beyond: the rows' colours follow a switch between light and dark
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
    
    local tTextSize
-   put revIDEGetPreference("pb_textSize") into tTextSize
+   put oxtIDEGetPreference("pb_textSize") into tTextSize
    if tTextSize is "default" then
       set the textSize of me to empty
    else
@@ -157,17 +160,17 @@ end preOpenStack
 on closeStack
    local tExpanded
    ## Unsubscribe
-   --   revIDEUnsubscribe "ideSelectedObjectChanged"
-   --   revIDEUnsubscribe "ideNewControl"
-   --   revIDEUnsubscribe "ideNewCard"
-   --   revIDEUnsubscribe "ideNewStack"
+   --   oxtIDEUnsubscribe "ideSelectedObjectChanged"
+   --   oxtIDEUnsubscribe "ideNewControl"
+   --   oxtIDEUnsubscribe "ideNewCard"
+   --   oxtIDEUnsubscribe "ideNewStack"
    
-   --   revIDEUnsubscribe "ideControlDeleted"
-   --   revIDEUnsubscribe "ideCardDeleted"
-   --   revIDEUnsubscribe "ideStackDeleted"
+   --   oxtIDEUnsubscribe "ideControlDeleted"
+   --   oxtIDEUnsubscribe "ideCardDeleted"
+   --   oxtIDEUnsubscribe "ideStackDeleted"
    
-   --   revIDEUnsubscribe "ideLibraryStack"
-   --   revIDEUnsubscribe "ideReleaseStack"
+   --   oxtIDEUnsubscribe "ideLibraryStack"
+   --   oxtIDEUnsubscribe "ideReleaseStack"
    
    ## Store the expanded controls
    lock screen
@@ -184,7 +187,7 @@ end closeStack
 ####### Subscribed IDE messages #######
 ###################################
 on ideSelectedObjectChanged
-   highlightObjects revIDESelectedObjects()
+   highlightObjects oxtIDESelectedObjects()
 end ideSelectedObjectChanged
 
 on ideNewControl pTarget
@@ -200,7 +203,7 @@ on ideNewControl pTarget
    end if
    
    local tSortType,tSortOrder
-   revIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
    if word  1 of pTarget is "group" and tSortType is "layer" then
       addGroupToProjectBrowser pTarget
    else
@@ -318,9 +321,9 @@ on ideNameChanged pOldName, pNewName, pTarget
    # If we're sorting by name, we might need to re-order
    local tSortType,tSortOrder
    if word 1 of pTarget is "card" then
-      revIDEGetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
+      oxtIDEGetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
    else
-      revIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
+      oxtIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
    end if
    if tSortType is "name" then
       buildProjectView true
@@ -361,7 +364,7 @@ on preferenceChanged pPreference, pValue
    switch pPreference
       case "pb_sections"
          local tCurrentPreferenceValue, tPreferencePosition
-         put revIDEGetPreference("pb_sections") into tCurrentPreferenceValue
+         put oxtIDEGetPreference("pb_sections") into tCurrentPreferenceValue
          
          put itemoffset(pValue, tCurrentPreferenceValue) into tPreferencePosition
          if tPreferencePosition > 0 then
@@ -369,7 +372,7 @@ on preferenceChanged pPreference, pValue
          else
             put "," & pValue after tCurrentPreferenceValue
          end if
-         revIDESetPreference "pb_sections", tCurrentPreferenceValue
+         oxtIDESetPreference "pb_sections", tCurrentPreferenceValue
          break
       case "pb_stackSort"
       case "pb_cardSort"
@@ -377,10 +380,10 @@ on preferenceChanged pPreference, pValue
       case "pb_textSize"
       case "pb_indicator"
       case "pb_openAtStartup"
-         revIDESetPreference pPreference,pValue
+         oxtIDESetPreference pPreference,pValue
          break
       case "pb_hiddenStacks"
-         revIDESetPreference "pb_hiddenStacks", pbToggledLine(revIDEGetPreference("pb_hiddenStacks"), pValue)
+         oxtIDESetPreference "pb_hiddenStacks", pbToggledLine(oxtIDEGetPreference("pb_hiddenStacks"), pValue)
          break
    end switch
 end preferenceChanged
@@ -418,7 +421,7 @@ function pbHideStacksChoices
       if char 1 of tStack is "(" or char 1 of tStack is "!" or tStack contains "/" or tStack contains "&" or tStack contains tab then next repeat
       put tStack & return after tChoices
    end repeat
-   repeat for each line tStack in revIDEGetPreference("pb_hiddenStacks")
+   repeat for each line tStack in oxtIDEGetPreference("pb_hiddenStacks")
       if tStack is not empty and tStack is not among the lines of tChoices then
          put tStack & return after tChoices
       end if
@@ -452,7 +455,7 @@ on idePreferenceChanged pPreference, pValue
          buildProjectView true
          break
       case "pb_textSize"
-         put revIDEGetPreference("pb_textSize") into tTextSize
+         put oxtIDEGetPreference("pb_textSize") into tTextSize
          if tTextSize is "default" then
             set the textSize of me to empty
          else
@@ -482,11 +485,11 @@ on ideShowInProjectBrowser pTarget
    -- OXT-Beyond: an object asked to be shown is shown even when its stack
    -- was hidden (Hide stacks): the stack comes back into the list
    local tHidden, tMain
-   put revIDEGetPreference("pb_hiddenStacks") into tHidden
+   put oxtIDEGetPreference("pb_hiddenStacks") into tHidden
    if tHidden is not empty then
       repeat for each line tObj in pTarget
          if tObj is empty or not exists(tObj) then next repeat
-         put revTargetStack(tObj) into tMain
+         put oxtTargetStack(tObj) into tMain
          if there is a stack tMain and the mainStack of stack tMain is not tMain then
             put the mainStack of stack tMain into tMain
          end if
@@ -494,8 +497,8 @@ on ideShowInProjectBrowser pTarget
             put pbToggledLine(tHidden, tMain) into tHidden
          end if
       end repeat
-      if tHidden is not revIDEGetPreference("pb_hiddenStacks") then
-         revIDESetPreference "pb_hiddenStacks", tHidden
+      if tHidden is not oxtIDEGetPreference("pb_hiddenStacks") then
+         oxtIDESetPreference "pb_hiddenStacks", tHidden
          buildProjectView true
       end if
    end if
@@ -529,10 +532,10 @@ end pbSelectedObjects
 
 command setUpProjectView
    local theStylesA, tBehaviorsFolder, tStackID, tTemplatesFolder
-   put revIDEPaletteResourcePath("behaviors") into tBehaviorsFolder
-   put revIDEPaletteResourcePath("templates") into tTemplatesFolder
+   put oxtIDEPaletteResourcePath("behaviors") into tBehaviorsFolder
+   put oxtIDEPaletteResourcePath("templates") into tTemplatesFolder
    
-   set the behavior of group "objectList" of me to revIDEDataViewBehavior()
+   set the behavior of group "objectList" of me to oxtIDEDataViewBehavior()
    send "ResetView" to group "objectList" of me
    
    put the long id of group "containerRow" of card 1 of stack (tTemplatesFolder & slash & "revideprojectbrowsercontainerrowtemplate.livecode") into theStylesA["container"]
@@ -556,21 +559,21 @@ command setUpProjectView
    set the behavior of theStylesA["group"] to tStackID
    
    set the viewProp["row style templates"] of group "objectList" of me to theStylesA
-   set the viewProp["hilite color"] of group "objectList" of me to revIDEColor("dataView_HiliteColor")
+   set the viewProp["hilite color"] of group "objectList" of me to oxtIDEColor("dataView_HiliteColor")
    
    -- OXT-Beyond: dark rows in the dark appearance, under the rows' text
    -- (text_1 to text_3), which is white there
-   set the viewProp["row color"] of group "objectList" of me to revIDEColor("dataView_themedRowColor")
-   set the viewProp["alternate row color"] of group "objectList" of me to revIDEColor("dataView_themedRowAlternateColor")
+   set the viewProp["row color"] of group "objectList" of me to oxtIDEColor("dataView_themedRowColor")
+   set the viewProp["alternate row color"] of group "objectList" of me to oxtIDEColor("dataView_themedRowAlternateColor")
    pbKeepRowsDark
    pbRefreshIconForAppearance
 
    set the viewProp["fixed row height"] of group "objectList" of me to "true"
    set the viewProp["row height"] of group "objectList" of me to the effective textSize of me + 14
    set the viewProp["cache"] of group "objectList" of me to "none"
-   set the viewProp["background color"] of group "objectList" of me to revIDEListGround(the long id of me)
+   set the viewProp["background color"] of group "objectList" of me to oxtIDEListGround(the long id of me)
    set the viewProp["drop indicator template"] of group "objectList" of me to the long id of group "pbDragIndicator" of card "templates" of this stack
-   set the foregroundColor of graphic "indicator" of group "pbDragIndicator" of card "templates" of this stack to revIDEColor("edition_color")
+   set the foregroundColor of graphic "indicator" of group "pbDragIndicator" of card "templates" of this stack to oxtIDEColor("edition_color")
 end setUpProjectView
 
 -- OXT-Beyond: the stack's own preOpenStack (OpenXTalk's dark mode from
@@ -585,7 +588,7 @@ end setUpProjectView
 private command pbKeepRowsDark
    if there is not a card "list" of me then exit pbKeepRowsDark
    if the ink of group "content" of card "list" of me is not "blendExclusion" then exit pbKeepRowsDark
-   if revIDEColor("dataView_themedRowColor") is "255,255,255" then exit pbKeepRowsDark
+   if oxtIDEColor("dataView_themedRowColor") is "255,255,255" then exit pbKeepRowsDark
    set the ink of group "content" of card "list" of me to "srcCopy"
    if there is an image "cover-square" of card "list" of me then
       hide image "cover-square" of card "list" of me
@@ -606,7 +609,7 @@ command pbRefreshIconForAppearance
    if the platform is "Linux" then exit pbRefreshIconForAppearance
    if there is not a card "list" of me then exit pbRefreshIconForAppearance
    if there is not a button "Refresh" of card "list" of me then exit pbRefreshIconForAppearance
-   put pbRefreshIconName(revIDEAppearanceIsDark()) into tName
+   put pbRefreshIconName(oxtIDEAppearanceIsDark()) into tName
    if there is not a stack "revIcons" then exit pbRefreshIconForAppearance
    if there is not an image tName of card 1 of stack "revIcons" then exit pbRefreshIconForAppearance
    set the icon of button "Refresh" of card "list" of me to the id of image tName of card 1 of stack "revIcons"
@@ -638,7 +641,7 @@ constant kLinePictures = "stack.png,substack.png,card.png,group.png,button.png,f
 -- answers for that appearance, and empty is the desktop's.
 command pbColorRow pRow, pHilited, pHiliteColor, pDark
    local tOn, tOff, tPicture
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if there is a graphic "bottom_border" of pRow then
       if pDark then
          set the foregroundColor of graphic "bottom_border" of pRow to "56,56,56"
@@ -647,7 +650,7 @@ command pbColorRow pRow, pHilited, pHiliteColor, pDark
       end if
    end if
    if pHilited is true then
-      put revIDEHilitedTextColor(pHiliteColor) into tOn
+      put oxtIDEHilitedTextColor(pHiliteColor) into tOn
       put pbHalfway(tOn, pHiliteColor) into tOff
    else if pDark then
       put "175,175,175" into tOn
@@ -768,7 +771,7 @@ command buildProjectView pRememberExpansion
    set the wholeMatches to true
    lock screen
    
-   put revIDEGetPreference("pb_sections") into tSections
+   put oxtIDEGetPreference("pb_sections") into tSections
    
    if pRememberExpansion then
       repeat for each key tKey in sDisplayArray["objects"]
@@ -807,12 +810,12 @@ command buildProjectView pRememberExpansion
    ## If all are switched off the show stacks
    if tSections is empty then 
       put "stacks" into tSections
-      revIDESetPreference "ideProjectBrowser_show",tSections
+      oxtIDESetPreference "ideProjectBrowser_show",tSections
       exit buildProjectView
    end if
    
    if "Front Scripts" is among the items of tSections then
-      put revIDEFrontScripts() into tFrontScripts
+      put oxtIDEFrontScripts() into tFrontScripts
       
       if tFrontScripts is not empty then
          put the number of elements in tFrontScripts + 1 into tIndex
@@ -820,16 +823,16 @@ command buildProjectView pRememberExpansion
    end if
    
    if "Stacks" is among the items of tSections then
-      put revIDEStacksForDataView(tIndex) into tStacks
+      put oxtIDEStacksForDataView(tIndex) into tStacks
    end if
    pbUpdateHideStacksMenu
    
    if "Back Scripts" is among the items of tSections then
-      put revIDEBackScripts() into tBackScripts
+      put oxtIDEBackScripts() into tBackScripts
    end if
    
    if "Stacks in use" is among the items of tSections then
-      put revIDEStacksInUse() into tLibraryStacks
+      put oxtIDEStacksInUse() into tLibraryStacks
    end if
    
    put itemise(tStacks,tFrontScripts,tBackScripts,tLibraryStacks) into sDisplayArray
@@ -871,7 +874,7 @@ on refreshProjectView
    
    updateListeners
    
-   --revPutArray sDisplayArray
+   --oxtPutArray sDisplayArray
    lock messages
    send "RenderView" to group "objectList" of me
    unlock messages
@@ -1047,8 +1050,8 @@ on selectObjects pObjectList
    ## Go to correct card as required
    lock messages
    repeat for each line tObject in tObjectList      
-      if revIDECardOfObject(tObject) is not among the lines of tCards then
-         put revIDECardOfObject(tObject) & return after tCards
+      if oxtIDECardOfObject(tObject) is not among the lines of tCards then
+         put oxtIDECardOfObject(tObject) & return after tCards
       end if
       if the last char of tCards is return then delete the last char of tCards
    end repeat
@@ -1062,7 +1065,7 @@ on selectObjects pObjectList
    unlock messages
    
    ## Select objects
-   revIDESelectObjects tObjectList  
+   oxtIDESelectObjects tObjectList  
    */ 
 end selectObjects
 
@@ -1123,7 +1126,7 @@ on goToObject pObjectID
       go pObjectID
    else
       go ideStackOfObject(pObjectID)
-      revIDESelectObjects pObjectID
+      oxtIDESelectObjects pObjectID
    end if
 end goToObject
 
@@ -1203,25 +1206,25 @@ end updateActions
 on alignControls pPosition   
    local tSelectedObjects
    put pbSelectedObjects() into tSelectedObjects
-   revIDEAlignControls tSelectedObjects, pPosition
+   oxtIDEAlignControls tSelectedObjects, pPosition
 end alignControls
 
 on centerControls pPosition
    local tSelectedObjects
    put pbSelectedObjects() into tSelectedObjects
-   revIDECenterControls tSelectedObjects,pPosition
+   oxtIDECenterControls tSelectedObjects,pPosition
 end centerControls
 
 on equalizeControls pPosition
    local tSelectedObjects
    put pbSelectedObjects() into tSelectedObjects
-   revIDEEqualizeControls tSelectedObjects,pPosition
+   oxtIDEEqualizeControls tSelectedObjects,pPosition
 end equalizeControls
 
 on distributeControls pPosition
    local tSelectedObjects
    put pbSelectedObjects() into tSelectedObjects
-   revIDEDistributeControls tSelectedObjects,pPosition, "First To Last selected"
+   oxtIDEDistributeControls tSelectedObjects,pPosition, "First To Last selected"
 end distributeControls
 
 on newControls
@@ -1230,7 +1233,7 @@ on newControls
    
    lock screen
    repeat for each line tControlID in tControls
-      revIDECloneObjectWithDefaults tControlID
+      oxtIDECloneObjectWithDefaults tControlID
    end repeat
    unlock screen
 end newControls
@@ -1239,7 +1242,7 @@ on groupControls
    local tName, tLayer, tList, tGroupID, tControlList
    
    put pbSelectedObjects() into tControlList
-   revIDEGroupObjects tControlList
+   oxtIDEGroupObjects tControlList
    
    if the result is empty and exists(it) then
       select it
@@ -1256,9 +1259,9 @@ on cloneControls
    lock screen
    local tOldDefaultStack
    put the defaultStack into tOldDefaultStack
-   set the defaultStack to revIDEStackOfObject(line 1 of tControlList)
+   set the defaultStack to oxtIDEStackOfObject(line 1 of tControlList)
    repeat for each line tControlID in tControlList
-      revIDECloneObject tControlID
+      oxtIDECloneObject tControlID
       put the result & return after tClonedIDs
    end repeat
    
@@ -1285,7 +1288,7 @@ on deleteControls
    answer tAnswerString with "Cancel" and "OK"
    if it is "ok" then
        lock screen
-       revIDEDeleteObjects tControlList
+       oxtIDEDeleteObjects tControlList
        unlock screen
    end if
    
@@ -1302,7 +1305,7 @@ on lockControls
       exit repeat
    end repeat
    
-   revIDESetPropertyOfObject tControlList, "cantSelect", not(tUnlocked)
+   oxtIDESetPropertyOfObject tControlList, "cantSelect", not(tUnlocked)
    updateObjectRows tControlList, "cantSelect", not(tUnlocked)
    unlock screen
 end lockControls
@@ -1318,7 +1321,7 @@ on showControls
       exit repeat
    end repeat
    
-   revIDESetPropertyOfObject tControlList, "visible", not(tVisible)
+   oxtIDESetPropertyOfObject tControlList, "visible", not(tVisible)
    updateObjectRows tControlList, "visible", not(tVisible)
    unlock screen
 end showControls
@@ -1880,9 +1883,9 @@ on addChildren pParentID, pParentRow, pVisible
    else if word 1 of pParentID is "group" then
       put controlsOfGroup(pParentID, sDisplayArray["objects"][pParentRow]["level"]) into tChildArray
    else if word 1 of pParentID is "audioclips" then
-      put revIDEStackAudioClips(word 2 to -1 of pParentID) into tChildArray
+      put oxtIDEStackAudioClips(word 2 to -1 of pParentID) into tChildArray
    else if word 1 of pParentID is "videoclips" then
-      put revIDEStackVideoClips(word 2 to -1 of pParentID) into tChildArray
+      put oxtIDEStackVideoClips(word 2 to -1 of pParentID) into tChildArray
    else if pParentID is empty then
       
    end if
@@ -2064,7 +2067,7 @@ on addStackToProjectBrowser pTarget
    put nextIndex() into tIndex
    
    put tIndex into sLongIDToRow[pTarget]
-   put revIDEStackProperties(pTarget, 1) into sDisplayArray["objects"][tIndex]
+   put oxtIDEStackProperties(pTarget, 1) into sDisplayArray["objects"][tIndex]
    
    if tVisibleRows is empty then
       put tIndex into tVisibleRows
@@ -2093,7 +2096,7 @@ on addSubstackToProjectBrowser pTarget
    put tIndex into sLongIDToRow[pTarget]
    
    put sDisplayArray["objects"][tParentRow]["children"] into tChildren
-   put revIDEStackProperties(pTarget,2) into tSubStackInfo
+   put oxtIDEStackProperties(pTarget,2) into tSubStackInfo
    put tSubStackInfo into sDisplayArray["objects"][tIndex]
    
    ## Add the children
@@ -2170,7 +2173,7 @@ on addCardToProjectBrowser pTarget
    --if tParentExpanded is false then exit addCardToProjectBrowser
    
    put sDisplayArray["objects"][tParentRow]["children"] into tChildren
-   put revIDECardProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tCardInfo
+   put oxtIDECardProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tCardInfo
    put tCardInfo into sDisplayArray["objects"][theIndex]
    
    ## Add the level connectors
@@ -2293,13 +2296,13 @@ on addGroupToProjectBrowser pTarget
    put allParentsExpanded(pTarget) into tParentExpanded
 
    local tControlInfo
-   put revIDEGroupProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tControlInfo
+   put oxtIDEGroupProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tControlInfo
    put tControlInfo into sDisplayArray["objects"][theIndex]
    
    ## Delete the children that now belong to the group from the parent
    ## Add the children to the new group
    local tGroupChildren, tGroupChildrenRows, tRowNumber, tItem, tOldID
-   put revIDEControlPropertiesOfGroup(pTarget, 2) into tGroupChildren
+   put oxtIDEControlPropertiesOfGroup(pTarget, 2) into tGroupChildren
    
    local tGroupChildrenCount
    put the number of elements in tGroupChildren into tGroupChildrenCount
@@ -2417,7 +2420,7 @@ on addControlToProjectBrowser pTarget
    put allParentsExpanded(pTarget) into tParentExpanded
    
    local tControlInfo
-   put revIDEControlProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tControlInfo
+   put oxtIDEControlProperties(pTarget,sDisplayArray["objects"][tParentRow]["level"]+1) into tControlInfo
    put tControlInfo into sDisplayArray["objects"][theIndex]
    
    ## Add the level connectors
@@ -2696,13 +2699,13 @@ on reorderRows pDraggedRowList,pNewStartingRow, pDroppedAfterRow
    put sDisplayArray["objects"][tNewRowIndex]["owner"]into tNewRowOwner
    put sDisplayArray["objects"][tDroppedAfterRowIndex]["owner"]into tDroppedAfterOwner
    
-   put revIDECardOfObject(tDraggedID) into tDraggedCard
-   put revIDECardOfObject(tNewRowID) into tNewRowCard
-   put revIDECardOfObject(tDroppedAfterID) into tDroppedAfterCard
+   put oxtIDECardOfObject(tDraggedID) into tDraggedCard
+   put oxtIDECardOfObject(tNewRowID) into tNewRowCard
+   put oxtIDECardOfObject(tDroppedAfterID) into tDroppedAfterCard
    
-   put revIDEStackOfObject(tDraggedID) into tDraggedStack
-   put revIDEStackOfObject(tNewRowID) into tNewRowStack
-   put revIDEStackOfObject(tDroppedAfterID) into tDroppedAfterStack
+   put oxtIDEStackOfObject(tDraggedID) into tDraggedStack
+   put oxtIDEStackOfObject(tNewRowID) into tNewRowStack
+   put oxtIDEStackOfObject(tDroppedAfterID) into tDroppedAfterStack
    
    local tAbs, tLongID, tRelayer
    switch tDraggedType
@@ -2735,15 +2738,15 @@ on reorderRows pDraggedRowList,pNewStartingRow, pDroppedAfterRow
          end switch
          if tDraggedStack is tDroppedAfterStack then
             ## Reorder cards
-            revIDERenumberCard tDraggedID,tNewRowNumber
+            oxtIDERenumberCard tDraggedID,tNewRowNumber
             refreshChildren tDraggedStack         
          else
             ## Move to another stack
             put sDisplayArray["objects"][tDraggedRowIndex]["expanded"] into tExpanded
-            revIDEMoveCard tDraggedID, tDroppedAfterStack
+            oxtIDEMoveCard tDraggedID, tDroppedAfterStack
             put the result into tNewID
             put tDraggedStack & return & tDroppedAfterStack into tUpdateParents
-            revIDERenumberCard tNewID,tDroppedAfterNumber
+            oxtIDERenumberCard tNewID,tDroppedAfterNumber
             refreshChildren tUpdateParents, tNewID, tExpanded
          end if
          break
@@ -2767,7 +2770,7 @@ on reorderRows pDraggedRowList,pNewStartingRow, pDroppedAfterRow
                exit reorderRows
                break
          end switch
-         revIDEMoveSubstack tDraggedID, tNewMainstack
+         oxtIDEMoveSubstack tDraggedID, tNewMainstack
          put the long name of stack (line -1 of the substacks of tNewMainstack) into tNewID
          put sDisplayArray["objects"][tDraggedRowIndex]["expanded"] into tExpanded
          refreshChildren tUpdateParents,tNewID,tExpanded
@@ -2813,10 +2816,10 @@ on reorderRows pDraggedRowList,pNewStartingRow, pDroppedAfterRow
             put getAbsoluteRow(tRow) into tAbs
             put sDisplayArray["objects"][tAbs]["long id"] into tLongID
             if tDraggedCard is not tDroppedAfterCard then
-               revIDEMoveControl tLongID, tDroppedAfterCard, tNewRowLayer
+               oxtIDEMoveControl tLongID, tDroppedAfterCard, tNewRowLayer
                put tDraggedCard & return & tDroppedAfterCard into tUpdateParents
             else
-               revIDERelayerControl tLongID, tNewRowLayer, tDraggedCard
+               oxtIDERelayerControl tLongID, tNewRowLayer, tDraggedCard
                put tDraggedCard into tUpdateParents
             end if
          end repeat
@@ -2830,7 +2833,7 @@ end reorderRows
 
 ####### Property Management
 on updateProperty pObjectID, pName, pValue
-   revIDESetPropertyOfObject pObjectID, pName, pValue
+   oxtIDESetPropertyOfObject pObjectID, pName, pValue
    
    ## Also update the value in the array
    local tRowNumber
@@ -2853,21 +2856,21 @@ end updateObjectRows
 function cardsOfStack pStackID, pLevel
    local tCardArray
    
-   put revIDECardPropertiesOfStack(pStackID, pLevel) into tCardArray
+   put oxtIDECardPropertiesOfStack(pStackID, pLevel) into tCardArray
    return tCardArray
 end cardsOfStack
 
 function controlsOfCard pCardID, pLevel
    local tControlArray, tTime
    
-   put revIDEControlPropertiesOfCard(pCardID, pLevel) into tControlArray
+   put oxtIDEControlPropertiesOfCard(pCardID, pLevel) into tControlArray
    return tControlArray
 end controlsOfCard
 
 function controlsOfGroup pGroupID, pLevel
    local tControlArray, tTime
    
-   put revIDEControlPropertiesOfGroup(pGroupID, pLevel) into tControlArray
+   put oxtIDEControlPropertiesOfGroup(pGroupID, pLevel) into tControlArray
    return tControlArray
 end controlsOfGroup
 
@@ -2890,7 +2893,7 @@ on loadImages
    lock messages
    repeat with x = 1 to the number of images of card "templates" of this stack
       put the short name of image x of card "templates" of this stack into tImage
-      put revIDESpecialFolderPath("Toolset") & "/resources/supporting_files/images/" & tImage into tFile
+      put oxtIDESpecialFolderPath("Toolset") & "/resources/supporting_files/images/" & tImage into tFile
       if there is a file tFile then
          set the filename of image  x of card "templates" of this stack to tFile
       else if there is a file (tFile & ".png") then
@@ -2901,9 +2904,9 @@ on loadImages
    unlock screen
 end loadImages
 
-on revUpdatePalette
+on oxtUpdatePalette
    ## Do nothing
-end revUpdatePalette
+end oxtUpdatePalette
 
 on updateSelection pRows
    lock screen
@@ -2960,7 +2963,7 @@ on pbRightClick pObject
    end if
    put pObject before tSelected
    
-   revIDEPopupContextualMenu tSelected
+   oxtIDEPopupContextualMenu tSelected
 end pbRightClick
 
 ## Connector creation for all row types

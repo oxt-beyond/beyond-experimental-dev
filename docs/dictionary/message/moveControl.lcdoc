@@ -34,7 +34,7 @@ The <moveControl> <message> is sent after the movement is finished. This
 means that you cannot prevent a <control> from being moved by
 <trap|trapping> this <message>.
 
-References: revCacheGeometry (command), trap (glossary),
+References: oxtCacheGeometry (command), trap (glossary),
 handler (glossary), message (glossary), Pointer tool (glossary),
 rectangle (glossary), control (glossary), control (keyword),
 button (keyword), moveStack (message), field (object), button (object),

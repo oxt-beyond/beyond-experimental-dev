@@ -94,57 +94,16 @@ extern void __OXTAssert(const char *file, uint32_t line, const char *message);
 extern void __OXTLog(const char *file, uint32_t line, const char *format, ...);
 #define OXTLog(...) __OXTLog(__FILE__, __LINE__, __VA_ARGS__)
 
-extern void __OXTLogWithTrace(const char *file, uint32_t line, const char *format, ...);
-#define OXTLogWithTrace(...) __OXTLogWithTrace(__FILE__, __LINE__, __VA_ARGS__)
-
 #else
 #define OXTAssert(expr)
 #define OXTLog(...)
-#define OXTLogWithTrace(...)
 #endif
-
-#define OXT_CONCAT(X,Y) OXT_CONCAT_(X,Y)
-#define OXT_CONCAT_(X,Y) X ## Y
-
-#if (__cplusplus >= 201103L)
-#define OXTStaticAssert(expr) static_assert(expr, #expr)
-#else
-template<bool> struct __OXTStaticAssert;
-template<> struct __OXTStaticAssert<true> { };
-#define OXTStaticAssert(expr)																						\
-	enum { OXT_CONCAT(__OXTSA_,__LINE__) = sizeof(__OXTStaticAssert<expr>) }
-#endif
-
-
-////////////////////////////////////////////////////////////////////////////////
-
-// IM. 2011-01-18 blocked out currently unused error codes which conflict with libexternal
-#if 0
-enum
-{
-	kOXTErrorNone,
-	kOXTErrorNoMemory
-};
-
-enum
-{
-	kOXTErrorGroupCore = 0,
-	kOXTErrorGroupPlugin = 1024
-};
-#endif
-
-bool OXTThrow(uint32_t error);
-bool OXTRethrow(uint32_t new_error);
 
 ////////////////////////////////////////////////////////////////////////////////
 
 // This method returns an unitialized block of memory of the given size in
 // block. An error is raised if allocation fails.
 bool OXTMemoryAllocate(uindex_t size, void*& r_block);
-
-// This method allocates a block of memory of size block_size and copies the
-// data from block into it.
-bool OXTMemoryAllocateCopy(const void *p_block, uindex_t p_block_size, void*& r_block);
 
 // This method reallocates a block of memory allocated using OXTMemoryAllocate.
 // Any new space allocated is uninitialized. The new pointer to the block is
@@ -163,17 +122,6 @@ template<typename T> bool OXTMemoryAllocate(uindex_t p_size, T*& r_block)
 {
 	void *t_block;
 	if (OXTMemoryAllocate(p_size, t_block))
-	{
-		r_block = static_cast<T *>(t_block);
-		return true;
-	}
-	return false;
-}
-
-template<typename T> bool OXTMemoryAllocateCopy(const T *p_block, uindex_t p_block_size, T*& r_block)
-{
-	void *t_block;
-	if (OXTMemoryAllocateCopy(p_block, p_block_size, t_block))
 	{
 		r_block = static_cast<T *>(t_block);
 		return true;
@@ -226,6 +174,10 @@ template<typename T> bool OXTMemoryNew(T*& r_record)
 
 template<typename T> void OXTMemoryDelete(T* p_record)
 {
+	// (an object that there was no memory for)
+	if (p_record == nil)
+		return;
+
 	// Notice here we invoke the destructor for the type directly. This ensures
 	// any type-specific finalization is done.
 	p_record -> ~T();
@@ -270,10 +222,6 @@ template<typename T> inline bool OXTMemoryResizeArray(uindex_t p_new_count, T*& 
 
 void OXTMemoryClear(void *dst, uindex_t size);
 void OXTMemoryCopy(void *dst, const void *src, uindex_t size);
-void OXTMemoryMove(void *dst, const void *src, uindex_t size);
-bool OXTMemoryEqual(const void *left, const void *right, uindex_t size);
-compare_t OXTMemoryCompare(const void *left, const void *right, uindex_t size);
-hash_t OXTMemoryHash(const void *src, uindex_t size);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -298,13 +246,11 @@ bool OXTCStringSplit(const char *string, char p_separator, char**& r_elements, u
 bool OXTCStringFormat(char*& r_string, const char *format, ...);
 bool OXTCStringFormatV(char*& r_string, const char *format, va_list args);
 bool OXTCStringAppendFormat(char*& x_string, const char *format, ...);
-bool OXTCStringAppendFormatV(char*& r_string, const char *format, va_list args);
 bool OXTCStringClone(const char *s, char*& r_s);
 bool OXTCStringCloneSubstring(const char *p_string, uint32_t p_length, char*& r_new_string);
 bool OXTCStringAppend(char*& x_string, const char *string);
 void OXTCStringFree(char *s);
 
-bool OXTCStringArrayClone(const char *const *strings, uint32_t count, char**& r_new_strings);
 void OXTCStringArrayFree(char **cstrings, uint32_t count);
 
 bool OXTCStringIsEmpty(const char *s);
@@ -317,94 +263,24 @@ bool OXTCStringToUnicode(const char *string, unichar_t*& r_unicode_string);
 bool OXTCStringFromUnicode(const unichar_t* unicode_string, char*& r_string);
 bool OXTCStringFromUnicodeSubstring(const unichar_t* unicode_string, uint32_t length, char*& r_string);
 
-bool OXTCStringToNative(const char *string, char*& r_string);
-bool OXTCStringFromNative(const char *string, char*& r_string);
-bool OXTCStringFromNativeSubstring(const char *string, uint32_t length, char*& r_string);
-
-#if defined(_MACOSX)
-bool OXTCStringToCFString(const char *string, CFStringRef& r_cfstring);
-bool OXTCStringFromCFString(CFStringRef cfstring, char*& r_cstring);
-#endif
-
-#ifdef _WINDOWS
-bool OXTCStringToBSTR(const char *string, BSTR& r_bstr);
-bool OXTCStringFromBSTR(BSTR bstr, char*& r_cstring);
-#endif
-
-compare_t OXTCStringCompare(const char *x, const char *y);
-
 bool OXTCStringEqual(const char *x, const char *y);
 bool OXTCStringEqualCaseless(const char *x, const char *y);
 bool OXTCStringEqualSubstring(const char *x, const char *y, index_t length);
 bool OXTCStringEqualSubstringCaseless(const char *x, const char *y, index_t length);
 
 bool OXTCStringContains(const char *string, const char *needle);
-bool OXTCStringContainsCaseless(const char *string, const char *needle);
 
 bool OXTCStringBeginsWith(const char *string, const char *prefix);
 bool OXTCStringBeginsWithCaseless(const char *string, const char *prefix);
 bool OXTCStringEndsWith(const char *string, const char *suffix);
 bool OXTCStringEndsWithCaseless(const char *string, const char *suffix);
 
-bool OXTCStringToInteger(const char *string, int32_t& r_value);
 bool OXTCStringToCardinal(const char *string, uint32_t& r_value);
 
 bool OXTCStringFirstIndexOf(const char *p_string, char p_search, uint32_t &r_index);
 bool OXTCStringFirstIndexOf(const char *p_string, const char *p_search, uint32_t &r_index);
 bool OXTCStringLastIndexOf(const char *p_string, char p_search, uint32_t &r_index);
 bool OXTCStringLastIndexOf(const char *p_string, const char *p_search, uint32_t &r_index);
-
-////////////////////////////////////////////////////////////////////////////////
-
-// A simple class that handles auto-deletion of a C-string
-class OXTAutoCString
-{
-public:
-	OXTAutoCString(void)
-	{
-		m_cstring = nil;
-	}
-
-	~OXTAutoCString(void)
-	{
-		OXTCStringFree(m_cstring);
-	}
-
-	// Take a copy and hold a pointer to the given cstring
-	bool AssignCString(const char *p_cstring)
-	{
-		if (m_cstring != nil)
-			OXTCStringFree(m_cstring);
-		return OXTCStringClone(p_cstring, m_cstring);
-	}
-
-	// Convert the given native string to a cstring and hold the pointer
-	bool AssignNative(const char *p_native)
-	{
-		if (m_cstring != nil)
-			OXTCStringFree(m_cstring);
-		return OXTCStringFromNative(p_native, m_cstring);
-	}
-
-	// Convert the given unicode string to a native cstring and hold the pointer
-	bool AssignUnicode(const unichar_t *p_unicode)
-	{
-		if (m_cstring != nil)
-			OXTCStringFree(m_cstring);
-		return OXTCStringFromUnicode(p_unicode, m_cstring);
-	}
-
-	// Borrow the held pointer
-	operator const char *(void) const
-	{
-		return m_cstring;
-	}
-
-private:
-	OXTAutoCString(const OXTAutoCString&) {}
-
-	char *m_cstring;
-};
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -440,87 +316,10 @@ inline float OXTClamp(float value, float min, float max) {return OXTMax(min, OXT
 
 ////////////////////////////////////////////////////////////////////////////////
 
-inline uint32_t OXTByteSwappedToHost32(uint32_t x)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((x >> 24) | ((x >> 8) & 0xff00) | ((x & 0xff00) << 8) | (x << 24));
-#else
-	return x;
-#endif
-}
-
-inline uint32_t OXTByteSwappedFromHost32(uint32_t x)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((x >> 24) | ((x >> 8) & 0xff00) | ((x & 0xff00) << 8) | (x << 24));
-#else
-	return x;
-#endif
-}
-
-inline uint32_t OXTSwapInt32HostToNetwork(uint32_t i)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((i & 0xff) << 24) | ((i & 0xff00) << 8) | ((i & 0xff0000) >> 8) | ((i & 0xff000000) >> 24);
-#else
-	return i;
-#endif
-}
-
-inline uint32_t OXTSwapInt32NetworkToHost(uint32_t i)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((i & 0xff) << 24) | ((i & 0xff00) << 8) | ((i & 0xff0000) >> 8) | ((i & 0xff000000) >> 24);
-#else
-	return i;
-#endif
-}
-
-inline uint16_t OXTSwapInt16HostToNetwork(uint16_t i)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((i & 0xff) << 8) | ((i & 0xff00) >> 8);
-#else
-	return i;
-#endif
-}
-
-inline uint16_t OXTSwapInt16NetworkToHost(uint16_t i)
-{
-#ifdef __LITTLE_ENDIAN__
-	return ((i & 0xff) << 8) | ((i & 0xff00) >> 8);
-#else
-	return i;
-#endif
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-void OXTListPushBack(void *& x_list, void *element);
-void *OXTListPopBack(void *&x_list);
 void OXTListPushFront(void *& x_list, void *element);
 void *OXTListPopFront(void *&x_list);
 
-void OXTListRemove(void *& x_list, void *element);
-
 //////////
-
-template<typename T> inline void OXTListPushBack(T*& x_list, T *p_element)
-{
-	void *t_list;
-	t_list = x_list;
-	OXTListPushBack(t_list, p_element);
-	x_list = static_cast<T *>(t_list);
-}
-
-template<typename T> inline T *OXTListPopBack(T*& x_list)
-{
-	void *t_list, *t_element;
-	t_list = x_list;
-	t_element = OXTListPopBack(t_list);
-	x_list = static_cast<T *>(t_list);
-	return static_cast<T *>(t_element);
-}
 
 template<typename T> inline void OXTListPushFront(T*& x_list, T *p_element)
 {
@@ -537,14 +336,6 @@ template<typename T> inline T *OXTListPopFront(T*& x_list)
 	t_element = OXTListPopFront(t_list);
 	x_list = static_cast<T *>(t_list);
 	return static_cast<T *>(t_element);
-}
-
-template<typename T> inline void OXTListRemove(T*& x_list, T *p_element)
-{
-	void *t_list;
-	t_list = x_list;
-	OXTListRemove(t_list, p_element);
-	x_list = static_cast<T *>(t_list);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

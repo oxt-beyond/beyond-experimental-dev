@@ -471,7 +471,6 @@ struct OXTScriptModule: public OXTScriptObject
 };
 
 bool OXTScriptWriteRawModule(OXTStreamRef stream, OXTScriptModule *module);
-bool OXTScriptReadRawModule(OXTStreamRef stream, OXTScriptModule *module);
 void OXTScriptReleaseRawModule(OXTScriptModule *module);
 
 // Whether the bytecode of a handler of the module can be run, and how many registers it
@@ -480,15 +479,12 @@ bool OXTScriptValidateHandlerBytecode(OXTScriptModuleRef module, OXTScriptHandle
 
 void OXTScriptDestroyModule(OXTScriptModuleRef module);
 
-bool OXTScriptLookupConstantDefinitionInModule(OXTScriptModuleRef module, OXTNameRef property, OXTScriptConstantDefinition*& r_definition);
 bool OXTScriptLookupPropertyDefinitionInModule(OXTScriptModuleRef module, OXTNameRef property, OXTScriptPropertyDefinition*& r_definition);
-bool OXTScriptLookupEventDefinitionInModule(OXTScriptModuleRef module, OXTNameRef property, OXTScriptEventDefinition*& r_definition);
 bool OXTScriptLookupHandlerDefinitionInModule(OXTScriptModuleRef module, OXTNameRef handler, OXTScriptHandlerDefinition*& r_definition);
 bool OXTScriptLookupDefinitionInModule(OXTScriptModuleRef self, OXTNameRef p_name, OXTScriptDefinition*& r_definition);
 
 OXTNameRef OXTScriptGetNameOfDefinitionInModule(OXTScriptModuleRef module, OXTScriptDefinition *definition);
 OXTNameRef OXTScriptGetNameOfLocalVariableInModule(OXTScriptModuleRef module, OXTScriptHandlerDefinition *definition, uindex_t index);
-OXTNameRef OXTScriptGetNameOfGlobalVariableInModule(OXTScriptModuleRef module, OXTScriptVariableDefinition *definition);
 OXTNameRef OXTScriptGetNameOfParameterInModule(OXTScriptModuleRef module, OXTScriptCommonHandlerDefinition *definition, uindex_t index);
 
 OXTTypeInfoRef OXTScriptGetTypeOfLocalVariableInModule(OXTScriptModuleRef module, OXTScriptHandlerDefinition *definition, uindex_t index);
@@ -560,6 +556,27 @@ void
 OXTScriptInternalHandlerQuery(OXTHandlerRef handler,
 							 OXTScriptInstanceRef& r_instance,
 							 OXTScriptCommonHandlerDefinition*& r_definition);
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The most arguments that a foreign function is called with
+enum { kOXTScriptForeignMaxArguments = 32 };
+
+#if defined(_MACOSX)
+// The methods of Objective-C (script-foreign-objc.cpp). A method that is not there is an error,
+// or, where r_bound is given, makes that false
+bool
+OXTScriptResolveForeignFunctionBindingForObjC(OXTScriptInstanceRef instance,
+                                             OXTScriptForeignHandlerDefinition *handler,
+                                             OXTScriptForeignHandlerInfoRef info,
+                                             bool *r_bound);
+
+bool
+OXTScriptCallObjC(OXTScriptForeignHandlerDefinition *handler,
+                 void **argument_values,
+                 uindex_t argument_count,
+                 void *result_ptr);
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

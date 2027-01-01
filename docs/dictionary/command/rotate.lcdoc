@@ -74,7 +74,7 @@ repeatedly does not introduce distortion.
 > To turn a <referenced control|referenced image>, set the
 > <image(object)|image's><angle (property)> <property> instead.
 
-References: choose (command), crop (command), revRotatePoly (command),
+References: choose (command), crop (command), oxtRotatePoly (command),
 property (glossary), referenced control (glossary), paint tool (glossary),
 command (glossary), execution error (glossary), image (keyword),
 rectangle (keyword), image (object), resizeQuality (property),

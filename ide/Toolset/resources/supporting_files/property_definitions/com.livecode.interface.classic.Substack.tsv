@@ -6,7 +6,7 @@ title	Substack
 name												
 title												
 mainStack												
-makeMainstack::revIDEMakeSubstackMainstack	Make mainstack	Basic	com.livecode.pi.action	true	true							
+makeMainstack::oxtIDEMakeSubstackMainstack	Make mainstack	Basic	com.livecode.pi.action	true	true							
 decorations												
 windowShape												
 scaleFactor							1					

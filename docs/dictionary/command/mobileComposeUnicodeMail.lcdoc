@@ -97,8 +97,8 @@ function. This returns true if the mail client is configured.
 > no more control over what the user does with the message. They are
 > free to modify the message and the addresses as they see fit.
 
-References: revMail (command), revGoURL (command),
-revMailUnicode (command), mobileComposeMail (command),
+References: oxtMail (command), oxtGoURL (command),
+oxtMailUnicode (command), mobileComposeMail (command),
 mobileComposeHtmlMail (command), mobileCanSendMail (function),
 command (glossary), stack (object)
 

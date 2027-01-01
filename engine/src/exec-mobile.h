@@ -58,7 +58,6 @@ void OXTStoreExecRequestProductDetails(OXTExecContext& ctxt, OXTStringRef p_prod
 void OXTStoreExecPurchaseVerify(OXTExecContext& ctxt, uint32_t p_id, bool p_verified);
 void OXTStoreExecConfirmPurchase(OXTExecContext& ctxt, OXTStringRef p_product_id);
 void OXTStoreExecMakePurchase(OXTExecContext& ctxt, OXTStringRef p_product_id, OXTStringRef p_quantity, OXTStringRef p_payload);
-void OXTStoreExecReceiveProductDetails(OXTExecContext &ctxt, OXTStringRef p_product_id, OXTStringRef &r_details);
 void OXTStoreExecConsumePurchase(OXTExecContext &ctxt, OXTStringRef p_product_id);
 void OXTStoreExecProductSetType(OXTExecContext &ctxt, OXTStringRef p_product_id, OXTStringRef p_product_type);
 
@@ -143,7 +142,6 @@ void OXTNativeControlExecGet(OXTExecContext& ctxt, OXTStringRef p_control_name, 
 void OXTNativeControlExecSet(OXTExecContext& ctxt, OXTStringRef p_control_name, OXTStringRef p_property_name, OXTValueRef p_value);
 void OXTNativeControlExecDo(OXTExecContext& ctxt, OXTStringRef p_control_name, OXTStringRef p_action_name, OXTValueRef *p_arguments, uindex_t p_argument_count);
 void OXTNativeControlGetTarget(OXTExecContext& ctxt, OXTNativeControlIdentifier& r_target);
-void OXTNativeControlGetControlList(OXTExecContext& ctxt, OXTStringRef& r_list);
 
 //////////
 
@@ -200,7 +198,6 @@ void OXTCalendarExecUpdateEvent(OXTExecContext& ctxt, OXTStringRef p_id);
 void OXTCalendarExecRemoveEvent(OXTExecContext& ctxt, OXTStringRef p_id);
 void OXTCalendarExecAddEvent(OXTExecContext& ctxt, OXTArrayRef p_data);
 void OXTCalendarGetCalendars(OXTExecContext& ctxt);
-void OXTCalendarExecFindEvent(OXTExecContext& ctxt, OXTStringRef p_id, bool& r_found);
 
 ///////////
 
@@ -304,8 +301,6 @@ void OXTMiscExecEnableRemoteControl(OXTExecContext& ctxt);
 void OXTMiscExecDisableRemoteControl(OXTExecContext& ctxt);
 void OXTMiscGetRemoteControlEnabled(OXTExecContext& ctxt, bool& r_enabled);
 void OXTMiscSetRemoteControlDisplayProperties(OXTExecContext& ctxt, OXTArrayRef p_props);
-
-void OXTMiscGetIsVoiceOverRunning(OXTExecContext& ctxt, bool& r_is_vo_running);
 
 ////////////////////////////////////////////////////////////////////////////////
 

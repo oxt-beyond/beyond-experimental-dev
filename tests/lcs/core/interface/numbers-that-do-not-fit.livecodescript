@@ -1,0 +1,207 @@
+script "CoreInterfaceNumbersThatDoNotFit"
+/*
+Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+/*
+Each kind of object is given numbers that have no room in the integers the
+engine keeps, in every property that can be set of it
+(_property-tables.txt), and is drawn with them. A script can set any number,
+and nobody will look at what most of these give; but the engine must go on,
+and what it makes of them must not be left to the compiler. So this test
+tells most in the engine with UndefinedBehaviorSanitizer
+(.github/workflows/asan.yml), which reported some twenty places when it did
+this first, in January 2027.
+*/
+
+constant kStack = "NumbersThatDoNotFit"
+
+-- Not numbers, or they change the run itself
+constant kNotSet = "altid,backgroundbehavior,behavior,customkeys,customproperties,customproperty,destroystack,destroywindow,editbackground,externals,filename,id,imagesource,key,name,parentscript,password,passkey,properties,script,stackfiles,text,windowshape,xid"
+
+on TestSetup
+   create invisible stack kStack
+   set the rect of stack kStack to 50,50,450,450
+end TestSetup
+
+on TestTeardown
+   if there is a stack kStack then delete stack kStack
+end TestTeardown
+
+-- The properties that can be set of a kind of object
+private function _SettableOf pKind
+   local tFile, tLine, tName, tKinds, tNames
+   put the filename of me into tFile
+   set the itemDelimiter to "/"
+   put "_property-tables.txt" into item -1 of tFile
+   repeat for each line tLine in url ("binfile:" & tFile)
+      set the itemDelimiter to tab
+      put item 1 of tLine into tName
+      put item 3 of tLine into tKinds
+      set the itemDelimiter to comma
+      if pKind is among the items of tKinds and "[" is not in tName and tName is not among the items of kNotSet then
+         put tName & return after tNames
+      end if
+   end repeat
+   return tNames
+end _SettableOf
+
+-- Makes an object and says how to name it, and which control it is
+private command _Make pKind, pStyle, @rObject, @rControl
+   local tKind
+   put pKind into tKind
+   if pKind is among the items of "char,line" then put "field" into tKind
+   if tKind is "stack" then
+      put "stack" && quote & kStack & quote into rControl
+   else if tKind is "card" then
+      put "card 1 of stack" && quote & kStack & quote into rControl
+   else
+      if tKind is "group" then
+         create group "some"
+         create button "inside" in group "some"
+      else
+         do "create" && tKind && quote & "some" & quote
+      end if
+      put tKind && quote & "some" & quote into rControl
+      if pStyle is not empty then
+         do "set the style of" && rControl && "to" && quote & pStyle & quote
+      end if
+      if tKind is "field" then
+         set the rect of field "some" to 10,10,200,150
+         set the text of field "some" to "hello there" & return & "two" & tab & "three" & return & "four"
+      else if pStyle is "polygon" then
+         set the points of graphic "some" to "10,10" & return & "100,40" & return & "30,90"
+      else if pStyle is "menu" then
+         set the menuMode of button "some" to "option"
+         set the text of button "some" to "one" & return & "two"
+      end if
+   end if
+   put rControl into rObject
+   if pKind is "char" then put "char 2 to 4 of" && rControl into rObject
+   if pKind is "line" then put "line 2 of" && rControl into rObject
+end _Make
+
+-- Sets and reads every property of an object, which is made anew for each, so
+-- that what one does is not hidden by another
+private command _TestKind pKind, pStyle
+   local tNames, tName, tValue, tObject, tControl, tCount, tPicture
+   set the defaultStack to kStack
+   put _SettableOf(pKind) into tNames
+   put 0 into tCount
+   repeat for each line tName in tNames
+      _Make pKind, pStyle, tObject, tControl
+      set the itemDelimiter to ";"
+      repeat for each item tValue in "3000000000;-3000000000;1e300;nan;65536;-32769;3000000000,-1e300;1e300,-1e300,70000,nan"
+         try
+            do "set the" && tName && "of" && tObject && "to" && quote & tValue & quote
+         end try
+         try
+            do "get the" && tName && "of" && tObject
+         end try
+      end repeat
+      set the itemDelimiter to comma
+      if pKind is not among the items of "stack,card" then
+         try
+            if value("the width of" && tControl) <= 1000 and value("the height of" && tControl) <= 1000 then
+               do "export snapshot from" && tControl && "to tPicture as PNG"
+            end if
+         end try
+      end if
+      if value("there is a" && tControl) then
+         add 1 to tCount
+         if pKind is not among the items of "stack,card" then do "delete" && tControl
+      end if
+   end repeat
+   TestAssert pKind && pStyle & ": the list has its properties", the number of lines of tNames > 10
+   TestAssertIs pKind && pStyle & ": is there after each of them", tCount, the number of lines of tNames
+end _TestKind
+
+on TestStacksAndCards
+   _TestKind "stack"
+   _TestKind "card"
+end TestStacksAndCards
+
+on TestGroups
+   _TestKind "group"
+end TestGroups
+
+on TestButtons
+   _TestKind "button"
+   _TestKind "button", "menu"
+   _TestKind "button", "checkbox"
+end TestButtons
+
+on TestFields
+   _TestKind "field"
+   _TestKind "char"
+   _TestKind "line"
+end TestFields
+
+on TestGraphics
+   _TestKind "graphic", "polygon"
+   _TestKind "graphic", "oval"
+   _TestKind "graphic", "roundrect"
+end TestGraphics
+
+on TestImagesAndScrollbars
+   _TestKind "image"
+   _TestKind "scrollbar"
+end TestImagesAndScrollbars
+
+on TestPlayers
+   _TestKind "player"
+end TestPlayers
+
+-- (Places in a field are kept in integers of 16 bits in between)
+on TestAParagraphThatIsVeryHigh
+   local tText, tTop
+   set the defaultStack to kStack
+   create field "high"
+   set the rect of field "high" to 10,10,100,300
+   set the fixedLineHeight of field "high" to false
+   set the textSize of field "high" to 200
+   repeat 400 times
+      put "a " after tText
+   end repeat
+   set the text of field "high" to tText
+   go stack kStack
+   select after char 700 of field "high"
+   put the formattedTop of char 700 of field "high" into tTop
+   TestDiagnostic tTop && the formattedHeight of field "high"
+   TestAssert "the place of a char some 80,000 pixels down", tTop > 32767
+   delete field "high"
+end TestAParagraphThatIsVeryHigh
+
+-- (As wide as that, where the engine lays out a line with tabs)
+on TestALineThatIsVeryWide
+   local tText
+   set the defaultStack to kStack
+   create field "wide"
+   set the rect of field "wide" to 10,10,100,300
+   set the dontWrap of field "wide" to true
+   set the textSize of field "wide" to 200
+   repeat 1500 times
+      put "a" after tText
+   end repeat
+   set the text of field "wide" to tText & tab & "b" & return & "c" & tab & tText
+   go stack kStack
+   TestDiagnostic the formattedWidth of field "wide"
+   set the textAlign of field "wide" to "right"
+   get the formattedRect of char 1502 of field "wide"
+   TestDiagnostic it
+   TestAssert "the place of a char after the tab", the number of items of it is 4
+   delete field "wide"
+end TestALineThatIsVeryWide

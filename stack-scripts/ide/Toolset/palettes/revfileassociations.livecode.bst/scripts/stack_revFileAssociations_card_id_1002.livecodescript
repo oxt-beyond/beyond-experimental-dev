@@ -26,7 +26,7 @@ end preOpenCard
 
 on answerQuestion pAnswer
   if pAnswer is "Yes" then
-    revInternal__InstallFileAssociations
+    oxtInternal__InstallFileAssociations
   end if
   close this stack
 end answerQuestion

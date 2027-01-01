@@ -18,7 +18,7 @@
 
 The Project Browser draws a selected row in its own blue (48,160,209), or
 in grey (212,212,212) while its list does not have the focus, and its
-names in revIDEHilitedTextColor's colour for that hilite
+names in oxtIDEHilitedTextColor's colour for that hilite
 (ide/Toolset/libraries/revidelibrary.8.livecodescript). LiveCode drew them
 white. OpenXTalk made them the accentColor, which is a blue on macOS
 (controlAccentColor), Windows and the web (the hiliteColor), so up to
@@ -45,7 +45,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # the data view's hilites: the Project Browser's own blue and its alternate
-# (revIDEColor), and kDefaultDimmedHiliteColor
+# (oxtIDEColor), and kDefaultDimmedHiliteColor
 HILITES = ((48, 160, 209), (34, 154, 206), (212, 212, 212))
 
 
@@ -69,7 +69,7 @@ def contrast(one, two):
 
 
 def hilited_text(rgb, platform):
-    """The rule revIDEHilitedTextColor follows for a colour given as RGB."""
+    """The rule oxtIDEHilitedTextColor follows for a colour given as RGB."""
     if platform == 'Linux':
         return (0, 0, 0) if luminance(rgb) > 0.179 else (255, 255, 255)
     return (0, 0, 0) if luminance(rgb) > 0.5 else (255, 255, 255)
@@ -79,8 +79,8 @@ class TheRule(unittest.TestCase):
 
     def setUp(self):
         src = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
-        start = src.index('function revIDEHilitedTextColor pHiliteColor, pWeb, pPlatform\n')
-        self.body = src[start:src.index('end revIDEHilitedTextColor\n', start)]
+        start = src.index('function oxtIDEHilitedTextColor pHiliteColor, pWeb, pPlatform\n')
+        self.body = src[start:src.index('end oxtIDEHilitedTextColor\n', start)]
         self.src = src
 
     def test_white_on_the_blue_and_black_on_the_grey_beyond_linux(self):
@@ -93,7 +93,7 @@ class TheRule(unittest.TestCase):
         tail = tail[tail.index('end if'):]
         self.assertIn('if tLuminance > 0.5 then return "0,0,0"\n   return "255,255,255"', tail)
         # a colour given by name answers as before
-        self.assertIn('if pWeb then return "255,255,255"\n      return revIDEColor("dataView_TextHiliteColor")',
+        self.assertIn('if pWeb then return "255,255,255"\n      return oxtIDEColor("dataView_TextHiliteColor")',
                       self.body)
         # the platform can be given, so that one platform's IDE tests ask
         # for every platform's answer
@@ -107,7 +107,7 @@ class TheRule(unittest.TestCase):
                         'stack_revDataViewControl_button_id_1003.livecodescript')
         self.assertIn('constant kDefaultDimmedHiliteColor = "212,212,212"', dataview)
         pb = read('ide', 'Toolset', 'palettes', 'project browser', 'revprojectbrowserbehavior.livecodescript')
-        self.assertIn('set the viewProp["hilite color"] of group "objectList" of me to revIDEColor("dataView_HiliteColor")',
+        self.assertIn('set the viewProp["hilite color"] of group "objectList" of me to oxtIDEColor("dataView_HiliteColor")',
                       pb)
 
     def test_every_platform_reads_on_every_hilite(self):
@@ -181,7 +181,7 @@ class TheTourStep(unittest.TestCase):
         folder = os.path.join('ide', 'Toolset', 'palettes', 'project browser', 'behaviors')
         for name in ('container', 'control', 'group', 'library', 'section'):
             src = read(folder, 'revideprojectbrowser%srowbehavior.livecodescript' % name)
-            self.assertIn('set the foregroundColor of field "type" of me to revIDEHilitedTextColor(pHiliteColor)', src,
+            self.assertIn('set the foregroundColor of field "type" of me to oxtIDEHilitedTextColor(pHiliteColor)', src,
                           name)
 
 

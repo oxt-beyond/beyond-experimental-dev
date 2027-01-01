@@ -146,7 +146,7 @@ on startup
    -- a pane have one colour, by default a light grey, for dark words. On a
    -- dark background the words are light, and were lost on it: there the
    -- default is a dark colour. (On macOS it is empty, the system's own, and
-   -- stays so.) The Message Box asks through revSEGetPreference.
+   -- stays so.) The Message Box asks through oxtSEGetPreference.
    local tHilite, tHiliteDark
    if the platform is not "MacOS" then
       put "178,180,191" into tHilite
@@ -158,12 +158,12 @@ on startup
    put false into sDark
    sePrefInit
    check sePrefGet("editor,hilitecolor"), tHilite, "light: the selection is light"
-   revSEGetPreference "editor,hilitecolor"
+   oxtSEGetPreference "editor,hilitecolor"
    check the result, tHilite, "light: and in the Message Box"
    put true into sDark
    sePrefInit
    check sePrefGet("editor,hilitecolor"), tHiliteDark, "dark: the selection is dark"
-   revSEGetPreference "editor,hilitecolor"
+   oxtSEGetPreference "editor,hilitecolor"
    check the result, tHiliteDark, "dark: and in the Message Box"
    -- What is saved is the default itself, which other builds know.
    sePrefSave
@@ -183,24 +183,24 @@ on startup
    put empty into sPrefs["cScriptEditor,editor,backgroundcolor"]
    sePrefInit
    check sePrefGet("editor,hilitecolor"), "250,240,90", "dark: a selection colour of the person's own is kept"
-   revSEGetPreference "editor,hilitecolor"
+   oxtSEGetPreference "editor,hilitecolor"
    check the result, "250,240,90", "dark: and in the Message Box too"
    put empty into sPrefs["cScriptEditor,editor,hilitecolor"]
 
    -- The colours that Custom starts with, and the row that is chosen in its
    -- window: on a light background those of the light scheme, and a row near
    -- the background, so that every colour can be read on it.
-   check revSECustomSchemeStart("the window's own"), "the window's own", "dark: Custom starts with the window's colours"
-   check revSEChosenNameColor(empty), "58,64,70", "dark: the chosen name's row is dark"
+   check oxtSECustomSchemeStart("the window's own"), "the window's own", "dark: Custom starts with the window's colours"
+   check oxtSEChosenNameColor(empty), "58,64,70", "dark: the chosen name's row is dark"
    put false into sDark
-   check revSECustomSchemeStart("the window's own"), tDefault["colorization,config"], "light: Custom starts with the light scheme's"
-   check revSEChosenNameColor(empty), "222,226,232", "light: the chosen name's row is light"
-   check revSEChosenNameColor("default"), "222,226,232", "light: and for the background" && quote & "default" & quote
+   check oxtSECustomSchemeStart("the window's own"), tDefault["colorization,config"], "light: Custom starts with the light scheme's"
+   check oxtSEChosenNameColor(empty), "222,226,232", "light: the chosen name's row is light"
+   check oxtSEChosenNameColor("default"), "222,226,232", "light: and for the background" && quote & "default" & quote
    put "12,34,56" into sPrefs["cScriptEditor,editor,backgroundcolor"]
-   check revSECustomSchemeStart("the window's own"), "the window's own", "a dark background: Custom starts with the window's colours"
-   check revSEChosenNameColor("12,34,56"), "42,64,86", "a dark background: the row is a little lighter"
-   check revSEChosenNameColor("250,240,10"), "220,210,0", "a light background: the row is a little darker"
-   check revSEChosenNameColor("black"), empty, "a background by name: the system's row"
+   check oxtSECustomSchemeStart("the window's own"), "the window's own", "a dark background: Custom starts with the window's colours"
+   check oxtSEChosenNameColor("12,34,56"), "42,64,86", "a dark background: the row is a little lighter"
+   check oxtSEChosenNameColor("250,240,10"), "220,210,0", "a light background: the row is a little darker"
+   check oxtSEChosenNameColor("black"), empty, "a background by name: the system's row"
 
    put "default" into sPrefs["cScriptEditor,colorization,scheme"]
    put "12,34,56" into sPrefs["cScriptEditor,editor,backgroundcolor"]
@@ -250,9 +250,9 @@ on startup
    get the short name of stack (tRoot & "/ide/Toolset/palettes/revpreferencesgui.rev")
    dispatch "sePrefInit" to stack "revPreferencesGUI"
    check it, "unhandled", "utilities are outside Preferences message path"
-   revIDESetPreference "cScriptEditor,editor,backgroundcolor", empty
-   revIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
-   revIDESetPreference "cScriptEditor,colorization,schemedark", empty
+   oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", empty
+   oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
    put true into sDark
    dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
    check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "30,30,30", "fresh Preferences resolves dark background"
@@ -263,12 +263,12 @@ on startup
    put false into sDark
    dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
    check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "255,255,255", "Preferences resolves light background"
-   revIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
+   oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
    dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
    check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "12,34,56", "Preferences preserves explicit RGB"
    -- A scheme picked from the menu is the one shown in light and dark, so
    -- picking it clears the dark scheme an early build saved (p=25776).
-   revIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
    put true into sDark
    dispatch "menuPick" to button "Colorization Scheme" of card "Script Editor" of stack "revPreferencesGUI" with "vibrant"
    check sPrefs["cScriptEditor,colorization,scheme"], "vibrant", "menu picks vibrant"
@@ -278,15 +278,15 @@ on startup
    dispatch function "sePrefGet" to stack "revNewScriptEditor" with "colorization,config"
    check the result, tVibrant["colorization,config"], "the editor shows vibrant in dark mode after the pick"
    -- The Custom popup makes Custom the scheme the same way.
-   revIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
    dispatch "defaultAll" to graphic id 1012 of card id 1002 of stack "CustomScriptCol"
    check it, "handled", "Custom popup's defaultAll"
    check sPrefs["cScriptEditor,colorization,scheme"], "Custom", "Custom popup makes Custom the scheme"
    check sPrefs["cScriptEditor,colorization,schemedark"], empty, "Custom clears the old dark scheme"
    put false into sDark
-   revIDESetPreference "cScriptEditor,colorization,scheme", "default"
-   revIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
-   revIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", "12,34,56"
+   oxtIDESetPreference "cScriptEditor,colorization,scheme", "default"
+   oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
+   oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", "12,34,56"
    -- Suppress only the popup's UI in memory; exercise its real menuPick.
    local tMenu, tScript, tStart
    put the long id of button "Colorization Scheme" of card "Script Editor" of stack "revPreferencesGUI" into tMenu
@@ -302,12 +302,12 @@ on startup
    write "PASS editor theme preferences" & return to stdout
    quit
 end startup
-function revIDEAppearanceIsDark
+function oxtIDEAppearanceIsDark
    return sDark
-end revIDEAppearanceIsDark
-function revIDEGetPreference pKey
+end oxtIDEAppearanceIsDark
+function oxtIDEGetPreference pKey
    return sPrefs[pKey]
-end revIDEGetPreference
+end oxtIDEGetPreference
 command check pActual, pExpected, pName
    if pActual is not pExpected then
       write "FAIL " & pName & ": " & pActual & return to stdout
@@ -315,13 +315,13 @@ command check pActual, pExpected, pName
    end if
 end check
 
-command revIDESetPreference pKey, pValue
+command oxtIDESetPreference pKey, pValue
    put pValue into sPrefs[pKey]
    set the pKey of stack "revPreferences" to pValue
-end revIDESetPreference
-function revScriptEditorMain
+end oxtIDESetPreference
+function oxtScriptEditorMain
    return the long id of stack "revNewScriptEditor"
-end revScriptEditorMain
-function revListScriptEditors
+end oxtScriptEditorMain
+function oxtListScriptEditors
    return empty
-end revListScriptEditors
+end oxtListScriptEditors

@@ -6,29 +6,32 @@ script "stack_App_Browser_card_id_1580"
 
 constant kComma="######REVCOMMA#####", kTabs="Num,Audioclip,ID,Script Lines,Size"
 
-on revRefreshAudio pRetainSelection
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRefreshAudio pRetainSelection
   local tSelAudioIDs
   global gREVStackName, gREVAudioclips
   lock screen
-  if the short name of this cd is not "Audioclips" then exit revRefreshAudio
+  if the short name of this cd is not "Audioclips" then exit oxtRefreshAudio
   if gREVStackName is empty then
     put empty into gREVAudioclips
     put empty into fld "Audioclips"
   else
-    put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
-    put revAudioclipList(gREVStackName) into gREVAudioclips
-    revUpdateAudioclips pRetainSelection,revAudioOffsets(tSelAudioIDs)
+    put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
+    put oxtAudioclipList(gREVStackName) into gREVAudioclips
+    oxtUpdateAudioclips pRetainSelection,oxtAudioOffsets(tSelAudioIDs)
   end if
   unlock screen
-end revRefreshAudio
+end oxtRefreshAudio
 
-on revUpdateAudioclips pRetainSelection, pAudioOffsets
+on oxtUpdateAudioclips pRetainSelection, pAudioOffsets
   local tHScroll, tVScroll, tHtml
   global gREVAudioclips
   put the hScroll of fld "Audioclips" into tHScroll
   put the vScroll of fld "Audioclips" into tVScroll
-  put revAudioclipsField(gREVAudioclips) into tHtml
-  revSetHtml the long id of fld "Audioclips", tHtml, \
+  put oxtAudioclipsField(gREVAudioclips) into tHtml
+  oxtSetHtml the long id of fld "Audioclips", tHtml, \
       kTabs, the long id of grp "Audioclip Tabs", the cAudioclipTabs of stack "revPreferences", \
       the left of btn "Num" of grp "Audioclip Tabs"
   set the hScroll of fld "Audioclips" to tHScroll
@@ -36,9 +39,9 @@ on revUpdateAudioclips pRetainSelection, pAudioOffsets
     set the hilitedLines of fld "Audioclips" to pAudioOffsets
     set the vScroll of fld "Audioclips" to tVScroll
   end if
-end revUpdateAudioclips
+end oxtUpdateAudioclips
   
-function revAudioclipList pStack
+function oxtAudioclipList pStack
   local tNumAudioclips, tAudioclips, tName, tTabNum
   put the num of Audioclips in stack pStack into tNumAudioclips
   put empty into tAudioclips
@@ -63,9 +66,9 @@ function revAudioclipList pStack
   else sort lines of tAudioclips text by item tTabNum of each
   
   return tAudioclips
-end revAudioclipList
+end oxtAudioclipList
 
-function revAudioclipsField pAudioclips
+function oxtAudioclipsField pAudioclips
   local tAudioclips, tAudioclipTabs
   global gREVStackName
   put empty into tAudioclips
@@ -83,22 +86,22 @@ function revAudioclipsField pAudioclips
   replace comma with tab in tAudioclips
   replace kComma with comma in tAudioclips
   return tAudioclips
-end revAudioclipsField
+end oxtAudioclipsField
 
 on resizeStack
   local tHilitedLines, tTab
   put the hilitedLines of fld "Audioclips" into tHilitedLines
-  revUpdateGeometry
+  oxtUpdateGeometry
   set the hilitedLines of fld "Audioclips" to tHilitedLines
-  revSetVScrollbar the long id of fld "Audioclips", the long id of grp "Audioclip Tabs"
+  oxtSetVScrollbar the long id of fld "Audioclips", the long id of grp "Audioclip Tabs"
   put item (the last item of the cAudioclipTabs of stack "revPreferences") of kTabs into tTab
   set the rect of btn tTab of grp "Audioclip Tabs" to the topLeft of btn tTab of grp "Audioclip Tabs", \
-      revLastTabRight(the long id of fld "Audioclips"), the bottom of btn tTab of grp "Audioclip Tabs"
+      oxtLastTabRight(the long id of fld "Audioclips"), the bottom of btn tTab of grp "Audioclip Tabs"
   set the hScroll of grp "Audioclip Tabs" to the hScroll of fld "Audioclips"
-  revResizeBrowser
+  oxtResizeBrowser
 end resizeStack
 
-on revSetAudioclipsLeft
+on oxtSetAudioclipsLeft
   local tHilitedLine
   put the hilitedLine of fld "Audioclips" into tHilitedLine
   set the rect of fld "Audioclips" to the right of btn "Resize", \
@@ -107,9 +110,9 @@ on revSetAudioclipsLeft
   set the width of grp "Audioclip Tabs" to the width of fld "Audioclips"
   set the left of grp "Audioclip Tabs" to the right of btn "Resize"
   set the left of fld "Audioclip Info" to right of btn "Resize" - 1
-end revSetAudioclipsLeft
+end oxtSetAudioclipsLeft
 
-function revSelAudioClips
+function oxtSelAudioClips
   local tAudioclips, tLines, tNum
   global gREVStackName, gREVAudioclips
   put empty into tAudioclips
@@ -120,9 +123,9 @@ function revSelAudioClips
   end repeat
   delete last char of tAudioclips
   return tAudioclips
-end revSelAudioClips
+end oxtSelAudioClips
 
-function revSelAudioIDs pHilitedLines
+function oxtSelAudioIDs pHilitedLines
   local tSelAudioIDs
   global gREVAudioclips
   put empty into tSelAudioIDs
@@ -131,9 +134,9 @@ function revSelAudioIDs pHilitedLines
   end repeat
   delete last char of tSelAudioIDs
   return tSelAudioIDs
-end revSelAudioIDs
+end oxtSelAudioIDs
 
-function revAudioOffsets pIDs
+function oxtAudioOffsets pIDs
   local tAudioOffsets, tMatch
   global gREVAudioclips
   put empty into tAudioOffsets
@@ -143,7 +146,7 @@ function revAudioOffsets pIDs
   end repeat
   delete last char of tAudioOffsets
   return tAudioOffsets
-end revAudioOffsets
+end oxtAudioOffsets
 
 
 

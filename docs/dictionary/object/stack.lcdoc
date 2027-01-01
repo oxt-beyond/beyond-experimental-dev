@@ -38,7 +38,7 @@ backgrounds.
 with the <go>, <topLevel>, <palette>, <modal>, or <modeless> <command>.
 
 References: topLevel (command), go (command), modal (command),
-palette (command), modeless (command), revLoadedStacks (function),
+palette (command), modeless (command), oxtLoadedStacks (function),
 mouseStack (function), stack version (glossary), object (glossary),
 property (glossary), dialog box (glossary), command (glossary),
 object type (glossary), templateStack (keyword), stack (object),

@@ -509,21 +509,6 @@ bool OXTUnicodeIsAlphabetic(codepoint_t p_codepoint)
     return !!u_hasBinaryProperty(p_codepoint, UCHAR_ALPHABETIC);
 }
 
-bool OXTUnicodeIsLowercase(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_LOWERCASE);
-}
-
-bool OXTUnicodeIsUppercase(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_UPPERCASE);
-}
-
-bool OXTUnicodeIsTitlecase(codepoint_t p_codepoint)
-{
-    return !!u_istitle(p_codepoint);
-}
-
 bool OXTUnicodeIsWhitespace(codepoint_t p_codepoint)
 {
     // Most text being scanned for words is ASCII or Latin-1, and the
@@ -555,29 +540,9 @@ bool OXTUnicodeIsHexDigit(codepoint_t p_codepoint)
     return !!u_hasBinaryProperty(p_codepoint, UCHAR_POSIX_XDIGIT);
 }
 
-bool OXTUnicodeIsAlnum(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_POSIX_ALNUM);
-}
-
-bool OXTUnicodeIsBlank(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_POSIX_BLANK);
-}
-
 bool OXTUnicodeIsControl(codepoint_t p_codepoint)
 {
     return u_charType(p_codepoint) == U_CONTROL_CHAR;
-}
-
-bool OXTUnicodeIsGraphic(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_POSIX_GRAPH);
-}
-
-bool OXTUnicodeIsPrinting(codepoint_t p_codepoint)
-{
-    return !!u_hasBinaryProperty(p_codepoint, UCHAR_POSIX_PRINT);
 }
 
 bool OXTUnicodeIsIdentifierInitial(codepoint_t p_codepoint)
@@ -770,78 +735,6 @@ bool OXTUnicodeCodepointIsNormalisedNFC(codepoint_t p_codepoint)
            u_getIntPropertyValue(p_codepoint, UCHAR_NFC_QUICK_CHECK) == UNORM_YES;
 }
 
-bool OXTUnicodeIsNormalisedNFC(const unichar_t *p_string, uindex_t p_length)
-{
-    // Get the instance of the NFC normaliser
-    UErrorCode t_error;
-    const UNormalizer2 *t_normalizer;
-    t_error = U_ZERO_ERROR;
-    t_normalizer = unorm2_getNFCInstance(&t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    
-    // Check for normalisation
-    UBool t_result;
-    t_result = unorm2_isNormalized(t_normalizer, p_string, p_length, &t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    return !!t_result;
-}
-
-bool OXTUnicodeIsNormalisedNFKC(const unichar_t *p_string, uindex_t p_length)
-{
-    // Get the instance of the NFKC normaliser
-    UErrorCode t_error;
-    const UNormalizer2 *t_normalizer;
-    t_error = U_ZERO_ERROR;
-    t_normalizer = unorm2_getNFKCInstance(&t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    
-    // Check for normalisation
-    UBool t_result;
-    t_result = unorm2_isNormalized(t_normalizer, p_string, p_length, &t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    return !!t_result;
-}
-
-bool OXTUnicodeIsNormalisedNFD(const unichar_t *p_string, uindex_t p_length)
-{
-    // Get the instance of the NFD normaliser
-    UErrorCode t_error;
-    const UNormalizer2 *t_normalizer;
-    t_error = U_ZERO_ERROR;
-    t_normalizer = unorm2_getNFDInstance(&t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    
-    // Check for normalisation
-    UBool t_result;
-    t_result = unorm2_isNormalized(t_normalizer, p_string, p_length, &t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    return !!t_result;
-}
-
-bool OXTUnicodeIsNormalisedNKD(const unichar_t *p_string, uindex_t p_length)
-{
-    // Get the instance of the NFKD normaliser
-    UErrorCode t_error;
-    const UNormalizer2 *t_normalizer;
-    t_error = U_ZERO_ERROR;
-    t_normalizer = unorm2_getNFKDInstance(&t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    
-    // Check for normalisation
-    UBool t_result;
-    t_result = unorm2_isNormalized(t_normalizer, p_string, p_length, &t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    return !!t_result;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTUnicodeLowercase(OXTLocaleRef p_locale,
@@ -895,32 +788,6 @@ bool OXTUnicodeUppercase(OXTLocaleRef p_locale,
     t_buffer.Take(r_out, r_out_length);
     r_out_length--;
     r_out[r_out_length] = 0;
-    return true;
-}
-
-bool OXTUnicodeTitlecase(OXTLocaleRef p_locale,
-                        const unichar_t *p_in, uindex_t p_in_length,
-                        unichar_t *&r_out, uindex_t &r_out_length)
-{
-    // The ICU UnicodeString class is convenient for case transformations
-    UErrorCode t_error = U_ZERO_ERROR;
-    icu::UnicodeString t_input(p_in, p_in_length);
-    
-    // By supplying no specific break iterator, the default is used
-    t_input.toTitle(NULL, OXTLocaleGetICULocale(p_locale));
-    
-    // Allocate the output buffer
-    OXTAutoArray<unichar_t> t_buffer;
-    if (!t_buffer.New(t_input.length()))
-        return false;
-    
-    // Extract the converted characters
-    t_input.extract(t_buffer.Ptr(), t_buffer.Size(), t_error);
-    if (U_FAILURE(t_error))
-        return false;
-    
-    // Done
-    t_buffer.Take(r_out, r_out_length);
     return true;
 }
 
@@ -1375,22 +1242,6 @@ int32_t OXTUnicodeCollate(OXTLocaleRef p_locale, OXTUnicodeCollateOption p_optio
     return t_result;
 }
 
-bool OXTUnicodeCreateSortKey(OXTLocaleRef p_locale, OXTUnicodeCollateOption p_options,
-                            const unichar_t *p_string, uindex_t p_string_length,
-                            byte_t *&r_key, uindex_t &r_key_length)
-{
-    OXTUnicodeCollatorRef t_collator;
-    if (!OXTUnicodeCreateCollator(p_locale, p_options, t_collator))
-        return false;
-    
-    bool t_success;
-    t_success = OXTUnicodeCreateSortKeyWithCollator(t_collator, p_string, p_string_length, r_key, r_key_length);
-    
-    OXTUnicodeDestroyCollator(t_collator);
-    
-    return t_success;
-}
-
 bool OXTUnicodeCreateSortKeyWithCollator(OXTUnicodeCollatorRef p_collator,
                                         const unichar_t *p_string, uindex_t p_string_length,
                                         byte_t *&r_key, uindex_t &r_key_length)
@@ -1499,64 +1350,6 @@ bool OXTUnicodeMapToNativeSingleton_MacRoman(uinteger_t x, char_t& r_char)
 		0xc6002206, 0xb800220f, 0xb7002211, 0xc300221a, 0xb000221e, 0xba00222b,
 		0xc5002248, 0xad002260, 0xb2002264, 0xb3002265, 0xd70025ca, 0xf000f8ff,
 		0xde00fb01, 0xdf00fb02
-	};
-	
-	uinteger_t t_low, t_high;
-	t_low = 0;
-	t_high = sizeof(s_singletons) / sizeof(uinteger_t);
-	while(t_low < t_high)
-	{
-		uinteger_t t_mid;
-		t_mid = t_low + (t_high - t_low) / 2;
-		
-		uinteger_t t_singleton;
-		t_singleton = s_singletons[t_mid] & 0xffffff;
-		
-		if (x < t_singleton)
-			t_high = t_mid;
-		else if (x > t_singleton)
-			t_low = t_mid + 1;
-		else
-		{
-			r_char = s_singletons[t_mid] >> 24;
-			return true;
-		}
-	}
-	
-	return false;
-}
-
-bool OXTUnicodeMapToNativeSingleton_ISO8859_1(uinteger_t x, char_t& r_char)
-{
-	static const uinteger_t s_singletons[] =
-	{
-		0xa50000a5,
-		0xa70000a7,
-		0xa90000a9,
-		0xaa0000aa,
-		0xab0000ab,
-		0xac0000ac,
-		0xad0000ad,
-		0xae0000ae,
-		0xaf0000af,
-		0xb00000b0,
-		0xb10000b1,
-		0xb20000b2,
-		0xb30000b3,
-		0xb50000b5,
-		0xb60000b6,
-		0xb70000b7,
-		0xb90000b9,
-		0xba0000ba,
-		0xbb0000bb,
-		0xbc000152,
-		0xbd000153,
-		0xa6000160,
-		0xa8000161,
-		0xbe000178,
-		0xb400017d,
-		0xb800017e,
-		0xa40020ac
 	};
 	
 	uinteger_t t_low, t_high;
@@ -1755,12 +1548,6 @@ uinteger_t OXTUnicodeMapFromNativeSingleton_MacRoman(unsigned char p_char)
 	return s_mapping[p_char - 0x80];
 }
 
-uinteger_t OXTUnicodeMapFromNativeSingleton_ISO8859_1(unsigned char p_char)
-{
-	// There are no native singleton special cases for ISO8859-1.
-	return 0;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTUnicodeCodepointIsCombiner(uinteger_t x)
@@ -1926,241 +1713,6 @@ enum
 	kOXTUnicodeWordBreakClassNumeric,
 	kOXTUnicodeWordBreakClassExtendNumLet
 };
-
-uinteger_t OXTUnicodeCodepointGetWordBreakClass(uinteger_t x)
-{
-	static uinteger_t s_word_break_classes[] =
-	{
-		0x00270005, 0x002c0004, 0x002e0004, 0x0030004e, 0x003a0003, 0x003b0004, 0x004100ca, 0x005f0007,
-		0x006100ca, 0x00aa0002, 0x00ad0002, 0x00b50002, 0x00b70003, 0x00ba0002, 0x00c000b2, 0x00d800f2,
-		0x00f80e4a, 0x02c6005a, 0x02e00022, 0x02ec0002, 0x02ee0002, 0x030003a2, 0x0376000a, 0x037a001a,
-		0x037e0004, 0x03860002, 0x03870003, 0x03880012, 0x038c0002, 0x038e009a, 0x03a30292, 0x03f70452,
-		0x04830502, 0x0531012a, 0x05590002, 0x05610132, 0x05890004, 0x05910162, 0x05bf0002, 0x05c1000a,
-		0x05c4000a, 0x05c70002, 0x05d000d2, 0x05f0001a, 0x05f40003, 0x0600001a, 0x060c000c, 0x06100052,
-		0x062101ea, 0x0660004e, 0x066b0006, 0x066c0004, 0x066e032a, 0x06d5009a, 0x06ea002a, 0x06f0004e,
-		0x06fa0012, 0x06ff0002, 0x070f01da, 0x074d0322, 0x07c0004e, 0x07ca015a, 0x07f80004, 0x07fa0002,
-		0x090101c2, 0x093c008a, 0x09500022, 0x0958005a, 0x0966004e, 0x0971000a, 0x097b0022, 0x09810012,
-		0x0985003a, 0x098f000a, 0x099300aa, 0x09aa0032, 0x09b20002, 0x09b6001a, 0x09bc0042, 0x09c7000a,
-		0x09cb001a, 0x09d70002, 0x09dc000a, 0x09df0022, 0x09e6004e, 0x09f0000a, 0x0a010012, 0x0a05002a,
-		0x0a0f000a, 0x0a1300aa, 0x0a2a0032, 0x0a32000a, 0x0a35000a, 0x0a38000a, 0x0a3c0002, 0x0a3e0022,
-		0x0a47000a, 0x0a4b0012, 0x0a510002, 0x0a59001a, 0x0a5e0002, 0x0a66004e, 0x0a70002a, 0x0a810012,
-		0x0a850042, 0x0a8f0012, 0x0a9300aa, 0x0aaa0032, 0x0ab2000a, 0x0ab50022, 0x0abc004a, 0x0ac70012,
-		0x0acb0012, 0x0ad00002, 0x0ae0001a, 0x0ae6004e, 0x0b010012, 0x0b05003a, 0x0b0f000a, 0x0b1300aa,
-		0x0b2a0032, 0x0b32000a, 0x0b350022, 0x0b3c0042, 0x0b47000a, 0x0b4b0012, 0x0b56000a, 0x0b5c000a,
-		0x0b5f0022, 0x0b66004e, 0x0b710002, 0x0b82000a, 0x0b85002a, 0x0b8e0012, 0x0b92001a, 0x0b99000a,
-		0x0b9c0002, 0x0b9e000a, 0x0ba3000a, 0x0ba80012, 0x0bae005a, 0x0bbe0022, 0x0bc60012, 0x0bca001a,
-		0x0bd00002, 0x0bd70002, 0x0be6004e, 0x0c010012, 0x0c05003a, 0x0c0e0012, 0x0c1200b2, 0x0c2a004a,
-		0x0c350022, 0x0c3d003a, 0x0c460012, 0x0c4a001a, 0x0c55000a, 0x0c58000a, 0x0c60001a, 0x0c66004e,
-		0x0c82000a, 0x0c85003a, 0x0c8e0012, 0x0c9200b2, 0x0caa004a, 0x0cb50022, 0x0cbc0042, 0x0cc60012,
-		0x0cca001a, 0x0cd5000a, 0x0cde0002, 0x0ce0001a, 0x0ce6004e, 0x0d02000a, 0x0d05003a, 0x0d0e0012,
-		0x0d1200b2, 0x0d2a007a, 0x0d3d003a, 0x0d460012, 0x0d4a001a, 0x0d570002, 0x0d60001a, 0x0d66004e,
-		0x0d7a002a, 0x0d82000a, 0x0d85008a, 0x0d9a00ba, 0x0db30042, 0x0dbd0002, 0x0dc00032, 0x0dca0002,
-		0x0dcf002a, 0x0dd60002, 0x0dd8003a, 0x0df2000a, 0x0e310002, 0x0e340032, 0x0e47003a, 0x0e50004e,
-		0x0eb10002, 0x0eb4002a, 0x0ebb000a, 0x0ec8002a, 0x0ed0004e, 0x0f000002, 0x0f18000a, 0x0f20004e,
-		0x0f350002, 0x0f370002, 0x0f390002, 0x0f3e004a, 0x0f49011a, 0x0f71009a, 0x0f86002a, 0x0f90003a,
-		0x0f99011a, 0x0fc60002, 0x102b009a, 0x1040004e, 0x1056001a, 0x105e0012, 0x10620012, 0x10670032,
-		0x1071001a, 0x1082005a, 0x108f0002, 0x1090004e, 0x10a0012a, 0x10d00152, 0x10fc0002, 0x110002ca,
-		0x115f021a, 0x11a8028a, 0x12000242, 0x124a001a, 0x12500032, 0x12580002, 0x125a001a, 0x12600142,
-		0x128a001a, 0x12900102, 0x12b2001a, 0x12b80032, 0x12c00002, 0x12c2001a, 0x12c80072, 0x12d801c2,
-		0x1312001a, 0x13180212, 0x135f0002, 0x1380007a, 0x13a002a2, 0x1401135a, 0x166f003a, 0x168100ca,
-		0x16a00252, 0x16ee0012, 0x17000062, 0x170e0032, 0x172000a2, 0x1740009a, 0x17600062, 0x176e0012,
-		0x1772000a, 0x17b400fa, 0x17dd0002, 0x17e0004e, 0x180b0012, 0x1810004e, 0x182002ba, 0x18800152,
-		0x190000e2, 0x1920005a, 0x1930005a, 0x1946004e, 0x19b00082, 0x19c8000a, 0x19d0004e, 0x1a0000da,
-		0x1b00025a, 0x1b50004e, 0x1b6b0042, 0x1b800152, 0x1bae000a, 0x1bb0004e, 0x1c0001ba, 0x1c40004e,
-		0x1c4d0012, 0x1c50004e, 0x1c5a011a, 0x1d000732, 0x1dfe08ba, 0x1f18002a, 0x1f20012a, 0x1f48002a,
-		0x1f50003a, 0x1f590002, 0x1f5b0002, 0x1f5d0002, 0x1f5f00f2, 0x1f8001a2, 0x1fb60032, 0x1fbe0002,
-		0x1fc20012, 0x1fc60032, 0x1fd0001a, 0x1fd6002a, 0x1fe00062, 0x1ff20012, 0x1ff60032, 0x200b0022,
-		0x2018000d, 0x20240005, 0x20270003, 0x202a0022, 0x203f000f, 0x20440004, 0x20540007, 0x20600022,
-		0x206a002a, 0x20710002, 0x207f0002, 0x20900022, 0x20d00102, 0x21020002, 0x21070002, 0x210a004a,
-		0x21150002, 0x21190022, 0x21240002, 0x21260002, 0x21280002, 0x212a001a, 0x212f0052, 0x213c001a,
-		0x21450022, 0x214e0002, 0x21600142, 0x24b6019a, 0x2c000172, 0x2c300172, 0x2c60007a, 0x2c710062,
-		0x2c800322, 0x2d00012a, 0x2d3001aa, 0x2d6f0002, 0x2d8000b2, 0x2da00032, 0x2da80032, 0x2db00032,
-		0x2db80032, 0x2dc00032, 0x2dc80032, 0x2dd00032, 0x2dd80032, 0x2de000fa, 0x2e2f0002, 0x30050002,
-		0x302a002a, 0x30310021, 0x303b000a, 0x3099000a, 0x309b0009, 0x30a002d1, 0x30fc0019, 0x31050142,
-		0x313102ea, 0x31a000ba, 0x31f00079, 0x32d00171, 0x330002b9, 0xa0002462, 0xa5000862, 0xa610007a,
-		0xa620004e, 0xa62a000a, 0xa64000fa, 0xa6620082, 0xa67c000a, 0xa67f00c2, 0xa7170042, 0xa7220332,
-		0xa78b000a, 0xa7fb0162, 0xa840019a, 0xa8800222, 0xa8d0004e, 0xa900004e, 0xa90a011a, 0xa930011a,
-		0xaa0001b2, 0xaa40006a, 0xaa50004e, 0xac00fffa, 0xcc005d1a, 0xd800fffa, 0xf80007fa, 0xfb000032,
-		0xfb130022, 0xfb1d005a, 0xfb2a0062, 0xfb380022, 0xfb3e0002, 0xfb40000a, 0xfb43000a, 0xfb46035a,
-		0xfbd30b52, 0xfd5001fa, 0xfd9201aa, 0xfdf0005a, 0xfe00007a, 0xfe100004, 0xfe130003, 0xfe140004,
-		0xfe200032, 0xfe33000f, 0xfe4d0017, 0xfe500004, 0xfe520005, 0xfe540004, 0xfe550003, 0xfe700022,
-		0xfe760432, 0xfeff0002, 0xff070005, 0xff0c0004, 0xff0e0005, 0xff1a0003, 0xff1b0004, 0xff2100ca,
-		0xff3f0007, 0xff4100ca, 0xff6601b9, 0xff9e0102, 0xffc2002a, 0xffca002a, 0xffd2002a, 0xffda0012,
-		0xfff90012
-	};
-    
-	uinteger_t t_low, t_high;
-	t_low = 0;
-	t_high = sizeof(s_word_break_classes) / sizeof(uinteger_t);
-	while(t_low < t_high)
-	{
-		uinteger_t t_mid;
-		t_mid = t_low + (t_high - t_low) / 2;
-		
-		uinteger_t t_start, t_finish;
-		t_start = s_word_break_classes[t_mid] >> 16;
-		t_finish = t_start + ((s_word_break_classes[t_mid] & 0xffff) >> 3);
-        
-		if (x < t_start)
-			t_high = t_mid;
-		else if (x > t_finish)
-			t_low = t_mid + 1;
-		else
-			return s_word_break_classes[t_mid] & 0x7;
-	}
-    
-	return 0;
-}
-
-// MW-2008-11-03: [[ Bug ]] The rule ExtendNumLet * ExtendNumLet was missing thus stopping
-//   a__b being selected as a single word.
-bool OXTUnicodeCanBreakWordBetween(uinteger_t xc, uinteger_t x, uinteger_t y, uinteger_t yc)
-{
-	// Our simplified rules are:
-	//   WB5:                          ALetter * ALetter
-	//   WB6:                          ALetter * (MidLetter | MidNumLet) ALetter
-	//   WB7:  ALetter (MidLetter | MidNumLet) * ALetter
-	//   WB8:                          Numeric * Numeric
-	//   WB9:                          ALetter * Numeric
-	//   WB10:                         Numeric * ALetter
-	//   WB11:    Numeric (MidNum | MidNumLet) * Numeric
-	//   WB12:                         Numeric * (MidNum | MidNumLet) Numeric
-	//   WB13:                        Katakana * Katakana
-	//   WB13a: (ALetter | Numeric | Katakana | ExtendNumLet) * ExtendNumLet
-	//   WB13b:                   ExtendNumLet * (ALetter | Numeric | Katakana)
-    
-	// We perform these rule checks as follows:
-	// if (x is ALetter)
-	//   WB5
-	//   WB9
-	//   WB13a-ALetter
-	//   WB6
-	// if (x is Numeric)
-	//   WB8
-	//   WB10
-	//   W13a-Numeric
-	//   WB12
-	// if (x is Katakana)
-	//   WB13
-	//   WB13a-Katakana
-	// if (y is ALetter)
-	//   WB13b-ALetter
-	//   WB7
-	// if (y is Numeric)
-	//   WB13b-Numeric
-	//   WB11
-	// if (y is Katakana)
-	//   WB13b-Katakana
-	// if (y is ExtendNumLet)
-	//   WB13-ExtendNumLet
-    
-	uinteger_t x_class;
-	x_class = OXTUnicodeCodepointGetWordBreakClass(x);
-    
-	uinteger_t y_class;
-	y_class = OXTUnicodeCodepointGetWordBreakClass(y);
-    
-	switch(x_class)
-	{
-        case kOXTUnicodeWordBreakClassALetter:
-            // WB5
-            if (y_class == kOXTUnicodeWordBreakClassALetter)
-                return false;
-            
-            // WB9
-            if (y_class == kOXTUnicodeWordBreakClassNumeric)
-                return false;
-            
-            // WB13a
-            if (y_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            
-            // WB6
-            if (y_class == kOXTUnicodeWordBreakClassMidLetter || y_class == kOXTUnicodeWordBreakClassMidNumLet)
-            {
-                uinteger_t yc_class;
-                yc_class = OXTUnicodeCodepointGetWordBreakClass(yc);
-                if (yc_class == kOXTUnicodeWordBreakClassALetter)
-                    return false;
-            }
-            break;
-            
-        case kOXTUnicodeWordBreakClassNumeric:
-            // WB8
-            if (y_class == kOXTUnicodeWordBreakClassNumeric)
-                return false;
-            
-            // WB10
-            if (y_class == kOXTUnicodeWordBreakClassALetter)
-                return false;
-            
-            // WB13a
-            if (y_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            
-            // WB12
-            if (y_class == kOXTUnicodeWordBreakClassMidNum || y_class == kOXTUnicodeWordBreakClassMidNumLet)
-            {
-                uinteger_t yc_class;
-                yc_class = OXTUnicodeCodepointGetWordBreakClass(yc);
-                if (yc_class == kOXTUnicodeWordBreakClassNumeric)
-                    return false;
-            }
-            break;
-            
-        case kOXTUnicodeWordBreakClassKatakana:
-            // WB13
-            if (y_class == kOXTUnicodeWordBreakClassKatakana)
-                return false;
-            
-            // WB13a
-            if (y_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            break;
-	}
-    
-	switch(y_class)
-	{
-        case kOXTUnicodeWordBreakClassALetter:
-            // WB13b
-            if (x_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            
-            // WB7
-            if (x_class == kOXTUnicodeWordBreakClassMidLetter || x_class == kOXTUnicodeWordBreakClassMidNumLet)
-            {
-                uinteger_t xc_class;
-                xc_class = OXTUnicodeCodepointGetWordBreakClass(xc);
-                if (xc_class == kOXTUnicodeWordBreakClassALetter)
-                    return false;
-            }
-            break;
-            
-        case kOXTUnicodeWordBreakClassNumeric:
-            // WB13b
-            if (x_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            
-            // WB11
-            if (x_class == kOXTUnicodeWordBreakClassMidNum || x_class == kOXTUnicodeWordBreakClassMidNumLet)
-            {
-                uinteger_t xc_class;
-                xc_class = OXTUnicodeCodepointGetWordBreakClass(xc);
-                if (xc_class == kOXTUnicodeWordBreakClassNumeric)
-                    return false;
-            }
-            break;
-            
-        case kOXTUnicodeWordBreakClassKatakana:
-        case kOXTUnicodeWordBreakClassExtendNumLet:
-			// WB13b
-            if (x_class == kOXTUnicodeWordBreakClassExtendNumLet)
-                return false;
-            break;
-	}
-    
-	return true;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 

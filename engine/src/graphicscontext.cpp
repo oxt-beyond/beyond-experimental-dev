@@ -385,11 +385,6 @@ void OXTGraphicsContext::setorigin(int2 x, int2 y)
 	OXTGContextTranslateCTM(m_gcontext, 1.0f * x, 1.0f * y);
 }
 
-void OXTGraphicsContext::clearorigin(void)
-{
-	OXTGContextResetCTM(m_gcontext);
-}
-
 void OXTGraphicsContext::setquality(uint1 p_quality)
 {
 	if (!m_force_antialiasing)
@@ -1222,12 +1217,6 @@ void OXTGraphicsContext::fillpath(OXTPath *path, bool p_evenodd)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-void OXTGraphicsContext::draweps(real8 sx, real8 sy, int2 angle, real8 xscale, real8 yscale, int2 tx, int2 ty,
-								const char *prolog, const char *psprolog, uint4 psprologlength, const char *ps, uint4 length,
-								const char *fontname, uint2 fontsize, uint2 fontstyle, OXTFontStruct *font, const OXTRectangle& trect)
-{
-}
 
 static OXTGRectangle get_rect_pixel_exterior(OXTGRectangle r)
 {

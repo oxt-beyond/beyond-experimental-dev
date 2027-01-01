@@ -29,11 +29,11 @@ on resizeStack
 end resizeStack
 
 on preOpenCard
-   revIDESubscribe "ideExtensionsChanged"
-   revIDESubscribe "ideExtensionStatusChanged"
-   revIDESubscribe "idePreferenceChanged:ideExtensionManager_showInactiveExtensions"
+   oxtIDESubscribe "ideExtensionsChanged"
+   oxtIDESubscribe "ideExtensionStatusChanged"
+   oxtIDESubscribe "idePreferenceChanged:ideExtensionManager_showInactiveExtensions"
    -- OXT-Beyond: the rows' colours follow a switch between light and dark
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
 
    lock screen
    setSection
@@ -57,7 +57,7 @@ end refreshList
 on idePreferenceChanged pPreference, pValue
    local tValue
 
-   put revIDEGetPreference(pPreference) into tValue
+   put oxtIDEGetPreference(pPreference) into tValue
    switch pPreference
       case "ideExtensionManager_showInactiveExtensions"
          refreshExtensionList
@@ -93,7 +93,7 @@ end ideSystemAppearanceChanged
 on setUpExtensionList
    local theStylesA
 
-   set the behavior of group "extensionList" of card "list" of this stack to revIDEDataViewBehavior()
+   set the behavior of group "extensionList" of card "list" of this stack to oxtIDEDataViewBehavior()
    send "ResetView" to group "extensionList" of card "list" of this stack
 
    put the long id of group "extensionRow" of card "templates" of this stack into theStylesA["extension"]
@@ -104,26 +104,26 @@ on setUpExtensionList
    -- set the viewProp["background color"] of group "extensionList" of card "list" of this stack to empty
 
    -- set the viewProp["row color"] of group "extensionList" of card "list" of this stack to "Gray60"
-   -- set the viewProp["row color"] of group "extensionList" of card "list" of this stack to revIDEColor("dataView_rowColor")
+   -- set the viewProp["row color"] of group "extensionList" of card "list" of this stack to oxtIDEColor("dataView_rowColor")
    -- set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to "Gray70"
-   -- set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to revIDEColor("dataView_rowAlternateColor")
+   -- set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to oxtIDEColor("dataView_rowAlternateColor")
    -- OXT-Beyond: the rows white and light grey, as before 0.2.7-rc.4, and
-   -- in the dark appearance (revIDEAppearanceIsDark, Linux's dark GTK
+   -- in the dark appearance (oxtIDEAppearanceIsDark, Linux's dark GTK
    -- themes too) dark, under the light text the row behavior gives them
    -- OXT-Beyond: the selected row too: the edition's light selection
    -- colour under the dark appearance's white name left it unreadable
    -- (bwmilby, forum, 2026-11-07, on the Mac); there it is darkened
    -- (extensionsHiliteColor). The light appearance is unchanged
    set the viewProp["hilite color"] of group "extensionList" of card "list" of this stack to \
-         extensionsHiliteColor(ideColorGet("pb_line_selected"), revIDEAppearanceIsDark())
+         extensionsHiliteColor(ideColorGet("pb_line_selected"), oxtIDEAppearanceIsDark())
    set the viewProp["background color"] of group "extensionList" of card "list" of this stack to \
-         revIDEListGround(the long id of this stack)
-   if revIDEAppearanceIsDark() then
+         oxtIDEListGround(the long id of this stack)
+   if oxtIDEAppearanceIsDark() then
       set the viewProp["row color"] of group "extensionList" of card "list" of this stack to "30,30,30"
       set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to "42,42,42"
    else
-      set the viewProp["row color"] of group "extensionList" of card "list" of this stack to revIDEColor("dataView_rowColor")
-      set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to revIDEColor("dataView_rowAlternateColor")
+      set the viewProp["row color"] of group "extensionList" of card "list" of this stack to oxtIDEColor("dataView_rowColor")
+      set the viewProp["alternate row color"] of group "extensionList" of card "list" of this stack to oxtIDEColor("dataView_rowAlternateColor")
    end if
 
    set the viewProp["fixed row height"] of group "extensionList" of card "list" of this stack to "true"
@@ -201,18 +201,18 @@ on refreshExtensionList
    local tIndex, tFilteredArray
 
    ## Check preference for showing inactive
-   put revIDEGetPreference("ideExtensionManager_showInactiveExtensions") into tShowInactive
+   put oxtIDEGetPreference("ideExtensionManager_showInactiveExtensions") into tShowInactive
    if tShowInactive is empty or tShowInactive is not among the items of "true,false" then
       put "true" into tShowInactive
-      revIDESetPreference "ideExtensionManager_showInactiveExtensions",true
+      oxtIDESetPreference "ideExtensionManager_showInactiveExtensions",true
    end if
 
    if sSection is empty then
       setSection
    end if
 
-   # AL-2015-03-20: [[ Bug 15048 ]] Pass type to revIDEExtensions
-   put revIDEExtensions(sSection) into tExtensionArray
+   # AL-2015-03-20: [[ Bug 15048 ]] Pass type to oxtIDEExtensions
+   put oxtIDEExtensions(sSection) into tExtensionArray
 
    # AL-2015-05-26: [[ Bug 14561 ]] Order extensions alphabetically
    local tExtensionList
@@ -243,24 +243,24 @@ on refreshExtensionListStatus
 end refreshExtensionListStatus
 
 command uninstallExtension pTypeID
-   revIDEExtensionUninstall pTypeID
+   oxtIDEExtensionUninstall pTypeID
 end uninstallExtension
 
 command unloadExtension pTypeID
-   revIDEExtensionUnload pTypeID
+   oxtIDEExtensionUnload pTypeID
 end unloadExtension
 
 command loadExtension pTypeID
-   revIDEExtensionReload pTypeID
+   oxtIDEExtensionReload pTypeID
 end loadExtension
 
 command toggleUserVisibility pTypeID
-   revIDEExtensionToggleUserVisibility pTypeID
+   oxtIDEExtensionToggleUserVisibility pTypeID
    refreshList
 end toggleUserVisibility
 
 command toggleLoadOnStartup pTypeID
-   revIDEExtensionToggleLoadOnStartup pTypeID
+   oxtIDEExtensionToggleLoadOnStartup pTypeID
    refreshList
 end toggleLoadOnStartup
 
@@ -281,21 +281,21 @@ on launchExtensionSampleStack pParam
       -- OXT-Beyond: through the launcher, not "go stack": it empties the
       -- opened sample's file name, so saving it asks for a new place
       -- rather than overwriting the copy inside the installed extension
-      revIDEExtensionLaunchSampleStack pParam
+      oxtIDEExtensionLaunchSampleStack pParam
    else
       local tSourceFolder, tSourceFile
-      put revIDEExtensionProperty(pParam, "install_path") into tSourceFolder
-      put revIDEExtensionProperty(pParam, "source_file") into tSourceFile
+      put oxtIDEExtensionProperty(pParam, "install_path") into tSourceFolder
+      put oxtIDEExtensionProperty(pParam, "source_file") into tSourceFile
       -- put pExtensionId && tSourceFolder & slash & tSourceFile
-      revIDEExtensionLaunchSampleStack tSourceFolder & slash & tSourceFile
+      oxtIDEExtensionLaunchSampleStack tSourceFolder & slash & tSourceFile
    end if
 end launchExtensionSampleStack
 
 on showExtensionSnippet pExtensionId
    local tSourceFolder, tSourceFile
-   put revIDEExtensionProperty(pExtensionId, "install_path") into tSourceFolder
-   put revIDEExtensionProperty(pExtensionId, "source_file") into tSourceFile
-   revIDEExtensionShowSnippet tSourceFolder & slash & tSourceFile
+   put oxtIDEExtensionProperty(pExtensionId, "install_path") into tSourceFolder
+   put oxtIDEExtensionProperty(pExtensionId, "source_file") into tSourceFile
+   oxtIDEExtensionShowSnippet tSourceFolder & slash & tSourceFile
 end showExtensionSnippet
 
 on ideExtensionStatusChanged pStatus

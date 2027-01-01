@@ -6,5 +6,5 @@ script "stack_revStandaloneSettings_button_id_1214"
 
 on menuPick pWhich
   set the cRevStandaloneSettings["setToProfile"] of stack the cRevTargetStack of this stack to pWhich
-  revSetEdit
+  oxtSetEdit
 end menuPick

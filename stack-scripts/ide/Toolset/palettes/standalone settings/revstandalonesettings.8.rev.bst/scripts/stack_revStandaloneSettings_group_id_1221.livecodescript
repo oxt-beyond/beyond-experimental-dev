@@ -26,11 +26,14 @@ on OSXpropertyChanged pTargetId
   local tTarget
   put the long id of control id pTargetId into tTarget
   set the cRevStandaloneSettings["OSX,"&the short name of tTarget] of stack the cRevTargetStack of this stack to the text of tTarget
-  revSetEdit
-  revCheckAutoFill
+  oxtSetEdit
+  oxtCheckAutoFill
 end OSXpropertyChanged
 
-on revCheckAutoFill
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtCheckAutoFill
   if the cRevStandaloneSettings["MacOS,creator"] of stack the cRevTargetStack of this stack = "" or \
       the cRevStandaloneSettings["MacOS,creator"] of stack the cRevTargetStack of this stack = "RApp" then 
     set the cRevStandaloneSettings["MacOS,creator"] of stack the cRevTargetStack of this stack to fld "signature"
@@ -47,5 +50,5 @@ on revCheckAutoFill
   if the cRevStandaloneSettings["Windows,copyright"] of stack the cRevTargetStack of this stack = "" then 
     set the cRevStandaloneSettings["Windows,copyright"] of stack the cRevTargetStack of this stack to fld "copyright"
   end if
-end revCheckAutoFill
+end oxtCheckAutoFill
 

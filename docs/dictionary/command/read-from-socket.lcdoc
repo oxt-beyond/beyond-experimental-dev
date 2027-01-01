@@ -20,7 +20,7 @@ Example:
 read from socket "127.0.0.0:20|foo" until linefeed
 
 Example:
-read from socket mySocket for 30 uInt2s with message "gotData"
+read from socket mySocket for 60 bytes with message "gotData"
 
 Parameters:
 socketID (IP_addr):
@@ -44,7 +44,9 @@ chunkType (enum):
 One of *chars, characters, words, items, lines, int1, uInt1, int2, uint2,
 int4, or uint4*. The read from socket command reads amount of the
 specified chunkType. If you don't specify a chunkType, <readAmount> of 
-*characters* are read.
+*characters* are read. For *words*, *items* and *lines* one of them is
+read, whatever the <readAmount> is. For the types of numbers (int1, uInt1,
+int2, uint2, int4, or uint4) <readAmount> bytes are read.
 
 callbackMessage (string):
 The name of a message to be sent when the read is successfully
@@ -54,11 +56,9 @@ It:
 If you don't specify a <callbackMessage>, the <handler> pauses until the
 read has been completed, or until the time set in the
 <socketTimeoutInterval> <property> has passed. The data is placed in the
-<it> variable after reading. If you specified a <binary file|binary
-data> <chunkType> (int1, uInt1, int2, uint2, int4, or uint4), the data
-consists of a comma-separated list of numbers, one for the numerical
-value of each chunk that was read. Otherwise, the data is placed in the
-<it> <variable> as it appears in the incoming data stream.
+<it> variable after reading, as it appears in the incoming data stream.
+This is so for the types of numbers too: use the <binaryDecode>
+<function> to get the numbers that the bytes stand for.
 
 The result:
 The socket to read from must be opened first with the <open socket>
@@ -81,7 +81,7 @@ If you specify a <callbackMessage>, the <message> is sent to the
 
 References: accept (command), post (command), open socket (command)
 function (control structure), result (function), object (glossary),
-property (glossary), binary file (glossary), variable (glossary),
+property (glossary), binaryDecode (function), variable (glossary),
 handler (glossary), message (glossary), socket (glossary),
 parameter (glossary), TCP (glossary), command (glossary),
 character (keyword), it (keyword), socketTimeout (message),

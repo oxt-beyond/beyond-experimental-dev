@@ -564,6 +564,9 @@ bool OXTWidgetBase::OnToolChanged(Tool p_tool)
             OXTscreen -> addsubtimer(GetHost(), AsWidget(), OXTM_internal, 0);
         }
         
+        if (!Dispatch(OXTNAME("OnStopEditing")))
+            t_success = false;
+        
         if (m_children != nil)
         {
             for(uindex_t i = 0; i < OXTProperListGetLength(m_children); i++)
@@ -636,7 +639,7 @@ void OXTWidgetBase::ScheduleTimerIn(double p_timeout)
     if (t_host -> getopened() == 0)
         return;
     
-    OXTscreen -> addsubtimer(GetHost(), AsWidget(), OXTM_internal, (uint4)(p_timeout * 1000));
+    OXTscreen -> addsubtimer(GetHost(), AsWidget(), OXTM_internal, OXTRealToInteger<uint4>(p_timeout * 1000));
     
     m_has_timer = true;
     m_timer_deferred = false;
@@ -748,6 +751,14 @@ void OXTWidgetBase::PlaceWidget(OXTWidgetRef p_child, OXTWidgetRef p_other_widge
             t_target_offset += 1;
     }
     
+    // A widget can be neither its own child nor that of a widget inside it.
+    for(OXTWidgetRef t_widget = AsWidget(); t_widget != nil; t_widget = OXTWidgetGetOwner(t_widget))
+        if (t_widget == p_child)
+        {
+            OXTErrorThrowGeneric(OXTSTR("Widget cannot be placed inside itself"));
+            return;
+        }
+    
     // Remove the widget from its current location if necessary.
     OXTWidgetChild *t_child;
     t_child = OXTWidgetAsChild(p_child);
@@ -776,14 +787,17 @@ void OXTWidgetBase::PlaceWidget(OXTWidgetRef p_child, OXTWidgetRef p_other_widge
     if (!OXTProperListInsertElement(m_children, p_child, t_target_offset))
         return;
     
-    // Reparent the widget if it does not already have a parent.
+    // Reparent the widget if it does not already have a parent, and make sure it
+    // is opened then, if the host is. (A child that only gets another layer is
+    // open already.)
     if (t_child -> GetOwner() == nil)
+    {
         t_child -> SetOwner(AsWidget());
-    
-    // Make sure the new child is opened, if the host is.
-    if (GetHost() != nil &&
-        GetHost() -> getopened() != 0)
-        t_child -> OnOpen();
+        
+        if (GetHost() != nil &&
+            GetHost() -> getopened() != 0)
+            t_child -> OnOpen();
+    }
     
     // Tell the eventmanager that the child widget has been placed.
     OXTWidgetGetEventManager() -> widget_appearing(p_child);
@@ -794,21 +808,26 @@ void OXTWidgetBase::PlaceWidget(OXTWidgetRef p_child, OXTWidgetRef p_other_widge
 
 void OXTWidgetBase::UnplaceWidget(OXTWidgetRef p_child)
 {
-    OXTWidgetChild *t_child;
-    t_child = OXTWidgetAsChild(p_child);
-    
-    // Make sure the widget is closed, if the host is open.
-    if (GetHost() != nil &&
-        GetHost() -> getopened() != 0)
-        t_child -> OnClose();
-    
-    // Find out where the widget is.
     uindex_t t_current_offset;
     if (m_children == nil ||
         !OXTProperListFirstIndexOfElement(m_children, p_child, 0, t_current_offset))
     {
         OXTErrorThrowGeneric(OXTSTR("Widget is not a child of this widget"));
         return;
+    }
+    
+    OXTWidgetChild *t_child;
+    t_child = OXTWidgetAsChild(p_child);
+    
+    // Make sure the widget is closed, if the host is open.
+    if (GetHost() != nil &&
+        GetHost() -> getopened() != 0)
+    {
+        t_child -> OnClose();
+        
+        // (What the child does there can take it out, or another one.)
+        if (!OXTProperListFirstIndexOfElement(m_children, p_child, 0, t_current_offset))
+            return;
     }
     
     // Remove the widget.

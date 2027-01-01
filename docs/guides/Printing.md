@@ -440,15 +440,15 @@ gutter between each](images/printing-label_sized_cards_gutter.png)
 
 ## Printing Fields & Text
 
-To print a field, use the **revPrintField** command. This command takes
+To print a field, use the **oxtPrintField** command. This command takes
 a single parameter, a reference to a field. This command only allows
 printing a single field. If you need to include a header and footer or
-text you have constructed programmatically, see the **revPrintText**
+text you have constructed programmatically, see the **oxtPrintText**
 command below.
 
-	revPrintField the long id of field "text document"
+	oxtPrintField the long id of field "text document"
 
-**revPrintField** is implemented as a script library located in the IDE.
+**oxtPrintField** is implemented as a script library located in the IDE.
 The script library creates an invisible stack, sets the
 rectangle of that stack to the current paper size, sets the
 **formatForPrinting**to true, creates a field, then copies the contents
@@ -457,20 +457,20 @@ field one page at a time, scrolling the text after each page. Advanced
 users can locate this library script by going to the *Back Scripts* tab
 in the Message Box, turning on the checkbox for *Show UI Back
 Scripts*, then editing the script of *stack "revPrintLibrary"*. The
-*revPrintField* handler is near the top of the script.
+*oxtPrintField* handler is near the top of the script.
 
-Use the **revShowPrintDialog** command to control whether the system
-printer and page setups dialogs should be shown by **revPrintField** or
-**revPrintText**.
+Use the **oxtShowPrintDialog** command to control whether the system
+printer and page setups dialogs should be shown by **oxtPrintField** or
+**oxtPrintText**.
 
 	-- show the system printer dialog, but not page setup
-	revShowPrintDialog true, false
-	revPrintField the long id of field "text document"
+	oxtShowPrintDialog true, false
+	oxtPrintField the long id of field "text document"
 
-Use the **revPrintText** command to print plain or styled text together
+Use the **oxtPrintText** command to print plain or styled text together
 with an optional header and footer.
 
-	revPrintText textToPrint [,headerText [,footerText [,fieldTemplate]]]
+	oxtPrintText textToPrint [,headerText [,footerText [,fieldTemplate]]]
 
 The *textToPrint* is anything which evaluates to a string. If you want
 to printed styled text, pass HTML instead of plain text. (To convert a
@@ -479,7 +479,7 @@ field containing styled text to a HTML use the **htmlText** property.)
 The *headerText* and *footerText* contains the text to use as a header
 and footer. You may include an expression that is computed for each
 page. For more details on using expressions, see the
-*Dictionary* entry for **revPrintText**.
+*Dictionary* entry for **oxtPrintText**.
 
 The *fieldTemplate* parameter allows you to specify a field reference to
 use. Fonts in the print out will be inherited from this field.
@@ -699,7 +699,7 @@ the **close printing** command to send the print job to the printer.
 
 ### Working with Scrolling Fields when Layout Printing
 
-To print a single scrolling text field, use the **revPrintText** command
+To print a single scrolling text field, use the **oxtPrintText** command
 (see above for more information). If you want to incorporate the
 contents of a scrolling field within a layout, use the **pageHeights**
 property to scroll the field each time you print a page, then **print
@@ -770,6 +770,6 @@ being printed during your printing loop.
 
 ## Printing a Browser Object
 
-To print the contents of a browser object, use the **revBrowserPrint**
-command. For more information, see the **revBrowserPrint** command in
+To print the contents of a browser object, use the **oxtBrowserPrint**
+command. For more information, see the **oxtBrowserPrint** command in
 the *Dictionary*.

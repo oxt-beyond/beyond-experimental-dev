@@ -70,22 +70,6 @@ const char *OXTS_tmpnam()
 	return fname;
 }
 
-#ifdef LEGACY_SPEC
-void OXTS_getspecialfolder(OXTExecPoint &ep)
-{
-	OXTExecContext ctxt(ep);
-	OXTNewAutoNameRef t_path;
-	OXTAutoStringRef t_special_folder_path;
-	/* UNCHECKED */ ep.copyasnameref(&t_path);
-	if (!OXTS_getspecialfolder(*t_path, &t_special_folder_path))
-	{
-		OXTScriptResultSet("folder not found");
-		ep.clear();
-	}
-	/* UNCHECKED */ ep.setvalueref(*t_special_folder_path);
-}
-#endif
-
 Boolean OXTS_exists(const char *path, Boolean file)
 {
 	OXTAutoStringRef t_string;

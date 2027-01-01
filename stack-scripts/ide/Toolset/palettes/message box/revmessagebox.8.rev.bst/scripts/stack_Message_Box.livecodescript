@@ -5,20 +5,20 @@ script "stack_Message_Box"
 -- the script that runs, so change it there, not here.
 
 on ideInitialiseMessageBox
-   dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("/behaviors/revmessageboxbehavior.livecodescript") with the long id of me
-   set the behavior of card "Single Line" of me to the long id of stack revIDEMessageBoxBehavior("single line card")
-   set the behavior of field "message" of card "Single Line" of me to the long id of stack revIDEMessageBoxBehavior("single line message")
-   set the behavior of card "Multiple Lines" of me to the long id of stack revIDEMessageBoxBehavior("multiple lines card")
-   set the behavior of field "script" of card "Multiple Lines" of me to the long id of stack revIDEMessageBoxBehavior("multiple lines message")
-   set the behavior of group "fields" of card "Multiple Lines" of me to the long id of stack revIDEScriptEditorBehavior("common editor")
-   revIDESubscribe "ideMsgChanged"
-   -- revIDEOpenPalette "Message Box"
+   dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("/behaviors/revmessageboxbehavior.livecodescript") with the long id of me
+   set the behavior of card "Single Line" of me to the long id of stack oxtIDEMessageBoxBehavior("single line card")
+   set the behavior of field "message" of card "Single Line" of me to the long id of stack oxtIDEMessageBoxBehavior("single line message")
+   set the behavior of card "Multiple Lines" of me to the long id of stack oxtIDEMessageBoxBehavior("multiple lines card")
+   set the behavior of field "script" of card "Multiple Lines" of me to the long id of stack oxtIDEMessageBoxBehavior("multiple lines message")
+   set the behavior of group "fields" of card "Multiple Lines" of me to the long id of stack oxtIDEScriptEditorBehavior("common editor")
+   oxtIDESubscribe "ideMsgChanged"
+   -- oxtIDEOpenPalette "Message Box"
    ensureMBcorrect
 end ideInitialiseMessageBox
 
 on ensureMBcorrect
    local tStackName
-   put revIDEPaletteToStackName("Message Box") into tStackName
+   put oxtIDEPaletteToStackName("Message Box") into tStackName
    if there is a stack tStackName then
       hide stack tStackName
       -- OXT-Beyond: opened invisible and marked to stay hidden, so that it

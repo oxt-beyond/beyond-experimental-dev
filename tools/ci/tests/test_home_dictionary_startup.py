@@ -41,13 +41,13 @@ HOME = os.path.join(REPO, 'ide', 'Toolset', 'home.livecodescript')
 def startup_handler():
     with open(HOME, encoding='latin-1') as f:
         text = f.read()
-    m = re.search(r'^on revInternal__openStack\b.*?^end revInternal__openStack\b', text, re.S | re.M)
-    assert m, 'revInternal__openStack not found'
+    m = re.search(r'^on oxtInternal__openStack\b.*?^end oxtInternal__openStack\b', text, re.S | re.M)
+    assert m, 'oxtInternal__openStack not found'
     return m.group(0)
 
 
 def dictionary_block(handler):
-    m = re.search(r'^( *)if tSuccess and not revEnvironmentIsInstalled\(\) then\n.*?^\1end if\n',
+    m = re.search(r'^( *)if tSuccess and not oxtEnvironmentIsInstalled\(\) then\n.*?^\1end if\n',
                   handler, re.S | re.M)
     assert m, 'the dictionary step not found'
     return m.group(0)
@@ -61,10 +61,10 @@ class HomeDictionaryStartupTest(unittest.TestCase):
         start = code.index('try')
         self.assertEqual(code[start:start + 8], [
             'try',
-            'revInternal__BuildDictionary',
+            'oxtInternal__BuildDictionary',
             'put the result into tSuccess',
             'catch tDictionaryError',
-            'revInternal__Log "Error", "Building Dictionary failed:" && tDictionaryError',
+            'oxtInternal__Log "Error", "Building Dictionary failed:" && tDictionaryError',
             'put true into tSuccess',
             'end try',
             'end if'])
@@ -73,8 +73,8 @@ class HomeDictionaryStartupTest(unittest.TestCase):
         handler = startup_handler()
         block = dictionary_block(handler)
         after = handler[handler.index(block) + len(block):]
-        self.assertRegex(after, r'^\s*if tSuccess then\s*\n\s*revInternal__setSplashStatus "Performing Final Steps\.\.\."\s*\n'
-                                r'\s*revInternal__InitialiseFinalSteps')
+        self.assertRegex(after, r'^\s*if tSuccess then\s*\n\s*oxtInternal__setSplashStatus "Performing Final Steps\.\.\."\s*\n'
+                                r'\s*oxtInternal__InitialiseFinalSteps')
 
     @unittest.skipUnless(os.environ.get('OXT_SERVER_ENGINE'), 'OXT_SERVER_ENGINE names a server engine')
     def test_the_block_run_on_an_engine(self):
@@ -82,18 +82,18 @@ class HomeDictionaryStartupTest(unittest.TestCase):
         script = '\n'.join([
             '<?lc',
             'global gMode, gLog',
-            'function revEnvironmentIsInstalled',
+            'function oxtEnvironmentIsInstalled',
             '  return false',
-            'end revEnvironmentIsInstalled',
-            'command revInternal__setSplashStatus pWhat',
-            'end revInternal__setSplashStatus',
-            'command revInternal__Log pKind, pWhat',
+            'end oxtEnvironmentIsInstalled',
+            'command oxtInternal__setSplashStatus pWhat',
+            'end oxtInternal__setSplashStatus',
+            'command oxtInternal__Log pKind, pWhat',
             '  put pKind & ":" & pWhat & "|" after gLog',
-            'end revInternal__Log',
-            'command revInternal__BuildDictionary',
+            'end oxtInternal__Log',
+            'command oxtInternal__BuildDictionary',
             '  if gMode is "throw" then throw "no database library"',
             '  return gMode',
-            'end revInternal__BuildDictionary',
+            'end oxtInternal__BuildDictionary',
             'function runBlock pMode',
             '  local tSuccess',
             '  put pMode into gMode',

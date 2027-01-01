@@ -85,6 +85,7 @@ enum OXTEventMotionType
 
 bool OXTEventQueuePostMotion(OXTStack *stack, OXTEventMotionType type, uint32_t timestamp);
 
+// Takes the events of touches and of the mouse out of the queue
 void OXTEventQueueClearTouches(void);
 
 #if defined(__cplusplus)

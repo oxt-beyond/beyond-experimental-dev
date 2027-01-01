@@ -104,9 +104,4 @@ inline void OXTRedrawUpdateScreen(void)
     OXTActionsRunSome(kOXTActionsUpdateScreen);
 }
 
-inline void OXTDeletedObjectsDrain(void)
-{
-    OXTActionsRunSome(kOXTActionsDrainDeletedObjects);
-}
-
 #endif

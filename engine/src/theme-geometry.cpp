@@ -40,15 +40,15 @@ struct Bar
 	}
 
 	// What is between two places along it, and so far across
-	OXTRectangle Between(int32_t p_from, int32_t p_to, int32_t p_side, int32_t p_thickness) const
+	OXTRectangle Between(int64_t p_from, int64_t p_to, int32_t p_side, int32_t p_thickness) const
 	{
 		if (vertical)
-			return OXTU_make_rect(p_side, p_from, p_thickness, p_to - p_from);
-		return OXTU_make_rect(p_from, p_side, p_to - p_from, p_thickness);
+			return OXTU_make_rect(p_side, (int2)p_from, p_thickness, (uint2)(p_to - p_from));
+		return OXTU_make_rect((int2)p_from, p_side, (uint2)(p_to - p_from), p_thickness);
 	}
 
 	// As thick as the bar is
-	OXTRectangle Between(int32_t p_from, int32_t p_to) const
+	OXTRectangle Between(int64_t p_from, int64_t p_to) const
 	{
 		return Between(p_from, p_to, side, thickness);
 	}
@@ -59,6 +59,13 @@ struct Bar
 	int32_t side;
 	int32_t thickness;
 };
+
+// So far from a place. (A script can give a scrollbar numbers that put its thumb billions of
+// pixels away, or nowhere. As much of such a place is kept as there are bits for.)
+inline int32_t Moved(int32_t p_place, int32_t p_way)
+{
+	return (int32_t)((uint32_t)p_place + (uint32_t)p_way);
+}
 
 } // anonymous namespace
 
@@ -123,9 +130,9 @@ static OXTThemeStretch OXTThemePlaceThumb(const OXTThemeStretch& p_track, const 
 		return t_thumb;
 	}
 
-	t_thumb . start += (int32_t)(p_track . length * (p_values . thumbpos - p_values . startvalue) / t_range);
+	t_thumb . start = Moved(t_thumb . start, OXTRealToInteger<int32_t>(p_track . length * (p_values . thumbpos - p_values . startvalue) / t_range));
 	t_range = fabs(t_range);
-	t_thumb . length = (uint2)(int32_t)(p_values . thumbsize * p_track . length / t_range);
+	t_thumb . length = OXTRealToInteger<uint2>(p_values . thumbsize * p_track . length / t_range);
 	if (t_thumb . length < p_shortest)
 	{
 		// It is longer than it should be, so it goes less far
@@ -134,7 +141,7 @@ static OXTThemeStretch OXTThemePlaceThumb(const OXTThemeStretch& p_track, const 
 			t_gone = p_values . thumbpos + p_values . thumbsize - p_values . startvalue;
 		else
 			t_gone = p_values . startvalue + p_values . thumbsize - p_values . thumbpos;
-		t_thumb . start -= (int32_t)((p_shortest - t_thumb . length) * t_gone / t_range);
+		t_thumb . start = Moved(t_thumb . start, OXTRealToInteger<int32_t>(-((p_shortest - t_thumb . length) * t_gone / t_range)));
 		t_thumb . start = OXTMax(t_thumb . start, p_track . start);
 		t_thumb . length = p_shortest;
 	}
@@ -152,7 +159,7 @@ static OXTThemeStretch OXTThemePlaceFixedThumb(const OXTThemeStretch& p_track, c
 	t_range = p_values . endvalue - p_values . startvalue;
 	t_range -= t_range < 0 ? -p_values . thumbsize : p_values . thumbsize;
 	if (t_range != 0.0 && p_track . length > kOXTThemeFixedThumbLength)
-		t_thumb . start += (int32_t)((p_track . length - kOXTThemeFixedThumbLength) * (p_values . thumbpos - p_values . startvalue) / t_range);
+		t_thumb . start = Moved(t_thumb . start, OXTRealToInteger<int32_t>((p_track . length - kOXTThemeFixedThumbLength) * (p_values . thumbpos - p_values . startvalue) / t_range));
 	return t_thumb;
 }
 
@@ -190,8 +197,9 @@ static OXTThemeScrollbarParts OXTThemeGtkGetParts(const Bar& p_bar, const OXTThe
 	}
 
 	// The track is as thick as the arrows and what is around them
-	int32_t t_thumb_end, t_track_thickness;
-	t_thumb_end = p_thumb -> start + p_thumb -> length;
+	int64_t t_thumb_end;
+	int32_t t_track_thickness;
+	t_thumb_end = (int64_t)p_thumb -> start + p_thumb -> length;
 	t_track_thickness = t_thickness + 2 * p_metrics . border;
 	t_parts . thumb = p_bar . Between(p_thumb -> start, t_thumb_end, t_side, t_thickness);
 	t_parts . before = p_bar . Between(p_track . start, p_thumb -> start, p_bar . side, t_track_thickness);
@@ -294,14 +302,14 @@ OXTThemeScrollbarParts OXTThemeWindowsScrollbarGetParts(const OXTRectangle& p_re
 	t_range = p_values . endvalue - p_values . startvalue;
 	if (!p_off && t_range != 0)
 	{
-		t_thumb_length = (int32_t)ceil(t_track * p_values . thumbsize / fabs(t_range));
+		t_thumb_length = OXTRealToInteger<int32_t>(ceil(t_track * p_values . thumbsize / fabs(t_range)));
 		if (t_thumb_length < p_shortest_thumb || !p_proportional)
 		{
 			t_thumb_length = p_shortest_thumb;
-			t_offset = (int32_t)floor((t_track - t_thumb_length) * (p_values . thumbpos - p_values . startvalue) / (t_range - (t_range > 0 ? p_values . thumbsize : -p_values . thumbsize)));
+			t_offset = OXTRealToInteger<int32_t>(floor((t_track - t_thumb_length) * (p_values . thumbpos - p_values . startvalue) / (t_range - (t_range > 0 ? p_values . thumbsize : -p_values . thumbsize))));
 		}
 		else
-			t_offset = (int32_t)floor(t_track * (p_values . thumbpos - p_values . startvalue) / t_range);
+			t_offset = OXTRealToInteger<int32_t>(floor(t_track * (p_values . thumbpos - p_values . startvalue) / t_range));
 
 		// (There is none where it does not fit)
 		if (t_thumb_length > t_track)
@@ -312,11 +320,11 @@ OXTThemeScrollbarParts OXTThemeWindowsScrollbarGetParts(const OXTRectangle& p_re
 	}
 
 	int32_t t_thumb;
-	t_thumb = t_from + t_offset;
+	t_thumb = Moved(t_from, t_offset);
 	t_parts . less = t_bar . Between(t_bar . start, t_from);
 	t_parts . before = t_bar . Between(t_from, t_thumb);
-	t_parts . thumb = t_bar . Between(t_thumb, t_thumb + t_thumb_length);
-	t_parts . after = t_bar . Between(t_thumb + t_thumb_length, t_to);
+	t_parts . thumb = t_bar . Between(t_thumb, (int64_t)t_thumb + t_thumb_length);
+	t_parts . after = t_bar . Between((int64_t)t_thumb + t_thumb_length, t_to);
 	t_parts . more = t_bar . Between(t_to, t_bar . start + t_bar . length);
 	return t_parts;
 }
@@ -341,10 +349,10 @@ OXTThemeScrollbarParts OXTThemeWindowsSliderGetParts(const OXTRectangle& p_rect,
 
 	int32_t t_thumb_length, t_thumb;
 	t_thumb_length = p_vertical ? p_thumb_height : p_thumb_width;
-	t_thumb = t_bar . start + (int32_t)floor((t_bar . length - t_thumb_length) * (p_values . thumbpos - p_values . startvalue) / t_range);
+	t_thumb = Moved(t_bar . start, OXTRealToInteger<int32_t>(floor((t_bar . length - t_thumb_length) * (p_values . thumbpos - p_values . startvalue) / t_range)));
 	t_parts . before = t_bar . Between(t_bar . start, t_thumb);
-	t_parts . thumb = t_bar . Between(t_thumb, t_thumb + t_thumb_length, t_bar . side, p_vertical ? p_thumb_width : p_thumb_height);
-	t_parts . after = t_bar . Between(t_thumb + t_thumb_length, t_bar . start + t_bar . length);
+	t_parts . thumb = t_bar . Between(t_thumb, (int64_t)t_thumb + t_thumb_length, t_bar . side, p_vertical ? p_thumb_width : p_thumb_height);
+	t_parts . after = t_bar . Between((int64_t)t_thumb + t_thumb_length, t_bar . start + t_bar . length);
 	return t_parts;
 }
 
@@ -370,9 +378,11 @@ OXTThemeMacTrack OXTThemeMacScrollbarGetTrack(const OXTRectangle& p_rect, const 
 	//   means we know the size of the thumb (viewsize) and thus can work-around the HiDPI rendering glitch.
 	int32_t t_length;
 	t_length = OXTThemeMacGetLength(p_rect);
-	t_track . thumb = (int32_t)(p_values . thumbsize / fabs(t_range) * t_length);
-	t_track . length = t_length - t_track . thumb;
-	t_track . value = (int32_t)((p_values . thumbpos - p_values . startvalue) * t_track . length / t_way);
+	double t_thumb;
+	t_thumb = p_values . thumbsize / fabs(t_range) * t_length;
+	t_track . thumb = OXTRealToInteger<int32_t>(t_thumb);
+	t_track . length = Moved(t_length, OXTRealToInteger<int32_t>(-t_thumb));
+	t_track . value = OXTRealToInteger<int32_t>((p_values . thumbpos - p_values . startvalue) * t_track . length / t_way);
 	return t_track;
 }
 
@@ -386,7 +396,7 @@ OXTThemeMacTrack OXTThemeMacSliderGetTrack(const OXTRectangle& p_rect, const OXT
 		return t_track;
 
 	t_track . length = OXTThemeMacGetLength(p_rect);
-	t_track . value = (int32_t)((p_values . thumbpos - p_values . startvalue) * t_track . length / t_range);
+	t_track . value = OXTRealToInteger<int32_t>((p_values . thumbpos - p_values . startvalue) * t_track . length / t_range);
 	return t_track;
 }
 
@@ -414,7 +424,7 @@ OXTRectangle OXTThemeLookScrollbarGetThumb(const OXTRectangle& p_rect, bool p_ve
 	}
 	else
 		t_thumb = OXTThemePlaceFixedThumb(t_track, p_values);
-	return t_bar . Between(t_thumb . start, t_thumb . start + t_thumb . length);
+	return t_bar . Between(t_thumb . start, (int64_t)t_thumb . start + t_thumb . length);
 }
 
 OXTRectangle OXTThemeLookScaleGetThumb(const OXTRectangle& p_rect, bool p_vertical, const OXTWidgetScrollBarInfo& p_values, uint2 p_thumb_length, uint2 p_thumb_thickness)
@@ -427,8 +437,8 @@ OXTRectangle OXTThemeLookScaleGetThumb(const OXTRectangle& p_rect, bool p_vertic
 	double t_range;
 	t_range = p_values . endvalue - p_values . startvalue;
 	if (t_range != 0.0)
-		t_thumb += (int32_t)((t_bar . length - p_thumb_length) * (p_values . thumbpos - p_values . startvalue) / t_range);
-	return t_bar . Between(t_thumb, t_thumb + p_thumb_length, t_bar . side, p_thumb_thickness);
+		t_thumb = Moved(t_thumb, OXTRealToInteger<int32_t>((t_bar . length - p_thumb_length) * (p_values . thumbpos - p_values . startvalue) / t_range));
+	return t_bar . Between(t_thumb, (int64_t)t_thumb + p_thumb_length, t_bar . side, p_thumb_thickness);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -443,7 +453,7 @@ OXTRectangle OXTThemeProgressBarGetDone(const OXTRectangle& p_rect, bool p_verti
 	t_share = t_range != 0.0 ? (p_values . thumbpos - p_values . startvalue) / t_range : 0.0;
 
 	int32_t t_done;
-	t_done = (int32_t)(OXTClamp(t_share, 0.0, 1.0) * t_bar . length);
+	t_done = OXTRealToInteger<int32_t>(OXTClamp(t_share, 0.0, 1.0) * t_bar . length);
 
 	int32_t t_shown;
 	t_shown = OXTMax(t_done - p_border, 0);

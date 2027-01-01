@@ -1,0 +1,71 @@
+Name: oxtQueryResult
+
+Synonyms: revQueryResult, revdb_cursorerr
+
+Type: function
+
+Syntax: oxtQueryResult(<recordSetID>)
+
+Summary:
+<return|Returns> the most recent error message associated with a 
+<record set (glossary)>.
+
+Associations: database library
+
+Introduced: 1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtQueryResult(field "Current Set")
+if oxtQueryResult(thisCursor) is not empty then beep 2
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase function when the record set
+was created.
+
+Returns:
+The <oxtQueryResult> <function> returns a <string>.
+
+Description:
+Use the <oxtQueryResult> <function> to check for successful completion
+of <SQL> commands.
+
+If there were no errors associated with the specified record set, the
+<oxtQueryResult> <function> returns empty. If there was an error, then a
+database-specific string will be returned describing the error.
+
+>*Important:*  The <oxtQueryResult> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtQueryResult> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+The oxtQueryResult synonym was added in version 2.0.
+
+References: oxtCommitDatabase (command), function (control structure),
+oxtdb_commit (function), oxtDatabaseConnectResult (function),
+Standalone Application Settings (glossary),
+standalone application (glossary),
+record set (glossary), return (glossary),
+SQL (glossary), OpenXTalk custom library (glossary), string (keyword),
+Database library (library)
+
+Tags: database
+

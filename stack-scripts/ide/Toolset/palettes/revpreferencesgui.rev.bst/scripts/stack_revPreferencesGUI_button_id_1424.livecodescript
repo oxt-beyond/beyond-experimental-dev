@@ -6,6 +6,6 @@ script "stack_revPreferencesGUI_button_id_1424"
 
 on mouseUp
    set the cMakeRevMenuBarStandard of stack "revPreferences" to the hilite of me
-   revUpdateAB
+   oxtUpdateAB
    send "mbWindowDecorations" to stack "revMenubar"
 end mouseUp

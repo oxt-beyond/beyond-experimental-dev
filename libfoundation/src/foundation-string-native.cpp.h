@@ -172,16 +172,6 @@ __OXTNativeChar_CheckedFold(char_t p_char,
 }
 
 // Fold 'length' characters in 'chars', placing them into 'out_chars'.
-static inline void
-__OXTNativeStr_Fold(const char_t *p_chars,
-                   size_t p_length,
-                   char_t *r_out_chars)
-{
-    for(; p_length > 0; p_length -= 1)
-        *r_out_chars++ = __OXTNativeChar_Fold(*p_chars++);
-}
-
-// Fold 'length' characters in 'chars', placing them into 'out_chars'.
 // The function returns true if at least one of the chars is cased.
 static inline bool
 __OXTNativeStr_CheckedFold(const char_t *p_chars,
@@ -328,18 +318,6 @@ __OXTNativeChar_Compare_Unfolded(char_t p_left,
     if (p_left != p_right)
         return __OXTNativeChar_Ordinal(p_left) -
                 __OXTNativeChar_Ordinal(p_right);
-
-    return 0;
-}
-
-// Compare an unfolded char with an uncased or prefolded char.
-inline ssize_t
-__OXTNativeChar_Compare_Prefolded(char_t p_left,
-                                 char_t p_folded_right)
-{
-    if (p_left != p_folded_right)
-        return __OXTNativeChar_Ordinal(__OXTNativeChar_Fold(p_left)) -
-                __OXTNativeChar_Ordinal(p_folded_right);
 
     return 0;
 }

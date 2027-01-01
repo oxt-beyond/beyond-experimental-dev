@@ -98,7 +98,6 @@ bool OXTJavaInitMap(JNIEnv *env, jobject &r_map);
 bool OXTJavaFreeMap(JNIEnv *env, jobject p_map);
 bool OXTJavaMapPutObjectToObject(JNIEnv *env, jobject p_map, jobject p_key, jobject p_value);
 bool OXTJavaMapPutStringToObject(JNIEnv *env, jobject p_map, OXTStringRef p_key, jobject p_value);
-bool OXTJavaMapPutStringToString(JNIEnv *env, jobject p_map, OXTStringRef p_key, OXTStringRef p_value);
 bool OXTJavaMapFromArrayRef(JNIEnv *p_env, OXTArrayRef p_array, jobject &r_object);
 bool OXTJavaMapToArrayRef(JNIEnv *p_env, jobject p_map, OXTArrayRef &r_array);
 

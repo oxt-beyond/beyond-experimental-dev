@@ -369,7 +369,7 @@ bool OXTNameCreate(OXTStringRef p_string, OXTNameRef& r_name)
 		// Return the new name.
 		r_name = t_name;
 	}
-	else
+	else if (t_name != nil)
 	{
 		OXTValueRelease(t_name -> string);
 		OXTMemoryDelete(t_name);
@@ -409,7 +409,7 @@ bool OXTNameCreateWithIndex(index_t p_index, OXTNameRef& r_name)
 
 static bool __OXTNameCreateWithIndexUncached(index_t p_index, OXTNameRef& r_name)
 {
-    char_t t_chars[11];
+    char_t t_chars[11] = {};
     uindex_t t_char_count;
     __OXTNameIndexToNativeChars(p_index, t_chars, t_char_count);
     
@@ -483,7 +483,7 @@ static bool __OXTNameCreateWithIndexUncached(index_t p_index, OXTNameRef& r_name
         // Return the new name.
         r_name = t_name;
     }
-    else
+    else if (t_name != nil)
     {
         OXTValueRelease(t_name -> string);
         OXTMemoryDelete(t_name);
@@ -567,7 +567,7 @@ OXTNameRef OXTNameLookupCaseless(OXTStringRef p_string)
 
 OXTNameRef OXTNameLookupIndex(index_t p_index)
 {
-    char_t t_chars[11];
+    char_t t_chars[11] = {};
     uindex_t t_char_count;
     __OXTNameIndexToNativeChars(p_index, t_chars, t_char_count);
     
@@ -698,11 +698,6 @@ bool __OXTNameCopyDescription(__OXTName *self, OXTStringRef& r_string)
 hash_t __OXTNameHash(__OXTName *self)
 {
 	return __OXTNameGetHash(self);
-}
-
-bool __OXTNameIsEqualTo(__OXTName *self, __OXTName *p_other_self)
-{
-	return self == p_other_self;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

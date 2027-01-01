@@ -8,7 +8,7 @@ on menuPick pWhich
   local tLineID, tCardTabs, tLine, tTab
   global gREVObjectTree
   lock screen
-  put revSelLineID() into tLineID
+  put oxtSelLineID() into tLineID
   if pWhich is "Reset Columns" then
     set the cCardTabs of grp "Card tabs" to 6,7,9
   else
@@ -22,9 +22,9 @@ on menuPick pWhich
       set the cCardTabs of grp "Card tabs" to tCardTabs
     end if
   end if
-  revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
   put the cLastTab of grp "Card Tabs" into tTab
   set the rect of btn tTab of grp "Card Tabs" to the topLeft of btn tTab of grp "Card Tabs", \
-      revLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn tTab of grp "Card Tabs"
+      oxtLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn tTab of grp "Card Tabs"
   unlock screen   
 end menuPick

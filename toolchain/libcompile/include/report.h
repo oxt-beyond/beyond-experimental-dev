@@ -14,10 +14,21 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __REPORT__
 #define __REPORT__
 
 #include <stdint.h>
+
+// What ends the program, and so never comes back to who called it
+#ifdef _MSC_VER
+#  define REPORT_NORETURN __declspec(noreturn)
+#else
+#  define REPORT_NORETURN __attribute__((__noreturn__))
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,8 +42,8 @@ void FinalizeReports(void);
 
 int ErrorsDidOccur(void);
 
-void Fatal_OutOfMemory(void);
-void Fatal_InternalInconsistency(const char *message);
+REPORT_NORETURN void Fatal_OutOfMemory(void);
+REPORT_NORETURN void Fatal_InternalInconsistency(const char *message);
 
 void Error_CouldNotGenerateBytecode(void);
 void Error_CouldNotGenerateInterface(void);

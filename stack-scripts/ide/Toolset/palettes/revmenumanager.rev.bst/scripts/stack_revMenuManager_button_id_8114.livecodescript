@@ -6,7 +6,7 @@ script "stack_revMenuManager_button_id_8114"
 
 on mouseUp
    if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp
-   revCheckNameChanged
+   oxtCheckNameChanged
    if the script of bg id (the cREVMenuID of this stack) of stack (the cREVDefaultStack of this stack) <> empty then
       beep
       answer warning "The menu bar group already has a mouseDown script set.  Overwrite its script?" with "Cancel" or "OK" titled "Auto Menu Bar Script"

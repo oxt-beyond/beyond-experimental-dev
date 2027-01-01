@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stacklst.h"
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "text.h"
 #include "osspec.h"
 
@@ -55,7 +56,7 @@ void OXTOpenStacksShowPalette(OXTStack *p_palette, bool p_show)
 	if (p_show)
 		p_palette -> openwindow(False);
 	else
-		OXTscreen->closewindow(p_palette->getw());
+		p_palette->getstackwindow().Close();
 }
 
 // OXT-Beyond: the IDE's window class ("livecodecommunity_9_7_1_BeyondEngine")
@@ -420,7 +421,7 @@ static OXTStack *OXTLinuxWindowGetOwner(GdkWindow *p_window)
 }
 
 // OXT-Beyond: a stack that opens while the backdrop is shown belongs to that, or it can
-// end up behind it. A new window does (OXTStack::realize), but one that was made before the
+// end up behind it. A new window does (OXTLinuxStackWindow::Make), but one that was made before the
 // backdrop, for a stack that was closed since, belonged to none.
 void OXTLinuxWindowPutOnBackdrop(Window_mode p_mode, GdkWindow *p_window)
 {

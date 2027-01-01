@@ -7,6 +7,6 @@ script "stack_revPreferencesGUI_button_id_1467"
 on mouseUp
    -- set the hand tool
    set the cBrowseIconIsArrow of stack "revPreferences" to false
-   send "revUpdBrowseCursors" to stack "home"
-   revUpdateAB
+   send "oxtUpdBrowseCursors" to stack "home"
+   oxtUpdateAB
 end mouseUp

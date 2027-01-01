@@ -1945,6 +1945,12 @@ Network" box and "Allow HTTP connections".
 `ide --probe sound` builds the sound probe (`AndroidSoundProbe`): the app
 probe that plays a quiet tone of three minutes (`kSoundSeconds`) with the
 Android Background Audio library, from a file that its `openStack` makes.
+It is green once the tone has started, been stopped and started again:
+Android says from a thread of its own that the library's service runs, and
+the engine makes the player in the handler for that. With `device
+--check-jni` Android checks each call that the engine makes into Java
+(CheckJNI, by the property `debug.checkjni`), and ends the app at one with
+the JNIEnv of another thread.
 Every probe targets what the builder picks for the runtime, or with `ide
 --target <API>` another API from 33 to 37, as the Android card's Target
 menu sets it.
@@ -2752,6 +2758,12 @@ when something was written past a block. In December 2026 a stack that was
 used after it was deleted had stopped the app once in some 25 runs, in the
 test after the one that did it; with the check it stopped in each run. The
 check needs an emulator whose adb can be root (an image without Google Play).
+
+`jni_check` (`run --check-jni`) has Android look at each call that the
+engine makes into Java, and stops the app at a wrong one, as the sound
+probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
+a call with the Java environment of another thread, or with an object that
+is gone, otherwise works most of the time. Both can be ticked at once.
 
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
@@ -3625,7 +3637,7 @@ wait for it for good.
 The unit tests of the CI scripts run on Linux on every pull request
 (`ci-checks.yml`), and on Windows and macOS only when something under
 `tools/`, `util/`, `.github/workflows/` or `.github/actions/`, or
-`engine/src/async-core.*`, changes (`ci-checks-other-os.yml`).
+`engine/src/async-core*`, changes (`ci-checks-other-os.yml`).
 
 Those short jobs, each workflow's "Draft check" (Android engine's "What
 the change needs") and draft-status's "Platform builds status", can run on a
@@ -4041,6 +4053,33 @@ changelog line ends with the pull request's full name,
 request that closes a public issue writes it out, as
 `Fixes SethMorrowSoftware/beyond-experimental#154`.
 
+### The GTK that a release takes first
+
+Releases and nightlies have two downloads for Linux: one with GTK 2 and one
+with GTK 3 ([The GTK 3 build](#the-gtk-3-build)). The one to take first has
+no GTK in its name, `OXT-Beyond-<ver>-linux-x86_64.tar.xz`, and the other
+one says which it is. `LINUX_GTK` in
+[`tools/ci/release_assets.py`](tools/ci/release_assets.py) is the GTK of the
+first, and it is 2. With 3 the files of the GTK 3 build lose their `-gtk3`
+and the others get `-gtk2`.
+
+The builds do not change with it: an artifact, a build folder and the program
+folder in a package keep the names they have, and so do the `-binaries` and
+`-symbols` archives, which scripts fetch by name. Only
+`release_assets.py assemble` and `nightly.py assemble` give the packages for
+users (`.tar.xz`, `-core.tar.xz`, `.AppImage`) their names as they put a
+release together.
+
+What follows it by itself: `SHA256SUMS`, the texts of the release notes and
+of a nightly, the update check (a copy looks for the file with its own GTK
+under either name), the website's table of downloads, and the workflows that
+run a release's Linux package, which install what the package's own
+`linux/libraries.txt` names. The tests go through both values.
+
+What does not, and has to be changed by hand with it: the README (its table
+of downloads, what Linux needs, and [GTK 2 or GTK 3](README.md#gtk-2-or-gtk-3))
+and [The GTK 3 build](#the-gtk-3-build) below, which says what the default is.
+
 ### Nightly builds
 
 Between releases, [`nightly.yml`](.github/workflows/nightly.yml)
@@ -4361,7 +4400,12 @@ both: the first widget it made would stop the engine for good. So the engine
 does not take a library that needs GTK 2 (`OXTLinuxLibraryUnfit` in
 [`lnxmisc.cpp`](engine/src/lnxmisc.cpp)), and says so: on stderr, and in the
 error of an extension that is bound to one. The browsers run in processes
-of their own, and work in either.
+of their own, and work in either. GDK 3 promises the window manager to say
+when a window is drawn in a new size, and the engine, which draws its
+windows itself, takes that promise back, and keeps GDK from waiting for the
+window manager in turn (`tell_no_frames` in
+[`lnx-window.cpp`](engine/src/lnx-window.cpp)): a window that a user made
+smaller stood still otherwise.
 
 **Checks.** The workflow runs on this build what
 [`build-linux.yml`](.github/workflows/build-linux.yml) runs on the GTK 2

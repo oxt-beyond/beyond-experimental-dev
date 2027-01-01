@@ -405,11 +405,6 @@ void OXTLinuxProcesses::KillAll(void)
 
 void OXTLinuxProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
 {
-#ifdef NOSETENV
-    char *dptr = new (nothrow) char[strlen(p_name) + strlen(p_value) + 2];
-    sprintf(dptr, "%s=%s", p_name, p_value);
-    putenv(dptr);
-#else
     // OXT-Beyond: with a character that the system's encoding does not
     // have (a Chinese one, where that is ISO-8859-1) nothing is set, and
     // GetEnv below has no such variable. The engine ended.
@@ -420,7 +415,6 @@ void OXTLinuxProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
         unsetenv(*t_name);
     else if (t_value.Lock(p_value))
         setenv(*t_name, *t_value, True);
-#endif
 }
 
 bool OXTLinuxProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)

@@ -134,7 +134,7 @@ EXCEPTIONS = {
     ('ide/Toolset/palettes/message box/revmessagebox.8.rev',
      'card "Stacks in Use" (id 9525) > group "objectList" (id 10669) > group "dvListMask" (id 10673) > '
      'group "dvList" (id 10674) > group "stacksRow" (id 221617) > field "stack name" (id 221620)'):
-        'its row\'s script sets the colour each time it fills the row (revIDEColor text_1 or text_3)',
+        'its row\'s script sets the colour each time it fills the row (oxtIDEColor text_1 or text_3)',
 }
 
 OBJ_RE = re.compile(r'^== (.*)$')

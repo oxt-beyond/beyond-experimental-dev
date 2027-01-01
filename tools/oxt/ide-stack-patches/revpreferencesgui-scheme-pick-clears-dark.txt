@@ -6,11 +6,11 @@
 file: Toolset/palettes/revpreferencesgui.rev
 object: button "Colorization Scheme" of card "Script Editor"
 replace:
-|   revIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName|
+|   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName|
 |   set the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI" to tCustColor|
 with:
-|   revIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName|
+|   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName|
 |   -- OXT-Beyond: the scheme picked shows in light and dark; drop the|
 |   -- second, dark scheme early Beyond builds kept.|
-|   revIDESetPreference "cScriptEditor,colorization,schemedark", empty|
+|   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty|
 |   set the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI" to tCustColor|

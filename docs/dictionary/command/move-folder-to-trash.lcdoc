@@ -58,7 +58,7 @@ points to stays where it is.
 > Emily-Elizabeth Howard wrote it.
 
 References: move file to trash (command), delete folder (command),
-revDeleteFolder (command), show in finder (command),
+oxtDeleteFolder (command), show in finder (command),
 defaultFolder (property), create alias (command),
 symbolic link (glossary), alias (glossary), shortcut (glossary),
 folder (glossary), command (glossary)

@@ -7,7 +7,7 @@ script "stack_revPreferencesGUI_card_id_1254"
 on preOpenCard
    
    -- PM-2015-02-06: [[ Bug 14422 ]] Removed OSX 10.6 support
-   if the platform is not "macos" or revIDEDeployIOSSanitizeSystemVersion() < 100700  then
+   if the platform is not "macos" or oxtIDEDeployIOSSanitizeSystemVersion() < 100700  then
       set the enabled of group "iOS SDKs" to false
       put empty into field "iOS SDKs"
       -- OXT-Beyond: the light is out where iOS apps are never built
@@ -38,7 +38,7 @@ command setIOSSDK pValue
       put pValue after it
       set the cMobileSupport["ios.sdks"] of stack "revPreferences" to it
       put it into field "iOS SDKs"
-      revIDEDeployIOSUpdateSDKs
+      oxtIDEDeployIOSUpdateSDKs
       updateSimulators
       updateSDKs
    end if
@@ -54,13 +54,13 @@ command removeIOSSDK pValues
    end repeat
    set the cMobileSupport["ios.sdks"] of stack "revPreferences" to it
    put it into field "iOS SDKs"
-   revIDEDeployIOSUpdateSDKs
+   oxtIDEDeployIOSUpdateSDKs
    updateSimulators
    updateSDKs
 end removeIOSSDK
 
 command updateSimulators
-   get revIDEDeployIOSGetSimulatorVersions()
+   get oxtIDEDeployIOSGetSimulatorVersions()
    if it is empty then
       get "(none)"
    else
@@ -88,20 +88,20 @@ end updateSDKs
 command setAndroidSDK pValue
    set the cMobileSupport["android.sdk"] of stack "revPreferences" to pValue
    put pValue into field "Android SDK"
-   revIDEDeployAndroidInitialize
+   oxtIDEDeployAndroidInitialize
    updateJDK
 end setAndroidSDK
 
 command setJDK pValue
    set the cMobileSupport["android.jdk"] of stack "revPreferences" to pValue
    put pValue into field "JDK Path"
-   revIDEDeployAndroidInitialize
+   oxtIDEDeployAndroidInitialize
    updateJDK
 end setJDK
 
 command updateJDK
    local tJDK
-   get revIDEDeployAndroidGetJDK()
+   get oxtIDEDeployAndroidGetJDK()
    put it into tJDK
    if tJDK is empty then get "(none)"
    -- OXT-Beyond: no JDK found. The builder's Android tools need JDK 17 (it named Java 8's installers)

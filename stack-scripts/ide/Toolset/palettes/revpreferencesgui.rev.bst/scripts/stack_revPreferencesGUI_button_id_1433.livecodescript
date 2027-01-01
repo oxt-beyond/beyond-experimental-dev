@@ -10,6 +10,6 @@ on mouseUp
    set the hilite of btn "MsgboxDontMess" to false
    set the cMsgboxdontTouch of stack "revPreferences" to false
    --
-   revUpdateAB
+   oxtUpdateAB
    if there is a stack "message box" then send "tWDTroubleshooting" to stack "message box"
 end mouseUp

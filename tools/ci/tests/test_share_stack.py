@@ -15,7 +15,7 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """File > Share Stack... (ide/Toolset/palettes/share/revsharestack.livecodescript
-and revIDEActionShareStack), which packs a stack for the OXT Community
+and oxtIDEActionShareStack), which packs a stack for the OXT Community
 Stacks, the gallery of stacks that play in a web browser
 (github.com/oxt-stacks/oxt-community-stacks). What the source can
 show without an engine:
@@ -23,9 +23,9 @@ show without an engine:
   - the window's file is there, a script-only stack with a name of the
     IDE's own, drawn by revLearnKit;
   - the File menu has the item, for a user's stack only, and its pick goes
-    to revIDEActionShareStack; the web IDE, which has no Desktop to write
+    to oxtIDEActionShareStack; the web IDE, which has no Desktop to write
     a package to, leaves it out;
-  - revIDEActionShareStack opens that window, does nothing in the web IDE,
+  - oxtIDEActionShareStack opens that window, does nothing in the web IDE,
     and every question it asks falls back to answer;
   - nothing in the window or the command sends anything anywhere: the one
     address either knows is the forum's, opened in the browser;
@@ -139,34 +139,34 @@ class Window(unittest.TestCase):
         self.assertEqual(set(extensions), GALLERY_STACK_EXTENSIONS)
 
     def test_the_licences_are_the_gallerys(self):
-        body = handler(self.text, 'revShareStackLicences')
+        body = handler(self.text, 'oxtShareStackLicences')
         lines = re.findall(r'"([^"|]+)\|([^"|]+)\|([^"|]+)"', body)
         self.assertEqual({line[0] for line in lines}, GALLERY_LICENCES)
         self.assertEqual(len(lines), len(GALLERY_LICENCES), 'a licence is there twice')
         # a community stack is GPL 3: the one a new author is given first,
         # and the one an author who chose another licence before is moved to
         self.assertEqual(lines[0][0], 'GPL-3.0-only')
-        show = handler(self.text, 'revShareStackShow')
+        show = handler(self.text, 'oxtShareStackShow')
         self.assertIn('if sInfo["licence"] is not among the lines of ssLicenceIds() then', show)
         self.assertIn('put "GPL-3.0-only" into sInfo["licence"]', show)
         for word in ('MIT', 'BSD', 'Apache', 'CC0', 'Unlicense'):
             self.assertNotIn(word, body)
 
     def test_the_package_is_one_folder_as_the_gallery_wants_it(self):
-        pack = handler(self.text, 'revShareStackPack')
+        pack = handler(self.text, 'oxtShareStackPack')
         self.assertIn('put "stacks/" & tSlug & "/" & tVersion & "/" into tPath', pack)
         for name in ('tPath & "listing.json"', 'tPath & tName', 'tPath & "screenshot.png"'):
-            self.assertIn('revZipAddItemWithFile tZip, %s' % name, pack)
-        self.assertEqual(pack.count('revZipAddItemWithFile'), 3)
+            self.assertIn('oxtZipAddItemWithFile tZip, %s' % name, pack)
+        self.assertEqual(pack.count('oxtZipAddItemWithFile'), 3)
         # refused before anything is written
-        self.assertLess(pack.index('revShareStackCheck(pStack)'), pack.index('revZipOpenArchive'))
-        self.assertLess(pack.index('revShareStackProblems(pInfo)'), pack.index('revZipOpenArchive'))
+        self.assertLess(pack.index('oxtShareStackCheck(pStack)'), pack.index('oxtZipOpenArchive'))
+        self.assertLess(pack.index('oxtShareStackProblems(pInfo)'), pack.index('oxtZipOpenArchive'))
         # the stack's file is read and never written or saved
         self.assertNotIn('save ', code(pack))
         self.assertNotIn('into url ("binfile:" & tFile)', pack)
 
     def test_a_stack_the_gallery_refuses_is_refused_here(self):
-        check = handler(self.text, 'revShareStackCheck')
+        check = handler(self.text, 'oxtShareStackCheck')
         for what in ('the password of tMain is not empty', 'the externals of tMain is not empty',
                      'tExtension is not among the items of kStackExtensions', 'tSize > kMaxFileBytes'):
             self.assertIn(what, check)
@@ -186,24 +186,24 @@ class Window(unittest.TestCase):
     def test_the_window_asks_for_a_promise(self):
         pack = handler(self.text, 'ssPack')
         self.assertIn('not sAgreed', pack)
-        self.assertLess(pack.index('not sAgreed'), pack.index('revShareStackPack'))
-        self.assertIn('put false into sAgreed', handler(self.text, 'revShareStackShow'))
+        self.assertLess(pack.index('not sAgreed'), pack.index('oxtShareStackPack'))
+        self.assertIn('put false into sAgreed', handler(self.text, 'oxtShareStackShow'))
 
 
 class Menu(unittest.TestCase):
     def test_the_file_menu_has_it_for_a_users_stack(self):
-        menu = handler(read(MENUBAR), 'revMenubarFileMenu')
+        menu = handler(read(MENUBAR), 'oxtMenubarFileMenu')
         self.assertIn('put enableMenuItem("Share Stack...", tIsUserTarget) & return after tFile', menu)
         # with the other ways a stack leaves the IDE, before printing
         self.assertLess(menu.index('"Save as Standalone Application..."'), menu.index('"Share Stack..."'))
         self.assertLess(menu.index('"Share Stack..."'), menu.index('"P&age Setup..."'))
 
     def test_its_pick_goes_to_the_library(self):
-        pick = handler(read(MENUBAR), 'revMenubarFileMenuPick')
-        self.assertRegex(pick, r'case "Share Stack\.\.\."\n\s+revIDEActionShareStack the long id of the topStack\n\s+break')
+        pick = handler(read(MENUBAR), 'oxtMenubarFileMenuPick')
+        self.assertRegex(pick, r'case "Share Stack\.\.\."\n\s+oxtIDEActionShareStack the long id of the topStack\n\s+break')
 
     def test_the_web_ide_leaves_it_out(self):
-        web = handler(read(WEB), 'revWebIDEMenu')
+        web = handler(read(WEB), 'oxtWebIDEMenu')
         m = re.search(r'case "File"\n(.*?)break', web, re.S)
         self.assertIsNotNone(m)
         left_out = ''.join(re.findall(r'"([^"]*)"', code(m.group(1)))).split(',')
@@ -214,42 +214,42 @@ class Menu(unittest.TestCase):
 class Command(unittest.TestCase):
     def setUp(self):
         self.text = read(LIBRARY)
-        self.body = handler(self.text, 'revIDEActionShareStack')
+        self.body = handler(self.text, 'oxtIDEActionShareStack')
 
     def test_it_opens_the_window_of_the_toolset(self):
-        self.assertIn('revIDESpecialFolderPath("Toolset") & "/palettes/share/revsharestack.livecodescript"', self.body)
-        self.assertIn('dispatch "revShareStackShow" to stack tFile with tMain, pFolder', self.body)
+        self.assertIn('oxtIDESpecialFolderPath("Toolset") & "/palettes/share/revsharestack.livecodescript"', self.body)
+        self.assertIn('dispatch "oxtShareStackShow" to stack tFile with tMain, pFolder', self.body)
 
     def test_it_does_nothing_in_the_web_ide(self):
         first = code(self.body).split('\n')[2:5]
-        self.assertEqual([line.strip() for line in first], ['if revEnvironmentIsWeb() then', 'return empty', 'end if'])
+        self.assertEqual([line.strip() for line in first], ['if oxtEnvironmentIsWeb() then', 'return empty', 'end if'])
 
     def test_a_stack_that_is_not_saved_is_asked_about(self):
         self.assertIn('the effective filename of tMain is empty or __shareStackIsEdited(tMain)', self.body)
-        self.assertIn('revIDESaveStack tMain', self.body)
-        self.assertLess(self.body.index('revIDESaveStack tMain'), self.body.index('dispatch "revShareStackShow"'))
+        self.assertIn('oxtIDESaveStack tMain', self.body)
+        self.assertLess(self.body.index('oxtIDESaveStack tMain'), self.body.index('dispatch "oxtShareStackShow"'))
 
     def test_a_save_that_failed_stops_it(self):
-        # revIDESaveStack returns why it did not save (the engine's error,
+        # oxtIDESaveStack returns why it did not save (the engine's error,
         # or "Cancelled" at its question about the file's format) and
         # empty when it did. The package holds the file on the disk, so a
         # stack whose changes the user asked to save is not packed without
         # them (#509's review).
-        save = handler(self.text, 'revIDESaveStack')
+        save = handler(self.text, 'oxtIDESaveStack')
         self.assertIn('return "Cancelled"', save)
-        self.assertTrue(save.rstrip().endswith('return tResultLog\nend revIDESaveStack'))
-        m = re.search(r'revIDESaveStack tMain\n\s+put the result into tSaved\n(.*?)dispatch "revShareStackShow"',
+        self.assertTrue(save.rstrip().endswith('return tResultLog\nend oxtIDESaveStack'))
+        m = re.search(r'oxtIDESaveStack tMain\n\s+put the result into tSaved\n(.*?)dispatch "oxtShareStackShow"',
                       self.body, re.S)
         self.assertIsNotNone(m)
         self.assertRegex(code(m.group(1)), r'if tHadFile and tSaved is not empty then\n\s+return empty\n\s+end if')
         self.assertLess(self.body.index('put the effective filename of tMain is not empty into tHadFile'),
-                        self.body.index('revIDESaveStack tMain'))
+                        self.body.index('oxtIDESaveStack tMain'))
 
     def test_every_question_falls_back_to_answer(self):
-        # (revIDEKitDialog is false with the Option key down or when its
+        # (oxtIDEKitDialog is false with the Option key down or when its
         # file is missing: the user is still asked, and still told)
-        for name in ('revIDEActionShareStack', '__shareStackPacked'):
-            asked = code(handler(self.text, name)).split('revIDEKitDialog(')
+        for name in ('oxtIDEActionShareStack', '__shareStackPacked'):
+            asked = code(handler(self.text, name)).split('oxtIDEKitDialog(')
             self.assertGreater(len(asked), 1, name)
             for after in asked[1:]:
                 self.assertRegex(after, r'\n\s+answer (question|information) ', name)

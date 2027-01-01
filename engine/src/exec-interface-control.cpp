@@ -46,7 +46,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "control-host.h"
 #include "bitmapeffect.h"
-#include "bitmapeffectblur.h"
 
 #include "exec-interface.h"
 

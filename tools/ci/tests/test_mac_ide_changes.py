@@ -61,7 +61,7 @@ IDE_FILES = (
     'ide-support/revsaveasstandalone.livecodescript',
     'libgraphics/src/context.cpp',
     'engine/src/mac-window.mm',
-    'engine/src/osxstack.cpp',
+    'engine/src/osxprinter.cpp',
     'engine/src/coretextfonts.mm',
     'engine/src/oxttheme.cpp',
     'engine/src/desktop-stack.cpp',

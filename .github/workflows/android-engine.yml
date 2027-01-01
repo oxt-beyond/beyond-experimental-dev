@@ -120,6 +120,13 @@ on:
         type: boolean
         required: false
         default: false
+      jni_check:
+        description: >-
+          Have Android check the app's calls into Java in the script tests: a
+          wrong one stops the app at once
+        type: boolean
+        required: false
+        default: false
 
 # (actions: to take an earlier run's engine, when this run builds none)
 permissions:
@@ -531,13 +538,17 @@ jobs:
           # for the package servers: tools/ci/apt-install.sh)
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
           pkgs=(xvfb xauth fonts-dejavu-core)
+          # (the package's own list, as ui-tour.yml takes it: it has GTK 2 or
+          # GTK 3, as its engine does)
+          tar -xJOf "$PACKAGE" --wildcards --occurrence=1 '*/linux/libraries.txt' > "$RUNNER_TEMP/libraries.txt" ||
+            cp Installer/linux/libraries.txt "$RUNNER_TEMP/libraries.txt"
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
               deb="${deb}t64"
             fi
             case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
-          done < Installer/linux/libraries.txt
+          done < "$RUNNER_TEMP/libraries.txt"
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
 
       # As android.yml's: the JDK, the platform the builder targets with
@@ -611,7 +622,10 @@ jobs:
           python3 tools/ci/android_check.py ide --install "$IDE" --platform "$PLATFORM" \
             --work "$WORK/size" --sdk "$SDK" --jdk "$JDK" --no-units --builds debug --probe size \
             --android-engine beyond
-          for probe in app java size; do
+          python3 tools/ci/android_check.py ide --install "$IDE" --platform "$PLATFORM" \
+            --work "$WORK/sound" --sdk "$SDK" --jdk "$JDK" --no-units --builds debug --probe sound \
+            --android-engine beyond
+          for probe in app java size sound; do
             python3 tools/ci/android_check.py verify --work "$WORK/$probe" --sdk "$SDK" --jdk "$JDK" \
               --builds debug --target 36 --engine "$WORK/engine" \
               $([ "$probe" = size ] && echo --fills-large-screens)
@@ -639,6 +653,11 @@ jobs:
       # Android's thread again (doDestroy in engine/src/mblandroidstart.cpp),
       # and the wait must end then rather than hold that thread (at most
       # HELD_LIMIT s, by the events buffer)
+      # Last the sound probe, of which android-17.yml checks that its tone goes
+      # on once the app is left: here that the engine makes an object, a second
+      # time too, in a handler that Android called from a thread of its own
+      # (kSoundStarts in android-check.livecodescript), with the JNIEnv of the
+      # engine's thread, which Android checks (--check-jni)
       - name: Run the probes on Android 13
         run: |
           python3 tools/ci/android_check.py device --apk "$WORK/app/out/debug.apk" --serial emulator-5554 \
@@ -650,6 +669,9 @@ jobs:
           python3 tools/ci/android_check.py device --apk "$WORK/size/out/debug.apk" --serial emulator-5554 \
             --sdk "$SDK" --out "$WORK/screen-api33-size.png" --log-out "$WORK/logcat-api33-size.txt" \
             --within-bars --sizes
+          python3 tools/ci/android_check.py device --apk "$WORK/sound/out/debug.apk" --serial emulator-5554 \
+            --sdk "$SDK" --out "$WORK/screen-api33-sound.png" --log-out "$WORK/logcat-api33-sound.txt" \
+            --check-jni
 
       # As android.yml's 16 KB step (3 GB of memory, --awake and --settle:
       # see there why)
@@ -816,13 +838,18 @@ jobs:
           # for the package servers: tools/ci/apt-install.sh)
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
           pkgs=(xvfb xauth fonts-dejavu-core)
+          # (the package's own list, as ui-tour.yml takes it: it has GTK 2 or
+          # GTK 3, as its engine does; and this clone's, which has GTK 2, for
+          # the IDE of the release that the drawing diff compares with)
+          tar -xJOf "$PACKAGE" --wildcards --occurrence=1 '*/linux/libraries.txt' > "$RUNNER_TEMP/libraries.txt" || true
+          cat Installer/linux/libraries.txt >> "$RUNNER_TEMP/libraries.txt"
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
               deb="${deb}t64"
             fi
             case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
-          done < Installer/linux/libraries.txt
+          done < "$RUNNER_TEMP/libraries.txt"
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
 
       # As the device job's, with the Android 13 image only
@@ -907,9 +934,11 @@ jobs:
         timeout-minutes: 100
         env:
           MEMORY_CHECK: ${{ inputs.memory_check }}
+          JNI_CHECK: ${{ inputs.jni_check }}
         run: |
           flag=(--timeout 60)
           [ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)
+          [ "$JNI_CHECK" = true ] && flag+=(--check-jni)
           [ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")
           python3 tools/ci/android_tests.py run --work "$WORK/tests-$ENGINE" --serial emulator-5554 --sdk "$SDK" \
             --engine "$ENGINE" --again-check "${flag[@]}"

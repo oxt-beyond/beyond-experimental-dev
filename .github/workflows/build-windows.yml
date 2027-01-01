@@ -1119,11 +1119,11 @@ jobs:
       # 4: the tests of four files at a time. Those of sockets run a second
       # time by an engine with windows, which hears of a socket in another
       # way (a message to one of them), and those of the windows of stacks
-      # need windows to say anything.
+      # and of Windows' script languages need windows to say anything.
       - name: Engine tests
         id: engine_tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/stack-windows)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # A stack that is opened hidden and then shown is in front of the
       # backdrop, also when it has the keyboard by then. Up to 0.2.10 it was
@@ -1861,6 +1861,37 @@ jobs:
           python tools/ci/window_frame_check.py --package "$package" --platform win-x86_64 \
             --need-clicks --log "$RUNNER_TEMP/window-frame-check.log"
 
+      # Windows 11 is to come with VBScript turned off from 2027 on. What a
+      # script is told then ("alternate language not found") is tried here:
+      # this Windows lets go of VBScript, the one of the build above cannot.
+      # It does so at once unless a program is using VBScript, and at its
+      # next start otherwise, which a runner has none of. The tests see which
+      # it is (tests/lcs/core/engine/other-languages.livecodescript)
+      - name: Take VBScript away
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          Get-WindowsCapability -Online -Name 'VBSCRIPT*' | Where-Object State -eq 'Installed' |
+            Remove-WindowsCapability -Online | Out-Null
+          if (Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\VBScript\CLSID') {
+            Write-Host '::warning::VBScript is still there, so its absence was not tried'
+          } else {
+            Write-Host 'VBScript is gone'
+          }
+
+      - name: Script languages of Windows, without VBScript
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          7z x -y -bso0 -o"$RUNNER_TEMP/binaries" *-win-x86_64-binaries.zip
+          cd "$GITHUB_WORKSPACE"
+          python tools/ci/run_engine_tests.py --bin "$RUNNER_TEMP/binaries/win-x86_64-bin" \
+            --suite lcs --filter core/engine/other-languages --with-windows other-languages \
+            --log "$RUNNER_TEMP/other-languages.log"
+
   # The dark switch check (tools/ci/dark_switch_check.py) on the portable
   # zip of the job above, from its artifact, on Windows Server 2022 (Windows
   # 10's code base) and 2025 (Windows 11's) with visual styles on: a
@@ -2128,7 +2159,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/stack-windows)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # (see the win-x86_64 job's step of that name)
       - name: Backdrop show check

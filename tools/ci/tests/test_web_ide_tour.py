@@ -33,7 +33,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+import urllib.request
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
@@ -121,7 +123,7 @@ class MessageBoxColours(unittest.TestCase):
         changed = box.split('\non ideSystemAppearanceChanged\n', 1)[1].split('\nend ideSystemAppearanceChanged', 1)[0]
         self.assertIn('__RecolorizeMessages', changed)
         again = box.split('\ncommand __RecolorizeMessages\n', 1)[1].split('\nend __RecolorizeMessages', 1)[0]
-        self.assertEqual(again.count('dispatch "revSEColorizeField" to stack "revSEUtilities" with tField'), 2)
+        self.assertEqual(again.count('dispatch "oxtSEColorizeField" to stack "revSEUtilities" with tField'), 2)
         self.assertIn('field "message" of card "Single Line" of me', again)
         self.assertIn('field "script" of card "Multiple Lines" of me', again)
 
@@ -129,9 +131,9 @@ class MessageBoxColours(unittest.TestCase):
         line = self.read('ide', 'Toolset', 'palettes', 'message box', 'behaviors',
                          'revmessageboxsinglelinemessagebehavior.livecodescript')
         self.assertNotIn('_internal script colorize', line)
-        for name in ('revNextLine', 'revPrevLine'):
+        for name in ('oxtNextLine', 'oxtPrevLine'):
             body = line.split('\ncommand %s\n' % name, 1)[1].split('\nend %s' % name, 1)[0]
-            self.assertIn('dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of me', body)
+            self.assertIn('dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of me', body)
 
     def test_the_engine_test_exists(self):
         test = self.read('tests', 'lcs', 'messagebox', 'appearancecolours.livecodescript')
@@ -146,18 +148,18 @@ class MessageBoxColours(unittest.TestCase):
         box = self.read('ide', 'Toolset', 'palettes', 'message box', 'behaviors',
                         'revmessageboxbehavior.livecodescript')
         hilite = box.split('\nprivate command __UpdateMessageHilite\n', 1)[1].split('\nend __UpdateMessageHilite', 1)[0]
-        self.assertIn('dispatch "revSEGetPreference" to stack "revSEUtilities" with "editor,hilitecolor"', hilite)
+        self.assertIn('dispatch "oxtSEGetPreference" to stack "revSEUtilities" with "editor,hilitecolor"', hilite)
         self.assertIn('set the hiliteColor of field "message" of card "Single Line" of me to tColor', hilite)
         self.assertIn('set the hiliteColor of field "script" of card "Multiple Lines" of me to tColor', hilite)
         opened = box.split('\non openStack \n', 1)[1].split('\nend openStack', 1)[0]
         self.assertIn('\n   __UpdateMessageHilite\n', opened)
-        self.assertIn('revIDESubscribe "idePreferenceChanged:cScriptEditor,editor,hilitecolor"', opened)
+        self.assertIn('oxtIDESubscribe "idePreferenceChanged:cScriptEditor,editor,hilitecolor"', opened)
         changed = box.split('\non idePreferenceChanged pPreference, pValue\n', 1)[1].split('\nend idePreferenceChanged', 1)[0]
         self.assertIn('case "cScriptEditor,editor,hilitecolor"\n         __UpdateMessageHilite', changed)
         # the Script Editor answers the preference by that name
         se = self.read('ide', 'Toolset', 'palettes', 'script editor', 'behaviors',
                        'revseutilities.livecodescript')
-        self.assertIn('\ncommand revSEGetPreference pPreference\n', se)
+        self.assertIn('\ncommand oxtSEGetPreference pPreference\n', se)
         self.assertIn('editor,hilitecolor', se)
 
 
@@ -288,6 +290,39 @@ class Update(unittest.TestCase):
         self.assertIn('launch_persistent_context(', text)
         self.assertIn('server = serve(site, args.port)', text)
         self.assertIn("ThreadingHTTPServer(('127.0.0.1', port),", text)
+
+    def test_the_browser_asks_for_the_page_again(self):
+        # Without this header the browser showed the released site's page
+        # and its engine from its cache, with this site's ide.zip
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'index.html'), 'w', encoding='utf-8') as f:
+                f.write("<script>\n        var STAMP = '0f02ff126bf6daca';\n</script>")
+            server = web_ide_tour.serve(folder)
+            try:
+                with urllib.request.urlopen('http://127.0.0.1:%d/index.html'
+                                            % server.server_address[1]) as answer:
+                    self.assertEqual(answer.headers['Cache-Control'], 'no-cache')
+                    page = answer.read().decode('utf-8')
+            finally:
+                server.shutdown()
+                server.server_close()
+        self.assertEqual(web_ide_tour.site_stamp(page), '0f02ff126bf6daca')
+        self.assertEqual(web_ide_tour.site_stamp('<html></html>'), '')
+        self.assertIn("var STAMP = '@STAMP@';", self.read('tools', 'web-ide', 'index.html'))
+        self.assertIn('if site_stamp(page.content()) != stamp_wanted:',
+                      self.read('tools', 'ci', 'web_ide_tour.py'))
+
+    def test_an_unfinished_tour_prints_the_console(self):
+        # An error that stops the IDE's start is only in the console, and
+        # console.txt is only in the job's artifact
+        text = self.read('tools', 'ci', 'web_ide_tour.py')
+        self.assertIn('if problems and not finished:\n', text)
+        self.assertEqual(web_ide_tour.console_report('\n'), "The browser's console: nothing")
+        self.assertEqual(web_ide_tour.console_report('1.0 error a\n\n1.1 error b\n'),
+                         "The browser's console:\n  1.0 error a\n  1.1 error b")
+        long = web_ide_tour.console_report('\n'.join('x' * 400 for _ in range(5)), 2).split('\n')
+        self.assertEqual(long, ["The browser's console:", '  ' + 'x' * 300, '  ' + 'x' * 300,
+                                '  (and 3 more lines: console.txt)'])
 
     def test_the_workflow_updates_the_released_site(self):
         text = self.read('.github', 'workflows', 'web-ide.yml')
@@ -421,24 +456,24 @@ class HilitedNames(unittest.TestCase):
         return text.split('\n%s %s ' % (kind, name), 1)[1].split('\nend %s' % name, 1)[0]
 
     def test_white_on_the_web(self):
-        body = self.handler('function', 'revIDEHilitedTextColor')
-        self.assertIn('put revEnvironmentIsWeb() is true into pWeb', body)
+        body = self.handler('function', 'oxtIDEHilitedTextColor')
+        self.assertIn('put oxtEnvironmentIsWeb() is true into pWeb', body)
         # a colour given by name: white on the web, the desktops' as before
-        self.assertIn('if pWeb then return "255,255,255"\n      return revIDEColor("dataView_TextHiliteColor")', body)
+        self.assertIn('if pWeb then return "255,255,255"\n      return oxtIDEColor("dataView_TextHiliteColor")', body)
         # the web takes the rule of macOS and Windows, white on the blue
         # and black on a light hilite, never Linux's
         linux = body.index('if pPlatform is "Linux" and not pWeb then')
         self.assertIn('if tLuminance > 0.5 then return "0,0,0"\n   return "255,255,255"', body[linux:])
 
     def test_the_app_browser_on_the_web_only(self):
-        body = self.handler('command', 'revIDEAppBrowserHilitedNames')
-        self.assertIn('if not pWeb then\n      exit revIDEAppBrowserHilitedNames', body)
+        body = self.handler('command', 'oxtIDEAppBrowserHilitedNames')
+        self.assertIn('if not pWeb then\n      exit oxtIDEAppBrowserHilitedNames', body)
         self.assertIn('ends with "/App Browser.livecode"', body)
         self.assertIn('set the cSuspended of stack pStack to false', body)
         self.assertLess(body.index('lock messages'), body.index('set the cSuspended'))
-        opener = self.handler('on', 'revIDEOpenPlugin')
-        self.assertIn('revIDEAppBrowserHilitedNames tStackPath', opener)
-        self.assertLess(opener.index('revIDEAppBrowserHilitedNames tStackPath'), opener.index('go invisible stack'))
+        opener = self.handler('on', 'oxtIDEOpenPlugin')
+        self.assertIn('oxtIDEAppBrowserHilitedNames tStackPath', opener)
+        self.assertLess(opener.index('oxtIDEAppBrowserHilitedNames tStackPath'), opener.index('go invisible stack'))
 
     def test_the_web_tour_checks_both(self):
         tour = self.read('tools', 'ci', 'web-ide-tour.livecodescript')
@@ -514,7 +549,7 @@ class OwnLibrariesNotTheUsers(unittest.TestCase):
     stack that Home's stackFiles name, as an ordinary stack, and the Project
     Browser and the App Browser listed it as the user's. A library left out
     on the web is either not asked for there, or known as the IDE's by its
-    name and file (revInternal__IDEToolsetStackFile). The web tour's
+    name and file (oxtInternal__IDEToolsetStackFile). The web tour's
     own-libraries step checks the lists in the IDE."""
 
     def read(self, *path):
@@ -524,14 +559,14 @@ class OwnLibrariesNotTheUsers(unittest.TestCase):
     def desktop_only(self):
         """The libraries home loads unless it is on the web."""
         home = self.read('ide', 'Toolset', 'home.livecodescript')
-        names = re.findall(r'if not revEnvironmentIsWeb\(\) then\n\s*put return & "(\w+)" after tLoadList\n', home)
+        names = re.findall(r'if not oxtEnvironmentIsWeb\(\) then\n\s*put return & "(\w+)" after tLoadList\n', home)
         self.assertEqual(names, ['ideAutoCompleteLibrary', 'oxtComponents'])
         return names
 
     def test_none_is_loaded_as_a_stack_of_the_user_s(self):
         library = self.read('ide', 'Toolset', 'libraries', 'revcommonlibrary.livecodescript')
-        known = library.split('\nprivate function revInternal__IDEToolsetStackFile pStackName\n', 1)[1]
-        known = known.split('\nend revInternal__IDEToolsetStackFile', 1)[0]
+        known = library.split('\nprivate function oxtInternal__IDEToolsetStackFile pStackName\n', 1)[1]
+        known = known.split('\nend oxtInternal__IDEToolsetStackFile', 1)[0]
         known = dict(re.findall(r'case "([^"]+)"\n\s*return "([^"]+)"', known))
         for path in known.values():
             self.assertTrue(os.path.isfile(os.path.join(REPO, 'ide', *path.strip('/').split('/'))), path)
@@ -551,7 +586,7 @@ class OwnLibrariesNotTheUsers(unittest.TestCase):
             if name.lower() in [n.lower() for n in known]:
                 continue
             for path, line in asked:
-                self.assertIn('if not revEnvironmentIsWeb() and there is a stack', line, path)
+                self.assertIn('if not oxtEnvironmentIsWeb() and there is a stack', line, path)
 
     def test_the_web_tour_checks_the_lists(self):
         tour = self.read('tools', 'ci', 'web-ide-tour.livecodescript')

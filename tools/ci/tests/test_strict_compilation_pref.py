@@ -22,7 +22,7 @@ revpreferencesgui.rev, cPref explicitVariables) asked before turning the
 mode on but never passed the click on to group "Script Editor", whose
 mouseUp is what saves a box as its preference, so the choice was never
 saved: installed builds could not turn the mode on, or off if an older
-build had saved it on. Run from a clone, revIDEGetPreference also put the
+build had saved it on. Run from a clone, oxtIDEGetPreference also put the
 IDE developers' default (on) above the saved value, so it came back on
 whenever a script editor read its preferences again.
 
@@ -95,7 +95,7 @@ class StaticTest(unittest.TestCase):
         self.assertIn('constant kPropPrefix = "cScriptEditor,"', group)
         self.assertIn('applyPref the cPref of the target, getValue(the long id of the target)',
                       handler(group, 'mouseUp'))
-        self.assertIn('revIDESetPreference kPropPrefix & pPref, pValue', handler(group, 'applyPref'))
+        self.assertIn('oxtIDESetPreference kPropPrefix & pPref, pValue', handler(group, 'applyPref'))
 
     def test_the_patch_is_the_record_of_the_change(self):
         patch = read(PATCH)
@@ -104,7 +104,7 @@ class StaticTest(unittest.TestCase):
         self.assertIn('|   pass mouseUp|', patch)
 
     def test_a_saved_preference_wins_over_the_developers_default(self):
-        get = code(handler(read(IDE_LIBRARY), 'revIDEGetPreference'))
+        get = code(handler(read(IDE_LIBRARY), 'oxtIDEGetPreference'))
         saved = get.index('put the pPreferenceName of stack "revPreferences" into tValue')
         dev = get.index('__DevPreference pPreferenceName, tValue')
         self.assertLess(saved, dev)
@@ -112,14 +112,14 @@ class StaticTest(unittest.TestCase):
 
     def test_developers_default_is_unchanged(self):
         dev = handler(read(IDE_LIBRARY), '__DevPreference')
-        self.assertIn('if not revEnvironmentIsInstalled() then', dev)
+        self.assertIn('if not oxtEnvironmentIsInstalled() then', dev)
         self.assertRegex(dev, r'case "cScriptEditor,explicitVariables"\s+case "cScriptEditor,preserveVariables"\s+'
                               r'put true into rValue')
 
     def test_installed_default_is_still_off(self):
         utilities = read(SE_UTILITIES)
         self.assertIn('put "false" into tPrefs["explicitVariables"]', handler(utilities, 'sePrefGetDefaults'))
-        default = code(handler(utilities, 'revSEGetDefaultPreference'))
+        default = code(handler(utilities, 'oxtSEGetDefaultPreference'))
         self.assertIn('__DevPreference "cScriptEditor," & pPreference, tDevValue', default)
 
 
@@ -130,9 +130,9 @@ on startup
    global gSaved
    local tOut, tBox
    create invisible stack "strictprefstub"
-   set the script of stack "strictprefstub" to "on revIDESetPreference pName, pValue" & cr & \
-         "global gSaved" & cr & "put pValue into gSaved[pName]" & cr & "end revIDESetPreference" & cr & \
-         "function revListScriptEditors" & cr & "return empty" & cr & "end revListScriptEditors"
+   set the script of stack "strictprefstub" to "on oxtIDESetPreference pName, pValue" & cr & \
+         "global gSaved" & cr & "put pValue into gSaved[pName]" & cr & "end oxtIDESetPreference" & cr & \
+         "function oxtListScriptEditors" & cr & "return empty" & cr & "end oxtListScriptEditors"
    start using stack "strictprefstub"
    put the long id of button "Variable Checking" of group "Script Editor" of card "Script Editor" \
          of stack $OXT_PREFS_STACK into tBox
@@ -155,8 +155,8 @@ on startup
    global gInstalled
    local tOut, tPref, tLib
    create invisible stack "strictprefenv"
-   set the script of stack "strictprefenv" to "function revEnvironmentIsInstalled" & cr & \
-         "global gInstalled" & cr & "return gInstalled" & cr & "end revEnvironmentIsInstalled"
+   set the script of stack "strictprefenv" to "function oxtEnvironmentIsInstalled" & cr & \
+         "global gInstalled" & cr & "return gInstalled" & cr & "end oxtEnvironmentIsInstalled"
    start using stack "strictprefenv"
    put the name of stack $OXT_IDE_LIBRARY into tLib
    insert script of tLib into back
@@ -170,7 +170,7 @@ on startup
          else
             set the tPref of stack "revPreferences" to tSaved
          end if
-         put tInstalled && tSaved && revIDEGetPreference(tPref) & cr after tOut
+         put tInstalled && tSaved && oxtIDEGetPreference(tPref) & cr after tOut
       end repeat
    end repeat
    write tOut to stdout

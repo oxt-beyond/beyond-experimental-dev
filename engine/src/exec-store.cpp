@@ -296,18 +296,6 @@ void OXTStoreExecPurchaseVerify(OXTExecContext& ctxt, uint32_t p_id, bool p_veri
     ctxt.Throw();
 }
 
-void OXTStoreExecReceiveProductDetails(OXTExecContext &ctxt, OXTStringRef p_product_id, OXTStringRef &r_result)
-{
-    OXTAutoStringRef t_result;
-    if (OXTStoreReceiveProductDetails(p_product_id, &t_result))
-    {
-        r_result = OXTValueRetain(*t_result);
-        return;
-    }
-    
-    ctxt.Throw();
-}
-
 void OXTStoreExecConsumePurchase(OXTExecContext &ctxt, OXTStringRef p_product_id)
 {
     if (OXTStoreConsumePurchase(p_product_id))

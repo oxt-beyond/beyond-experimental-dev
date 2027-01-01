@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "interface-settings.h"
 #include "field.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "card.h"
 #include "button.h"
 #include "util.h"
@@ -1205,12 +1206,13 @@ void OXTInterfaceEvalThereIsNotAnObject(OXTExecContext& ctxt, OXTChunk *p_object
 
 void OXTInterfaceExecBeep(OXTExecContext& ctxt, integer_t p_count)
 {
-	while (p_count--)
+	// (The count came without a sign)
+	for (uinteger_t t_left = (uinteger_t)p_count; t_left > 0; t_left--)
 	{
 		OXTscreen->beep();
 		
 		// MW-2010-01-08: [[ Bug 1690 ]] We need a break on all beeps but the last
-		if (p_count >= 1)
+		if (t_left > 1)
 		{
 			// MW-2008-03-17: [[ Bug 6098 ]] Make sure we check for an abort from wait
 			if (OXTscreen->wait(BEEP_INTERVAL, False, False))
@@ -1402,8 +1404,8 @@ void OXTInterfaceExecDrag(OXTExecContext& ctxt, uint2 p_which, OXTPoint p_start,
 	{
 		int2 t_oldx = x;
 		int2 t_oldy = y;
-		x = p_start . x + (int2)(ix * (dx * (curtime - starttime) / duration));
-		y = p_start . y + (int2)(iy * (dy * (curtime - starttime) / duration));
+		x = p_start . x + OXTRealToInteger<int2>(ix * (dx * (curtime - starttime) / duration));
+		y = p_start . y + OXTRealToInteger<int2>(iy * (dy * (curtime - starttime) / duration));
 		if (OXTscreen->wait((real8)OXTInterfaceRateSettings() . sync_rate / 1000.0, False, True))
 		{
 			abort = True;
@@ -4405,15 +4407,20 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 
 	OXTDebuggerPause t_pause;
 
+	// OXT-Beyond: a stack that is open and hidden is shown, as "show" does, once it
+	//   is at its card. ("go visible" closed the window of an open stack as well.)
+	bool t_show_window = false;
+	if (p_visibility_type == kOXTInterfaceExecGoVisibilityExplicitVisible)
+	{
+		t_show_window = t_stack -> getopened() != 0 && !t_stack -> getflag(F_VISIBLE);
+		t_stack->setflag(true, F_VISIBLE);
+	}
 	// MW-2007-02-11: [[ Bug 4029 ]] - 'go invisible' fails to close stack window if window already open
-	if (p_visibility_type != kOXTInterfaceExecGoVisibilityImplicit)
+	else if (p_visibility_type == kOXTInterfaceExecGoVisibilityExplicitInvisible)
 	{
 		if (t_stack -> getwindow() != NULL)
-			OXTscreen -> closewindow(t_stack -> getwindow());
-		if (p_visibility_type == kOXTInterfaceExecGoVisibilityExplicitVisible)
-			t_stack->setflag(true, F_VISIBLE);
-		if (p_visibility_type == kOXTInterfaceExecGoVisibilityExplicitInvisible)
-			t_stack->setflag(false, F_VISIBLE);
+			t_stack -> getstackwindow() . Close();
+		t_stack->setflag(false, F_VISIBLE);
 	}
 
 	// MW-2011-02-27: [[ Bug ]] Make sure that if we open as a sheet, we have a parent pointer!
@@ -4439,6 +4446,12 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 	{
 		t_pause.End();
 		stat = ES_ERROR;
+	}
+	else if (t_show_window && !t_stack->isdeleted() && t_stack->getopened() && t_stack->getflag(F_VISIBLE))
+	{
+		// (nothing marked it to be drawn while it was hidden)
+		t_stack->dirtyall();
+		t_stack->openwindow(t_stack->getmode() >= WM_PULLDOWN);
 	}
 	
 	if (oldstack != NULL)
@@ -4509,7 +4522,7 @@ void OXTInterfaceExecGoRecentCard(OXTExecContext& ctxt)
 
 void OXTInterfaceExecGoCardRelative(OXTExecContext& ctxt, bool p_forward, real8 p_amount)
 {
-	int2 i = (int2) (p_forward ? p_amount : -p_amount);
+	int2 i = OXTRealToInteger<int2>(p_forward ? p_amount : -p_amount);
 	OXTRecentCardsGo(i);
 }
 

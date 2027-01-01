@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "card.h"
 #include "util.h"
 #include "graphics_util.h"
@@ -277,10 +278,9 @@ void OXTScreenDC::HandleTimer(void)
 	{
 		int2 x, y;
 		querymouse(x, y);
-		OXTRectangle rect;
-		if (getwindowgeometry(OXTInputGetMouseStack()->getw(), rect)
+		if (OXTInputGetMouseStack()->getw() != nil
 		        && m_mouse.capturehwnd == NULL && !getgrabbed()
-		        && !OXTU_point_in_rect(rect, x, y))
+		        && !OXTU_point_in_rect(OXTInputGetMouseStack()->getstackwindow().GetRect(), x, y))
 		{
 			OXTInputGetMouseStack()->munfocus();
 			OXTInputSetMouseStack(nil);

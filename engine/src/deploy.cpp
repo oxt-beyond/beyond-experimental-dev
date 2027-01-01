@@ -1092,16 +1092,6 @@ void OXTIdeDiet::exec_ctxt(OXTExecContext& ctxt)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static void stdfile_log(void *stream, const char *format, ...)
-{
-	va_list t_args;
-	va_start(t_args, format);
-	vfprintf((FILE *)stream, format, t_args);
-	va_end(t_args);
-}
-
-/////////
-
 OXTIdeDmgDump::OXTIdeDmgDump(void)
 {
 	m_filename = NULL;
@@ -1125,23 +1115,9 @@ void OXTIdeDmgDump::exec_ctxt(OXTExecContext &ctxt)
     OXTAutoStringRef t_string;
     if (!ctxt . EvalExprAsStringRef(m_filename, EE_UNDEFINED, &t_string))
         return;
-	
-	if (!ctxt . HasError())
-	{
-        OXTAutoMallocPointer<char> temp;
-        if (!OXTStringConvertToCString(*t_string, &temp))
-        {
-            ctxt . Throw();
-            return;
-        }
-		FILE *t_output;
-		t_output = fopen("C:\\Users\\Mark\\Desktop\\dmg.txt", "w");
-        if (t_output != nil)
-        {
-            OXTDeployDmgDump(*temp, stdfile_log, t_output);
-            fclose(t_output);
-        }
-    }
+
+    // (What a disk image holds was never written anywhere that a script can
+    // read: the command does nothing with a file name that is one)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1185,92 +1161,10 @@ void OXTIdeDmgBuild::exec_ctxt(OXTExecContext& ctxt)
         ctxt . Throw();
         return;
     }
-	
-	OXTAutoArray<OXTDeployDmgItem> t_items;
-	if (!ctxt . HasError())
-	{
-        if (!t_items . New(OXTArrayGetCount(*t_array)))
-            ctxt . Throw();
-	}
 
-	if (!ctxt . HasError())
-		for(uindex_t i = 0; i < t_items . Size() && !ctxt . HasError(); i++)
-		{
-			OXTValueRef t_val = nil;
-			if (!OXTArrayFetchValueAtIndex(*t_array, i + 1, t_val))
-				ctxt . Throw();
-			
-			OXTAutoArrayRef t_item_array;
-			if (!ctxt . HasError())
-				if (!ctxt.ConvertToArray(t_val, &t_item_array))
-					ctxt . Throw();
-
-
-			if (!ctxt . HasError())
-			{
-				OXTAutoStringRef t_type;
-				if (ctxt.CopyOptElementAsString(*t_item_array, OXTNAME("type"), false, &t_type))
-				{
-					if (OXTStringIsEqualToCString(*t_type, "folder", kOXTCompareCaseless))
-						t_items[i].is_folder = true;
-					else if (OXTStringIsEqualToCString(*t_type, "file", kOXTCompareCaseless))
-						t_items[i].is_folder = false;
-					else
-						ctxt . Throw();
-				}
-				else
-					ctxt . Throw();
-			}
-
-			if (!ctxt . HasError())
-				if (!ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("parent"), false, t_items[i].parent))
-					ctxt . Throw();
-			if (!ctxt . HasError())
-				if (!ctxt.CopyElementAsString(*t_item_array, OXTNAME("name"), false, t_items[i].name))
-					ctxt . Throw();
-
-			if (!ctxt . HasError())
-			{
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("owner_id"), false, t_items[i].owner_id);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("group_id"), false, t_items[i].group_id);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("file_mode"), false, t_items[i].group_id);
-				
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("create_date"), false, t_items[i].create_date);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("content_mod_date"), false, t_items[i].content_mod_date);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("attribute_mod_date"), false, t_items[i].attribute_mod_date);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("access_date"), false, t_items[i].access_date);
-				ctxt.CopyElementAsUnsignedInteger(*t_item_array, OXTNAME("backup_date"), false, t_items[i].backup_date);
-			}
-		}
-
-	/////////
-
-    // SN-2015-06-19: [[ CID 100294 ]] Check the return value.
-    OXTAutoStringRef t_string;
-	if (!ctxt . HasError()
-            && ctxt . EvalExprAsStringRef(m_filename, EE_UNDEFINED, &t_string))
-	{
-        OXTAutoMallocPointer<char> temp;
-        if (!OXTStringConvertToCString(*t_string, &temp))
-        {
-            ctxt . Throw();
-            return;
-        }
-		OXTDeployDmgParameters t_params;
-		t_params . items = t_items . Ptr();
-		t_params . item_count = t_items . Size();
-		t_params . output = *temp;
-		if (!OXTDeployDmgBuild(t_params))
-		{
-			// (or the next command here would give this error)
-			OXTDeployCatch();
-			ctxt . Throw();
-		}
-	}
-
-	////////
-
-	return;
+    // (No disk image was ever made here: whatever it is given, the command
+    // ends in an error, as it always did)
+    ctxt . Throw();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

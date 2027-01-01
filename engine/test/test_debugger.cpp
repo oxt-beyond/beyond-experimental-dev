@@ -27,12 +27,23 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptcontexts.h"
 #include "scriptflow.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "templateobjects.h"
 
 #include <functional>
 
 namespace
 {
+
+class TestWindow : public OXTStackWindow
+{
+public:
+	TestWindow(OXTStack& p_stack, Window p_window)
+		: OXTStackWindow(p_stack)
+	{
+		m_handle = p_window;
+	}
+};
 
 class TestStack : public OXTStack
 {
@@ -44,14 +55,13 @@ public:
 
 	void take_window(Window p_window)
 	{
-		window = p_window;
+		m_window . reset(new TestWindow(*this, p_window));
 		opened = 1;
 	}
 
 	void close_window(void)
 	{
 		destroywindow();
-		window = Window();
 		opened = 0;
 	}
 };

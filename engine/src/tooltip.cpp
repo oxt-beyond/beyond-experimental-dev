@@ -201,7 +201,7 @@ void OXTTooltip::opentip()
 		rect . height = 0;
 
 	int32_t t_fheight;
-	t_fheight = OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font);
+	t_fheight = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
 
 	// Split the tooltip into lines in order to measure its bounding box
 	OXTAutoArrayRef lines;
@@ -221,8 +221,8 @@ void OXTTooltip::opentip()
 	openrect(trect, WM_TOOLTIP, NULL, WP_DEFAULT,OP_NONE);
 	state |= CS_NO_FOCUS;
 
-	if (OXTThemeGetCurrent() != NULL && window != NULL)
-		OXTThemeGetCurrent() -> applythemetotooltipwindow(window, rect);
+	if (OXTThemeGetCurrent() != NULL && haswindow())
+		OXTThemeGetCurrent() -> applythemetotooltipwindow(getwindowalways(), rect);
 }
 
 void OXTTooltip::closetip()
@@ -279,7 +279,7 @@ void OXTTooltip::render(OXTContext *dc, const OXTRectangle &dirty)
 	}
 
 	int32_t t_fheight;
-	t_fheight = OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font);
+	t_fheight = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
 
 	// Split the tooltip into lines in order to measure its bounding box
 	int t_y = 0;

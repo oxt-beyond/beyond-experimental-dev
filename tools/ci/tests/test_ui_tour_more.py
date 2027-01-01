@@ -248,7 +248,8 @@ class TheScript(unittest.TestCase):
                     continue
                 with open(os.path.join(folder, name), 'rb') as f:
                     data = f.read().lower()
-                for x in [x for x in missing if x.encode() in data]:
+                # (the tour calls them by the names from before too)
+                for x in [x for x in missing if x.encode() in data or x[:3] == 'rev' and b'oxt' + x[3:].encode() in data]:
                     del missing[x]
             if not missing:
                 break
@@ -316,7 +317,7 @@ class TheScript(unittest.TestCase):
         self.assertRegex(self.more, r'(?m)^function moreEdited pSE\n(?:   .*\n)*      dispatch "revSEGetCurrentObject" to stack pSE\n')
         editor = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'script editor', 'behaviors',
                                    'revsestackbehavior.livecodescript'))
-        self.assertRegex(editor, r'(?m)^command revSEGetCurrentObject$')
+        self.assertRegex(editor, r'(?m)^command oxtSEGetCurrentObject$')
 
     def test_the_message_watcher_is_closed_with_its_messages(self):
         # moreClose holds them back, and one of them ends the watching: with
@@ -1695,10 +1696,19 @@ while [ $# -gt 0 ]; do
   case $1 in --dir) dir=$2 ;; --pattern) pattern=$2 ;; --name) name=$2 ;; esac
   shift
 done
-cd "$dir" || exit 1
+[ -z "$dir" ] || cd "$dir" || exit 1
 while read -r kept file; do
   file=OXT-Beyond-$what-$file
+  # (v1: a release whose first download for Linux is the one with GTK 3)
+  if [ "$what" = v1 ]; then
+    case $file in
+      *-linux-*-gtk3*) file=${file/-gtk3/} ;;
+      *-linux-x86_64*) file=${file/x86_64/x86_64-gtk2} ;;
+      *-linux-arm64*) file=${file/arm64/arm64-gtk2} ;;
+    esac
+  fi
   case $kind in
+    'release view') echo "$file" ;;
     'release download') [[ $file == $pattern ]] && : > "$file" ;;
     'run download') [ "$kept" = "$name" ] && : > "$file" ;;
   esac
@@ -1730,9 +1740,10 @@ exit 0
                         PLATFORM=value(self.job['env']['PLATFORM'], matrix_runner=runner),
                         GTK3=value(step['env']['GTK3'], matrix_runner=runner))
                     self.assertEqual(status, 0, printed)
+                    wanted = asset.replace('-gtk3', '') if tag == 'v1' else asset
                     self.assertEqual(read(os.path.join(folder, 'env')).splitlines(), [
                         'RELEASE_TAG=%s' % title,
-                        'PACKAGE=%s' % os.path.join(folder, 'dist', 'OXT-Beyond-%s-%s' % (what, asset))])
+                        'PACKAGE=%s' % os.path.join(folder, 'dist', 'OXT-Beyond-%s-%s' % (what, wanted))])
                     asked = read(os.path.join(folder, 'said')).splitlines()[-1]
                     self.assertIn(' download %s --repo %s ' % (what, 'builds/one' if title[:3] == 'run' else 'public/one'), asked)
 

@@ -177,32 +177,9 @@ bool OXTCStringIsEmpty(const char *);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-enum OXTFileSystemEntryType
-{
-	kOXTFileSystemEntryFile,
-	kOXTFileSystemEntryFolder,
-	kOXTFileSystemEntryLink,
-	kOXTFileSystemEntryPackage
-};
-
-struct OXTFileSystemEntry
-{
-	OXTFileSystemEntryType type;
-	OXTStringRef filename;
-};
-
-typedef bool (*OXTFileSystemListCallback)(void *context, const OXTFileSystemEntry& entry);
-
-bool OXTFileSystemListEntries(const char *folder, uint32_t options, OXTFileSystemListCallback callback, void *p_context);
-
-////////////////////////////////////////////////////////////////////////////////
-
-void OXTListPushBack(void *& x_list, void *element);
-void *OXTListPopBack(void *&x_list);
 void OXTListPushFront(void *& x_list, void *element);
 void *OXTListPopFront(void *&x_list);
-
-void OXTListRemove(void *& x_list, void *element);
+void OXTListPushBack(void *& x_list, void *element);
 
 //////////
 
@@ -212,15 +189,6 @@ template<typename T> inline void OXTListPushBack(T*& x_list, T *p_element)
 	t_list = x_list;
 	OXTListPushBack(t_list, p_element);
 	x_list = static_cast<T *>(t_list);
-}
-
-template<typename T> inline T *OXTListPopBack(T*& x_list)
-{
-	void *t_list, *t_element;
-	t_list = x_list;
-	t_element = OXTListPopBack(t_list);
-	x_list = static_cast<T *>(t_list);
-	return static_cast<T *>(t_element);
 }
 
 template<typename T> inline void OXTListPushFront(T*& x_list, T *p_element)
@@ -238,14 +206,6 @@ template<typename T> inline T *OXTListPopFront(T*& x_list)
 	t_element = OXTListPopFront(t_list);
 	x_list = static_cast<T *>(t_list);
 	return static_cast<T *>(t_element);
-}
-
-template<typename T> inline void OXTListRemove(T*& x_list, T *p_element)
-{
-	void *t_list;
-	t_list = x_list;
-	OXTListRemove(t_list, p_element);
-	x_list = static_cast<T *>(t_list);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

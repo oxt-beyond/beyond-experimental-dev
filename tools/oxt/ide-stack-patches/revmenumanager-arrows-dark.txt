@@ -1,13 +1,13 @@
 # OXT-Beyond: the Menu Builder's arrows, and the line that adds a divider,
-# were a dark grey on the dark window (revIDEIconsForAppearance in
+# were a dark grey on the dark window (oxtIDEIconsForAppearance in
 # revidelibrary.8.livecodescript).
 file: Toolset/palettes/revmenumanager.rev
 object: card "Menu Manager"
 replace:
-|   revInternal__ConstrainStack the short name of the owner of me|
+|   oxtInternal__ConstrainStack the short name of the owner of me|
 |   pass preOpenStack|
 with:
-|   revInternal__ConstrainStack the short name of the owner of me|
+|   oxtInternal__ConstrainStack the short name of the owner of me|
 |   -- OXT-Beyond: arrows that can be seen on a dark window|
-|   revIDEIconsForAppearance the long id of me|
+|   oxtIDEIconsForAppearance the long id of me|
 |   pass preOpenStack|

@@ -1,0 +1,6 @@
+<?lc
+/*
+Run by crashexit.livecodescript in a server engine of its own.
+*/
+write "the page ran" & return to stdout
+?>

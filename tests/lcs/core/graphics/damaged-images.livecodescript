@@ -213,6 +213,22 @@ on TestBMPPixelsPastItsColoursAreNone
    TestAssert "pixels that name no colour of a BMP are 0", tOutcome is "2x2 255,0,0 0,0,255 0,0,0 0,0,0"
 end TestBMPPixelsPastItsColoursAreNone
 
+on TestBMPWithNoBitsForAColourHasNoneOfIt
+   -- (Two pixels of 32 bits, whose masks leave blue no bits. It counted the
+   -- zeros before the first bit of the mask, and then moved 32 bits by 32.)
+   local tBMP, tPixels
+   put "BM" & binaryEncode("I4", 74, 0, 66, 40) into tBMP
+   put binaryEncode("I2S2I6", 2, 1, 1, 32, 3, 8, 2835, 2835, 0, 0) after tBMP
+   put binaryEncode("I3", 16711680, 65280, 0) after tBMP
+   put binaryEncode("C8", 99, 50, 255, 0, 99, 200, 1, 0) after tBMP
+   create image "no-blue"
+   set the text of image "no-blue" to tBMP
+   put the imageData of image "no-blue" into tPixels
+   TestAssert "its size", the width of image "no-blue" is 2 and the height of image "no-blue" is 1
+   delete image "no-blue"
+   TestAssertIs "the colours that have bits", tPixels, binaryEncode("C8", 255, 255, 50, 0, 255, 1, 200, 0)
+end TestBMPWithNoBitsForAColourHasNoneOfIt
+
 on TestVeryWideBMPLoads
    -- it crashed: the engine keeps such a picture RLE-compressed (the
    -- paintCompression, "rle" unless a script sets it), and the compressor

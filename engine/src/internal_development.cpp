@@ -83,13 +83,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-settings.h"
 #include "internal.h"
 #include "ide.h"
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 #include "bsdiff.h"
+#ifdef _MACOSX
 #include "build_macarm.h"
 #include "dump_stack.h"
-#else /* OXT-TOM: Windows */
-#include "bsdiff.h"
-#endif /* OXT-TOM */
+#endif
 #include "respring.h"
 
 
@@ -869,20 +867,12 @@ OXTInternalVerbInfo OXTinternalverbs[] =
 	{ "syntax", "tokenize", class_factory<OXTIdeSyntaxTokenize> },
 	{ "syntax", "recognize", class_factory<OXTIdeSyntaxRecognize> },
 	{ "filter", "controls", class_factory<OXTIdeFilterControls> },
-#if defined(_MACOSX) /* OXT-TOM: macOS */
     { "list", "browsers", class_factory<OXTInternalListBrowsers> },
-
+#ifdef _MACOSX
 	{ "build", "MacARM", class_factory<OXTInternalBuildMacARM> },
 	{ "dump", "stack", class_factory<OXTInternalDumpStack> },
-#else /* OXT-TOM: Windows */
-    { "list", "browsers", class_factory<OXTInternalListBrowsers> },
-#endif /* OXT-TOM */
-#if defined(_MACOSX) /* OXT-TOM: macOS */
+#endif
 	{ "respring", nil, class_factory<OXTInternalRespring> },
-#else /* OXT-TOM: Windows */
-	{ "respring", nil, class_factory<OXTInternalRespring> },
-
-#endif /* OXT-TOM */
 	{ nil, nil, nil }
 };
 

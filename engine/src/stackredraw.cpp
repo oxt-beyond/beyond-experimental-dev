@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "region.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "tilecache.h"
 #include "util.h"
 
@@ -195,8 +196,10 @@ void OXTStack::dirtyrect(const OXTRectangle& p_dirty_rect)
 	t_dirty_rect = OXTU_intersect_rect(view_getstackvisiblerect(), t_dirty_rect);
 
 	// Make sure the dirty rect falls within the windowshape bounds.
-	if (m_window_shape != nil)
-		t_dirty_rect = OXTU_intersect_rect(OXTU_make_rect(0, 0, m_window_shape -> width, m_window_shape -> height), t_dirty_rect);
+	const OXTWindowShape *t_shape;
+	t_shape = m_window->GetShape();
+	if (t_shape != nil)
+		t_dirty_rect = OXTU_intersect_rect(OXTU_make_rect(0, 0, t_shape -> width, t_shape -> height), t_dirty_rect);
 
 	if (OXTU_empty_rect(t_dirty_rect))
 		return;

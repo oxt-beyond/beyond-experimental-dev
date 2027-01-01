@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "globals.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "card.h"
 
 #include "util.h"
@@ -134,9 +135,9 @@ void OXTStack::view_setfullscreen(bool p_fullscreen)
 	// (And one that a script has made full screen while it was closed has kept
 	// its window then, so it was not told that it loses the keyboard and has it
 	// again, as with another window)
-	bool t_keep_window = m_view_keeps_window && !p_fullscreen && opened && window != NULL;
+	bool t_keep_window = m_view_keeps_window && !p_fullscreen && opened && haswindow();
 #ifdef _MAC_DESKTOP
-	m_view_keeps_window = p_fullscreen && !opened && window != NULL && getflag(F_VISIBLE);
+	m_view_keeps_window = p_fullscreen && !opened && haswindow() && getflag(F_VISIBLE);
 #endif
 	
 	// IM-2014-01-16: [[ StackScale ]] Reopen the window after changing fullscreen
@@ -154,7 +155,7 @@ void OXTStack::view_setfullscreen(bool p_fullscreen)
 				m_purge_fonts = false;
 			}
 			view_update_transform();
-			sethints();
+			m_window->UpdateStyle();
 			dirtyall();
 		}
 		else
@@ -301,7 +302,7 @@ void OXTStack::view_on_rect_changed(void)
 	// IM-2013-10-03: [[ FullscreenMode ]] if the view rect has changed, update the tilecache geometry
 	view_updatetilecacheviewport();
 	
-	if (view_getfullscreen() || view_platform_dirtyviewonresize())
+	if (view_getfullscreen() || m_window->IsEmptyWhenResized())
 		dirtyall();
 }
 
@@ -318,7 +319,7 @@ void OXTStack::view_setrect(const OXTRectangle &p_rect)
 	
 	// IM-2014-01-16: [[ StackScale ]] Update window geometry if we have a window
 	// IM-2014-02-27: [[ Bug 11858 ]] Allow window geometry update when stack is closed
-	if (window != nil)
+	if (haswindow())
 	{
 		// IM-2013-10-03: [[ FullscreenMode ]] if the view rect has changed, update the window geometry
 
@@ -326,7 +327,7 @@ void OXTStack::view_setrect(const OXTRectangle &p_rect)
 		/* CODE REMOVED */
 
 		// IM-2013-10-08: [[ FullscreenMode ]] Update window size hints when setting the view geometry.
-		setsizehints();
+		m_window->UpdateSizeLimits();
 		view_setgeom(m_view_rect);
 	}
 	
@@ -461,9 +462,7 @@ OXTRectangle OXTStack::view_setstackviewport(const OXTRectangle &p_rect)
 
 void OXTStack::view_configure(bool p_user)
 {
-	OXTRectangle t_view_rect;
-	mode_getrealrect(t_view_rect);
-	view_configure_with_rect(p_user, t_view_rect);
+	view_configure_with_rect(p_user, m_window->GetRect());
 }
 
 void OXTStack::view_configure_with_rect(bool p_user, const OXTRectangle& p_view_rect)
@@ -565,7 +564,7 @@ void OXTStack::view_updatewindow(void)
 	// IM-2014-01-24: [[ HiDPI ]] Change to use logical coordinates - device coordinate conversion no longer needed
 	/* CODE REMOVED */
 	
-	view_platform_updatewindow(m_view_update_region);
+	m_window->Draw(m_view_update_region);
 }
 
 void OXTStack::view_updatestack(OXTRegionRef p_region)
@@ -578,7 +577,7 @@ void OXTStack::view_updatestack(OXTRegionRef p_region)
 	
 	/* UNCHECKED */ OXTRegionTransform(p_region, getviewtransform(), t_view_region);
 	
-	view_platform_updatewindow(t_view_region);
+	m_window->Draw(t_view_region);
 
 	OXTRegionDestroy(t_view_region);
 }
@@ -864,7 +863,7 @@ void OXTStack::view_apply_updates()
 		
 		// MW-2012-04-20: [[ Bug 10185 ]] Only update if there is a window to update.
 		//   (we can get here if a stack has its window taken over due to go in window).
-		if (window != nil)
+		if (haswindow())
 		{
 			
 			// MW-2011-09-08: [[ TileCache ]] If we have a tilecache, then attempt to update
@@ -886,7 +885,7 @@ void OXTStack::view_apply_updates()
 OXTRectangle OXTStack::view_getwindowrect(OXTGAffineTransform& r_transform) const
 {
 	r_transform = view_getviewtransform();
-	return view_platform_getwindowrect(r_transform);
+	return m_window->GetRectWithFrame(r_transform);
 }
 
 void OXTStack::view_setgeom(const OXTRectangle &p_rect)
@@ -901,14 +900,14 @@ void OXTStack::view_setgeom(const OXTRectangle &p_rect)
 	}
 	
 	dirtyall();
-	view_platform_setgeom(p_rect);
+	m_window->SetRect(p_rect);
 }
 
 void OXTStack::view_update_geometry()
 {
 	if (m_view_need_resize &&
-        window != NULL)
-		view_platform_setgeom(m_view_rect);
+        haswindow())
+		m_window->SetRect(m_view_rect);
 	
 	m_view_need_resize = false;
 }

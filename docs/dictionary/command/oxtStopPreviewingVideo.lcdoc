@@ -1,0 +1,62 @@
+Name: oxtStopPreviewingVideo
+
+Synonyms: revStopPreviewingVideo
+
+Type: command
+
+Syntax: oxtStopPreviewingVideo
+
+Summary:
+Stops showing input from a video camera in the <video grabber|video
+grabber window>.
+
+Associations: video library
+
+Introduced: 2.0
+
+OS: windows
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+oxtStopPreviewingVideo
+
+Example:
+if isShowingVideo then oxtStopPreviewingVideo
+
+Description:
+Use the <oxtStopPreviewingVideo> <command> to stop showing video input.
+
+When you stop previewing video, the video grabber window shows a blank
+screen. 
+
+>*Important:*  The <oxtStopPreviewingVideo> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtStopPreviewingVideo> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtInitializeVideoGrabber (command),
+oxtPreviewVideo (command), oxtStopRecordingVideo (command),
+Standalone Application Settings (glossary),
+standalone application (glossary), video grabber (glossary),
+command (glossary), OpenXTalk custom library (glossary),
+Video library (library)
+
+Changes:
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+Tags: multimedia
+

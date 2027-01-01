@@ -1560,7 +1560,8 @@ public:
             }
         }
         else
-            t_success = fwrite(p_buffer, 1, p_length, m_stream) == p_length;
+            // (An empty value may have no memory)
+            t_success = p_length == 0 || fwrite(p_buffer, 1, p_length, m_stream) == p_length;
         
         return t_success;
 	}
@@ -3354,6 +3355,23 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         return t_success;
     }
     
+    virtual bool DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details)
+    {
+        return OXTStringFormat(r_details,
+                              "%@,%lld,%lld,%llu,%llu,%llu,%llu,%d,%d,%03o,%.8s",
+                              p_name,
+                              p_entry . data_size,
+                              p_entry . resource_size,
+                              (unsigned long long)p_entry . creation_time,
+                              (unsigned long long)p_entry . modification_time,
+                              (unsigned long long)p_entry . access_time,
+                              (unsigned long long)p_entry . backup_time,
+                              p_entry . user_id,
+                              p_entry . group_id,
+                              p_entry . permissions,
+                              p_entry . file_type);
+    }
+    
     virtual real8 GetFreeDiskSpace()
     {
         return OXTMacGetFreeSpace();
@@ -3890,7 +3908,9 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             struct { uint4 codepage; int4 encoding; } s_codepage_map[] =
             {
                 {437, kTextEncodingDOSLatinUS },
-                {850, kTextEncodingDOSLatinUS },
+                // OXT-Beyond: (this was the page of 437, so a letter with an accent
+                // came out as another)
+                {850, kTextEncodingDOSLatin1 },
                 {932, kTextEncodingDOSJapanese },
                 {949, kTextEncodingDOSKorean },
                 {1361, kTextEncodingWindowsKoreanJohab },
@@ -4226,7 +4246,7 @@ delete last char of it; return it"
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTSystemInterface *OXTDesktopCreateMacSystem(void)
+OXTSystemInterface *OXTSystemCreate(void)
 {
 	return new OXTMacDesktop;
 }

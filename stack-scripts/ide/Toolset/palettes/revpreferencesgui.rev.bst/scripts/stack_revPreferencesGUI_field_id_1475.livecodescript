@@ -87,9 +87,9 @@ function fFormatCols tLineFrom,tLineTo
             end repeat
             -- put  tFromCharNum & " to " & tToCharNum
             -- OXT-Beyond: on the IDE's selection blue, in the colour the IDE gives a row's words on it
-            -- (revIDEHilitedTextColor; dataView_TextHiliteColor is the accentColor, blue on that blue)
-            set the backgroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to revIDEColor("dataView_hiliteColor")
-            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to revIDEHilitedTextColor(revIDEColor("dataView_hiliteColor"))
+            -- (oxtIDEHilitedTextColor; dataView_TextHiliteColor is the accentColor, blue on that blue)
+            set the backgroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to oxtIDEColor("dataView_hiliteColor")
+            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to oxtIDEHilitedTextColor(oxtIDEColor("dataView_hiliteColor"))
             set the textstyle of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to "bold"
             set the textSize of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to 16
          end if

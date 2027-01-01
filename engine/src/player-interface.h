@@ -180,6 +180,9 @@ public:
     virtual void getenabledtracks(uindex_t &r_count, uint32_t *&r_tracks_id) = 0;
     virtual void setenabledtracks(uindex_t p_count, uint32_t *p_tracks_id) = 0;
     
+    // The player was seen, and its visible has been set to false. (One that is
+    // not the system's stops then, except on the web.)
+    virtual void washidden() {}
     virtual void updatevisibility() = 0;
     virtual void updatetraversal() = 0;
 

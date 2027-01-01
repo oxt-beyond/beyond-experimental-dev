@@ -773,20 +773,6 @@ bool OXTJavaByteArrayToDataRef(JNIEnv *env, jbyteArray p_byte_array, OXTDataRef&
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTJavaIntegerFromInt(JNIEnv *env, jint p_int, jobject &r_integer)
-{
-    bool t_success = true;
-    
-    jobject t_integer = nil;
-    t_integer = env->NewObject(s_integer_class, s_integer_constructor, p_int);
-    t_success = nil != t_integer;
-    
-    if (t_success)
-        r_integer = t_integer;
-    
-    return t_success;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTJavaInitList(JNIEnv *env, jobject &r_list)
@@ -881,25 +867,6 @@ bool OXTJavaMapPutStringToObject(JNIEnv *env, jobject p_map, OXTStringRef p_key,
 		env->DeleteLocalRef(t_key);
 	
 	return t_success;
-}
-
-bool OXTJavaMapPutStringToString(JNIEnv *env, jobject p_map, OXTStringRef p_key, OXTStringRef p_value)
-{
-    bool t_success;
-    t_success = true;
-    
-    jstring t_value;
-    t_value = nil;
-    if (t_success)
-        t_success = OXTJavaStringFromStringRef(env, p_value, t_value);
-    
-    if (t_success)
-        t_success = OXTJavaMapPutStringToObject(env, p_map, p_key, t_value);
-    
-    if (t_value != nil)
-        env->DeleteLocalRef(t_value);
-    
-    return t_success;
 }
 
 //////////

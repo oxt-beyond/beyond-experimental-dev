@@ -167,8 +167,8 @@ class TheBrowserAsksOnlyAboutStacksInMemory(unittest.TestCase):
         self.assertLess(moved, body.index('if pbExists(tExpandedControl, tChecked) then'))
 
     def test_the_browser_hears_of_a_save_under_another_name(self):
-        # File > Save As ends in revIDEAddRecentStack, which sends this
-        self.assertIn('revIDESubscribe "ideRecentFilesChanged"', code(self.browser))
+        # File > Save As ends in oxtIDEAddRecentStack, which sends this
+        self.assertIn('oxtIDESubscribe "ideRecentFilesChanged"', code(self.browser))
         self.assertEqual(lines(handler(self.browser, 'ideRecentFilesChanged')), ['pbRebuildIfStale'])
 
 

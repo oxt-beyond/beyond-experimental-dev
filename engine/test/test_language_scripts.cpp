@@ -155,6 +155,102 @@ TEST_F(language_scripts, calls_handlers)
 	EXPECT_EQ(value("increased()"), "9,4");
 }
 
+// A line between the handlers that gives them other names (OXTScriptPoint::readalias). What
+// scripts get of it is in tests/lcs/core/engine/handler-aliases
+TEST_F(language_scripts, gives_handlers_other_names)
+{
+	static const struct { const char *line; bool is_one; } s_cases[] =
+	{
+		{ "alias \"rev*\" for \"oxt*\"", true },
+		{ "\t ALIAS\t\"REV*\"For\"OXT*\" \t", true },
+		{ "alias \"revOne\" for \"oxtOne\" -- an old name", true },
+		{ "alias \"revOne\" for \"oxtOne\"# an old name", true },
+		{ "alias \"revOne\" for \"oxtOne\"//", true },
+		{ "alias \"revOne\" for \"oxtOne\"/* an old name */", true },
+		{ "alias \"rev*\" for \"oxt*\"\r", true },
+		{ "alias", false },
+		{ "alias ", false },
+		{ "alias \"", false },
+		{ "alias \"rev*", false },
+		{ "alias \"rev*\"", false },
+		{ "alias \"rev*\" f", false },
+		{ "alias \"rev*\" fo", false },
+		{ "alias \"rev*\" for", false },
+		{ "alias \"rev*\" for ", false },
+		{ "alias \"rev*\" for \"", false },
+		{ "alias \"rev*\" for \"oxt*", false },
+		{ "alias \"rev*\" for \"oxt*\" -", false },
+		{ "alias \"rev*\" for \"oxt*\" /", false },
+		{ "alias \"rev*\" for \"oxt*\"; get 1", false },
+		{ "alias \"rev*\" for \"oxt*\" \"more\"", false },
+		{ "alias \"rev*\" \\\n for \"oxt*\"", false },
+		{ "alias\n\"rev*\" for \"oxt*\"", false },
+		{ "alias \"rev*\" for \"oxtOne\"", false },
+		{ "alias \"revOne\" for \"oxt*\"", false },
+		{ "alias \"\" for \"oxtOne\"", false },
+		{ "alias \"revOne\" for \"\"", false },
+		{ "alias \"*\" for \"oxt*\"", false },
+		{ "alias \"rev*\" for \"*\"", false },
+		{ "alias \"r*v*\" for \"o*t*\"", false },
+		{ "alias \"rev\xC2\xA0*\" for \"oxt*\"", false },
+		{ "alias\xC2\xA0\"rev*\" for \"oxt*\"", false },
+		{ "\"alias\" \"rev*\" for \"oxt*\"", false },
+		{ "alias8 \"rev*\" for \"oxt*\"", false },
+	};
+	const char *t_handler = "function oxtOne\n   return 1\nend oxtOne";
+	auto has_it = [this](void) { OXTHandler *t_found; return m_object->gethandlers()->findhandler(HT_FUNCTION, OXTNAME("revOne"), t_found) == ES_NORMAL; };
+	for (const auto& t_case : s_cases)
+	{
+		// before the handler, and after it as the last of the script
+		for (const std::string& t_script : { std::string(t_case.line) + "\n" + t_handler, std::string(t_handler) + "\n" + t_case.line })
+		{
+			OXTAutoStringRef t_text;
+			ASSERT_TRUE(OXTStringCreateWithBytes((const byte_t *)t_script.data(), t_script.size(), kOXTStringEncodingUTF8, false, &t_text));
+			ASSERT_TRUE(m_object->compile(*t_text)) << t_script << "\n" << text_of(*OXTperror);
+			OXTperror->clear();
+			EXPECT_EQ(has_it(), t_case.is_one) << t_script;
+			EXPECT_EQ(value("oxtOne()"), "1") << t_script;
+		}
+	}
+}
+
+// Of some handlers and several such lines, each name finds the one it found before the names were
+// given, and else the first that gets it
+TEST_F(language_scripts, finds_a_handler_by_each_of_its_names)
+{
+	std::string t_script = "alias \"c*\" for \"a*\"\nalias \"oldest\" for \"a0\"\nalias \"c*\" for \"b*\"\nalias \"b*\" for \"a*\"\n";
+	const int k_count = 300;
+	for (int i = 0; i < k_count; i++)
+	{
+		std::string t_number = std::to_string(i);
+		t_script += "function a" + t_number + "\nreturn \"a" + t_number + "\"\nend a" + t_number + "\n";
+		if (i % 2 == 0)
+			t_script += "function B" + t_number + "\nreturn \"b" + t_number + "\"\nend B" + t_number + "\n";
+		if (i % 3 == 0)
+			t_script += "private function c" + t_number + "\nreturn \"c" + t_number + "\"\nend c" + t_number + "\n";
+	}
+	// (the second time in place of the first)
+	for (int j = 0; j < 2; j++)
+	{
+		ASSERT_TRUE(m_object->compile(t_script.c_str())) << text_of(*OXTperror);
+		for (int i = 0; i < k_count; i++)
+		{
+			std::string t_number = std::to_string(i);
+			auto named = [&](const char *p_letter) { return value((p_letter + t_number + "()").c_str()); };
+			EXPECT_EQ(named("A"), "a" + t_number);
+			EXPECT_EQ(named("b"), (i % 2 == 0 ? "b" : "a") + t_number);
+			EXPECT_EQ(named("C"), (i % 3 == 0 ? "c" : "a") + t_number);
+		}
+		EXPECT_EQ(value("oldest()"), "a0");
+		OXTHandler *t_found;
+		EXPECT_NE(m_object->gethandlers()->findhandler(HT_FUNCTION, OXTNAME("c300"), t_found), ES_NORMAL);
+		EXPECT_NE(m_object->gethandlers()->findhandler(HT_MESSAGE, OXTNAME("c1"), t_found), ES_NORMAL);
+	}
+	ASSERT_TRUE(m_object->compile("function a1\nend a1"));
+	OXTHandler *t_found;
+	EXPECT_NE(m_object->gethandlers()->findhandler(HT_FUNCTION, OXTNAME("c1"), t_found), ES_NORMAL);
+}
+
 TEST_F(language_scripts, keeps_what_goes_wrong_for_others_from_the_script)
 {
 	OXTExecContext ctxt(m_object, nullptr, nullptr);

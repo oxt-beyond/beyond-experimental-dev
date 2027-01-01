@@ -27,6 +27,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "osspec.h"
+#include "scriptflow.h"
+#include "usersignals.h"
+#include "engine-stop.h"
+#include "srvdebug.h"
+#include "srvmain.h"
 
 #undef isatty
 #include <unistd.h>
@@ -36,7 +41,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <sys/time.h>
 #include <pwd.h>
 #include <dirent.h>
+#include <cxxabi.h>
 #include <dlfcn.h>
+#include <execinfo.h>
 #include <poll.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -140,4 +147,107 @@ void OXTSystemMakeFilePrivate(IO_handle p_file)
 	int t_fd = fileno((FILE*)p_file->GetFilePointer());
 	if (t_fd >= 0)
 		fchmod(t_fd, S_IRUSR | S_IWUSR);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// Says on stderr which functions the engine was in
+static void handle_backtrace(void)
+{
+	void *t_callstack[16];
+	int t_frame_count;
+	t_frame_count = backtrace(t_callstack, 16);
+	
+	for(int i = 1; i < t_frame_count; i++)
+	{
+		Dl_info t_info;
+		if (dladdr(t_callstack[i], &t_info) != 0 && t_info . dli_sname != NULL)
+		{
+			bool t_handled;
+			t_handled = false;
+			
+			if (t_info . dli_sname[0] == '_' && t_info . dli_sname[1] == 'Z')
+			{
+				int t_status;
+				char *t_symbol;
+				t_symbol = abi::__cxa_demangle(t_info . dli_sname, NULL, NULL, &t_status);
+				if (t_status == 0)
+				{
+					fprintf(stderr, "  in %s @ %td\n", t_symbol, (char *)t_callstack[i] - (char *)t_info . dli_saddr);
+					t_handled = true;
+				}
+			}
+			
+			if (!t_handled)
+				fprintf(stderr, "  in %s @ %td\n", t_info . dli_sname, (char *)t_callstack[i] - (char *)t_info . dli_saddr);
+		}
+		else
+			fprintf(stderr, "  in <unknown> @ %p\n", t_callstack[i]);
+	}
+}
+
+// What ends the server, or asks it for something, comes as a signal
+
+static void handle_signal(int p_signal)
+{
+	switch(p_signal)
+	{
+		case SIGUSR1:
+			OXTUserSignalCame(1);
+			break;
+		case SIGUSR2:
+			OXTUserSignalCame(2);
+			break;
+		case SIGTERM:
+			fprintf(stderr, "livecode-server exited by request\n");
+			OXTEngineQuit();
+			OXTExitToTop::SetAsked(true);
+			break;
+		case SIGILL:
+		case SIGSEGV:
+		case SIGBUS:
+		case SIGABRT:
+			fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
+			handle_backtrace();
+			exit(-1);
+			break;
+		case SIGINT:
+			// We received an interrupt so let the debugger (if present) handle it.
+			OXTServerDebugInterrupt();
+			break;
+		case SIGHUP:
+		case SIGQUIT:
+			fprintf(stderr, "livecode-server exited due to termination signal %d\n", p_signal);
+			exit(1);
+			break;
+		case SIGFPE:
+			OXTS_seterrno(EDOM);
+			break;
+		case SIGCHLD:
+			break;
+		case SIGALRM:
+			break;
+		case SIGPIPE:
+			break;
+		default:
+			break;
+	}
+}
+
+void OXTServerCatchSignals(void)
+{
+	signal(SIGUSR1, handle_signal);
+	signal(SIGUSR2, handle_signal);
+	signal(SIGBUS, handle_signal);
+	signal(SIGHUP, handle_signal);
+	signal(SIGQUIT, handle_signal);
+	signal(SIGCHLD, handle_signal);
+	signal(SIGALRM, handle_signal);
+	signal(SIGPIPE, handle_signal);
+	signal(SIGTERM, handle_signal);
+	signal(SIGILL, handle_signal);
+	signal(SIGSEGV, handle_signal);
+	signal(SIGINT, handle_signal);
+	signal(SIGABRT, handle_signal);
+	signal(SIGFPE, handle_signal);
 }

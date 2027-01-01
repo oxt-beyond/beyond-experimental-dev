@@ -79,9 +79,10 @@ strictly.
 one, is with the fields because it needs them, and the clipboard is there for the same
 reason.
 
-**The numbers,** in December 2026, for the Linux engine that standalones use (built for
-GTK 2): 453 source files, 407 of them on the ground. From layer 1 to layer 13 they are 60, 236,
-11, 8, 25, 21, 15, 24, 7, 2, 9, 3 and 32. When this was first counted, 64 were free. The
+**The numbers,** for the Linux engine that standalones use (built for GTK 2): 462 source files,
+414 of them on the ground (January 2027). When this was first counted, 64 were free. In December
+2026, with 453 files, the layers from 1 to 13 had 60, 236, 11, 8, 25, 21, 15, 24, 7, 2, 9, 3 and
+32 of them. The
 [map](https://sethmorrowsoftware.github.io/beyond-experimental/map/#engine) and
 `engine_links.py report` have the numbers of today.
 
@@ -130,7 +131,7 @@ it has limits you should know:
   cases are on its list, which only gets shorter.)
 * **Each system has its own files.** The layers are those of Linux. The Windows, Mac,
   Android and web builds are checked too: what stands on the ground there stays on it, and
-  their groups do not grow. On the ground are 413 of 460 files on Windows, 425 of 468 on
+  their groups do not grow. On the ground are 413 of 460 files on Windows, 426 of 469 on
   the Mac and on Android, and 386 of 428 in the web engine.
 
 ## Where to look
@@ -150,11 +151,11 @@ it has limits you should know:
 | the message path | `objectmessages.cpp`, `messagepath.cpp`, and `handle` of each class |
 | `send ... in`, timers | `pendingmessages.cpp` |
 | programs that scripts start | `processtable.cpp`, and `dsklnxprocess.cpp` or that of another system |
-| sockets | `socket_open.cpp`, `socket_io.cpp`, `socket_events.cpp`, `opensslsocket.cpp` |
+| sockets | `socket_open.cpp`, `socket_io.cpp`, `socket_events.cpp` (and `-posix`, `-win32`), `opensslsocket.cpp` |
 | files and folders | `exec-files.cpp`, and `dsklnxfiles.cpp` or that of another system |
 | image formats | `iimport.cpp`, `ipng.cpp`, `ijpg.cpp`, `igif.cpp`, `ibmp.cpp` |
 | extensions in xTalk Builder | `exec-extension.cpp`, `module-engine.cpp`, `module-canvas.cpp`, `widget.cpp` |
-| externals | `external.cpp`, `externalv0.cpp`, `externalv1.cpp` |
+| externals | `external.cpp`, `externalv0.cpp`, `externalv1.cpp`, and `externalfile.cpp`, which finds one (and what each system gives them: `mac-externalv1.cpp`, `externalv1-nomac.cpp`, `externalv1-android.cpp`) |
 | what **File > Save as Standalone Application** writes | `deploy.cpp`, `deploy_linux.cpp`, `deploy_windows.cpp`, `deploy_macosx.cpp` |
 
 ### How the files are named
@@ -189,8 +190,13 @@ Search for `OXTStack::` and not for a file that is named after your function:
   `stackfile-object.cpp` (saving).
 * `OXTStack` (`stack.h`): `stack.cpp`, `stack2.cpp` and `stack3.cpp`, which are named for no
   reason that is left, `stackcards.cpp`, `stackcontents.cpp`, `stackview.cpp` (scaling, full
-  screen), `stackredraw.cpp`, `stacke.cpp` (visual effects), `stackmenus.cpp`, and a file for the
-  window on each system, such as `lnxstack.cpp` and `w32stack.cpp`.
+  screen), `stackredraw.cpp`, `stacke.cpp` (visual effects) and `stackmenus.cpp`.
+* `OXTStackWindow` (`stack-window.h`), the window of a stack: each stack has one and asks it to
+  open, close, move, take a shape or an opacity. Each system has a class made from it, in
+  `w32stack.cpp`, `desktop-stack.cpp` (macOS), `lnxstack.cpp`, `em-stack.cpp` (the web page)
+  and `mblstack.cpp`, and a function of its own that makes it (`Create`). The class itself is
+  what a server has: it answers everything and does nothing (`stack-window.cpp`). A test can
+  give a stack a window that only notes what it is asked for (`engine/test/test_stack_window.cpp`).
 * `OXTField` (`field.h`): `field.cpp`, `fieldf.cpp` (keys, scrolling, the selection), `fields.cpp` (finds,
   gets and sets a part of the text), `fieldh.cpp` (text in other formats, in and out), and those above
   for each format and for the layout.
@@ -217,7 +223,9 @@ OXTObject
   `OXTGroup` (`group.h`), `OXTScrollbar` (`scrolbar.h`), `OXTWidget` (`widget.h`), `OXTEPS` (`eps.h`),
   `OXTColors` (`cpalette.h`) and `OXTMagnify` (`magnify.h`) are what their names say. There are two
   `OXTPlayer`: one that uses the system's player (`OXTPlayer`, `player-platform.h`; macOS and
-  Windows), and one for the others (`OXTPlayer`, `player-legacy.h`).
+  Windows), and one for the others (`OXTPlayer`, `player-legacy.h`). What the second plays with is
+  in `lnx-player.cpp`, in `em-player.cpp`, or in `player-none.cpp`: nothing, on Android (whose movies
+  play in a native control) and on the server.
 * `OXTCard` (`card.h`) does not own its controls. The stack does, and a card has a list of
   pointers to them (`OXTObjptr`, `objptr.h`), because a group can be on many cards.
 * `OXTAudioClip` (`aclip.h`), `OXTVideoClip` (`vclip.h`), `OXTStyledText` (`styledtext.h`) and
@@ -472,16 +480,27 @@ its own from it. That is `OXTScreenDC` (`lnxdc.h`) on Linux, and it has the same
 `desktop-dc.h` (macOS), `mbldc.h` (Android) and `em-dc.h` (the web). `OXTscreen` (`uidc.h`) is the
 one that runs. `OXTUIDC` itself is a screen that shows nothing, and that is what the server and
 the tests use. `OXTSystemInterface` (`system.h`) is files, folders, the clock and the environment.
-`system-start.cpp` chooses the one for the system, and it is in `OXTsystem` (`system.h`).
+`OXTSystemCreate` (`system.h`) makes it when the engine starts. Each system has that function in a
+file of its own: `dskw32.cpp`, `dskmac.cpp`, `dsklnx.cpp`, `mblandroid.cpp` or `em-system.cpp`. It
+is in `OXTsystem` (`system.h`) from then on.
 
 macOS has one more level. `platform.h` has what the engine needs of windows, menus and dialogs,
 and the `mac-*.mm` files do it with Cocoa. Windows and Linux use only a small part of it.
 
-In a file that all systems share, ask for what a system *has* (`FEATURE_PLATFORM_PLAYER`,
-`sysdefs.h`), or move the difference into a file of that system. The engine is getting away
-from an `#if` in the middle of a function, but there are still many. In places a whole
-function stands twice, once for macOS and once for the others. So look for a second one before
-you change the first.
+In a file that all systems share, do not write an `#if` for one of them in the middle of a
+function. There are two ways around it:
+
+* **Ask the screen or the system.** Add a virtual function to `OXTUIDC` or `OXTSystemInterface`
+  that answers for most of them, and another answer in the class of the one that differs.
+  `OXTUIDC::haswhitearrowsondark` (`uidc.cpp`) and `OXTSystemInterface::DescribeFolderEntry`
+  (`sysspec.cpp`) are two.
+* **Give each system a file with the same functions**, and have `engine-sources.gypi` choose
+  one: `fonttext.h` declares what differs in the text of a font, and `fonttext-desktop.cpp`,
+  `fonttext-win32.cpp` and `fonttext-freetype.cpp` have it.
+
+Some `#if`s are left, most of them in `buttondraw.cpp`, `object.cpp` and `async.cpp`. In places
+a whole function stands twice, once for macOS and once for the others. So look for a second one
+before you change the first.
 
 **Products.** The same source makes four programs:
 
@@ -634,7 +653,7 @@ to ask first. CI does most of it, and you can run the same on your machine:
 | Do programs that nobody would write give the same on both engines? | `tools/ci/random_programs.py` |
 | Do old externals still load? | `tools/ci/old_externals_check.py` |
 | Is memory used after it was freed? | `tools/ci/memcheck_tests.py` |
-| Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py` |
+| Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py`, and `tools/ci/web_window_check.py` in a web page |
 | Which functions does no test run? | `tools/ci/engine_coverage.py` |
 | Do the layers hold? | `tools/ci/engine_links.py`, `tools/ci/tests/engine_map.py` |
 

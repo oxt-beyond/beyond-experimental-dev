@@ -34,7 +34,7 @@ on mouseUp
   put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
   set the text of gREVActiveMenuButton to tText
   put tText into btn "Preview"     
-  revUpdateField
+  oxtUpdateField
   set the hilitedLines of fld "Menu Items" to tHilitedLine
   set the scroll of fld "Menu Items" to tScroll
   unlock screen

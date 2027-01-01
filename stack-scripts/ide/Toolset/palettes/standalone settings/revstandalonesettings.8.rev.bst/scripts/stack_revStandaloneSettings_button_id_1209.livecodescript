@@ -10,5 +10,5 @@ on mouseUp
   disable group "include profiles"
   set the cRevStandaloneSettings["includeProfiles"] of stack the cRevTargetStack of this stack to ""
   set the cRevStandaloneSettings["setToProfile"] of stack the cRevTargetStack of this stack to ""
-  revSetEdit
+  oxtSetEdit
 end mouseUp

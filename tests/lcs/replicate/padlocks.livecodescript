@@ -7,7 +7,7 @@ script "TestReplicatePadlocks"
 -- replicate-padlock-icons-dark.txt, and revreplicate-... for the older
 -- copy). The stack is loaded, not opened: its preOpenStack reads the IDE's
 -- preferences stack, which an engine test does not have. The IDE's
--- revIDEAppearanceIsDark is a stand-in here.
+-- oxtIDEAppearanceIsDark is a stand-in here.
 
 constant kStandIn = "TestReplicatePadlocksAppearance"
 
@@ -17,9 +17,9 @@ on TestSetup
    TestSkipIf "platform", "HTML5"
    create invisible stack kStandIn
    set the script of stack kStandIn to "global gTestReplicateDark" & return & \
-         "function revIDEAppearanceIsDark" & return & \
+         "function oxtIDEAppearanceIsDark" & return & \
          "  return gTestReplicateDark" & return & \
-         "end revIDEAppearanceIsDark"
+         "end oxtIDEAppearanceIsDark"
 end TestSetup
 
 on TestTeardown
@@ -39,7 +39,7 @@ private function _Overlay pFile, pDark, pStandIn
       stop using stack kStandIn
    end if
    put pDark into gTestReplicateDark
-   dispatch "revReplicateLockIconColours" to tCard
+   dispatch "oxtReplicateLockIconColours" to tCard
    if it is not "handled" then return "not handled"
    repeat for each item tLock in "offsetLockButton,scaleLockButton"
       put the colorOverlay["color"] of button tLock of tCard & "/" & \
@@ -60,7 +60,7 @@ private command _Check pFile
    put the script of card 1 of stack "revReplicate" into tScript
    put char offset("on preOpenStack", tScript) to offset("end preOpenStack", tScript) of tScript into tPre
    TestAssert pFile & ": preOpenStack sets the padlocks' colours", \
-         tPre contains "revReplicateLockIconColours"
+         tPre contains "oxtReplicateLockIconColours"
 end _Check
 
 on TestReplicatePadlocks

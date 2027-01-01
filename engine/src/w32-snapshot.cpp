@@ -93,7 +93,7 @@ LRESULT CALLBACK OXTSnapshotWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 			t_choice -> Cancel();
 		return 0;
 	case WM_SETCURSOR:
-		OXTscreen -> setcursor(nil, OXTCursorsGetStandard(PI_CROSS));
+		OXTWin32SetCursor(OXTCursorsGetStandard(PI_CROSS));
 		return 0;
 	default:
 		return DefWindowProcA(hwnd, msg, wParam, lParam);
@@ -116,7 +116,7 @@ static OXTRectangle OXTWin32LetUserDrawArea(HWND p_parent, const OXTRectangle& p
 	SetWindowPos(t_window, HWND_TOPMOST, p_screens . x, p_screens . y, p_screens . width, p_screens . height,
 		SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
 	SetFocus(t_window);
-	OXTscreen -> setcursor(nil, OXTCursorsGetStandard(PI_CROSS));
+	OXTWin32SetCursor(OXTCursorsGetStandard(PI_CROSS));
 
 	MSG t_message;
 	while (!t_choice . IsDone() && GetMessageW(&t_message, NULL, 0, 0))

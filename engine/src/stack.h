@@ -32,6 +32,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "tilecache.h"
 
+#include <memory>
+
 #define EXTERNAL_WAIT 10.0
 #define MENU_SPACE 8
 #define MENU_ARROW_SIZE 16
@@ -60,7 +62,7 @@ struct Mnemonic
 };
 
 struct OXTStackModeData;
-struct OXTWindowTraits;
+class OXTStackWindow;
 
 class OXTStackIdCache;
 
@@ -176,7 +178,8 @@ protected:
     friend class OXTHcplte;
     friend class OXTStackCardsWalk;
     
-	Window window;
+	// (Every stack has one, whether the system has made a window for it or not: stack-window.h)
+	std::unique_ptr<OXTStackWindow> m_window;
 	OXTCursorRef cursor;
 	OXTStack *substacks;
 	OXTCard *cards;
@@ -217,7 +220,6 @@ protected:
 	int2 menuy;
 	uint2 menuheight;
 	uint1 scrollmode;
-	uint1 old_blendlevel;
 	OXTStackfile *stackfiles;
 	Linkatts *linkatts;
 	OXTStringRef externalfiles;
@@ -226,10 +228,6 @@ protected:
 	void (*idlefunc)();
 	
 	uint4 f_extended_state;
-
-#if defined _WINDOWS_DESKTOP
-	CDropTarget *droptarget;
-#endif
 
 	// IM-2014-07-23: [[ Bug 12930 ]] The stack whose window is parent to this stack
 	OXTStackHandle m_parent_stack;
@@ -243,10 +241,6 @@ protected:
 	//  window.
 	OXTGImageRef m_snapshot;
 	
-	// MW-2011-09-13: [[ Masks ]] The window mask for the stack.
-	OXTWindowShape *m_window_shape;
-	OXTSysBitmapHandle m_window_buffer;
-
 	static OXTPropertyInfo kProperties[];
 	static OXTObjectPropertyTable kPropertyTable;
     
@@ -401,9 +395,6 @@ public:
 	// By default, stacks are opaque.
 	virtual bool isopaque(void) { return true; }
 	
-	// What decides the style of its window, on a desktop (dskstack.h)
-	OXTWindowTraits getwindowtraits();
-	
 	// MW-2011-08-17: [[ Redraw ]] Render the stack into the given context 'dirty' is the
 	//   hull of the clipping region.
     virtual void render(OXTContext *dc, const OXTRectangle& dirty);
@@ -422,34 +413,6 @@ public:
 	//////////
 	// view interface
 
-	// IM-2014-01-24: [[ HiDPI ]] Convert device-space methods to logical-space platform-specific methods
-	
-	//////////
-	// platform-specific view methods
-	
-	OXTRectangle view_platform_getwindowrect(OXTGAffineTransform& x_transform) const;
-	void view_platform_setgeom(const OXTRectangle &p_rect);
-#if defined(_DESKTOP)
-	// The rects of the window as the system has it now, without and with its frame
-	void view_platform_getframe(OXTRectangle& r_content, OXTRectangle& r_frame) const;
-#endif
-
-	// Request an immediate update of the given region of the window.
-	// IM-2014-01-24: [[ HiDPI ]] The request region is specified in logical coordinates.
-	void view_platform_updatewindow(OXTRegionRef p_region);
-
-	// IM-2014-01-24: [[ Redraw ]] Request an immediate update of the given region of the
-	//   window using the given callback to perform the drawing.
-	// IM-2014-01-24: [[ HiDPI ]] The request region is specified in logical coordinates.
-	void view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context);
-	
-	// Some platforms require the entire window to be redrawn when resized.
-	// This method indicates whether or not to mark the entire view as dirty
-	//   when resized.
-	bool view_platform_dirtyviewonresize() const;
-	
-	//////////
-	
 	// MW-2011-09-10: [[ Redraw ]] Perform a redraw of the window's content to the given surface.
 	// IM-2014-01-24: [[ HiDPI ]] Update region is given in surface coordinates.
 	// (virtual: the surface of a window needs the class of the stack only)
@@ -692,12 +655,6 @@ public:
     // PM-2015-01-26: [[ Bug 14435 ]] Make possible to set the filename using a relative path to the default folder
     bool resolve_relative_path_to_default_folder(OXTStringRef p_path, OXTStringRef &r_resolved);
 
-	void setopacity(uint1 p_value);
-	
-	void updatemodifiedmark(void);
-    
-    void updateignoremouseevents(void);
-
     // MW-2008-10-28: [[ ParentScripts ]]
 	// This method is used to resolve any
 	// references in this stacks controls, or its substacks controls to
@@ -715,13 +672,17 @@ public:
 
 	Window getwindow();
 	Window getparentwindow();
-    Window getwindowalways() { return window; }
+	Window getwindowalways();
+	// What its title bar was last given
+	OXTStringRef getwindowtitle(void) const { return titlestring; }
+	OXTStringRef getdocumentfilename(void) const { return m_document_filename; }
+
+	// What the system does for its window goes through this
+	OXTStackWindow& getstackwindow(void) { return *m_window; }
 	
 	// IM-2014-07-23: [[ Bug 12930 ]] Set the stack whose window is parent to this stack
 	void setparentstack(OXTStack *p_parent);
 	OXTStack *getparentstack(void);
-
-	void redrawicon();
 
 	uint2 getdecorations()
 	{
@@ -804,8 +765,6 @@ public:
 	
 	// (virtual: a palette that comes back with the application needs the class of the stack only)
 	virtual void openwindow(Boolean override);
-	// IM-2014-09-23: [[ Bug 13349 ]] Platform-specific openwindow method
-	void platform_openwindow(Boolean override);
 	
 	// (virtual: the list of the open stacks needs the class of the stack only)
 	virtual void reopenwindow();
@@ -958,7 +917,6 @@ public:
 	
 	// IM-2014-07-09: [[ Bug 12225 ]] Find the stack by window ID
 	OXTStack *findstackwindowid(uintptr_t p_win_id);
-	OXTStack *findstackd(Window w);
 	
 	// IM-2014-07-23: [[ Bug 12930 ]] Replace findchildstack method with iterating method
 	bool foreachchildstack(OXTStackForEachCallback p_callback, void *p_context);
@@ -966,16 +924,9 @@ public:
 	bool foreachstack(OXTStackForEachCallback p_callback, void *p_context);
 	
 	void realize();
-	void sethints();
-	// IM-2013-10-08: [[ FullscreenMode ]] Separate out window sizing hints
-	void setsizehints();
-    
 	bool createwindow();
 	void destroywindow();
 	
-	void destroywindowshape();
-    void updatewindowshape(OXTWindowShape *shape);
-
 	// MW-2011-08-17: [[ Redraw ]] Mark the whole content area as needing redrawn.
 	void dirtyall(void);
 	// MW-2011-08-17: [[ Redraw ]] Mark a region of the content area as needing redrawn.
@@ -991,9 +942,6 @@ public:
 	//   invoked.
 	void updatewindow(OXTRegionRef region);
 	
-	bool configure_window_buffer();
-	void release_window_buffer();
-
 	// MW-2012-08-06: [[ Fibers ]] Ensure the tilecache is updated to reflect the current
 	//   frame.
 	void updatetilecache(void);
@@ -1009,10 +957,6 @@ public:
 	//   to do 'go stack' with effect on mobile.
 	void takewindowsnapshot(OXTStack *other);
 	
-	// MW-2012-12-09: [[ Bug 9901 ]] Preserve the contents of the android bitmap view before
-	//   locking screen for a visual effect.
-	void preservescreenforvisualeffect(const OXTRectangle& p_rect);
-
 	// MW-2012-10-10: [[ IdCache ]] Add and remove an object from the id cache.
 	void cacheobjectbyid(OXTObject *object);
 	void uncacheobjectbyid(OXTObject *object);
@@ -1066,46 +1010,14 @@ public:
 		return getflag(F_DECORATIONS) && (getdecorations() & WD_METAL) != 0;
 	}
 	
-	OXTWindowShape *getwindowshape(void) { return m_window_shape; }
+	OXTWindowShape *getwindowshape(void) const;
 
 	void constrain(OXTPoint p_size, OXTPoint& r_out_size);
 	
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
 	OXTSysWindowHandle getrealwindow();
-#ifdef _WINDOWS_DESKTOP
-	// MW-2011-09-14: [[ Redraw ]] The 'onpaint()' method is called when a WM_PAINT
-	//   event is called.
-	void onpaint(void);
-
-	// MW-2011-09-14: [[ Redraw ]] This applies the updated window mask buffer to the
-	//   window.
-	void composite(void);
-	
-	void getstyle(uint32_t &wstyle, uint32_t &exstyle);
-	void constrain(intptr_t lp);
-
-#endif // _WINDOWS_DESKTOP specific
-#elif defined(_MAC_DESKTOP)
-#elif defined(_LINUX_DESKTOP)
-	void setmodalhints(void);
-
-	// MW-201-09-15: [[ Redraw ]] The 'onexpose()' method is called when a sequence
-	//   of Expose events are recevied.
-	void onexpose(OXTRegionRef dirty);
-
-	// IM-2014-01-29: [[ HiDPI ]] platform-specific view device methods
-
-	void view_device_setgeom(const OXTRectangle &p_rect,
-		uint32_t p_minwidth, uint32_t p_minheight,
-		uint32_t p_maxwidth, uint32_t p_maxheight);
-	void view_device_updatewindow(OXTRegionRef p_region);
-#elif defined(_MOBILE) || defined(__EMSCRIPTEN__)
-
-	// IM-2014-01-30: [[ HiDPI ]] platform-specific view device methods
-	
-	void view_device_updatewindow(OXTRegionRef p_region);
 #endif
-	
+
 	bool cursoroverride ;
 
 	void start_externals();
@@ -1152,7 +1064,7 @@ public:
 	OXTRectangle recttoroot(const OXTRectangle& orect);
 	
 	virtual void enablewindow(bool p_enable);
-	bool haswindow(void);
+	bool haswindow(void) const;
 
     bool attach(void *ctxt, OXTStackAttachmentCallback callback);
     void detach(void *ctxt, OXTStackAttachmentCallback callback);
@@ -1385,14 +1297,7 @@ private:
 
 	void loadexternals(void);
 	void unloadexternals(void);
-    
-    // MERG-2015-10-12: [[ DocumentFilename ]] documentFilename property
-    void updatedocumentfilename(void);
 
 	void mode_load(void);
-
-	void mode_getrealrect(OXTRectangle& r_rect);
-	void mode_takefocus(void);
-	void mode_setcursor(void);
 };
 #endif

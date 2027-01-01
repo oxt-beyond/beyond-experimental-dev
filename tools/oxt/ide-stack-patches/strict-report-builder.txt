@@ -14,10 +14,10 @@ with:
 |on preopencard|
 |   send "openPreviewPane" to this card in 40 milliseconds|
 replace:
-|on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef|
+|on oxtPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef|
 |   --pText contains the text, either html or text|
 with:
-|on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef|
+|on oxtPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef|
 |   local tTargetStack|
 |   --pText contains the text, either html or text|
 object: scrollbar id 1031 of card id 1002

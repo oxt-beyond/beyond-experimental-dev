@@ -1,0 +1,64 @@
+Name: oxtSetSpeechVolume
+
+Synonyms: revSetSpeechVolume
+
+Type: command
+
+Syntax: oxtSetSpeechVolume <volume>
+
+Summary:
+Sets the volume at which the oxtSpeak command speaks.
+
+Associations: speech library
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtSetSpeechVolume 0       -- Silent
+
+Example:
+oxtSetSpeechVolume 50      -- Half volume
+
+Example:
+oxtSetSpeechVolume 100     -- Full volume
+
+Parameters:
+volume (integer):
+An integer between 0 and 100. The default volume is 100 on Windows and
+Mac OS X
+
+The result:
+If successful, the <oxtSetSpeechVolume> command puts empty into the
+result. If an error ocurred, then the result will be set to an error
+string. 
+
+Description:
+Use the <oxtSetSpeechVolume> command to make speech louder or quieter.
+
+The higher the <volume>, the louder OpenXTalk will speak. Setting the
+volume to 0 will cause OpenXTalk to speak silently, and setting the
+volume to 100 will result in the maximum possible speech loudness
+
+>*Important:*  The <oxtSetSpeechVolume> <command> is part of the 
+> <Speech library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtSetSpeechVolume> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtSpeak (command), oxtSetSpeechProvider (command),
+oxtGetSpeechVolume (function), Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary),
+OpenXTalk custom library (glossary), Speech library (library)
+

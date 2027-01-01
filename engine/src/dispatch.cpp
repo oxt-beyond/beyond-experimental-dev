@@ -230,18 +230,6 @@ Exec_stat OXTDispatch::handle(Handler_type htype, OXTNameRef mess, OXTParameter 
         }
 	}
 
-//#ifdef _MOBILE
-//	if (stat == ES_NOT_HANDLED || stat == ES_PASS)
-//	{
-//		stat = OXTHandlePlatformMessage(htype, OXTNameGetOldString(mess), params);
-//
-//		// MW-2011-08-22: [[ Bug 9686 ]] Make sure we exit as soon as the
-//		//   message is handled.
-//		if (stat != ES_NOT_HANDLED && stat != ES_PASS)
-//			return stat;
-//	}
-//#endif
-
     if ((stat == ES_NOT_HANDLED || stat == ES_PASS))
     {
         // TODO[19681]: This can be removed when all engine messages are sent with
@@ -809,55 +797,25 @@ void OXTDispatch::timer(OXTNameRef p_message, OXTParameter *p_parameters)
 
 bool OXTDispatch::loadexternal(OXTStringRef p_external)
 {
-	OXTStringRef t_filename;
-#if defined(TARGET_SUBPLATFORM_ANDROID)
-	extern bool revandroid_loadExternalLibrary(OXTStringRef p_external, OXTStringRef &r_filename);
-	// MW-2013-08-07: [[ ExternalsApiV5 ]] Make sure we only use the leaf name
-	//   of the external when loading.
-    uindex_t t_slash_index;
-    uindex_t t_ext_length = OXTStringGetLength(p_external);
-    OXTStringRef t_external_leaf;
-    
-	if (OXTStringLastIndexOfChar(p_external, '/', t_ext_length, kOXTStringOptionCompareExact, t_slash_index))
-    {
-		if (!OXTStringCopySubstring(p_external, OXTRangeMakeMinMax(t_slash_index + 1, t_ext_length), t_external_leaf))
-            return false;
-    }
-    else
-        t_external_leaf = OXTValueRetain(p_external);
-
-	if (!revandroid_loadExternalLibrary(t_external_leaf, t_filename))
-    {
-        OXTValueRelease(t_external_leaf);
+	OXTAutoStringRef t_filename;
+	if (!OXTExternalFindFile(p_external, &t_filename))
 		return false;
-    }
 
-	// Don't try and load any drivers as externals.
-	if (OXTStringBeginsWithCString(t_external_leaf, (const char_t *)"db", kOXTStringOptionCompareExact))
-	{
-        OXTValueRelease(t_external_leaf);
-		OXTValueRelease(t_filename);
+	// (It is in the program now, and no external)
+	if (*t_filename == nil)
 		return true;
-	}
-    
-    OXTValueRelease(t_external_leaf);
-#else
-    // AL-2015-02-10: [[ SB Inclusions ]] New module loading utility deals with path resolution
-    t_filename = OXTValueRetain(p_external);
-#endif
-	
+
 	if (m_externals == nil)
 		m_externals = new (nothrow) OXTExternalHandlerList;
 	
 	bool t_loaded;
-	t_loaded = m_externals -> Load(t_filename);
-	OXTValueRelease(t_filename);
+	t_loaded = m_externals -> Load(*t_filename);
 	
 	if (m_externals -> IsEmpty())
 	{
 		delete m_externals;
 		m_externals = nil;
-}
+	}
 
 	return t_loaded;
 }
@@ -887,12 +845,7 @@ void OXTDispatch::dodrop(bool p_source)
 		// We are only the source
 		m_drag_end_sent = true;
         
-#ifdef WIDGETS_HANDLE_DND
-        if (t_source->gettype() == CT_WIDGET)
-            OXTWidgetGetEventManager()->event_dnd_end(t_source.GetAs<OXTWidget>());
-        else
-#endif
-            t_source -> message(OXTM_drag_end);
+        t_source -> message(OXTM_drag_end);
 
 		// OK-2008-10-21 : [[Bug 7316]] - Cursor in script editor follows mouse after dragging to non-LiveCode target.
 		// I have no idea why this apparently only happens in the script editor, but this seems to fix it and doesn't seem too risky :)
@@ -1014,17 +967,7 @@ void OXTDispatch::dodrop(bool p_source)
 	bool t_auto_drop = t_destination.IsValid();
     if (t_auto_drop)
     {
-#ifdef WIDGETS_HANDLE_DND
-        if (t_destination->gettype() == CT_WIDGET)
-        {
-            OXTWidgetGetEventManager()->event_dnd_drop(t_destination.GetAs<OXTWidget>());
-            t_auto_drop = false;
-        }
-        else
-#endif
-        {
-            t_auto_drop = t_destination -> message(OXTM_drag_drop) != ES_NORMAL;
-        }
+        t_auto_drop = t_destination -> message(OXTM_drag_drop) != ES_NORMAL;
     }
 
     // Is the engine handling this drag-and-drop operation internally AND both
@@ -1067,17 +1010,7 @@ void OXTDispatch::dodrop(bool p_source)
 	if (t_source)
 	{
 		m_drag_end_sent = true;
-#ifdef WIDGETS_HANDLE_DND
-        if (t_source->gettype() == CT_WIDGET)
-        {
-            OXTWidgetGetEventManager()->event_dnd_end(t_source.GetAs<OXTWidget>());
-            t_auto_end = false;
-        }
-        else
-#endif
-        {
-            t_auto_end = t_source -> message(OXTM_drag_end) != ES_NORMAL;
-        }
+        t_auto_end = t_source -> message(OXTM_drag_end) != ES_NORMAL;
 	}
 	else
 		t_auto_end = false;

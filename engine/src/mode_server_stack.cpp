@@ -52,17 +52,4 @@ void OXTStack::mode_load(void)
 {
 }
 
-void OXTStack::mode_getrealrect(OXTRectangle& r_rect)
-{
-	OXTU_set_rect(r_rect, 0, 0, 0, 0);
-}
-
-void OXTStack::mode_takefocus(void)
-{
-}
-
-void OXTStack::mode_setcursor(void)
-{
-}
-
 ////////////////////////////////////////////////////////////////////////////////

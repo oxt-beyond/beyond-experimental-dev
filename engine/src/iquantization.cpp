@@ -30,22 +30,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "iquantization.h"
 #include "packed.h"
 
-//#define IQSQUARELOOKUP
 #define IQDISTLOOKUP
 
-#ifdef IQSQUARELOOKUP
-uint32_t *s_square_lookup = NULL;
-bool init_s_square_lookup()
-{
-	if (s_square_lookup)
-		return true;
-	if (!OXTMemoryNewArray<uint32_t>(256, s_square_lookup))
-		return false;
-	for (uint32_t i=0; i<256; i++)
-		s_square_lookup[i] = i * i;
-	return true;
-}
-#elif defined(IQDISTLOOKUP)
+#if defined(IQDISTLOOKUP)
 uint32_t *s_dist_lookup = NULL;
 bool init_s_dist_lookup()
 {
@@ -77,25 +64,7 @@ uint32_t OXTImageMapColorToPalette(uint32_t p_pixel, OXTColor *p_palette, uint32
 #endif
 	for (uint32_t i = 0 ; i < p_palette_size && t_mindist != 0 ; i++)
 	{
-#ifdef IQSQUARELOOKUP
-		uint32_t t_dist = 0;
-		uint32_t r = OXTU_abs(int32_t(rb) - (p_palette[i].red >> 8));
-		t_dist += s_square_lookup[r];
-		if (t_dist >= t_mindist)
-			continue;
-		uint32_t g = OXTU_abs(int32_t(gb) - (p_palette[i].green >> 8));
-		t_dist += s_square_lookup[g];
-		if (t_dist >= t_mindist)
-			continue;
-		uint32_t b = OXTU_abs(int32_t(bb) - (p_palette[i].blue >> 8));
-		t_dist += s_square_lookup[b];
-		if (t_dist >= t_mindist)
-			continue;
-		{
-			t_mindist = t_dist;
-			t_mincell = i;
-		}
-#elif defined IQDISTLOOKUP
+#if defined IQDISTLOOKUP
 		uint32_t t_dist = 0;
 		t_dist += t_rlt[(p_palette[i].red >> 8)];
 		if (t_dist < t_mindist)
@@ -150,9 +119,7 @@ bool OXTImageQuantizeImageBitmap(OXTImageBitmap *p_bitmap, OXTColor *p_colors, u
 {
 	bool t_success = true;
 
-#if defined(IQSQUARELOOKUP)
-	init_s_square_lookup();
-#elif defined(IQDISTLOOKUP)
+#if defined(IQDISTLOOKUP)
 	init_s_dist_lookup();
 #endif
 

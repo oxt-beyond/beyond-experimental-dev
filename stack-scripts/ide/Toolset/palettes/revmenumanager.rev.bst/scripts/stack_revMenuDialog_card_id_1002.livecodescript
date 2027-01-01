@@ -12,7 +12,7 @@ on preOpenStack
   
   local tFilterStacksList
   put empty into tFilterStacksList
-  put revFilterStacksList(the openStacks) into tFilterStacksList
+  put oxtFilterStacksList(the openStacks) into tFilterStacksList
   set the cREVMenuIDs of this stack to empty
    
   local tFirstSelectedStack
@@ -58,16 +58,19 @@ on preOpenStack
    
   set the cREVResult of this stack to empty
   if tEnable then
-    revRefreshMenuField
+    oxtRefreshMenuField
   else
     disable button "OK"
-    send "revAnswerNoStacks" to me in 10 milliseconds
+    send "oxtAnswerNoStacks" to me in 10 milliseconds
   end if
   unlock messages
   unlock screen
 end preOpenStack
 
-on revRefreshMenuField
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRefreshMenuField
   --refresh menu field
   --show all grps containing menu buttons and all menu buttons
   enable field "Menus"
@@ -109,11 +112,11 @@ on revRefreshMenuField
   set the cREVMenuIDs of this stack to tMenuIDs
   disable button "OK"
   set the hilitedLine of field "Menus" to empty
-end revRefreshMenuField
+end oxtRefreshMenuField
 
-on revAnswerNoStacks
+on oxtAnswerNoStacks
    answer information "No suitable stacks to create a new menu in.  Either open the stack you want to edit or turn on the" && quote & "UI stacks in lists" & quote && "preference."
-end revAnswerNoStacks
+end oxtAnswerNoStacks
 
 # OK-2007-09-25 : Refactored from "OK" button script. Called when the user clicks ok or double clicks in the menus field
 command closeAccept

@@ -31,7 +31,6 @@ typedef enum
 	kOXTImageRepVector,
 	kOXTImageRepCompressed,
 	kOXTImageRepPixelData,
-	kOXTImageRepGImage,
 	
 	kOXTImageRepResampled,
 
@@ -491,7 +490,7 @@ public:
 	~OXTUncompressedImageRep();
 
 	OXTImageRepType GetType() { return kOXTImageRepUncompressed; }
-	// As the other reps of plain pixels (mutable, pixel data, OXTGImage) say.
+	// As the other reps of plain pixels (mutable, pixel data) say.
 	uint32_t GetDataCompression();
 	uindex_t GetFrameCount();
 
@@ -521,9 +520,6 @@ bool OXTImageRepGetDensityMapped(OXTStringRef p_filename, OXTImageRep *&r_rep);
 // IM-2014-07-23: [[ Bug 12842 ]] Modify resampled image rep to take a target width & height
 // and explicit flip params instead of scale values.
 bool OXTImageRepGetResampled(uint32_t p_width, uint32_t p_height, bool p_flip_horizontal, bool p_flip_vertical, OXTImageRep *p_source, OXTImageRep *&r_rep);
-
-// IM-2015-06-25: [[ GImageRep ]] Create image rep using OXTGImageRef as source
-bool OXTImageRepCreateWithGImage(OXTGImageRef p_image, OXTImageRep *&r_image_rep);
 
 // OXT-Beyond: a rep holding a copy of the bitmap, uncompressed.
 bool OXTImageRepCreateUncompressed(OXTImageBitmap *p_bitmap, OXTImageRep *&r_rep);

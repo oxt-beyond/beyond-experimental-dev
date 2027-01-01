@@ -386,10 +386,10 @@ void draw_span(Canvas &c, const State &s, Verb verb, int32_t y, int32_t x0, int3
 	switch (verb)
 	{
 	case kErase:
+		// erasing paints with the background pattern, which is white (all of
+		// it the background's colour) until the picture sets another
 		pat = &s.back;
 		mode = kPatCopy;
-		// erasing draws the background pattern in the background colour
-		fg = s.bg;
 		break;
 	case kFill:
 		pat = &s.fill;
@@ -832,14 +832,15 @@ struct PixMap
 };
 
 // Read the pixels of a bitmap or pixel map, after its source and
-// destination rectangles and mode (and mask region), into ARGB
-bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb, uint32_t p_fg, uint32_t p_bg)
+// destination rectangles and mode (and mask region), into ARGB. A bitmap's
+// bits become black and white.
+bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb)
 {
 	int32_t w = pm.bounds.width(), h = pm.bounds.height();
 	uint32_t t_rowbytes = pm.rowbytes;
 	// the bytes of one row once unpacked
 	uint32_t t_rowlen = t_rowbytes;
-	bool t_planar = false;
+	bool t_planar = false, t_triples = false;
 	uint32_t t_unit = 1;
 	if (pm.pixelsize == 32 && (pm.packtype == 0 || pm.packtype == 4) && p_packed && t_rowbytes >= 8)
 	{
@@ -847,10 +848,14 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb, u
 		t_rowlen = (uint32_t)w * (pm.cmpcount == 4 ? 4 : 3);
 	}
 	else if (pm.pixelsize == 32 && pm.packtype == 2)
+	{
+		t_triples = true;
 		t_rowlen = (uint32_t)w * 3;
+	}
 	else if (pm.pixelsize == 16 && (pm.packtype == 0 || pm.packtype == 3))
 		t_unit = 2;
-	if (t_rowlen < (uint32_t)((w * pm.pixelsize + 7) / 8) && !t_planar && pm.packtype != 2)
+	// a row has to have all of its pixels, whatever the picture says
+	if (t_rowlen < (uint32_t)((w * pm.pixelsize + 7) / 8) && !t_planar && !t_triples)
 		return false;
 	uint8_t *t_row = new (std::nothrow) uint8_t[t_rowlen + 8];
 	if (t_row == NULL)
@@ -861,7 +866,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb, u
 		memset(t_row, 0, t_rowlen + 8);
 		if (t_unpacked)
 		{
-			uint32_t t_len = pm.packtype == 2 ? t_rowlen : t_rowbytes;
+			uint32_t t_len = t_triples ? t_rowlen : t_rowbytes;
 			const uint8_t *t_src = r.take(t_len);
 			if (t_src == NULL)
 				break;
@@ -888,7 +893,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb, u
 			}
 			else if (pm.pixelsize == 32)
 			{
-				if (pm.packtype == 2)
+				if (t_triples)
 					v = 0xFF000000 | ((uint32_t)t_row[x * 3] << 16) | ((uint32_t)t_row[x * 3 + 1] << 8) | t_row[x * 3 + 2];
 				else
 					v = 0xFF000000 | ((uint32_t)t_row[x * 4 + 1] << 16) | ((uint32_t)t_row[x * 4 + 2] << 8) | t_row[x * 4 + 3];
@@ -904,7 +909,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb, u
 				uint32_t t_bit = (uint32_t)x * pm.pixelsize;
 				uint32_t t_index = (t_row[t_bit / 8] >> (8 - pm.pixelsize - (t_bit % 8))) & ((1 << pm.pixelsize) - 1);
 				if (!pm.pixmap)
-					v = t_index ? p_fg : p_bg;
+					v = t_index ? kBlack : kWhite;
 				else
 					v = pm.palette[t_index & 0xFF];
 			}
@@ -946,9 +951,17 @@ void copy_bits(Canvas &c, const uint32_t *p_src, const Rect &bounds, const Rect 
 			if (p_mask != NULL && !region_contains(c, *p_mask, x, y))
 				continue;
 			uint32_t v = t_srcrow[sx - bounds.left];
-			// for a bitmap, "black" is a set bit, drawn in the foreground
-			bool t_black = p_onebit ? v == p_fg : v == kBlack;
-			bool t_white = p_onebit ? v == p_bg : v == kWhite;
+			bool t_black = v == kBlack;
+			bool t_white = v == kWhite;
+			// a bitmap's black is drawn in the foreground's colour and its
+			// white in the background's, and the "not" modes have the two
+			// the other way round; a pixel map has its own colours
+			uint32_t t_inverse = v ^ 0x00FFFFFF;
+			if (p_onebit)
+			{
+				v = t_black ? p_fg : p_bg;
+				t_inverse = t_black ? p_bg : p_fg;
+			}
 			switch (mode)
 			{
 			case kSrcOr:
@@ -964,11 +977,11 @@ void copy_bits(Canvas &c, const uint32_t *p_src, const Rect &bounds, const Rect 
 					t_dst[x] = p_bg;
 				break;
 			case kNotSrcCopy:
-				t_dst[x] = v ^ 0x00FFFFFF;
+				t_dst[x] = t_inverse;
 				break;
 			case kNotSrcOr:
 				if (!t_black)
-					t_dst[x] = v ^ 0x00FFFFFF;
+					t_dst[x] = t_inverse;
 				break;
 			case kNotSrcXor:
 				if (!t_black)
@@ -1053,7 +1066,7 @@ bool do_bits(Reader &r, Canvas &c, State &s, bool p_direct, bool p_packed, bool 
 		return false;
 	for (size_t i = 0 ; i < (size_t)w * h ; i++)
 		t_argb[i] = kWhite;
-	bool t_read = read_pixels(r, pm, p_packed, t_argb, s.fg, s.bg);
+	bool t_read = read_pixels(r, pm, p_packed, t_argb);
 	copy_bits(c, t_argb, pm.bounds, t_src, t_dst, t_mode, p_region ? &t_mask : NULL,
 	          !pm.pixmap, s.fg, s.bg);
 	delete[] t_argb;
@@ -1169,37 +1182,45 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 			case 0x30:
 				if (!t_same)
 					s.lastrect = r.rect();
-				draw_rrect(c, s, t_verb, s.lastrect, 0, 0);
+				if (r.ok)
+					draw_rrect(c, s, t_verb, s.lastrect, 0, 0);
 				break;
 			case 0x40:
 				if (!t_same)
 					s.lastrrect = r.rect();
-				draw_rrect(c, s, t_verb, s.lastrrect, s.ovalw, s.ovalh);
+				if (r.ok)
+					draw_rrect(c, s, t_verb, s.lastrrect, s.ovalw, s.ovalh);
 				break;
 			case 0x50:
 				if (!t_same)
 					s.lastoval = r.rect();
-				draw_rrect(c, s, t_verb, s.lastoval, s.lastoval.width(), s.lastoval.height());
+				if (r.ok)
+					draw_rrect(c, s, t_verb, s.lastoval, s.lastoval.width(), s.lastoval.height());
 				break;
 			case 0x60:
 				if (!t_same)
 					s.lastarc = r.rect();
 				s.arcstart = r.s16();
 				s.arcangle = r.s16();
-				draw_arc(c, s, t_verb, s.lastarc, s.arcstart, s.arcangle);
+				if (r.ok)
+					draw_arc(c, s, t_verb, s.lastarc, s.arcstart, s.arcangle);
 				break;
 			case 0x70:
 				if (!t_same)
 					read_polygon(r, t_poly);
-				draw_polygon(c, s, t_verb, t_poly);
+				if (r.ok)
+					draw_polygon(c, s, t_verb, t_poly);
 				break;
 			case 0x80:
 				if (!t_same)
 					read_region(r, t_rgn);
-				draw_region(c, s, t_verb, t_rgn);
+				if (r.ok)
+					draw_region(c, s, t_verb, t_rgn);
 				break;
 			}
-			t_drew = true;
+			// (a shape that the data ends in the middle of is not drawn)
+			if (r.ok)
+				t_drew = true;
 			continue;
 		}
 		switch (op)
@@ -1318,7 +1339,7 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 						r.ok = false;
 						break;
 					}
-					read_pixels(r, pm, true, t_tmp, s.fg, s.bg);
+					read_pixels(r, pm, true, t_tmp);
 					delete[] t_tmp;
 				}
 				else if (t_type == 2)
@@ -1350,6 +1371,8 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 		case 0x0020:  // Line
 			{
 				int32_t y0 = r.s16(), x0 = r.s16(), y1 = r.s16(), x1 = r.s16();
+				if (!r.ok)
+					break;
 				draw_line(c, s, x0, y0, x1, y1);
 				s.penx = x1;
 				s.peny = y1;
@@ -1359,6 +1382,8 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 		case 0x0021:  // LineFrom
 			{
 				int32_t y1 = r.s16(), x1 = r.s16();
+				if (!r.ok)
+					break;
 				draw_line(c, s, s.penx, s.peny, x1, y1);
 				s.penx = x1;
 				s.peny = y1;
@@ -1369,6 +1394,8 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 			{
 				int32_t y0 = r.s16(), x0 = r.s16();
 				int32_t dh = (int8_t)r.u8(), dv = (int8_t)r.u8();
+				if (!r.ok)
+					break;
 				draw_line(c, s, x0, y0, x0 + dh, y0 + dv);
 				s.penx = x0 + dh;
 				s.peny = y0 + dv;
@@ -1378,6 +1405,8 @@ bool OXTHcPictDecode(const uint8_t *p_data, uint32_t p_size,
 		case 0x0023:  // ShortLineFrom
 			{
 				int32_t dh = (int8_t)r.u8(), dv = (int8_t)r.u8();
+				if (!r.ok)
+					break;
 				draw_line(c, s, s.penx, s.peny, s.penx + dh, s.peny + dv);
 				s.penx += dh;
 				s.peny += dv;

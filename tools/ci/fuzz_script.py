@@ -55,6 +55,8 @@ TEST = 'damaged_scripts.are_compiled_or_refused'
 FOLDERS = ('tests', 'ide', 'ide-support', 'extensions')
 ENDINGS = ('.livecodescript', '.lc', '.parsertest')
 START = re.compile(r'^\s*(?:private\s+)?(?:on|command|function|getprop|setprop|before|after)\s+(\w+)', re.I)
+# What gives a script's handlers other names
+ALIAS = re.compile(r'^\s*alias\s*"', re.I)
 # A longer handler is a list of data, more often than not
 LONGEST = 6000
 # What the test program starts from; it adds 1 for each 1,000 scripts
@@ -65,17 +67,22 @@ COUNT = re.compile(r'^(\d+) damaged scripts, (\d+) of them compile$', re.M)
 
 
 def handlers_of(text):
-    """Every handler of a script, from its first line to its last"""
+    """Every handler of a script, from its first line to its last. A line that gives the script's
+    handlers other names goes with the handler after it"""
     lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
     found = []
+    aliases = []
     i = 0
     while i < len(lines):
+        if ALIAS.match(lines[i]):
+            aliases.append(lines[i])
         start = START.match(lines[i])
         if start:
             end = re.compile(r'^\s*end\s+%s\b' % re.escape(start.group(1)), re.I)
             last = next((j for j in range(i + 1, len(lines)) if end.match(lines[j])), None)
             if last is not None:
-                found.append('\n'.join(lines[i:last + 1]))
+                found.append('\n'.join(aliases + lines[i:last + 1]))
+                aliases = []
                 i = last
         i += 1
     return found
@@ -104,6 +111,8 @@ def run_round(program, scripts, last, seed, seconds, late):
     env = dict(os.environ, OXT_DAMAGED_SCRIPTS=scripts, OXT_DAMAGED_LAST=last, OXT_DAMAGED_SEED=str(seed),
                OXT_DAMAGED_SECONDS=str(max(1, int(seconds))))
     env.setdefault('ASAN_OPTIONS', 'detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1')
+    # (UndefinedBehaviorSanitizer would go on after a report)
+    env.setdefault('UBSAN_OPTIONS', 'halt_on_error=1:print_stacktrace=1:print_summary=1')
     env.pop('OXT_DAMAGED_ONLY', None)
     try:
         result = subprocess.run([program, '--gtest_filter=' + TEST], stdout=subprocess.PIPE,

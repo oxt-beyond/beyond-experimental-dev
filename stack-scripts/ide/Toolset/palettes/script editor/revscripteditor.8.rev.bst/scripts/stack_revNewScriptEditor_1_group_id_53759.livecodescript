@@ -55,7 +55,7 @@ private command setResults pResultsString
    -- light appearance, as before; on the dark one those were all but
    -- invisible on the dark pane, so they are light grey and near white
    local tObjectInk, tLineInk
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       put "#AAAAAA" into tObjectInk
       put "#E6E6E6" into tLineInk
    else
@@ -126,16 +126,16 @@ on mouseUp
    
    # If the object is not being edited by the script editor, it should be added.
    local tCurrentObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tCurrentObjects
    
-   if revRuggedId(tObject) is not among the lines of tCurrentObjects then
-      revSEAddTargetObject tObject
+   if oxtRuggedId(tObject) is not among the lines of tCurrentObjects then
+      oxtSEAddTargetObject tObject
    end if
    
    # Register for a callback to be sent when the object is finished loading,
    # this ables us to reselect the hilited line, which otherwise will be lost
-   revSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject
+   oxtSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject
    
    # It is possible that the user might have moved or deleted the match between
    # doing the search and clicking on the result. In this case we copy the visual studio
@@ -143,8 +143,8 @@ on mouseUp
    # even though they won't work. We therefore encase the following two lines in a try block,
    # to prevent script editors appearing if the user has deleted the object.
    try
-      revSESetCurrentObject tObject
-      revSEMarkText tStart, tEnd
+      oxtSESetCurrentObject tObject
+      oxtSEMarkText tStart, tEnd
    end try
 end mouseUp
 
@@ -163,7 +163,7 @@ private function formatObjectReference pObject
    else
       put pObject into tObjectString
    end if
-   put quote & revTargetStack(pObject) & quote into word -1 of tObjectString
+   put quote & oxtTargetStack(pObject) & quote into word -1 of tObjectString
    return tObjectString
 end formatObjectReference
 

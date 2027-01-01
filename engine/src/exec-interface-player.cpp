@@ -388,7 +388,7 @@ void OXTPlayer::GetCurrentTime(OXTExecContext& ctxt, double& r_time)
 
 void OXTPlayer::SetCurrentTime(OXTExecContext& ctxt, double p_time)
 {
-	setcurtime(p_time, false);
+	setcurtime(OXTRealToInteger<OXTPlayerDuration>(p_time), false);
 	if (isbuffering())
 		Redraw();
     // AL-2014-11-17: [[ Bug 13954 ]] Redraw the player controller when current time is set
@@ -406,14 +406,7 @@ void OXTPlayer::GetDuration(OXTExecContext& ctxt, double& r_duration)
 // PM-2014-11-03: [[ Bug 13920 ]] Make sure we support loadedTime property
 void OXTPlayer::GetLoadedTime(OXTExecContext& ctxt, double& r_loaded_time)
 {
-#ifdef FEATURE_PLATFORM_PLAYER
 	r_loaded_time = getmovieloadedtime();
-#elif defined(__EMSCRIPTEN__)
-	// OXT-Beyond: how much of the movie the page has loaded
-	r_loaded_time = web_getloadedtime();
-#else
-    r_loaded_time = 0;
-#endif
 }
 
 void OXTPlayer::GetLooping(OXTExecContext& ctxt, bool& r_setting)
@@ -481,7 +474,7 @@ void OXTPlayer::SetStartTime(OXTExecContext& ctxt, double* p_time)
 		starttime = endtime = MAXUINT4;
 	else
 	{
-		starttime = *p_time;
+		starttime = OXTRealToInteger<OXTPlayerDuration>(*p_time);
 #ifndef _MOBILE
 		if (endtime == MAXUINT4) //if endtime is not set, set it to the length of movie
 			endtime = getduration();
@@ -509,7 +502,7 @@ void OXTPlayer::SetEndTime(OXTExecContext& ctxt, double* p_time)
     
 	else
 	{
-        endtime = *p_time >= getduration() ? getduration() : *p_time;
+        endtime = OXTRealToInteger<OXTPlayerDuration>(*p_time >= getduration() ? getduration() : *p_time);
 #ifndef _MOBILE
 		if (starttime == MAXUINT4)
 			starttime = 0;
@@ -755,18 +748,11 @@ void OXTPlayer::SetBorderWidth(OXTExecContext& ctxt, uinteger_t width)
 
 void OXTPlayer::SetVisible(OXTExecContext& ctxt, uinteger_t part, bool setting)
 {
-#if !defined(FEATURE_PLATFORM_PLAYER) && !defined(__EMSCRIPTEN__)
     uint4 oldflags = flags;
-#endif
 	OXTControl::SetVisible(ctxt, part, setting);
     
-    // PM-2015-07-01: [[ Bug 15191 ]] Keep the LC 6.7 behaviour in non-platform player, to make the video layer to hide 
-    // OXT-Beyond: the web engine's player hides its video element as the
-    // Mac and Windows players hide theirs, and plays on
-#if !defined(FEATURE_PLATFORM_PLAYER) && !defined(__EMSCRIPTEN__)
     if (flags != oldflags && !(flags & F_VISIBLE))
-        playstop();
-#endif
+        washidden();
     
     // SN-2014-07-03: [[ PlatformPlayer ]]
     // P_VISIBLE getter refactored to the OXTPlayer implementations

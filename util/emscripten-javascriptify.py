@@ -50,7 +50,7 @@ settings = {
 
     # The function pointers of LCB handlers (callbacks that extensions give
     # C code) are JavaScript functions added to the function table
-    # (libfoundation/src/foundation-handler.cpp)
+    # (libfoundation/src/foundation-handler-js.cpp)
     'ALLOW_TABLE_GROWTH': 1,
 
     # The engine runs in web pages, and in a page's web workers (the
@@ -219,7 +219,7 @@ exported_functions = [
     '_malloc',
     '_free',
     # runs an LCB handler for the function that stands for it
-    # (libfoundation/src/foundation-handler.cpp)
+    # (libfoundation/src/foundation-handler-js.cpp)
     '_OXTHandlerEmscriptenInvoke',
     ]
 

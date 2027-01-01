@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1449"
 
 on mouseUp
    set the cInspectorSysWin of stack "revPreferences" to the hilite of me
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

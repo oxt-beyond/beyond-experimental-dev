@@ -167,7 +167,6 @@ public:
 	virtual void clearclip(void) = 0;
 
 	virtual void setorigin(int2 x, int2 y) = 0;
-	virtual void clearorigin(void) = 0;
 
 	virtual void setquality(uint1 quality) = 0;
 	virtual void setfunction(uint1 function) = 0;
@@ -203,10 +202,6 @@ public:
 	virtual void drawpath(OXTPath *path) = 0;
 	virtual void fillpath(OXTPath *path, bool p_evenodd = true) = 0;
 
-	virtual void draweps(real8 sx, real8 sy, int2 angle, real8 xscale, real8 yscale, int2 tx, int2 ty,
-		                   const char *prolog, const char *psprolog, uint4 psprologlength, const char *ps, uint4 length,
-											 const char *fontname, uint2 fontsize, uint2 fontstyle, OXTFontStruct *font, const OXTRectangle& trect) = 0;
-	
 	virtual void drawimage(const OXTImageDescriptor& p_image, int2 sx, int2 sy, uint2 sw, uint2 sh, int2 dx, int2 dy) = 0;
 
 	virtual void drawlink(OXTStringRef link, const OXTRectangle& region) = 0;

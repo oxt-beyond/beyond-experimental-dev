@@ -38,8 +38,8 @@ on TestSetup
    -- (what the rows call is in the Message Box's own behavior; the lists
    -- themselves are not here, so nothing is to be brought up to date)
    set the behavior of stack kStack to the behavior of stack sBox
-   set the script of stack kStack to "on revIDEUpdateStacksInUse" & return & "end revIDEUpdateStacksInUse" & return & \
-         "on revIDEPendingMessagesRefresh" & return & "end revIDEPendingMessagesRefresh"
+   set the script of stack kStack to "on oxtIDEUpdateStacksInUse" & return & "end oxtIDEUpdateStacksInUse" & return & \
+         "on oxtIDEPendingMessagesRefresh" & return & "end oxtIDEPendingMessagesRefresh"
    set the width of stack kStack to 700
    set the defaultStack to kStack
    -- (a copy of what the lists copy for each of their rows)

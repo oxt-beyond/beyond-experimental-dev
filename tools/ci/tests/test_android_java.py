@@ -2308,7 +2308,7 @@ class OneSystem(unittest.TestCase):
         self.assertEqual(native.count('invalidate_region(s_android_bitmap_dirty_region);'), 1)
         self.assertEqual(len(re.findall(r'OXTGRegionAdd\w+\(s_android_bitmap_dirty_region,', native)), 2)
         self.assertEqual(len(re.findall(r'OXTAndroidViewRe\w+Changed\(', drawing)), 2)
-        update = re.search(r'(?s)void OXTStack::view_device_updatewindow\(OXTRegionRef p_region\)\n{\n(.*?)\n}\n',
+        update = re.search(r'(?s)void OXTMobileStackWindow::DrawOnScreen\(OXTRegionRef p_region\)\n{\n(.*?)\n}\n',
                            drawing).group(1)
         bitmap = update.split('\n\telse\n')[0]
         self.assertIn('if (s_updatewindow_callback != nil || !OXTAndroidOpenGLIsOn())', bitmap)

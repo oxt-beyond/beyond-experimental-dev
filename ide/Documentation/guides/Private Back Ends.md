@@ -232,7 +232,7 @@ grows), hold the store's lock:
 
 The lock is let go at the end of the request whatever happens. The
 store is made for the thousands of records of a small application; for
-more, or to ask questions of the data, use a database (`revOpenDatabase`
+more, or to ask questions of the data, use a database (`oxtOpenDatabase`
 works in a server script as it does anywhere).
 
 ## Users and roles
@@ -892,8 +892,8 @@ The database library can be used directly too. `remoteDataFolder()`
 gives a folder for that inside the state folder, for the server's user
 alone and outside what the web server serves:
 
-    put revOpenDatabase("sqlite", remoteDataFolder() & "/stock.sqlite", , , ) into tDb
-    revExecuteSQL tDb, "PRAGMA busy_timeout = 5000"
+    put oxtOpenDatabase("sqlite", remoteDataFolder() & "/stock.sqlite", , , ) into tDb
+    oxtExecuteSQL tDb, "PRAGMA busy_timeout = 5000"
 
 The sample `sample/stock` in the kit's source is a stock list kept this
 way, with a page that finds, adds, takes and removes:

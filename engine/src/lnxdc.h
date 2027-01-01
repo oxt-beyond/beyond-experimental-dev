@@ -145,6 +145,16 @@ private:
 
 OXTGFloat OXTLinuxGetLogicalToScreenScale(void);
 
+// The <id> field holds the PI_* index of the required cursor. The handle is
+// the XCursor that we want to use. If <handle> is nil, then it means this
+// cursor has yet to be resolved (will be nil initially for all 'standard'
+// cursors).
+struct OXTCursor
+{
+	Pixmap_ids id;
+	GdkCursor *handle;
+};
+
 class OXTScreenDC : public OXTUIDC
 {
 	bool m_application_has_focus = false; // This allows us to track if the application is at the front.
@@ -212,26 +222,17 @@ public:
 	virtual Boolean close(Boolean force);
 	virtual OXTNameRef getdisplayname();
 	virtual void resetcursors();
-	virtual void setcursor(Window w, OXTCursorRef c);
 	virtual void grabpointer(Window w);
 	virtual void ungrabpointer();
 	virtual uint2 getwidthmm();
 	virtual uint2 getheightmm();
 	virtual uint2 getmaxpoints();
 	virtual uint2 getvclass();
-	virtual void openwindow(Window window, Boolean override);
-	virtual void closewindow(Window window);
-	virtual void destroywindow(Window &window);
-	virtual void raisewindow(Window window);
-	virtual void iconifywindow(Window window);
-	virtual void uniconifywindow(Window window);
-	virtual void setname(Window window, OXTStringRef newname);
 	// OXT-Beyond: "dark" only while the useDesktopAppearance is true
 	virtual void getsystemappearance(OXTSystemAppearance &r_appearance);
 	virtual void sync(Window w);
 	virtual void flush(Window w);
 	virtual void beep();
-	virtual void setinputfocus(Window window);
 	virtual void freepixmap(Pixmap &pixmap);
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
@@ -281,7 +282,6 @@ public:
 	virtual bool platform_getdisplays(bool p_effective, OXTDisplayList& x_displays);
 	// Has desktopChanged sent when the list of the displays changes
 	void watchdisplays(void);
-	virtual bool platform_getwindowgeometry(Window w, OXTRectangle &drect);
 	virtual void platform_boundrect(OXTRectangle &rect, Boolean title, Window_mode m, Boolean resizable);
 	virtual void platform_querymouse(int16_t &r_x, int16_t &r_y);
 	virtual void platform_setmouse(int16_t p_x, int16_t p_y);
@@ -390,6 +390,9 @@ public:
 	virtual bool takechangedfonts(void);
 
 private:
+
+	// When takechangedfonts last looked at the font folders (clocktime)
+	real8 m_fonts_looked_at = 0.0;
 
     // A picture of the screen, for which the user can be asked if r_outcome is not nil, and
     // the area that they draw for one (lnx-snapshot.cpp)

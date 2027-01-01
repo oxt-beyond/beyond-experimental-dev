@@ -423,33 +423,6 @@ bool OXTNativeControl::List(OXTNativeControlListCallback p_callback, void *p_con
 	return true;
 }
 
-bool OXTNativeControl::GetControlList(OXTStringRef& r_list)
-{
-    bool t_success;
-    t_success = true;
-    
-    OXTAutoListRef t_list;
-    OXTListCreateMutable('\n', &t_list);
-	for(OXTNativeControl *t_control = s_native_controls; t_success && t_control != nil; t_control = t_control -> m_next)
-    {
-        OXTAutoStringRef t_name, t_control_string;
-        t_control -> GetName(&t_name);
-        if (!OXTStringIsEmpty(*t_name))
-            t_control_string = OXTValueRetain(*t_name);
-        else
-            t_success = OXTStringFormat(&t_control_string, "%u");
-        
-        if (t_success)
-            t_success = OXTListAppend(*t_list, *t_control_string);
-    }
-    
-    if (t_success)
-        t_success = OXTListCopyAsString(*t_list, r_list);
-    
-    return t_success;
-}
-
-
 ////////////////////////////////////////////////////////////////////////////////
 
 extern bool OXTNativeBrowserControlCreate(OXTNativeControl*& r_control);

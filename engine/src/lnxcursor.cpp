@@ -44,16 +44,6 @@ extern g_object_getPTR g_object_get_ptr;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The <id> field holds the PI_* index of the required cursor. The handle is
-// the XCursor that we want to use. If <handle> is nil, then it means this
-// cursor has yet to be resolved (will be nil initially for all 'standard'
-// cursors).
-struct OXTCursor
-{
-	Pixmap_ids id;
-	GdkCursor *handle;
-};
-
 static OXTCursorRef create_cursor(Pixmap_ids p_id, GdkCursor *p_cursor)
 {
 	OXTCursorRef t_cursor;
@@ -165,20 +155,6 @@ void OXTScreenDC::resetcursors()
         else if (i >= PI_BUSY1 && i <= PI_BUSY8)
             t_cursor = create_cursor(PI_BUSY, fetch_standard_cursor(dpy, cursorlist[PI_BUSY]));
         OXTCursorsSetStandard(i, t_cursor);
-	}
-}
-
-void OXTScreenDC::setcursor(Window w, OXTCursorRef c)
-{
-	if (c == nil)
-		c = OXTCursorsGetStandard(PI_NONE);
-
-	if (c != nil)
-	{
-		if (c -> handle != nil)
-            gdk_window_set_cursor(w, c->handle);
-        
-		gdk_display_flush(dpy);
 	}
 }
 

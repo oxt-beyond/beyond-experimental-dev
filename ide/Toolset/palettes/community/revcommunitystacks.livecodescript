@@ -38,8 +38,8 @@ script "revCommunityStacks"
 -- What it does not do: it is no sandbox. A copy that the user opens is a
 -- stack like any other, and its scripts run as theirs do. So Get a Copy
 -- says that first, opens the copy with the pointer tool and without
--- running its opening scripts (revCommunityStacksOpenToRead), and points
--- at the browser as the place to try a stack. revIDECommunityStacksGetCopy
+-- running its opening scripts (oxtCommunityStacksOpenToRead), and points
+-- at the browser as the place to try a stack. oxtIDECommunityStacksGetCopy
 -- in the IDE library asks and tells; this script only does.
 --
 -- It sends nothing but requests for the gallery's files, with no word
@@ -114,13 +114,16 @@ local sMode, sKept
 # The gallery's address and key
 #
 
-function revCommunityStacksSite
-   return kSite
-end revCommunityStacksSite
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
-function revCommunityStacksPublicKey
+function oxtCommunityStacksSite
+   return kSite
+end oxtCommunityStacksSite
+
+function oxtCommunityStacksPublicKey
    return kPublicKey
-end revCommunityStacksPublicKey
+end oxtCommunityStacksPublicKey
 
 ################################################################################
 #
@@ -131,7 +134,7 @@ end revCommunityStacksPublicKey
 -- signature of the bytes pIndex; else a sentence that says why the list
 -- is not believed. pPublicKey is the key to check with, the gallery's
 -- when empty (a test checks with a key of its own).
-function revCommunityStacksVerify pIndex, pSignature, pPublicKey
+function oxtCommunityStacksVerify pIndex, pSignature, pPublicKey
    local tKey, tSignature, tGood, tError
    if pPublicKey is empty then
       put kPublicKey into pPublicKey
@@ -160,7 +163,7 @@ function revCommunityStacksVerify pIndex, pSignature, pPublicKey
       return "The gallery's list does not match its signature, so it is not shown."
    end if
    return empty
-end revCommunityStacksVerify
+end oxtCommunityStacksVerify
 
 -- The bytes of pText, base64 of exactly pBytes bytes; empty when it is
 -- anything else
@@ -201,7 +204,7 @@ end csSha256
 -- list cannot be read at all; else "stacks", each stack by number as
 -- csCleanEntry leaves it, "count", how many, and "leftOut", how many the
 -- list had that broke the gallery's own rules and are not shown.
-function revCommunityStacksParse pIndex
+function oxtCommunityStacksParse pIndex
    local tOut, tData, tError, tRaw, tIndex, tEntry, tSeen, tTotal
    put 0 into tOut["count"]
    put 0 into tOut["leftOut"]
@@ -244,7 +247,7 @@ function revCommunityStacksParse pIndex
       put tEntry into tOut["stacks"][tOut["count"]]
    end repeat
    return tOut
-end revCommunityStacksParse
+end oxtCommunityStacksParse
 
 -- A stack of the list as this script uses it, or empty when anything of
 -- it is not what the gallery's tools would have written: "slug",
@@ -554,7 +557,7 @@ private function csFetch pSite, pPath, pMaxBytes, @rData
       return "The gallery's address must begin with https://."
    end if
    if pSite begins with "https://" then
-      revCommunityStacksHttpGet pSite & pPath, pMaxBytes
+      oxtCommunityStacksHttpGet pSite & pPath, pMaxBytes
       put the result into tResult
       if tResult is an array then
          put tResult["data"] into rData
@@ -585,7 +588,7 @@ end csFetch
 -- last one, so a server that stops answering cannot hold the IDE.
 -- (A command of its own so that it can be run against any address when
 -- it is tested; csSite decides which addresses the gallery is read from.)
-command revCommunityStacksHttpGet pUrl, pMaxBytes
+command oxtCommunityStacksHttpGet pUrl, pMaxBytes
    local tOldHeaders, tOldTimeout, tStatus, tLast, tDeadline, tProblem, tData, tOut, tError
    put the httpHeaders into tOldHeaders
    put the socketTimeoutInterval into tOldTimeout
@@ -655,14 +658,14 @@ command revCommunityStacksHttpGet pUrl, pMaxBytes
    end if
    put tData into tOut["data"]
    return tOut
-end revCommunityStacksHttpGet
+end oxtCommunityStacksHttpGet
 
 -- The gallery's list, fetched, checked and read. Returns an array:
--- "stacks", "count" and "leftOut" as revCommunityStacksParse gives them;
+-- "stacks", "count" and "leftOut" as oxtCommunityStacksParse gives them;
 -- or "problem", a sentence that says why there is no list, with
 -- "unsigned" true when the list is there and only its signature is not.
 -- pSite is the gallery's site when empty, and pPublicKey its key.
-function revCommunityStacksLoad pSite, pPublicKey
+function oxtCommunityStacksLoad pSite, pPublicKey
    local tOut, tSite, tIndex, tSignature, tProblem
    put csSite(pSite) into tSite
    put csFetch(tSite, "index.json", kMaxIndexBytes, tIndex) into tProblem
@@ -683,13 +686,13 @@ function revCommunityStacksLoad pSite, pPublicKey
       put tProblem into tOut["problem"]
       return tOut
    end if
-   put revCommunityStacksVerify(tIndex, tSignature, pPublicKey) into tProblem
+   put oxtCommunityStacksVerify(tIndex, tSignature, pPublicKey) into tProblem
    if tProblem is not empty then
       put tProblem into tOut["problem"]
       return tOut
    end if
-   return revCommunityStacksParse(tIndex)
-end revCommunityStacksLoad
+   return oxtCommunityStacksParse(tIndex)
+end oxtCommunityStacksLoad
 
 ################################################################################
 #
@@ -702,7 +705,7 @@ end revCommunityStacksLoad
 -- installs any extension, and it then runs as the user's own scripts do,
 -- with no box around it. So the window shows what it holds (its handlers,
 -- and the engine's messages it listens for) before anything is fetched,
--- and Install asks first (revIDECommunityLibraryInstall in the IDE
+-- and Install asks first (oxtIDECommunityLibraryInstall in the IDE
 -- library).
 --
 -- The list is held to the gallery's rules as the stacks' list is
@@ -713,10 +716,10 @@ end revCommunityStacksLoad
 -- package.
 
 -- The libraries of the list pList (the bytes of libraries.json, which the
--- caller has checked), as revCommunityStacksParse gives the stacks of
+-- caller has checked), as oxtCommunityStacksParse gives the stacks of
 -- index.json: "problem"; or "libraries" by number as csCleanLibrary leaves
 -- each, "count" and "leftOut".
-function revCommunityLibrariesParse pList
+function oxtCommunityLibrariesParse pList
    local tOut, tData, tError, tRaw, tIndex, tEntry, tSeen, tTotal
    put 0 into tOut["count"]
    put 0 into tOut["leftOut"]
@@ -760,7 +763,7 @@ function revCommunityLibrariesParse pList
       put tEntry into tOut["libraries"][tOut["count"]]
    end repeat
    return tOut
-end revCommunityLibrariesParse
+end oxtCommunityLibrariesParse
 
 -- A library of the list as this script uses it, or empty when anything
 -- of it is not what the gallery's tools would have written. As a stack
@@ -1031,10 +1034,10 @@ private function csLibraryLicences
 end csLibraryLicences
 
 -- The gallery's list of libraries, fetched, checked and read, as
--- revCommunityStacksLoad does the stacks': "libraries", "count" and
+-- oxtCommunityStacksLoad does the stacks': "libraries", "count" and
 -- "leftOut"; or "problem" (and "unsigned"). A gallery that has no list of
 -- libraries yet has none: count 0 and no problem.
-function revCommunityLibrariesLoad pSite, pPublicKey
+function oxtCommunityLibrariesLoad pSite, pPublicKey
    local tOut, tSite, tList, tSignature, tProblem
    put csSite(pSite) into tSite
    put csFetch(tSite, "libraries.json", kMaxIndexBytes, tList) into tProblem
@@ -1057,13 +1060,13 @@ function revCommunityLibrariesLoad pSite, pPublicKey
       put tProblem into tOut["problem"]
       return tOut
    end if
-   put revCommunityStacksVerify(tList, tSignature, pPublicKey) into tProblem
+   put oxtCommunityStacksVerify(tList, tSignature, pPublicKey) into tProblem
    if tProblem is not empty then
       put tProblem into tOut["problem"]
       return tOut
    end if
-   return revCommunityLibrariesParse(tList)
-end revCommunityLibrariesLoad
+   return oxtCommunityLibrariesParse(tList)
+end oxtCommunityLibrariesLoad
 
 -- Fetches the package of the library pEntry (as the list gives it) from
 -- the site pSite (the gallery's when empty) into the folder pFolder (a
@@ -1071,9 +1074,9 @@ end revCommunityLibrariesLoad
 -- be the bytes the list names, every file the list names must be in it as
 -- the list names it, and its manifest must name the library the list
 -- does. Returns in the result the package's path, ready for
--- revIDEExtensionInstall, or "error: " and a sentence. Nothing is
+-- oxtIDEExtensionInstall, or "error: " and a sentence. Nothing is
 -- installed here.
-command revCommunityLibrariesGet pEntry, pFolder, pSite
+command oxtCommunityLibrariesGet pEntry, pFolder, pSite
    local tSite, tPackage, tProblem, tTemp, tIndex, tPath, tData, tFile, tError
    if pEntry is not an array or pEntry["kind"] is not "library" or pEntry["download"] is empty \
          or pEntry["fileCount"] is not an integer then
@@ -1113,14 +1116,14 @@ command revCommunityLibrariesGet pEntry, pFolder, pSite
    put empty into tProblem
    put tFile into tTemp
    try
-      revZipOpenArchive tTemp, "read"
+      oxtZipOpenArchive tTemp, "read"
       if the result begins with "ziperr" then
          put "The download could not be unpacked." into tProblem
       else
          repeat with tIndex = 1 to pEntry["fileCount"]
             put pEntry["files"][tIndex]["path"] into tPath
             put empty into tData
-            revZipExtractItemToVariable tTemp, tPath, "tData"
+            oxtZipExtractItemToVariable tTemp, tPath, "tData"
             if the result begins with "ziperr" then
                put "The download does not hold the file" && tPath & "." into tProblem
                exit repeat
@@ -1135,12 +1138,12 @@ command revCommunityLibrariesGet pEntry, pFolder, pSite
                exit repeat
             end if
          end repeat
-         revZipCloseArchive tTemp
+         oxtZipCloseArchive tTemp
       end if
    catch tError
       put "The download could not be unpacked." into tProblem
       try
-         revZipCloseArchive tTemp
+         oxtZipCloseArchive tTemp
       catch tError
       end try
    end try
@@ -1149,7 +1152,7 @@ command revCommunityLibrariesGet pEntry, pFolder, pSite
       return "error:" && tProblem && "Nothing was installed."
    end if
    return tFile
-end revCommunityLibrariesGet
+end oxtCommunityLibrariesGet
 
 ################################################################################
 #
@@ -1166,7 +1169,7 @@ end revCommunityLibrariesGet
 -- only the files the list names are written. A copy that is already
 -- there, whole and unchanged, is used again. One that was changed is
 -- left alone: the new copy gets a folder with a number.
-command revCommunityStacksGet pEntry, pFolder, pSite
+command oxtCommunityStacksGet pEntry, pFolder, pSite
    local tSite, tZip, tProblem, tTemp, tIndex, tPath, tData, tFiles, tDest, tResult, tError
    if pEntry is not an array or pEntry["download"] is empty or pEntry["fileCount"] is not an integer then
       return "error: That is not a stack of the gallery."
@@ -1199,14 +1202,14 @@ command revCommunityStacksGet pEntry, pFolder, pSite
    end if
    put empty into tProblem
    try
-      revZipOpenArchive tTemp, "read"
+      oxtZipOpenArchive tTemp, "read"
       if the result begins with "ziperr" then
          put "The download could not be unpacked." into tProblem
       else
          repeat with tIndex = 1 to pEntry["fileCount"]
             put pEntry["files"][tIndex]["path"] into tPath
             put empty into tData
-            revZipExtractItemToVariable tTemp, tPath, "tData"
+            oxtZipExtractItemToVariable tTemp, tPath, "tData"
             if the result begins with "ziperr" then
                put "The download does not hold the file" && tPath & "." into tProblem
                exit repeat
@@ -1218,12 +1221,12 @@ command revCommunityStacksGet pEntry, pFolder, pSite
             end if
             put tData into tFiles[tIndex]
          end repeat
-         revZipCloseArchive tTemp
+         oxtZipCloseArchive tTemp
       end if
    catch tError
       put "The download could not be unpacked." into tProblem
       try
-         revZipCloseArchive tTemp
+         oxtZipCloseArchive tTemp
       catch tError
       end try
    end try
@@ -1238,7 +1241,7 @@ command revCommunityStacksGet pEntry, pFolder, pSite
       return "error:" && tProblem
    end if
    return tDest["folder"] & "/" & pEntry["main"]
-end revCommunityStacksGet
+end oxtCommunityStacksGet
 
 -- Where the copy of pEntry goes in pFolder: "folder", and "have" true
 -- when that folder holds the copy already, every file as the list names
@@ -1351,24 +1354,24 @@ end csMakeFolder
 -- A stack that draws what it shows when it opens (its openStack makes
 -- its controls, or fills its cards) shows its cards bare when it is
 -- opened this way: that is what not running it means. To see it run,
--- revCommunityStacksOpenToRun opens it (richmond62, openxtalk.org
+-- oxtCommunityStacksOpenToRun opens it (richmond62, openxtalk.org
 -- p=26654: Puzzle Almanac, opened to look at, showed a bare card and its
 -- sprites, and he could not play it in the IDE).
-command revCommunityStacksOpenToRead pFile
+command oxtCommunityStacksOpenToRead pFile
    return csOpenCopy(pFile, false)
-end revCommunityStacksOpenToRead
+end oxtCommunityStacksOpenToRead
 
 -- OXT-Beyond: opens the stack file pFile to run it, as File > Open opens
 -- a stack: with the browse tool, and with its opening scripts running, as
 -- the scripts of the user's own stacks run. Returns empty in the result,
 -- or "error: " and a sentence. A stack the IDE would take for a part of
--- itself is not opened, as revCommunityStacksOpenToRead does not open it;
+-- itself is not opened, as oxtCommunityStacksOpenToRead does not open it;
 -- that is checked with messages locked, before any of it runs. An error
 -- in the stack's own scripts as it opens is the stack's: the IDE shows it
 -- as it shows any stack's (it is not caught here).
-command revCommunityStacksOpenToRun pFile
+command oxtCommunityStacksOpenToRun pFile
    return csOpenCopy(pFile, true)
-end revCommunityStacksOpenToRun
+end oxtCommunityStacksOpenToRun
 
 -- Opens the copy pFile: to run it when pRun is true, else to look at it
 private function csOpenCopy pFile, pRun
@@ -1378,9 +1381,9 @@ private function csOpenCopy pFile, pRun
    end if
    try
       if pRun then
-         revIDESetTool "browse"
+         oxtIDESetTool "browse"
       else
-         revIDESetTool "pointer"
+         oxtIDESetTool "pointer"
       end if
    catch tError
       if pRun then
@@ -1452,7 +1455,7 @@ private function csIsIDEName pName
       return true
    end if
    try
-      put revIDEStackNameIsIDEStack(pName) into tIs
+      put oxtIDEStackNameIsIDEStack(pName) into tIs
    catch tError
       put false into tIs
    end try
@@ -1466,7 +1469,7 @@ end csIsIDEName
 
 -- What a stack reaches for, a line each: the words, a tab and what they
 -- mean. The words are the gallery's (BADGES in tools/build_site.py).
-function revCommunityStacksUsesWords pUses
+function oxtCommunityStacksUsesWords pUses
    local tLine, tOut
    repeat for each line tLine in pUses
       switch tLine
@@ -1485,7 +1488,7 @@ function revCommunityStacksUsesWords pUses
    end repeat
    delete the last char of tOut
    return tOut
-end revCommunityStacksUsesWords
+end oxtCommunityStacksUsesWords
 
 -- 37 KB, 1.5 MB
 private function csSize pBytes
@@ -1504,7 +1507,7 @@ end csSize
 -- the gallery's when empty (the IDE tour opens it on a gallery of its
 -- own, in a folder). pMode "libraries" opens it on the gallery's script
 -- libraries; it lists the stacks otherwise.
-command revCommunityStacksShow pSite, pPublicKey, pMode
+command oxtCommunityStacksShow pSite, pPublicKey, pMode
    if pMode is not "libraries" then
       put "stacks" into pMode
    end if
@@ -1526,25 +1529,25 @@ command revCommunityStacksShow pSite, pPublicKey, pMode
       go me
       csSwitch pMode
    end if
-end revCommunityStacksShow
+end oxtCommunityStacksShow
 
 -- What the window lists: "stacks" or "libraries"
-function revCommunityStacksMode
+function oxtCommunityStacksMode
    return sMode
-end revCommunityStacksMode
+end oxtCommunityStacksMode
 
 -- The stack in front, as the list gives it (empty when there is none),
 -- and what the window is showing: "loading", "list" or "problem"
-function revCommunityStacksShown
+function oxtCommunityStacksShown
    if sState is "list" and sPage is an integer then
       return sStacks[sPage]
    end if
    return empty
-end revCommunityStacksShown
+end oxtCommunityStacksShown
 
-function revCommunityStacksState
+function oxtCommunityStacksState
    return sState
-end revCommunityStacksState
+end oxtCommunityStacksState
 
 on preOpenStack
    local tSaved, tError
@@ -1705,9 +1708,9 @@ on csLoadList
    put "loading" into sState
    csRender
    if sMode is "libraries" then
-      put revCommunityLibrariesLoad(sSite, sKey) into tOut
+      put oxtCommunityLibrariesLoad(sSite, sKey) into tOut
    else
-      put revCommunityStacksLoad(sSite, sKey) into tOut
+      put oxtCommunityStacksLoad(sSite, sKey) into tOut
    end if
    put false into sBusy
    -- (the window may have been closed while the site was answering)
@@ -1717,7 +1720,7 @@ on csLoadList
    csTakeList tOut
 end csLoadList
 
--- Shows what revCommunityStacksLoad returned
+-- Shows what oxtCommunityStacksLoad returned
 private command csTakeList pOut
    local tSaved
    put empty into sStacks
@@ -2198,7 +2201,7 @@ private command csLaunch pPath
    end try
 end csLaunch
 
--- Get a Copy: the IDE asks, fetches and tells (revIDECommunityStacksGetCopy)
+-- Get a Copy: the IDE asks, fetches and tells (oxtIDECommunityStacksGetCopy)
 private command csGetCopy
    local tError
    if sState is not "list" or sPage is not an integer or sBusy is true then
@@ -2206,14 +2209,14 @@ private command csGetCopy
    end if
    put true into sBusy
    try
-      revIDECommunityStacksGetCopy sStacks[sPage], sSite
+      oxtIDECommunityStacksGetCopy sStacks[sPage], sSite
    catch tError
    end try
    put false into sBusy
 end csGetCopy
 
 -- Install: the IDE asks, fetches, installs and tells
--- (revIDECommunityLibraryInstall); the page then says it is installed
+-- (oxtIDECommunityLibraryInstall); the page then says it is installed
 private command csInstall
    local tError
    if sMode is not "libraries" or sState is not "list" or sPage is not an integer or sBusy is true then
@@ -2221,7 +2224,7 @@ private command csInstall
    end if
    put true into sBusy
    try
-      revIDECommunityLibraryInstall sStacks[sPage], sSite
+      oxtIDECommunityLibraryInstall sStacks[sPage], sSite
    catch tError
    end try
    put false into sBusy
@@ -2343,7 +2346,7 @@ private function csEntryHtml pEntry
    put "<p><font size=" & quote & "16" & quote & " color=" & quote & tInk & quote & ">" & lkEscape(pEntry["description"]) & "</font></p>" into tHtml
    put "<p></p>" after tHtml
    put "<p><font color=" & quote & tInk & quote & "><b>What its scripts reach for</b></font></p>" after tHtml
-   put revCommunityStacksUsesWords(pEntry["uses"]) into tUses
+   put oxtCommunityStacksUsesWords(pEntry["uses"]) into tUses
    if tUses is empty then
       put "<p>The gallery's checker found nothing in it that reaches outside the stack.</p>" after tHtml
    else
@@ -2382,7 +2385,7 @@ end csEntryHtml
 -- they mean, as the gallery's page for it says them (LIBRARY_BADGES and
 -- library_page in tools/build_site.py there). pEntry is a library of the
 -- list.
-function revCommunityLibrariesUsesWords pEntry
+function oxtCommunityLibrariesUsesWords pEntry
    local tLine, tOut, tMessages, tCount
    repeat for each line tLine in pEntry["uses"]
       switch tLine
@@ -2420,15 +2423,15 @@ function revCommunityLibrariesUsesWords pEntry
    end repeat
    delete the last char of tOut
    return tOut
-end revCommunityLibrariesUsesWords
+end oxtCommunityLibrariesUsesWords
 
 -- The version of the library named pName that is installed in this IDE,
 -- or empty
 private function csInstalledVersion pName
    local tStatus, tVersion, tError
    try
-      put revIDEExtensionProperty(pName, "status") into tStatus
-      put revIDEExtensionProperty(pName, "version") into tVersion
+      put oxtIDEExtensionProperty(pName, "status") into tStatus
+      put oxtIDEExtensionProperty(pName, "version") into tVersion
    catch tError
       return empty
    end try
@@ -2471,7 +2474,7 @@ private function csLibraryHtml pEntry
    end if
    put "<p></p>" after tHtml
    put "<p><font color=" & quote & tInk & quote & "><b>What it reaches for</b></font></p>" after tHtml
-   put revCommunityLibrariesUsesWords(pEntry) into tUses
+   put oxtCommunityLibrariesUsesWords(pEntry) into tUses
    if tUses is empty then
       put "<p>The gallery's checker found no internet and no files in it.</p>" after tHtml
    else

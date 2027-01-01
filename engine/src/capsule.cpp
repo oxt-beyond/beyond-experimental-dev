@@ -225,11 +225,6 @@ void OXTCapsuleClose(OXTCapsuleRef self)
 	OXTMemoryDelete(self);
 }
 
-bool OXTCapsuleBlocked(OXTCapsuleRef self)
-{
-	return self -> blocked;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 static bool OXTCapsuleFillCommon(OXTCapsuleRef self, uint32_t p_data_length, uint32_t p_data_offset, bool p_finished, bool p_foreign, const void *p_data, IO_handle p_file)
@@ -255,28 +250,6 @@ static bool OXTCapsuleFillCommon(OXTCapsuleRef self, uint32_t p_data_length, uin
 	}
 	else
 		OXTCapsuleBucketDestroy(t_bucket);
-
-	return t_success;
-}
-
-bool OXTCapsuleFill(OXTCapsuleRef self, const void *p_data, uint32_t p_data_length, bool p_finished)
-{
-	OXTAssert(self != nil);
-	OXTAssert(p_data != nil || p_data_length == 0);
-
-	bool t_success;
-	t_success = true;
-
-	void *t_data;
-	t_data = nil;
-	if (t_success)
-		t_success = OXTMemoryAllocateCopy(p_data, p_data_length, t_data);
-
-	if (t_success)
-		t_success = OXTCapsuleFillCommon(self, p_data_length, 0, p_finished, false, t_data, nil);
-
-	if (!t_success)
-		OXTMemoryDeallocate(t_data);
 
 	return t_success;
 }

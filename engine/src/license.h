@@ -169,18 +169,4 @@ inline bool OXTEditionStringFromLicenseClass(OXTLicenseClass p_class, OXTStringR
     return false;
 }
 
-inline bool OXTEditionStringToLicenseClass(OXTStringRef p_edition, OXTLicenseClass &r_class)
-{
-    for(uindex_t t_index = 0; t_index < sizeof(s_class_map) / sizeof(s_class_map[0]); ++t_index)
-    {
-        if (OXTStringIsEqualToCString(p_edition, s_class_map[t_index].edition_string, kOXTCompareCaseless))
-        {
-            r_class = s_class_map[t_index].license_class;
-            return true;
-        }
-    }
-    
-    return false;
-}
-
 #endif

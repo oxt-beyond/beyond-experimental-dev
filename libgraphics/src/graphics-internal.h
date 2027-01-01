@@ -374,14 +374,6 @@ bool OXTGDashesToSkDashPathEffect(OXTGDashesRef dashes, sk_sp<SkPathEffect>& r_p
 
 ////////////////////////////////////////////////////////////////////////////////
 
-inline bool OXTGRectangleIntersects(OXTGRectangle p_rect_1, OXTGRectangle p_rect_2)
-{
-	return (p_rect_1 . origin . x < (p_rect_2 . origin . x +  p_rect_2 . size . width)) && 
-	(p_rect_2 . origin . x < (p_rect_1 . origin . x +  p_rect_1 . size . width)) &&
-	(p_rect_1 . origin . y < (p_rect_2 . origin . y +  p_rect_2 . size . height)) &&
-	(p_rect_2 . origin . y < (p_rect_1 . origin . y +  p_rect_1 . size . height));	
-}
-
 struct OXTGIntRectangle
 {
 	int32_t x;
@@ -393,17 +385,17 @@ struct OXTGIntRectangle
 inline OXTGIntRectangle OXTGRectangleIntegerBounds(const OXTGRectangle &p_rect)
 {
 	OXTGIntRectangle t_bounds;
-	t_bounds .  x = floor(p_rect . origin . x);
-	t_bounds .  y = floor(p_rect . origin . y);
+	t_bounds .  x = OXTRealToInteger<int32_t>(floor(p_rect . origin . x));
+	t_bounds .  y = OXTRealToInteger<int32_t>(floor(p_rect . origin . y));
 	// IM-2013-09-02: [[ RefactorGraphics ]] don't expand size if width or height is zero
 	if (p_rect . size . width == 0.0)
 		t_bounds . width = 0;
 	else
-		t_bounds . width = ceil(p_rect . origin . x + p_rect . size . width) - t_bounds . x;
+		t_bounds . width = OXTRealToInteger<int32_t>(ceil(p_rect . origin . x + p_rect . size . width) - t_bounds . x);
 	if (p_rect . size . height == 0.0)
 		t_bounds . height = 0;
 	else
-		t_bounds . height = ceil(p_rect . origin . y + p_rect . size . height) - t_bounds . y;
+		t_bounds . height = OXTRealToInteger<int32_t>(ceil(p_rect . origin . y + p_rect . size . height) - t_bounds . y);
 	return t_bounds;
 }
 
@@ -428,21 +420,11 @@ inline SkColor OXTGColorToSkColor(OXTGColor p_color)
 	return p_color;
 }
 
-inline OXTGColor OXTGColorFromSkColor(SkColor p_color)
-{
-	return p_color;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 inline OXTGFloat OXTGFloatDegreesToRadians(OXTGFloat p_degrees)
 {
 	return p_degrees * M_PI / 180;
-}
-
-inline OXTGFloat OXTGFloatDegreesFromRadians(OXTGFloat p_radians)
-{
-	return p_radians * 180 / M_PI;
 }
 
 inline OXTGFloat OXTGFloatCos(OXTGFloat p_angle)
@@ -494,20 +476,6 @@ inline SkPaint::Join OXTGJoinStyleToSkJoinStyle(OXTGJoinStyle p_style)
 	}
 }
 
-inline OXTGJoinStyle OXTGJoinStyleFromSkJoinStyle(SkPaint::Join p_style)
-{
-	switch (p_style)
-	{
-		case SkPaint::kBevel_Join:
-			return kOXTGJoinStyleBevel;
-		case SkPaint::kRound_Join:
-			return kOXTGJoinStyleRound;
-		case SkPaint::kMiter_Join:
-		default:
-			return kOXTGJoinStyleMiter;
-	}
-}
-
 inline SkPaint::Cap OXTGCapStyleToSkCapStyle(OXTGCapStyle p_style)
 {
 	switch (p_style)
@@ -520,20 +488,6 @@ inline SkPaint::Cap OXTGCapStyleToSkCapStyle(OXTGCapStyle p_style)
 			return SkPaint::kSquare_Cap;
         default:
             OXTUnreachableReturn(SkPaint::kButt_Cap);
-	}
-}
-
-inline OXTGCapStyle OXTGCapStyleFromSkCapStyle(SkPaint::Cap p_style)
-{
-	switch (p_style)
-	{
-		case SkPaint::kRound_Cap:
-			return kOXTGCapStyleRound;
-		case SkPaint::kSquare_Cap:
-			return kOXTGCapStyleSquare;
-		default:
-		case SkPaint::kButt_Cap:
-			return kOXTGCapStyleButt;			
 	}
 }
 

@@ -152,6 +152,22 @@ struct OXTLayerEffect
 };
 #define kOXTLayerEffectPickleSize 5
 
+// How the edge of a shadow or a glow is made soft. The numbers are kept in stack files
+enum OXTBitmapEffectFilter
+{
+	// The faster (separated) 2*s*w*h algorithm.
+	kOXTBitmapEffectFilterFastGaussian,
+
+	// One pass box blur filter
+	kOXTBitmapEffectFilterOnePassBox,
+
+	// Two pass box blur filter
+	kOXTBitmapEffectFilterTwoPassBox,
+
+	// Three pass box blur filter
+	kOXTBitmapEffectFilterThreePassBox
+};
+
 // Fields common to all blur-based effects (shadow and glow)
 struct OXTBlurEffect
 {

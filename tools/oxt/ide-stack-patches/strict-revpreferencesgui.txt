@@ -16,11 +16,11 @@ with:
 object: field id 1215 of card id 1013
 replace:
 |on selectionChanged|
-|  put revSelObjectType() into tType|
+|  put oxtSelObjectType() into tType|
 with:
 |on selectionChanged|
 |  local tType|
-|  put revSelObjectType() into tType|
+|  put oxtSelObjectType() into tType|
 object: card id 1008
 replace:
 |   set the icon of btn "tArrowBtn" of cd "Appearance" of stack "revPreferencesGUI" to (the id of image "com.livecode.tool.Browse.icon.png" of stack "revTools")|
@@ -331,10 +331,10 @@ with:
 |   -- put "0,75,255" into tBlueColour -- not using default blue anymore|
 |   set the textstyle of field "fPREFFS" to "plain"|
 replace:
-|            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to revIDEHilitedTextColor(revIDEColor("dataView_hiliteColor"))|
+|            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to oxtIDEHilitedTextColor(oxtIDEColor("dataView_hiliteColor"))|
 |            set the textstyle of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to bold|
 with:
-|            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to revIDEHilitedTextColor(revIDEColor("dataView_hiliteColor"))|
+|            set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to oxtIDEHilitedTextColor(oxtIDEColor("dataView_hiliteColor"))|
 |            set the textstyle of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" to "bold"|
 object: field id 1476 of card id 1473
 replace:
@@ -439,10 +439,10 @@ with:
 |   send "checkRecentGallerySetting" to button "useGallery"|
 object: button id 1017 of card id 1002
 replace:
-|on revToggleShowStacks|
+|on oxtToggleShowStacks|
 |  global gREVShowStacks|
 with:
-|on revToggleShowStacks|
+|on oxtToggleShowStacks|
 |  local tPalettes|
 |  global gREVShowStacks|
 object: button id 1031 of card id 1002
@@ -464,11 +464,11 @@ with:
 object: card id 1254
 replace:
 |command updateJDK|
-|   get revIDEDeployAndroidGetJDK()|
+|   get oxtIDEDeployAndroidGetJDK()|
 with:
 |command updateJDK|
 |   local tJDK|
-|   get revIDEDeployAndroidGetJDK()|
+|   get oxtIDEDeployAndroidGetJDK()|
 object: group id 1104 of card id 1009
 replace:
 |on closeField|
@@ -554,7 +554,7 @@ replace:
 |   set the hilite of btn "MsgboxDontMess" to false|
 |   set the cMsgboxdontTouch of stack "revPreferences" to false|
 |   --|
-|   revUpdateAB|
+|   oxtUpdateAB|
 |   if there is a stack "message box" then send tWDTroubleshooting to stack "message box"|
 with:
 |   set the cMsgboxSysWin of stack "revPreferences" to the hilite of me|
@@ -562,7 +562,7 @@ with:
 |   set the hilite of btn "MsgboxDontMess" to false|
 |   set the cMsgboxdontTouch of stack "revPreferences" to false|
 |   --|
-|   revUpdateAB|
+|   oxtUpdateAB|
 |   if there is a stack "message box" then send "tWDTroubleshooting" to stack "message box"|
 object: button id 1441 of card id 1439
 replace:
@@ -571,7 +571,7 @@ replace:
 |   set the hilite of btn "MsgboxDontMess" to false|
 |   set the cMsgboxdontTouch of stack "revPreferences" to false|
 |   --|
-|   revUpdateAB|
+|   oxtUpdateAB|
 |   if there is a stack "message box" then send tWDTroubleshooting to stack "message box"|
 with:
 |   set the cMsgboxTopLevel of stack "revPreferences" to the hilite of me|
@@ -579,7 +579,7 @@ with:
 |   set the hilite of btn "MsgboxDontMess" to false|
 |   set the cMsgboxdontTouch of stack "revPreferences" to false|
 |   --|
-|   revUpdateAB|
+|   oxtUpdateAB|
 |   if there is a stack "message box" then send "tWDTroubleshooting" to stack "message box"|
 object: card id 1512
 replace:
@@ -789,7 +789,7 @@ replace:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send colourScript to button "update" of stack "CustomScriptCol"|
 |   else|
@@ -805,7 +805,7 @@ with:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send "colourScript" to button "update" of stack "CustomScriptCol"|
 |   else|

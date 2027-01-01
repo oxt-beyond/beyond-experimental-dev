@@ -300,7 +300,7 @@ LRESULT CALLBACK OXTBackdropWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 		case WM_SETCURSOR:
 		{
 			// MW-2008-01-11: [[ Bug 4336 ]] Resize cursor sticks over backdrop on Windows
-			OXTscreen -> setcursor(NULL, OXTCursorsChoose(OXTCursorsGetDefault()));
+			OXTWin32SetCursor(OXTCursorsChoose(OXTCursorsGetDefault()));
 		}
 		return 0;
 	}

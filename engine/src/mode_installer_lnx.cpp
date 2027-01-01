@@ -28,12 +28,15 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "osspec.h"
 #include "util.h"
+#include "startup.h"
+#include "mode_installer.h"
 
 #include <stdio.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <dirent.h>
 #include <unistd.h>
+#include <elf.h>
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -250,3 +253,111 @@ void OXTSystemBalloonNotification(OXTStringRef p_title, OXTStringRef p_message)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+// MW-2013-05-03: [[ Linux64 ]] Make sure we use the correct structs for section
+//   searching.
+
+#ifdef __LP64__
+typedef Elf64_Ehdr Elf_Ehdr;
+typedef Elf64_Shdr Elf_Shdr;
+typedef Elf64_Phdr Elf_Phdr;
+#else
+typedef Elf32_Ehdr Elf_Ehdr;
+typedef Elf32_Shdr Elf_Shdr;
+typedef Elf32_Phdr Elf_Phdr;
+#endif
+
+static void *OXTExecutableFindSection(const char *p_name)
+{
+	bool t_success;
+	t_success = true;
+
+	// It is not clear whether the section table on Linux is mapped into memory,
+	// however this isn't really a problem, we just load it direct from the file.
+	FILE *t_exe;
+	t_exe = NULL;
+	if (t_success)
+	{
+        OXTAutoStringRefAsUTF8String t_mccmd_utf8;
+        t_mccmd_utf8 . Lock(OXTStartupGetEnginePath());
+		t_exe = fopen(*t_mccmd_utf8, "rb");
+		if (t_exe == NULL)
+			t_success = false;
+	}
+
+	// Load the header
+	Elf_Ehdr t_header;
+	if (t_success)
+		if (fread(&t_header, sizeof(Elf_Ehdr), 1, t_exe) != 1)
+			t_success = false;
+
+	// Allocate memory for the section table
+	Elf_Shdr *t_sections;
+	t_sections = nil;
+	if (t_success)
+		t_success = OXTMemoryAllocate(sizeof(Elf_Shdr) * t_header . e_shnum, t_sections);
+
+	// Now read in the sections
+	for(uint32_t i = 0; t_success && i < t_header . e_shnum; i++)
+	{
+		if (fseek(t_exe, t_header . e_shoff + i * t_header . e_shentsize, SEEK_SET) != 0 ||
+			fread(&t_sections[i], sizeof(Elf_Shdr), 1, t_exe) != 1)
+			t_success = false;
+	}
+
+	// Next allocate memory for the string table, and read it in
+	char *t_strings;
+	t_strings = nil;
+	if (t_success)
+		t_success =
+			OXTMemoryAllocate(t_sections[t_header . e_shstrndx] . sh_size, t_strings) &&
+			fseek(t_exe, t_sections[t_header . e_shstrndx] . sh_offset, SEEK_SET) == 0 &&
+			fread(t_strings, t_sections[t_header . e_shstrndx] . sh_size, 1, t_exe) == 1;
+
+	// Now we can search for our section
+	void *t_address;
+	t_address = NULL;
+	for(uint32_t i = 0; t_success && i < t_header . e_shnum; i++)
+		if (strcmp(p_name, t_strings + t_sections[i] . sh_name) == 0)
+		{
+			t_address = (void *)t_sections[i] . sh_addr;
+			break;
+		}
+
+	// Free up all the resources we allocated
+	OXTMemoryDeallocate(t_strings);
+	OXTMemoryDeallocate(t_sections);
+	if (t_exe != NULL)
+		fclose(t_exe);
+
+	return t_address;
+}
+
+// (Each section is referred to, so that an extra-clever optimising linker does not
+// discard it)
+
+__attribute__((section(".payload"))) volatile OXTCapsuleInfo OXTpayload = {};
+__attribute__((section(".project"))) volatile OXTCapsuleInfo OXTcapsule = {};
+
+OXTCapsuleInfo *OXTInstallerFindProject(void)
+{
+	(void)OXTcapsule.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".project");
+}
+
+OXTCapsuleInfo *OXTInstallerFindPayloadSection(void)
+{
+	(void)OXTpayload.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".payload");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+bool OXTInstallerMapPayload(const char *p_file_name, const void *&r_payload_data, uint32_t &r_payload_size)
+{
+	return false;
+}
+
+void OXTInstallerUnmapPayload(void)
+{
+}

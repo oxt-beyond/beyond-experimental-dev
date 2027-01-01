@@ -172,7 +172,7 @@ class Win32EventsTest(unittest.TestCase):
         # Windows, main after #380 (6b6350253, Build (Windows) run
         # 42241026907): the Tools palette, shown at a blendLevel of 99, went
         # to 0 and the engine showed a new window before it took the old
-        # one away (OXTStack::setopacity); 123 ms later its decorations
+        # one away (OXTWindowsStackWindow::SetOpacity); 123 ms later its decorations
         # changed and the engine took that window away before it showed the
         # next. Looking only after a window went, the watch paired the
         # first with the third and called the second a ghost

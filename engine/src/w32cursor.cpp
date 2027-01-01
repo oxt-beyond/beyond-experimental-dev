@@ -35,28 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-enum OXTCursorKind
-{
-	// The hidden cursor
-	kOXTCursorNone,
-
-	// A standard 'theme' cursor
-	kOXTCursorStandard,
-
-	// A custom cursor made from an image
-	kOXTCursorCustom
-};
-
-struct OXTCursor
-{
-	OXTCursorKind kind;
-	union
-	{
-		LPCSTR standard;
-		HCURSOR custom;
-	};
-};
-
 /*
 Edit Pointer	1
 Pointer			29
@@ -204,16 +182,6 @@ void OXTScreenDC::resetcursors(void)
 		else
 			OXTCursorsSetStandard(i, create_standard_cursor(kOXTStandardWindowsCursors[i]));
 	}
-}
-
-void OXTScreenDC::setcursor(Window p_window, OXTCursorRef p_cursor)
-{
-	if (p_cursor == nil || p_cursor -> kind == kOXTCursorNone)
-		SetCursor(NULL);
-	else if (p_cursor -> kind == kOXTCursorStandard)
-		SetCursor(LoadCursorA(nil, p_cursor -> standard));
-	else
-		SetCursor(p_cursor -> custom);
 }
 
 bool OXTImageCreateIcon(OXTImageBitmap *p_bitmap, uint32_t p_width, uint32_t p_height, bool p_cursor, uint32_t p_xhot, uint32_t p_yhot, HICON &r_icon);

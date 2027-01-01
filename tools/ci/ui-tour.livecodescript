@@ -5162,9 +5162,9 @@ function tourSvgMenuCheck pWhat, pObjects, pEnabled, pItem
 end tourSvgMenuCheck
 
 -- Waits, at most 3 seconds, until the menu bar has no build of its menus
--- waiting, nor the IDE's message that asks for one. revMenubarBuildMenus
+-- waiting, nor the IDE's message that asks for one. oxtMenubarBuildMenus
 -- does nothing while a build of it waits ("if the pendingmessages
--- contains revMenubarBuildMenus then exit"), and on a Mac a selection
+-- contains oxtMenubarBuildMenus then exit"), and on a Mac a selection
 -- sends ideSelectedObjectChanged (ideMessageSend, in 0 ms), whose handler
 -- in the menu bar sends a build in 1 ms: on an Intel Mac runner (#478,
 -- a50a3a04) the tour's own build ran while that one still waited, built
@@ -5185,7 +5185,7 @@ end tourMenuBuildSettled
 function tourMenuBuildWaiting
    local tLine
    repeat for each line tLine in the pendingMessages
-      if item 3 of tLine is among the items of "revMenubarBuildMenus,ideMessageSend" then return true
+      if item 3 of tLine is among the items of "oxtMenubarBuildMenus,revMenubarBuildMenus,ideMessageSend" then return true
    end repeat
    return false
 end tourMenuBuildWaiting
@@ -11584,7 +11584,7 @@ end tourAboutMark
 
 -- Help > Dictionary Online (seth's choice 12A of 2026-10-31): the Help
 -- menu has the item, and picking it, as the menu bar's Help button does,
--- asks revGoURL for OXT-Beyond's own Dictionary on the project's web pages
+-- asks oxtGoURL for OXT-Beyond's own Dictionary on the project's web pages
 -- (tools/pages/build_dictionary.py makes it from each release's web IDE,
 -- and check_dictionary.py checks it in a browser), not the classic one
 -- that calls itself the LiveCode Dictionary. A frontscript catches the
@@ -11592,7 +11592,7 @@ end tourAboutMark
 constant kTourOnlineDictionary = "https://sethmorrowsoftware.github.io/OpenXTalk-Beyond/dictionary/"
 
 on tour_dictionary_online
-   local tHelp, tDefault, tURL, tError
+   local tHelp, tDefault, tURL, tError, tScript
    put the text of button "Help" of group "revMenuBar" of stack "revMenuBar" into tHelp
    if "Dictionary Online" is not among the lines of tHelp then
       throw "the Help menu has no Dictionary Online:" && tourJoin(tHelp)
@@ -11601,9 +11601,11 @@ on tour_dictionary_online
    set the defaultStack to "oxt_ui_tour"
    lock messages
    create invisible button "oxt_ui_tour_url"
-   set the script of it to "on revGoURL pURL" & return & \
+   put "on oxtGoURL pURL" & return & \
          "   set the cTourURL of stack " & quote & "oxt_ui_tour" & quote & " to pURL" & return & \
-         "end revGoURL"
+         "end oxtGoURL" into tScript
+   -- (a release from before the new names has the one with "rev")
+   set the script of it to tScript & return & replaceText(tScript, "oxtGoURL", "revGoURL")
    unlock messages
    set the defaultStack to tDefault
    set the cTourURL of stack "oxt_ui_tour" to empty

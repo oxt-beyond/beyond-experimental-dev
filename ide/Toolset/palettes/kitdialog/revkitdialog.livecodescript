@@ -3,7 +3,7 @@ script "revKitDialog"
 -- About window, for the places the IDE asked the user something with
 -- answer: the update check (oxtBeyondUpdater), the xTalk MCP Bridge's
 -- item of Development > Plugins, and the warning before a stack opens
--- (revIDEActionOpenStack). It is drawn by revLearnKit, which is its
+-- (oxtIDEActionOpenStack). It is drawn by revLearnKit, which is its
 -- behavior.
 --
 -- It is not answer, and answer is not changed: a user's stack that calls
@@ -13,7 +13,7 @@ script "revKitDialog"
 -- is not there (a plugin package installed in another xTalk), or when the
 -- dialog cannot open, so nothing a caller does depends on it.
 --
--- A caller dispatches revKitDialogAsk to this file with an array:
+-- A caller dispatches oxtKitDialogAsk to this file with an array:
 --
 --    title       the window's title
 --    heading     the line in large type in the header
@@ -95,9 +95,12 @@ local sWidth, sExtra, sNatural, sBuilding
 # Opening and closing
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Shows the dialog for pSpec (see the top) and returns what was chosen,
 -- or throws when it cannot open, which tells the caller to fall back
-command revKitDialogAsk pSpec
+command oxtKitDialogAsk pSpec
    local tDecorations
    if the mode of me is not 0 then
       throw "the dialog is open already"
@@ -124,7 +127,7 @@ command revKitDialogAsk pSpec
       set the decorations of me to tDecorations
    end if
    return sChoice
-end revKitDialogAsk
+end oxtKitDialogAsk
 
 on preOpenStack
    -- (light or dark, as the desktop is: lkAppearanceChanged)
@@ -320,7 +323,7 @@ private command kdBuild pSize
       put lkLabel("panel", lkR(kPad + 8, tTop + 12, sWidth - kPad - 18, tTop + 88), empty, 13, lkColor("soft"), empty) into tObj
       set the textHeight of tObj to 19
       set the htmlText of tObj to kdTextHtml(sSpec["text"])
-      revKitDialogFitWords tObj
+      oxtKitDialogFitWords tObj
       put max(kMinPanel, min(kMaxPanel, the formattedHeight of tObj + 5)) into tHeight
       if sSpec["peek"] is not empty then
          -- (room for the file, without the window growing when it shows)
@@ -535,10 +538,10 @@ field's, less its left and right margins and two pixels, in its own font.
 
 Tags: ide
 */
-command revKitDialogFitWords pField
+command oxtKitDialogFitWords pField
    local tId, tStack, tWidth, tLine, tWord, tWords, tFound, tLow, tHigh, tMid, tSlash
    if pField is empty or there is not a pField then
-      exit revKitDialogFitWords
+      exit oxtKitDialogFitWords
    end if
    -- (a chunk of a field is named by the field's id and its stack's name:
    -- the chunk of a variable that holds a long id is the variable's text)
@@ -551,7 +554,7 @@ command revKitDialogFitWords pField
    put the width of field id tId of stack tStack - the leftMargin of field id tId of stack tStack \
          - the rightMargin of field id tId of stack tStack - 2 into tWidth
    if tWidth < 40 then
-      exit revKitDialogFitWords
+      exit oxtKitDialogFitWords
    end if
    put 1 into tLine
    repeat while tLine <= the number of lines of field id tId of stack tStack
@@ -589,7 +592,7 @@ command revKitDialogFitWords pField
       end if
       add 1 to tLine
    end repeat
-end revKitDialogFitWords
+end oxtKitDialogFitWords
 
 private function kdLastOffset pFind, pText
    local tFrom, tFound

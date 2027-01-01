@@ -385,9 +385,9 @@ class EngineSource(unittest.TestCase):
     def test_a_window_that_stops_being_layered_hands_on_its_activation(self):
         with open(os.path.join(ROOT, 'engine', 'src', 'w32-window.cpp'), encoding='utf-8') as f:
             src = f.read()
-        body = src[src.index('void OXTStack::setopacity'):src.index('void OXTStack::destroywindowshape')]
+        body = src[src.index('void OXTWindowsStackWindow::SetOpacity'):src.index('void OXTWindowsStackWindow::FreeShapeHandle')]
         self.assertRegex(body, re.compile(
-            r'GetActiveWindow\(\) == t_old_window\)\s*SetActiveWindow\(\(HWND\)window -> handle \. window\);'
+            r'GetActiveWindow\(\) == t_old_window\)\s*SetActiveWindow\(\(HWND\)m_handle -> handle \. window\);'
             r'\s*(//[^\n]*\n\s*)*DestroyWindow\(t_old_window\);'))
 
 

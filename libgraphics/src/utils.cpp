@@ -532,51 +532,6 @@ bool OXTGDashesToSkDashPathEffect(OXTGDashesRef self, sk_sp<SkPathEffect>& r_pat
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTGMaskCreateWithInfoAndRelease(const OXTGDeviceMaskInfo& p_info, OXTGMaskRef& r_mask)
-{
-	bool t_success;
-	t_success = true;
-	
-	__OXTGMask *t_mask;
-	t_mask = NULL;
-	if (t_success)
-		t_success = OXTMemoryNew(t_mask);	
-	
-	if (t_success)
-	{
-		switch (p_info . format)
-		{
-			case kOXTGMaskFormat_A1:
-				t_mask -> mask . fFormat = SkMask::kBW_Format;
-				t_mask -> mask . fRowBytes = p_info . width;
-				break;
-				
-			case kOXTGMaskFormat_A8:
-				t_mask -> mask . fFormat = SkMask::kA8_Format;
-				t_mask -> mask . fRowBytes = p_info . width;
-				break;
-                
-            case kOXTGMaskFormat_LCD32:
-                OXTUnreachable();
-                break;
-		}		
-		
-		t_mask -> mask . fBounds . setXYWH(p_info . x, p_info . y, p_info . width, p_info . height);
-		t_mask -> mask . fImage = (uint8_t *)p_info . data;
-		
-		r_mask = t_mask;
-	}
-	
-	return t_success;
-}
-
-void OXTGMaskRelease(OXTGMaskRef self)
-{
-	if (self != NULL && self -> mask . fImage != NULL)
-		SkMask::FreeImage(self -> mask . fImage);
-	OXTMemoryDelete(self);
-}
-
 OXTGRectangle OXTGMaskGetBounds(OXTGMaskRef self)
 {
 	if (self == NULL)
@@ -828,6 +783,22 @@ OXTGRectangle OXTGRectangleApplyAffineTransform(const OXTGRectangle& p_rect, con
 		// so the basic rectangle shape remains the same, we just need to translate the origin and scale the width and height
 		t_transformed_rect . origin = OXTGPointApplyAffineTransform(p_rect . origin, p_transform);
 		t_transformed_rect . size = OXTGSizeApplyAffineTransform(p_rect . size, p_transform);
+
+		// OXT-Beyond: a transform that mirrors puts the corner on the other
+		// side. The rectangle had a width or a height below 0 then, which
+		// nothing that it was given to could do anything with: a flipped
+		// picture's imageData was empty, and so was a text on a canvas that
+		// is mirrored.
+		if (p_transform . a < 0.0f)
+		{
+			t_transformed_rect . origin . x += t_transformed_rect . size . width;
+			t_transformed_rect . size . width = -t_transformed_rect . size . width;
+		}
+		if (p_transform . d < 0.0f)
+		{
+			t_transformed_rect . origin . y += t_transformed_rect . size . height;
+			t_transformed_rect . size . height = -t_transformed_rect . size . height;
+		}
 	}
 	else
 	{
@@ -931,14 +902,16 @@ OXTGIntegerRectangle OXTGIntegerRectangleIntersection(const OXTGIntegerRectangle
 OXTGIntegerRectangle OXTGRectangleGetBounds(const OXTGRectangle &p_rect)
 {
 	int32_t t_left, t_right, t_top, t_bottom;
-	t_left = floor(p_rect.origin.x);
-	t_top = floor(p_rect.origin.y);
-	t_right = ceil(p_rect.origin.x + p_rect.size.width);
-	t_bottom = ceil(p_rect.origin.y + p_rect.size.height);
+	t_left = OXTRealToInteger<int32_t>(floor(p_rect.origin.x));
+	t_top = OXTRealToInteger<int32_t>(floor(p_rect.origin.y));
+	t_right = OXTRealToInteger<int32_t>(ceil(p_rect.origin.x + p_rect.size.width));
+	t_bottom = OXTRealToInteger<int32_t>(ceil(p_rect.origin.y + p_rect.size.height));
 	
+	// (Without a sign, as from one end of the numbers to the other is further than an
+	// int32_t goes)
 	int32_t t_width, t_height;
-	t_width = t_right - t_left;
-	t_height = t_bottom - t_top;
+	t_width = (int32_t)((uint32_t)t_right - (uint32_t)t_left);
+	t_height = (int32_t)((uint32_t)t_bottom - (uint32_t)t_top);
 	
 	// [[ Bug 11349 ]] Out of bounds content displayed since getting integer
 	//   bounds of an empty rect is not empty.
@@ -1052,11 +1025,6 @@ OXTGAffineTransform OXTGAffineTransformPreRotate(const OXTGAffineTransform &p_tr
 	return OXTGAffineTransformConcat(OXTGAffineTransformMakeRotation(p_angle), p_transform);
 }
 
-OXTGAffineTransform OXTGAffineTransformPostRotate(const OXTGAffineTransform &p_transform, OXTGFloat p_angle)
-{
-	return OXTGAffineTransformConcat(p_transform, OXTGAffineTransformMakeRotation(p_angle));
-}
-
 OXTGAffineTransform OXTGAffineTransformPreTranslate(const OXTGAffineTransform &p_transform, OXTGFloat p_xoffset, OXTGFloat p_yoffset)
 {
 	return OXTGAffineTransformConcat(OXTGAffineTransformMakeTranslation(p_xoffset, p_yoffset), p_transform);
@@ -1080,11 +1048,6 @@ OXTGAffineTransform OXTGAffineTransformPostScale(const OXTGAffineTransform &p_tr
 OXTGAffineTransform OXTGAffineTransformPreSkew(const OXTGAffineTransform &p_transform, OXTGFloat p_xskew, OXTGFloat p_yskew)
 {
 	return OXTGAffineTransformConcat(OXTGAffineTransformMakeSkew(p_xskew, p_yskew), p_transform);
-}
-
-OXTGAffineTransform OXTGAffineTransformPostSkew(const OXTGAffineTransform &p_transform, OXTGFloat p_xskew, OXTGFloat p_yskew)
-{
-	return OXTGAffineTransformConcat(p_transform, OXTGAffineTransformMakeSkew(p_xskew, p_yskew));
 }
 
 OXTGAffineTransform OXTGAffineTransformInvert(const OXTGAffineTransform& p_transform)
@@ -1130,86 +1093,7 @@ OXTGAffineTransform OXTGAffineTransformFromRectangles(const OXTGRectangle &p_a, 
 	return OXTGAffineTransformMake(t_x_scale, 0, 0, t_y_scale, t_dx, t_dy);
 }
 
-// solve simultaneous eqations in the form ax + by + k = 0. Equation input values are {x, y, k}. returns false if no unique solution found.
-bool solve_simul_eq_2_vars(const OXTGFloat p_eq_1[3], const OXTGFloat p_eq_2[3], OXTGFloat &r_a, OXTGFloat &r_b)
-{
-	OXTGFloat a, b, c;
-	b = p_eq_1[1] * p_eq_2[0] - p_eq_2[1] * p_eq_1[0];
-	c = p_eq_1[2] * p_eq_2[0] - p_eq_2[2] * p_eq_1[0];
-	
-	if (b == 0)
-		return false;
-	
-	b = -c / b;
-	
-	OXTGFloat a1, a2;
-	if (p_eq_1[0] != 0)
-	{
-		a1 = -(b * p_eq_1[1] + p_eq_1[2]) / p_eq_1[0];
-		if (a1 * p_eq_2[0] + b * p_eq_2[1] + p_eq_2[2] != 0)
-			return false;
-		a = a1;
-	}
-	else if (p_eq_2[0] != 0)
-	{
-		a2 = -(b * p_eq_2[1] + p_eq_2[2]) / p_eq_2[0];
-		if (a2 * p_eq_1[0] + b * p_eq_2[1] + p_eq_2[2] != 0)
-			return false;
-        
-        a = a2;
-	}
-	else
-		return false;
-	
-	r_a = a;
-	r_b = b;
-	
-	return true;
-}
-
-bool OXTGAffineTransformFromPoints(const OXTGPoint p_src[3], const OXTGPoint p_dst[3], OXTGAffineTransform &r_transform)
-{
-	OXTGFloat a, b, c, d, tx, ty;
-	
-	OXTGFloat t_eq1[3], t_eq2[3];
-	t_eq1[0] = p_src[0].x - p_src[1].x;
-	t_eq1[1] = p_src[0].y - p_src[1].y;
-	t_eq1[2] = -(p_dst[0].x - p_dst[1].x);
-	
-	t_eq2[0] = p_src[0].x - p_src[2].x;
-	t_eq2[1] = p_src[0].y - p_src[2].y;
-	t_eq2[2] = -(p_dst[0].x - p_dst[2].x);
-	
-	if (!solve_simul_eq_2_vars(t_eq1, t_eq2, a, c))
-		return false;
-	
-	t_eq1[2] = -(p_dst[0].y - p_dst[1].y);
-	t_eq2[2] = -(p_dst[0].y - p_dst[2].y);
-	
-	if (!solve_simul_eq_2_vars(t_eq1, t_eq2, b, d))
-		return false;
-	
-	tx = p_dst[0].x - a * p_src[0].x - c * p_src[0].y;
-	ty = p_dst[0].y - b * p_src[0].x - d * p_src[0].y;
-	
-	if (tx != p_dst[1].x - a * p_src[1].x - c * p_src[1].y ||
-		tx != p_dst[2].x - a * p_src[2].x - c * p_src[2].y ||
-		ty != p_dst[1].y - b * p_src[1].x - d * p_src[1].y ||
-		ty != p_dst[2].y - b * p_src[2].x - d * p_src[2].y)
-		return false;
-	
-	r_transform = OXTGAffineTransformMake(a, b, c, d, tx, ty);
-	
-	return true;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
-
-bool OXTGPaintCreateWithNone(OXTGPaintRef& r_paint)
-{
-    r_paint = nullptr;
-    return true;
-}
 
 bool OXTGPaintCreateWithSolidColor(OXTGFloat p_red, OXTGFloat p_green, OXTGFloat p_blue, OXTGFloat p_alpha, OXTGPaintRef& r_paint)
 {
@@ -1342,12 +1226,6 @@ bool OXTGPaintCreateWithGradient(OXTGGradientFunction p_function, const OXTGFloa
     OXTGRelease(t_ramp);
     
     return t_success;
-}
-
-OXTGPaintRef OXTGPaintRetain(OXTGPaintRef paint)
-{
-    OXTGRetain(paint);
-    return paint;
 }
 
 void OXTGPaintRelease(OXTGPaintRef paint)

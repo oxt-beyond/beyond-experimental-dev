@@ -205,15 +205,16 @@ bool OXTS_list_registry(OXTStringRef p_path, OXTListRef& r_list, OXTStringRef& r
 	return OXTStringCreateWithCString("not supported", r_error);
 }
 
-#ifndef __WINDOWS__
-
-// For Win32, this function is implemented in dskw32.cpp
-OXTSRegistryValueType OXTS_registry_type_from_string(OXTStringRef)
+OXTSRegistryValueType OXTS_registry_type_from_string(OXTStringRef p_type)
 {
+    OXTWindowsSystemServiceInterface *t_service;
+    t_service = (OXTWindowsSystemServiceInterface *)OXTsystem -> QueryService(kOXTServiceTypeWindowsSystem);
+    
+    if (t_service != nil)
+        return t_service -> RegistryTypeFromString(p_type);
+    
 	return kOXTSRegistryValueTypeNone;
 }
-
-#endif
 
 void OXTS_reset_time(void)
 {
@@ -321,21 +322,17 @@ Boolean OXTS_unlink(OXTStringRef p_path)
 	return OXTsystem -> DeleteFile(*t_native_path);
 }
 
-// OXT-Beyond: "move file <path> to trash" and "show <path> in finder"
-// (OXTFilesExecMoveToTrash and OXTFilesExecRevealFile)
-bool OXTS_movetotrash(OXTStringRef p_path)
+// The resolved path of a file or folder, or of a link when the last part of the
+// path is one: OXTS_resolvepath puts the target of a link in its place there
+// (realpath on Linux and macOS), so here only the folder that holds it is
+// resolved and its name is put back. (HyperXTalk resolved the whole path, so
+// trashing a link to a folder trashed the folder and left the link pointing at
+// nothing.)
+static bool OXTS_resolvepathoflink(OXTStringRef p_path, OXTStringRef& r_resolved_path)
 {
-	OXTAutoStringRef t_resolved_path;
-	OXTAutoStringRef t_native_path;
+	if (!OXTsystem -> ResolvePathFollowsLinks())
+		return OXTS_resolvepath(p_path, r_resolved_path);
 
-#ifndef _WIN32
-	// A symbolic link goes to the trash itself, never the file or folder it
-	// points to: OXTS_resolvepath puts a link's target in its place when the
-	// last part of the path is a link (realpath on Linux and macOS), so
-	// here only the folder that holds it is resolved and its name is put
-	// back. (HyperXTalk resolved the whole path, so trashing a link to a
-	// folder trashed the folder and left the link pointing at nothing.)
-	// Windows resolves a path by its letters alone and follows no link.
 	uindex_t t_length = OXTStringGetLength(p_path);
 	while (t_length > 1 && OXTStringGetCharAtIndex(p_path, t_length - 1) == '/')
 		t_length--;
@@ -355,31 +352,39 @@ bool OXTS_movetotrash(OXTStringRef p_path)
 		!OXTStringIsEqualToCString(*t_leaf, "..", kOXTStringOptionCompareExact) &&
 		(t_has_slash || OXTStringGetCharAtIndex(p_path, 0) != '~');
 
-	if (t_split)
+	if (!t_split)
+		return OXTS_resolvepath(p_path, r_resolved_path);
+
+	OXTAutoStringRef t_folder, t_resolved_folder;
+	if (t_has_slash && t_slash == 0)
+		t_folder = OXTSTR("/");
+	else if (t_has_slash)
 	{
-		OXTAutoStringRef t_folder, t_resolved_folder;
-		if (t_has_slash && t_slash == 0)
-			t_folder = OXTSTR("/");
-		else if (t_has_slash)
-		{
-			if (!OXTStringCopySubstring(p_path, OXTRangeMakeMinMax(0, t_slash), &t_folder))
-				return false;
-		}
-		else
-			t_folder = kOXTEmptyString;
-
-		if (!OXTS_resolvepath(*t_folder, &t_resolved_folder))
-			return false;
-
-		uindex_t t_folder_length = OXTStringGetLength(*t_resolved_folder);
-		bool t_ends_with_slash = t_folder_length > 0 &&
-			OXTStringGetCharAtIndex(*t_resolved_folder, t_folder_length - 1) == '/';
-		if (!OXTStringFormat(&t_resolved_path, t_ends_with_slash ? "%@%@" : "%@/%@", *t_resolved_folder, *t_leaf))
+		if (!OXTStringCopySubstring(p_path, OXTRangeMakeMinMax(0, t_slash), &t_folder))
 			return false;
 	}
 	else
-#endif
-	if (!OXTS_resolvepath(p_path, &t_resolved_path))
+		t_folder = kOXTEmptyString;
+
+	if (!OXTS_resolvepath(*t_folder, &t_resolved_folder))
+		return false;
+
+	uindex_t t_folder_length = OXTStringGetLength(*t_resolved_folder);
+	bool t_ends_with_slash = t_folder_length > 0 &&
+		OXTStringGetCharAtIndex(*t_resolved_folder, t_folder_length - 1) == '/';
+	return OXTStringFormat(r_resolved_path, t_ends_with_slash ? "%@%@" : "%@/%@", *t_resolved_folder, *t_leaf);
+}
+
+// OXT-Beyond: "move file <path> to trash" and "show <path> in finder"
+// (OXTFilesExecMoveToTrash and OXTFilesExecRevealFile)
+bool OXTS_movetotrash(OXTStringRef p_path)
+{
+	OXTAutoStringRef t_resolved_path;
+	OXTAutoStringRef t_native_path;
+
+	// A symbolic link goes to the trash itself, never the file or folder it
+	// points to
+	if (!OXTS_resolvepathoflink(p_path, &t_resolved_path))
 		return false;
 
 	if (!OXTS_pathtonative(*t_resolved_path, &t_native_path))
@@ -629,6 +634,23 @@ struct OXTS_getentries_state
 	OXTListRef list;
 };
 
+// (The times are 64-bit (Year 2038): format them as unsigned long long,
+// casting so the argument always matches (uint64_t is unsigned long on
+// 64-bit Linux). %ld or %u read only 32 bits of each and, where the
+// argument slots are not 64 bits wide, the wrong slots after it.)
+bool OXTSystemInterface::DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details)
+{
+	return OXTStringFormat(r_details,
+						  "%@,%lld,,,%llu,%llu,,%d,%d,%03o,",
+						  p_name,
+						  p_entry . data_size,
+						  (unsigned long long)p_entry . modification_time,
+						  (unsigned long long)p_entry . access_time,
+						  p_entry . user_id,
+						  p_entry . group_id,
+						  p_entry . permissions);
+}
+
 static bool OXTS_getentries_callback(void *p_context, const OXTSystemFolderEntry *p_entry)
 {
 	OXTS_getentries_state *t_state;
@@ -662,48 +684,8 @@ static bool OXTS_getentries_callback(void *p_context, const OXTSystemFolderEntry
         if (!OXTFiltersUrlEncode(*t_normalized, t_state -> utf8, &t_url_encoded))
 			return false;
         
-		// The times are 64-bit (Year 2038): format them as unsigned long long,
-		// casting so the argument always matches (uint64_t is unsigned long on
-		// 64-bit Linux). %ld or %u read only 32 bits of each and, where the
-		// argument slots are not 64 bits wide, the wrong slots after it.
-#ifdef _WIN32
-		if (!OXTStringFormat(&t_details,
-							"%@,%I64d,,%llu,%llu,%llu,,,,%03o,",
-							*t_url_encoded,
-							p_entry -> data_size,
-							(unsigned long long)p_entry -> creation_time,
-							(unsigned long long)p_entry -> modification_time,
-							(unsigned long long)p_entry -> access_time,
-							p_entry -> permissions))
+		if (!OXTsystem -> DescribeFolderEntry(*t_url_encoded, *p_entry, &t_details))
 			return false;
-#elif defined(_MACOSX)
-		if (!OXTStringFormat(&t_details,
-							"%@,%lld,%lld,%llu,%llu,%llu,%llu,%d,%d,%03o,%.8s",
-							*t_url_encoded,
-							p_entry -> data_size,
-							p_entry -> resource_size,
-							(unsigned long long)p_entry -> creation_time,
-							(unsigned long long)p_entry -> modification_time,
-							(unsigned long long)p_entry -> access_time,
-							(unsigned long long)p_entry -> backup_time,
-							p_entry -> user_id,
-							p_entry -> group_id,
-							p_entry -> permissions,
-							p_entry -> file_type))
-			return false;
-#else
-		if (!OXTStringFormat(&t_details,
-							"%@,%lld,,,%llu,%llu,,%d,%d,%03o,",
-							*t_url_encoded,
-							p_entry -> data_size,
-							(unsigned long long)p_entry -> modification_time,
-							(unsigned long long)p_entry -> access_time,
-							p_entry -> user_id,
-							p_entry -> group_id,
-							p_entry -> permissions))
-			return false;
-        
-#endif
 
 		if (!OXTListAppend(t_state->list, *t_details))
 			return false;
@@ -1349,15 +1331,12 @@ IO_stat OXTS_flush(IO_handle p_stream)
 // OXT-Beyond: writes what the file still holds back, for when it is closed
 // next. Closing it does that too, but tells nobody when the disk is full: the
 // end of a file was missing, or all of a small one, while the write said that it
-// had worked. (The files of the Windows engine hold nothing back, and a flush
-// there waits for the disk itself.)
+// had worked.
 IO_stat OXTS_endwriting(IO_handle p_stream)
 {
-#ifdef _WIN32
+	if (!p_stream -> EndWriting())
+		return IO_ERROR;
 	return IO_NORMAL;
-#else
-	return OXTS_flush(p_stream);
-#endif
 }
 
 IO_stat OXTS_trunc(IO_handle p_stream)
@@ -1386,6 +1365,34 @@ Boolean OXTS_eof(IO_handle p_stream)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool OXTS_shelltext(const void *p_bytes, size_t p_length, OXTStringRef& r_text)
+{
+    OXTAutoStringRef t_text;
+    if (!OXTStringCreateWithNativeChars((const char_t *)p_bytes, (uindex_t)p_length, &t_text))
+        return false;
+    
+    // SN-2014-10-14: [[ Bug 13658 ]] Get the behaviour back to what it was in 6.x:
+    //  line-ending conversion for servers and Windows only
+    bool t_normalize;
+#ifdef _SERVER
+    t_normalize = true;
+#else
+    t_normalize = OXTsystem -> ShellEndsLinesWithReturn();
+#endif
+    if (!t_normalize)
+    {
+        r_text = OXTValueRetain(*t_text);
+        return true;
+    }
+    
+    return OXTStringNormalizeLineEndings(*t_text, 
+                                        kOXTStringLineEndingStyleLF, 
+                                        kOXTStringLineEndingOptionNormalizePSToLineEnding |
+                                        kOXTStringLineEndingOptionNormalizeLSToVT, 
+                                        r_text, 
+                                        nullptr);
+}
+
 bool OXTS_shell(OXTStringRef p_command, OXTStringRef& r_output, int& r_exit_code)
 {
     // TODO Change to OXTDataRef or change Shell to OXTStringRef
@@ -1395,29 +1402,10 @@ bool OXTS_shell(OXTStringRef p_command, OXTStringRef& r_output, int& r_exit_code
     if (!OXTsystem -> Shell(p_command, &t_data, r_exit_code))
         return false;
     
-    OXTAutoStringRef t_data_string;
     // MW-2013-08-07: [[ Bug 11089 ]] The OXTSystem::Shell() call returns binary data,
 	//   so since uses of OXTS_runcmd() expect text, we need to do EOL conversion.
-    if (!OXTStringCreateWithNativeChars((char_t*)OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data), &t_data_string))
+    if (!OXTS_shelltext(OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data), r_output))
         r_output = OXTValueRetain(kOXTEmptyString);
-    else
-    {
-        // SN-2014-10-14: [[ Bug 13658 ]] Get the behaviour back to what it was in 6.x:
-        //  line-ending conversion for servers and Windows only
-#if defined(_SERVER) || defined(_WINDOWS)
-        if (!OXTStringNormalizeLineEndings(*t_data_string, 
-                                           kOXTStringLineEndingStyleLF, 
-                                           kOXTStringLineEndingOptionNormalizePSToLineEnding |
-                                           kOXTStringLineEndingOptionNormalizeLSToVT, 
-                                           r_output, 
-                                           nullptr))
-        {
-            r_output = OXTValueRetain(kOXTEmptyString);
-        }
-#else
-        r_output = OXTValueRetain(*t_data_string);
-#endif
-    }
     
     return true;
 }
@@ -1472,82 +1460,6 @@ bool OXTS_isinteractiveconsole(int p_fd)
 {
     return OXTsystem -> IsInteractiveConsole(p_fd);
 }
-
-////////////////////////////////////////////////////////////////////////////////
-
-#if defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
-// The system locale is the one the user's environment names for collation,
-// as libc would choose it: LC_ALL, then LC_COLLATE, then LANG. A POSIX
-// name such as "tr_TR.UTF-8" or "de_DE@euro" becomes the ICU name "tr_TR"
-// or "de_DE". When none is set, or the environment names the C or POSIX
-// locale, the system locale is en_US (as it always was on Linux before).
-OXTLocaleRef OXTS_getsystemlocale()
-{
-    const char *t_env_name = nil;
-    const char *t_vars[] = { "LC_ALL", "LC_COLLATE", "LANG" };
-    for (const char *t_var : t_vars)
-    {
-        const char *t_value = getenv(t_var);
-        if (t_value != nil && *t_value != '\0')
-        {
-            t_env_name = t_value;
-            break;
-        }
-    }
-
-    // Keep the language, script and region; drop the codeset and modifier.
-    char t_name[64];
-    size_t t_length = 0;
-    if (t_env_name != nil)
-    {
-        while (t_env_name[t_length] != '\0' &&
-               t_env_name[t_length] != '.' &&
-               t_env_name[t_length] != '@' &&
-               t_length < sizeof(t_name) - 1)
-        {
-            char t_char = t_env_name[t_length];
-            if (!isalnum((unsigned char)t_char) && t_char != '_' && t_char != '-')
-            {
-                t_length = 0;
-                break;
-            }
-            t_name[t_length] = t_char;
-            t_length++;
-        }
-    }
-    t_name[t_length] = '\0';
-
-    if (t_length == 0 || strcmp(t_name, "C") == 0 || strcmp(t_name, "POSIX") == 0)
-        strcpy(t_name, "en_US");
-
-    OXTAutoStringRef t_locale_name;
-    OXTLocaleRef t_locale;
-    if (!OXTStringCreateWithCString(t_name, &t_locale_name) ||
-        !OXTLocaleCreateWithName(*t_locale_name, t_locale))
-    {
-        /* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale);
-    }
-    return t_locale;
-}
-#elif defined(_ANDROID_MOBILE)
-OXTLocaleRef OXTS_getsystemlocale()
-{
-    // TODO: doing this properly requires a JNI call
-    OXTLocaleRef t_locale;
-    /* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale);
-    return t_locale;
-}
-#elif defined(__EMSCRIPTEN__)
-OXTLocaleRef OXTS_getsystemlocale()
-{
-	/* Emscripten locale is basically C.UTF-8.  There's no standard
-	 * way to get the user's desired locale from ECMAScript,
-	 * either. */
-	OXTLocaleRef t_locale;
-	/* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("C"), t_locale);
-	return t_locale;
-}
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

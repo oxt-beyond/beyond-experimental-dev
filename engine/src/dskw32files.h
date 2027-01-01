@@ -51,9 +51,11 @@ struct OXTWindowsFiles: public OXTSystemInterface
 	virtual IO_handle OpenDevice(OXTStringRef p_path, intenum_t p_mode);
 	virtual bool GetTemporaryFileName(OXTStringRef& r_tmp_name);
 	virtual bool ListFolderEntries(OXTStringRef p_folder, OXTSystemListFolderEntriesCallback p_callback, void *x_context);
+	virtual bool DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details);
 	virtual bool PathToNative(OXTStringRef p_path, OXTStringRef& r_native);
 	virtual bool PathFromNative(OXTStringRef p_native, OXTStringRef& r_livecode_path);
 	virtual bool ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_path);
+	virtual bool ResolvePathFollowsLinks(void) { return false; }
 	virtual bool ResolveNativePath(OXTStringRef p_path, OXTStringRef& r_resolved_path);
 	virtual bool LongFilePath(OXTStringRef p_path, OXTStringRef& r_long_path);
 	virtual bool ShortFilePath(OXTStringRef p_path, OXTStringRef& r_short_path);

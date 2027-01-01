@@ -125,7 +125,7 @@ on FillInData pDataA, pRow
       end if
    end if 
    
-   if revIDEGetPreference("pb_indicator") is "text" then
+   if oxtIDEGetPreference("pb_indicator") is "text" then
       show field "type" of me
       hide button "typeIcon" of me
    else
@@ -222,7 +222,7 @@ on LayoutControl pControlRect
    end if
    
    local tNameFieldLeft
-   if revIDEGetPreference("pb_indicator") is "text" then     
+   if oxtIDEGetPreference("pb_indicator") is "text" then     
       set the width of field "type" of me to the formattedWidth of field "type" of me
       set the left of field "type" of me to the right of group "disclosure" of me
       put the right of field "type" of me - 5 into tNameFieldLeft
@@ -265,55 +265,55 @@ end dvRowControl
 
 setProp dvHilite[pHiliteColor] pBoolean
    -- OXT-Beyond: the hilited text contrasts with the hilite, on every platform
-   -- (revIDEHilitedTextColor)
+   -- (oxtIDEHilitedTextColor)
    # Override basic hilite feature...
    -- OXT-Beyond: script badges use a contrast-safe pair in both themes.
    local tCPName
    
    if pBoolean then
-      set the foregroundColor of field "type" of me to revIDEHilitedTextColor(pHiliteColor)
-      set the foregroundColor of field "name" of me to  revIDEHilitedTextColor(pHiliteColor)
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeTextColor")
-      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeBackgroundColor")
+      set the foregroundColor of field "type" of me to oxtIDEHilitedTextColor(pHiliteColor)
+      set the foregroundColor of field "name" of me to  oxtIDEHilitedTextColor(pHiliteColor)
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeTextColor")
+      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeBackgroundColor")
       repeat with i = 1 to 10
-         set the foregroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeTextColor")
+         set the foregroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeTextColor")
          put ("cBehaviorLongID" & i) into tCPName
          if exists(the tCPName of me) then
-            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeBackgroundColor")
+            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeBackgroundColor")
          else
-            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeErrorBackgroundColor")
+            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeErrorBackgroundColor")
          end if
       end repeat
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconHiliteColor")
-      set the foregroundColor of widget "icon" of group "disclosure" of me to revIDEColor("dataView_disclosureIconHiliteColor")
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconHiliteColor")
+      set the foregroundColor of widget "icon" of group "disclosure" of me to oxtIDEColor("dataView_disclosureIconHiliteColor")
    else
-      set the foregroundColor of field "type" of me to revIDEColor("text_2")
-      set the foregroundColor of field "name" of me to revIDEColor("text_1")
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeTextColor")
+      set the foregroundColor of field "type" of me to oxtIDEColor("text_2")
+      set the foregroundColor of field "name" of me to oxtIDEColor("text_1")
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeTextColor")
       repeat with i = 1 to 10
-         set the foregroundColor of grc ("behaviorScriptLines" & i) of me to  revIDEColor("dataView_scriptBadgeTextColor")
-         set the backgroundColor of grc ("behaviorScriptLines" & i) of me to  revIDEColor("dataView_scriptBadgeBackgroundColor")
+         set the foregroundColor of grc ("behaviorScriptLines" & i) of me to  oxtIDEColor("dataView_scriptBadgeTextColor")
+         set the backgroundColor of grc ("behaviorScriptLines" & i) of me to  oxtIDEColor("dataView_scriptBadgeBackgroundColor")
       end repeat
       
       if exists(the cObjectLongID of me) and the scriptStatus of the cObjectLongID of me is "error" then
-         set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_scriptBadgeErrorBackgroundColor")
+         set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_scriptBadgeErrorBackgroundColor")
       else
-         set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_scriptBadgeBackgroundColor")
+         set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_scriptBadgeBackgroundColor")
       end if
       
       repeat with i = 1 to 10
          put ("cBehaviorLongID" & i) into tCPName
          if exists(the tCPName of me) and the scriptStatus of the tCPName of me is "error" then
-            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeErrorBackgroundColor")
+            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeErrorBackgroundColor")
          else if not (exists(the tCPName of me)) then
-            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeErrorBackgroundColor")
+            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeErrorBackgroundColor")
          else
-            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to revIDEColor("dataView_scriptBadgeBackgroundColor")
+            set the backgroundColor of grc ("behaviorScriptLines" & i) of me to oxtIDEColor("dataView_scriptBadgeBackgroundColor")
          end if
       end repeat
       
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconColor")
-      set the foregroundColor of widget "icon" of group "disclosure" of me to revIDEColor("dataView_disclosureIconColor")
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconColor")
+      set the foregroundColor of widget "icon" of group "disclosure" of me to oxtIDEColor("dataView_disclosureIconColor")
    end if
 
    -- OXT-Beyond: the row's small pictures and the line under it, for light
@@ -404,13 +404,13 @@ on CloseFieldEditor pFieldEditor, pRow, pKey, pClosingTriggeredBy
       set the text of field "name" of me to the text of field "name" of me
       exit CloseFieldEditor
    end if
-   set the textColor of field "name" of me to revIDEColor("text_3")
+   set the textColor of field "name" of me to oxtIDEColor("text_3")
    set the text of field "name" of me to the text of pFieldEditor
    updateProperty the cObjectLongID of me, "name", the text of pFieldEditor
 end CloseFieldEditor
 
 on ExitFieldEditor pFieldEditor, pRow, pKey, pClosingTriggeredBy
-   set the textColor of field "name" of me to revIDEColor("text_3")
+   set the textColor of field "name" of me to oxtIDEColor("text_3")
    # The text the user entered is the same as the current value of the target field.
 end ExitFieldEditor
 
@@ -419,7 +419,7 @@ on mouseDown pButton
       dispatch "pbRightClick" to stack "revIDEProjectBrowser" with the cObjectLongID of me
    else if the short name of the target is "name" and \
          the dvRow of me is the dvHilitedRow of the owner of me then
-      set the textColor of field "name" of me to revIDEColor("text_1")
+      set the textColor of field "name" of me to oxtIDEColor("text_1")
       CreateFieldEditorForField the long id of field "name" of me, "name"
    else
       pass mouseDown

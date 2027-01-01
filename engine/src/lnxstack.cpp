@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 
 #include "lnxdc.h"
+#include "lnx-window.h"
 #include "graphicscontext.h"
 
 #include "resolution.h"
@@ -60,52 +61,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "license.h"
 #include "osspec.h"
 #include "oxtbuild.h"
-
-////////////////////////////////////////////////////////////////////////////////
-
-OXTStack *OXTStack::findstackd(Window w)
-{
-	if (w == DNULL)
-		return NULL;
-	
-	if (w == window)
-		return this;
-	if (substacks != NULL)
-	{
-		OXTStack *tptr = substacks;
-		do
-		{
-			if (w == tptr->window)
-				return tptr;
-			tptr = (OXTStack *)tptr->next();
-		}
-		while (tptr != substacks);
-	}
-	return NULL;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-void OXTStack::start_externals()
-{
-    loadexternals();
-}
-
-void OXTStack::stop_externals()
-{
-    destroywindowshape();
-    unloadexternals();
-}
- 
-void OXTStack::applyscroll(void)
-{
-}
-
-void OXTStack::clearscroll(void)
-{
-}
-
-////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -184,13 +139,13 @@ private:
 // IM-2014-01-29: [[ HiDPI ]] Placeholder method for Linux HiDPI support
 // OXT-Beyond: [[ HiDPI ]] The region to redraw is in logical coords: scale it
 // to the window's backing buffer (as on Windows, w32stack.cpp).
-void OXTStack::view_platform_updatewindow(OXTRegionRef p_region)
+void OXTLinuxStackWindow::Draw(OXTRegionRef p_region)
 {
 	OXTGFloat t_surface_scale;
-	t_surface_scale = view_getbackingscale();
+	t_surface_scale = m_stack.view_getbackingscale();
 	if (t_surface_scale == 1.0)
 	{
-		view_device_updatewindow(p_region);
+		DrawOnScreen(p_region);
 		return;
 	}
 
@@ -199,7 +154,7 @@ void OXTStack::view_platform_updatewindow(OXTRegionRef p_region)
 	if (!OXTGRegionCopyWithTransform((OXTGRegionRef)p_region, OXTGAffineTransformMakeScale(t_surface_scale, t_surface_scale), t_scaled_region))
 		return;
 
-	view_device_updatewindow((OXTRegionRef)t_scaled_region);
+	DrawOnScreen((OXTRegionRef)t_scaled_region);
 
 	OXTGRegionDestroy(t_scaled_region);
 }
@@ -209,13 +164,13 @@ static bool filter_expose(GdkEvent *p_event, void *p_window)
     return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
 }
 
-void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
+void OXTLinuxStackWindow::DrawOnScreen(OXTRegionRef p_region)
 {
 	OXTRegionRef t_update_region;
 	t_update_region = nil;
 
     GdkEvent *t_event;
-    while (((OXTScreenDC*)OXTscreen)->GetFilteredEvent(filter_expose, t_event, window))
+    while (((OXTScreenDC*)OXTscreen)->GetFilteredEvent(filter_expose, t_event, m_handle))
     {
         if (t_update_region == nil)
             OXTRegionCreate(t_update_region);
@@ -228,37 +183,20 @@ void OXTStack::view_device_updatewindow(OXTRegionRef p_region)
 	else
 		t_update_region = p_region;
 
-	onexpose(t_update_region);
+	Paint(t_update_region);
 
 	if (t_update_region != p_region)
 		OXTRegionDestroy(t_update_region);
 }
 
-void OXTStack::view_platform_updatewindowwithcallback(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context)
+void OXTLinuxStackWindow::Paint(OXTRegionRef p_region)
 {
-	OXTStackPaintedBy t_painter(this, p_callback, p_context);
-	view_platform_updatewindow(p_region);
-}
-
-void OXTStack::onexpose(OXTRegionRef p_region)
-{
-    OXTLinuxStackSurface t_surface(this, (OXTGRegionRef)p_region);
+    OXTLinuxStackSurface t_surface(&m_stack, (OXTGRegionRef)p_region);
     if (t_surface.Lock())
     {
-        view_surface_paint(&t_surface, (OXTGRegionRef)p_region);
+        m_stack.view_surface_paint(&t_surface, (OXTGRegionRef)p_region);
         t_surface.Unlock();
     }
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool OXTStack::configure_window_buffer()
-{
-	return true;
-}
-
-void OXTStack::release_window_buffer()
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////

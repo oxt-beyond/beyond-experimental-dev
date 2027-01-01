@@ -18,13 +18,16 @@ constant kExternalErrorCode = 0
 
 local sLastMsg
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on setAsBehavior pTarget
    set the behavior of pTarget to the long id of this me
    setBehaviors
 end setAsBehavior
 
 on setBehaviors
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of this me
 end setBehaviors
 
 on delayMBblendLevel
@@ -97,35 +100,35 @@ on openStack
    showCard "Single Line"
    
    --if there is a stack currently being debugged then the debug mode is true, if no stack is currently being debugged then the debug mode is false
-   revIDESetActiveStack
+   oxtIDESetActiveStack
    
    local tIntelligence
-   put revIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
+   put oxtIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
    if tIntelligence is empty then
       put "selectedObject" into tIntelligence
    end if
-   revIDESetPreference "ideMessageBox_intelligenceobject", "selectedObject"
-   revIDEUpdateIntelligenceObject
+   oxtIDESetPreference "ideMessageBox_intelligenceobject", "selectedObject"
+   oxtIDEUpdateIntelligenceObject
    
-   revIDESubscribe "idePreferenceChanged:cShowRevolutionStacks"
-   revIDESubscribe "idePreferenceChanged:revPaletteFrameSize"
-   revIDESubscribe "idePreferenceChanged:cScriptEditor,editor,backgroundcolor"
-   revIDESubscribe "idePreferenceChanged:cScriptEditor,editor,hilitecolor"
-   revIDESubscribe "idePreferenceChanged:cScriptEditor,editor,font"
-   revIDESubscribe "idePreferenceChanged:cScriptEditor,editor,fontSize"
+   oxtIDESubscribe "idePreferenceChanged:cShowRevolutionStacks"
+   oxtIDESubscribe "idePreferenceChanged:revPaletteFrameSize"
+   oxtIDESubscribe "idePreferenceChanged:cScriptEditor,editor,backgroundcolor"
+   oxtIDESubscribe "idePreferenceChanged:cScriptEditor,editor,hilitecolor"
+   oxtIDESubscribe "idePreferenceChanged:cScriptEditor,editor,font"
+   oxtIDESubscribe "idePreferenceChanged:cScriptEditor,editor,fontSize"
    
-   revIDESubscribe "ideActiveStacksChanged"
+   oxtIDESubscribe "ideActiveStacksChanged"
    -- OXT-Beyond: the lists' rows follow a switch between light and dark
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
    
-   if revIDEGetPreference("revPaletteFrameSize") is empty then revIDESetPreference "revPaletteFrameSize", "small"
+   if oxtIDEGetPreference("revPaletteFrameSize") is empty then oxtIDESetPreference "revPaletteFrameSize", "small"
    
    local tMinHeight
    put 4*kHalfMessageFieldHeight + the headerHeight of me + the footerHeight of me into tMinHeight
    
    -- OXT-Beyond: the frames of Global Properties' and Global Variables'
    -- fields, on macOS
-   revIDEPlainFieldFrames the long id of me
+   oxtIDEPlainFieldFrames the long id of me
    
    lock messages
    set the minHeight of me to tMinHeight
@@ -192,7 +195,7 @@ command setUpDataView
    lock screen
    local theStylesA
    
-   set the behavior of group "objectList" of me to revIDEDataViewBehavior()
+   set the behavior of group "objectList" of me to oxtIDEDataViewBehavior()
    send "ResetView" to group "objectList" of me
    
    put the long id of group "pendingMessagesRow" of card "templates" of me into theStylesA["pendingMessages"]
@@ -202,12 +205,12 @@ command setUpDataView
    
    set the viewProp["row style templates"] of group "objectList" of me to theStylesA
    
-   set the viewProp["hilite color"] of group "objectList" of me to revIDEColor("dataView_hiliteColor")
-   set the viewProp["background color"] of group "objectList" of me to revIDEListGround(the long id of me)
+   set the viewProp["hilite color"] of group "objectList" of me to oxtIDEColor("dataView_hiliteColor")
+   set the viewProp["background color"] of group "objectList" of me to oxtIDEListGround(the long id of me)
    -- OXT-Beyond: dark rows in the dark appearance, under the rows' text
    -- (text_1 and text_3), which is white there
-   set the viewProp["row color"] of group "objectList" of me to revIDEColor("dataView_themedRowColor")
-   set the viewProp["alternate row color"] of group "objectList" of me to revIDEColor("dataView_themedRowAlternateColor")
+   set the viewProp["row color"] of group "objectList" of me to oxtIDEColor("dataView_themedRowColor")
+   set the viewProp["alternate row color"] of group "objectList" of me to oxtIDEColor("dataView_themedRowAlternateColor")
    
    set the viewProp["fixed row height"] of group "objectList" of me to "true"
    set the viewProp["row height"] of group "objectList" of me to 24
@@ -249,12 +252,12 @@ end ideSystemAppearanceChanged
 -- OXT-Beyond: the script typed in the Message Box (the Single Line
 -- message and the Multiple Lines script) keeps the colours it was given
 -- when it was typed, and those come from the Script Editor's scheme for
--- the appearance of that moment (revSEColorizeField: the light one in the
+-- the appearance of that moment (oxtSEColorizeField: the light one in the
 -- light appearance, "dark mode" in the dark one). After a switch from
 -- light to dark its words stayed olive, purple, navy and black on the now
 -- dark field, and after a switch back they stayed light on white (seth,
 -- the web IDE, 2026-11-08). Both are coloured again here, with the scheme
--- for the new appearance; revSEColorizeField also gives the engine that
+-- for the new appearance; oxtSEColorizeField also gives the engine that
 -- scheme, which the Multiple Lines script's own colouring
 -- (scriptColorize) then uses. The autocomplete hint stays grey, as it is
 -- drawn. Nothing changes while the appearance stays as it is.
@@ -263,13 +266,13 @@ command __RecolorizeMessages
    if there is a field "message" of card "Single Line" of me then
       put the long id of field "message" of card "Single Line" of me into tField
       if the text of tField is not empty then
-         dispatch "revSEColorizeField" to stack "revSEUtilities" with tField
+         dispatch "oxtSEColorizeField" to stack "revSEUtilities" with tField
       end if
    end if
    if there is a field "script" of card "Multiple Lines" of me then
       put the long id of field "script" of card "Multiple Lines" of me into tField
       if the text of tField is not empty then
-         dispatch "revSEColorizeField" to stack "revSEUtilities" with tField
+         dispatch "oxtSEColorizeField" to stack "revSEUtilities" with tField
       end if
    end if
 end __RecolorizeMessages
@@ -279,7 +282,7 @@ command showCard pCard
    put pCard into lSelectedCard
    go to card lSelectedCard
    ##GH : will need localising
-   --set the title of this stack to revIDELocalisedString("Message Box" && "(" & lSelectedCard & ")")
+   --set the title of this stack to oxtIDELocalisedString("Message Box" && "(" & lSelectedCard & ")")
    set the title of me to "Message Box" && "(" & lSelectedCard & ")"
    
    --get message history for Single Line and Multiple Lines
@@ -294,23 +297,23 @@ command lockDefaultStack
    --locks the default stack to the stack selected in the "Open STacks" button
    lock screen
    local tActiveStack
-   put revIDEGetPreference("IDEActiveStack") into tActiveStack
-   revIDESetPreference "IDELockedToStack",true
-   revIDESetPreference "IDELinkedToStack",tActiveStack
+   put oxtIDEGetPreference("IDEActiveStack") into tActiveStack
+   oxtIDESetPreference "IDELockedToStack",true
+   oxtIDESetPreference "IDELinkedToStack",tActiveStack
    hideFrameItem "lockDefaultStack"
    showFrameItem "unlockDefaultStack"
-   revIDESetActiveStack
+   oxtIDESetActiveStack
    unlock screen
 end lockDefaultStack
 
 command unlockDefaultStack
    --default stack is not locked
    lock screen
-   revIDESetPreference "IDELockedToStack",false
-   revIDESetPreference "IDELinkedToStack",empty
+   oxtIDESetPreference "IDELockedToStack",false
+   oxtIDESetPreference "IDELinkedToStack",empty
    hideFrameItem "unlockDefaultStack"
    showFrameItem "lockDefaultStack"
-   revIDESetActiveStack
+   oxtIDESetActiveStack
    positionOpenStacksButton
    unlock screen
 end unlockDefaultStack
@@ -319,7 +322,7 @@ command showOutputSource
    --opens the script at the line that has put something into the message box
    global gRevDevelopment
    if not exists(sLastMsg["target"]) or \
-         revIDEObjectIsOnIDEStack(sLastMsg["target"]) and not gRevDevelopment then
+         oxtIDEObjectIsOnIDEStack(sLastMsg["target"]) and not gRevDevelopment then
       exit showOutputSource
    end if
    
@@ -337,7 +340,7 @@ on removeSelected
       lock screen
       put "global" && tSelectedVar & cr & "delete global" && quote & tSelectedVar & quote into tDoString
       do tDoString
-      revIDEUpdateGlobalVariables
+      oxtIDEUpdateGlobalVariables
       disableFrameItem "removeSelected"
       unlock screen
    end if
@@ -350,10 +353,10 @@ command removeAll
          --remove all front scripts from the front
          local tFrontScripts, tFrontScript
          put the cREVFrontScripts of me into tFrontScripts
-         if revIDERequireWarning(tFrontScripts) is true then
+         if oxtIDERequireWarning(tFrontScripts) is true then
             ##GH : will need localising
-            --answer warning revIDELocalisedString("Are you sure you want to remove all front scripts? & cr & cr & "Some of the front scripts belong to the IDE and removing them could cause the IDE to become unstable") with \
-               --revIDELocalisedString("Yes") or revIDELocalisedString("No")
+            --answer warning oxtIDELocalisedString("Are you sure you want to remove all front scripts? & cr & cr & "Some of the front scripts belong to the IDE and removing them could cause the IDE to become unstable") with \
+               --oxtIDELocalisedString("Yes") or oxtIDELocalisedString("No")
             --if it is "No" then exit removeAll
             answer warning "Are you sure you wish to remove all front scripts?" & cr & cr & \
                   "Some of the front scripts belong to the IDE and removing them could cause the IDE to become unstable." with "Yes" or "No"
@@ -362,17 +365,17 @@ command removeAll
          repeat for each line tFrontScript in tFrontScripts
             remove script of tFrontScript from front
          end repeat
-         revIDEUpdateFrontScripts
+         oxtIDEUpdateFrontScripts
          break
          
       case "Back Scripts"
          --remove all back scripts from the back
          local tBackScripts, tBackScript
          put the cREVBackScripts of me into tBackScripts
-         if revIDERequireWarning(tBackScripts) is true then
+         if oxtIDERequireWarning(tBackScripts) is true then
             ##will need localising
-            --answer warning revIDELocalisedString("Are you sure you wish to remove all back scripts?" & cr & cr & "Some of the back scripts belong to the IDE and removing them could cause the IDE to become unstable.") with \
-               --revIDELocalisedString("Yes") or revIDELocalisedString("No")
+            --answer warning oxtIDELocalisedString("Are you sure you wish to remove all back scripts?" & cr & cr & "Some of the back scripts belong to the IDE and removing them could cause the IDE to become unstable.") with \
+               --oxtIDELocalisedString("Yes") or oxtIDELocalisedString("No")
             --if it is "No" then exit removeAll
             answer warning "Are you sure you wish to remove all back scripts?" & cr & cr & \
                   "Some of the back scripts belong to the IDE and removing them could cause the IDE to become unstable." with "Yes" or "No"
@@ -381,7 +384,7 @@ command removeAll
          repeat for each line tBackScript in tBackScripts
             remove script of tBackScript from back
          end repeat
-         revIDEUpdateBackScripts
+         oxtIDEUpdateBackScripts
          break
          
       case "Stacks in Use"
@@ -391,13 +394,13 @@ command removeAll
          repeat for each line tStack in tStacksInUse
             stop using stack tStack
          end repeat
-         revIDEUpdateStacksInUse
+         oxtIDEUpdateStacksInUse
          break
    end switch
    unlock screen
 end removeAll
 
-on revIDEFocusOnMessageBox pChar
+on oxtIDEFocusOnMessageBox pChar
    if lSelectedCard is among the items of "Single Line,Multiple Lines" then
       if there is a field "message" of card lSelectedCard then
          focus on field "message" of card lSelectedCard
@@ -406,7 +409,7 @@ on revIDEFocusOnMessageBox pChar
       end if
       put pChar into the selectedChunk
    end if
-end revIDEFocusOnMessageBox
+end oxtIDEFocusOnMessageBox
 
 command scriptAction pID, pName
    switch the short name of the target
@@ -419,26 +422,26 @@ command scriptAction pID, pName
       case "remove selected"
          switch lSelectedCard
             case "Front Scripts"
-               if revIDERequireWarning(pID) is true then
+               if oxtIDERequireWarning(pID) is true then
                   ##GH : will need localising
-                  --answer warning revIDELocalisedConstructedString("Are you sure you want to remove the selected front script [lineOfField]?" & return & "The selected script belongs to the IDE and removing it could make the IDE unstable.",pName) with revIDELocalisedString("Yes") and revIDELocalisedString("No")
+                  --answer warning revIDELocalisedConstructedString("Are you sure you want to remove the selected front script [lineOfField]?" & return & "The selected script belongs to the IDE and removing it could make the IDE unstable.",pName) with oxtIDELocalisedString("Yes") and oxtIDELocalisedString("No")
                   answer warning "Are you sure you want to remove the selected front script" && pName & "?" & cr & cr & \
                         "The selected back script belongs to the IDE and removing it could cause the IDE to become unstable." with "Yes" or "No"
                   if it is "No" then break
                end if
                remove script of pID from front
-               revIDEUpdateFrontScripts
+               oxtIDEUpdateFrontScripts
                break
             case "Back Scripts"
-               if revIDERequireWarning(pID) is true then
+               if oxtIDERequireWarning(pID) is true then
                   ##GH : will need localising
-                  --answer warning revIDELocalisedConstructedString("Are you sure you want to remove the selected backscript [lineOfField]?" & return & "The selected script belongs to the IDE and removing it could make the IDE unstable.",pName) with revIDELocalisedString("Yes") and revIDELocalisedString("No")
+                  --answer warning revIDELocalisedConstructedString("Are you sure you want to remove the selected backscript [lineOfField]?" & return & "The selected script belongs to the IDE and removing it could make the IDE unstable.",pName) with oxtIDELocalisedString("Yes") and oxtIDELocalisedString("No")
                   answer warning "Are you sure you want to remove the selected back script" && pName & "?" & cr & cr & \
                         "The selected back script belongs to the IDE and removing it could cause the IDE to become unstable." with "Yes" or "No"
                   if it is "No" then break
                end if
                remove script of pID from back
-               revIDEUpdateBackScripts
+               oxtIDEUpdateBackScripts
                break
          end switch
       default
@@ -481,7 +484,7 @@ command addGlobalVariable
    if lSelectedCard is not "Global Variables" then exit addGlobalVariable
    
    ##GH : will need localising
-   --ask revIDELocalisedString("Enter the name of the new variable:")
+   --ask oxtIDELocalisedString("Enter the name of the new variable:")
    ask "Enter the name of the new variable:"
    put it into tNewVariable
    if the result is "cancel" then exit addGlobalVariable
@@ -491,29 +494,29 @@ command addGlobalVariable
    if the number of words in tNewVariable > 1 then 
       beep
       ##GH : will need localising
-      --answer revIDELocalisedString("The name of the variable must be a single word only")
+      --answer oxtIDELocalisedString("The name of the variable must be a single word only")
       answer "The name of the variable must be a single word only"
       addGlobalVariable "Global Variables"
    end if
    
-   revIDEAddGlobal tNewVariable,"Global Variables"
+   oxtIDEAddGlobal tNewVariable,"Global Variables"
 end addGlobalVariable
 
-command revIDEAddGlobal pNewGlobal, pCard
+command oxtIDEAddGlobal pNewGlobal, pCard
    local tDoString
-   if pCard is not "Global Variables" then exit revIDEAddGlobal
+   if pCard is not "Global Variables" then exit oxtIDEAddGlobal
    
    put "global" && pNewGlobal & return & "put empty into" && pNewGlobal into tDoString
    do tDoString
    lock messages
    set the hilitedLine of field "type" to lineOffset(pNewGlobal, field "type")
    unlock messages
-   revIDEUpdateGlobalVariables
-end revIDEAddGlobal
+   oxtIDEUpdateGlobalVariables
+end oxtIDEAddGlobal
 
 command updateMessages
    lock screen
-   revIDEPendingMessagesRefresh
+   oxtIDEPendingMessagesRefresh
    unlock screen
 end updateMessages
 
@@ -527,7 +530,7 @@ command cancelAllMessages
    end repeat
    
    lock screen
-   revIDEPendingMessagesRefresh
+   oxtIDEPendingMessagesRefresh
    disableFrameItem "cancelAll"
    unlock screen
 end cancelAllMessages
@@ -550,7 +553,7 @@ command addLibraryStack
    lock messages
    start using stack tNewLibStack
    go card "Stacks in Use"
-   revIDEUpdateStacksInUse
+   oxtIDEUpdateStacksInUse
    unlock messages
    unlock screen
 end addLibraryStack
@@ -560,13 +563,13 @@ on preferenceChanged pPreference, pValue
    switch pPreference
       case "ideMessageBox_autoupdate"
          local tOldValue
-         put revIDEGetPreference(pPreference) into tOldValue
-         revIDESetPreference pPreference, not(tOldValue)
-         revIDEPendingMessagesRefresh
+         put oxtIDEGetPreference(pPreference) into tOldValue
+         oxtIDESetPreference pPreference, not(tOldValue)
+         oxtIDEPendingMessagesRefresh
          break
       case "ideMessageBox_intelligenceobject"
-         revIDESetPreference pPreference, pValue
-         revIDEUpdateIntelligenceObject
+         oxtIDESetPreference pPreference, pValue
+         oxtIDEUpdateIntelligenceObject
          break
    end switch
    unlock screen
@@ -578,16 +581,16 @@ on idePreferenceChanged pPreference, pValue
       case "cShowRevolutionStacks"
          switch lSelectedCard
             case "Global Variables"
-               revIDEUpdateGlobalVariables
+               oxtIDEUpdateGlobalVariables
                break
             case "Pending Messages"
-               revIDEPendingMessagesRefresh
+               oxtIDEPendingMessagesRefresh
                break
             case "Front Scripts"
-               revIDEUpdateFrontScripts
+               oxtIDEUpdateFrontScripts
                break
             case "Back Scripts"
-               revIDEUpdateBackScripts
+               oxtIDEUpdateBackScripts
                break
          end switch
          break
@@ -614,8 +617,8 @@ end idePreferenceChanged
 
 private command __UpdateMessageFont
    local tFont, tSize
-   put revIDEGetPreference("cScriptEditor,editor,font") into tFont
-   put revIDEGetPreference("cScriptEditor,editor,fontSize") into tSize
+   put oxtIDEGetPreference("cScriptEditor,editor,font") into tFont
+   put oxtIDEGetPreference("cScriptEditor,editor,fontSize") into tSize
    
    set the textFont of field "script" of card "Multiple Lines" of me to tFont
    set the textFont of field "message" of card "Single Line" of me to tFont
@@ -629,7 +632,7 @@ end __UpdateMessageFont
 
 private command __UpdateMessageColors
    local tColor
-   put revIDEGetPreference("cScriptEditor,editor,backgroundcolor") into tColor
+   put oxtIDEGetPreference("cScriptEditor,editor,backgroundcolor") into tColor
    set the backgroundColor of field "auto complete" of card "Single Line" of me to tColor
    set the backgroundColor of field "script" of card "Multiple Lines" of me to tColor
 end __UpdateMessageColors
@@ -637,7 +640,7 @@ end __UpdateMessageColors
 -- OXT-Beyond: the selection in the script typed in the Message Box (the
 -- Single Line message and the Multiple Lines script) is drawn in the
 -- Script Editor's highlight colour, its "editor,hilitecolor" preference
--- as the Script Editor reads it (revSEGetPreference: the one saved, or
+-- as the Script Editor reads it (oxtSEGetPreference: the one saved, or
 -- its default, empty on macOS and 178,180,191 elsewhere, which on a dark
 -- background is a dark grey-blue). Empty is the engine's own highlight,
 -- which follows the appearance. So it is asked for again when the
@@ -648,7 +651,7 @@ end __UpdateMessageColors
 private command __UpdateMessageHilite
    local tColor
    if there is a stack "revSEUtilities" then
-      dispatch "revSEGetPreference" to stack "revSEUtilities" with "editor,hilitecolor"
+      dispatch "oxtSEGetPreference" to stack "revSEUtilities" with "editor,hilitecolor"
       if it is "handled" then
          put the result into tColor
       end if
@@ -666,7 +669,7 @@ command positionOpenStacksButton
    
    local tSize, tTextSize, tMargin, tLeft, tWidth, tBottom, tHeight, tXLoc, tYLoc, tPadding, tIcon
    
-   put revIDEGetPreference("revPaletteFrameSize") into tSize
+   put oxtIDEGetPreference("revPaletteFrameSize") into tSize
    switch tSize
       case "large"
          put 12 into tTextSize
@@ -692,7 +695,7 @@ command positionOpenStacksButton
       set the textsize of button "Open Stacks" of group "Stacks" of me to tTextSize
       set the icon of button "Open Stacks" of group "Stacks" of me to tIcon
       -- OXT-Beyond: in the dark appearance a light one
-      revIDEIconsForAppearance the long id of button "Open Stacks" of group "Stacks" of me
+      oxtIDEIconsForAppearance the long id of button "Open Stacks" of group "Stacks" of me
       set the height of button "Open Stacks" to barHeight(tSize)
       if there is an image id tIcon of group "Stacks" of me then
          __LevelStackName the long id of button "Open Stacks" of group "Stacks" of me, the long id of image id tIcon of group "Stacks" of me
@@ -729,9 +732,9 @@ private command __LevelStackName pButton, pPicture
    set the margins of pButton to 3, tTop, 4, tTop - 4
 end __LevelStackName
 
-function revIDEAutoComplete pSearchTerm
+function oxtIDEAutoComplete pSearchTerm
    local tMessageHistory, tNumChars, tLine, tMatchesList
-   put revIDEGetPreference("IDESingleLineMessageHistory") into tMessageHistory
+   put oxtIDEGetPreference("IDESingleLineMessageHistory") into tMessageHistory
    put number of chars of pSearchTerm into tNumChars
    put empty into tMatchesList
    if tMessageHistory is not empty then
@@ -740,27 +743,27 @@ function revIDEAutoComplete pSearchTerm
       end repeat
    end if
    return tMatchesList
-end revIDEAutoComplete
+end oxtIDEAutoComplete
 
-command revIDEAcceptAutoComplete
-   if lSelectedCard is not "Single Line" then exit revIDEAcceptAutoComplete
-   if field "auto complete" is empty then exit revIDEAcceptAutoComplete
+command oxtIDEAcceptAutoComplete
+   if lSelectedCard is not "Single Line" then exit oxtIDEAcceptAutoComplete
+   if field "auto complete" is empty then exit oxtIDEAcceptAutoComplete
    
    lock screen
    lock messages
    put field "auto complete" into field "message" of card "Single Line" of me
    put empty into field "auto complete" of card "Single Line" of me
    select after field "message" of card "Single Line" of me
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of field "message" of card "Single Line" of me
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of field "message" of card "Single Line" of me
    unlock messages
    unlock screen
-end revIDEAcceptAutoComplete
+end oxtIDEAcceptAutoComplete
 
-command revIDEConsoleHistoryAdd pScript
+command oxtIDEConsoleHistoryAdd pScript
    local tMessageHistory, tLine, tCount, tInHistory
-   if pScript is empty then exit revIDEConsoleHistoryAdd
+   if pScript is empty then exit oxtIDEConsoleHistoryAdd
    
-   put revIDEGetPreference(lCardHistoryPref) into tMessageHistory
+   put oxtIDEGetPreference(lCardHistoryPref) into tMessageHistory
    
    --check if pScript is already in the message history and remove it if it is
    put 0 into tCount
@@ -776,8 +779,8 @@ command revIDEConsoleHistoryAdd pScript
    --add pScript to the top of the message history
    put pScript & return before tMessageHistory
    if the number of lines in tMessageHistory > kHistoryMax then delete line (kHistoryMax+1) to -1 of tMessageHistory
-   revIDESetPreference lCardHistoryPref,tMessageHistory
-end revIDEConsoleHistoryAdd
+   oxtIDESetPreference lCardHistoryPref,tMessageHistory
+end oxtIDEConsoleHistoryAdd
 
 command ideMessageBoxExecuteScript pScript
    lock messages
@@ -790,7 +793,7 @@ command ideMessageBoxExecuteScript pScript
    if pScript is empty then exit ideMessageBoxExecuteScript
    
    local tDefaultStack
-   put revIDEGetPreference("IDEActiveStack") into tDefaultStack
+   put oxtIDEGetPreference("IDEActiveStack") into tDefaultStack
    
    local tIntelligencePref, tIntelligenceObject
    put the cREVIntelligenceObject of me into tIntelligencePref
@@ -821,9 +824,9 @@ function ideMessageBoxFormatErrorForDisplay pErrorTrace, pErrorType
    put line 1 of pErrorTrace into tError
    if item 1 of tError is a number and item 1 of tError >= 0 then
       if pErrorType is "compile error" then
-         put "Script compile error:" & cr & "Error description:" && revIDELookupError("compilation", pErrorTrace) into tErrorDisplay
+         put "Script compile error:" & cr & "Error description:" && oxtIDELookupError("compilation", pErrorTrace) into tErrorDisplay
       else
-         put "Message execution error:" & cr & "Error description:" && revIDELookupError("execution", pErrorTrace)  & cr & \
+         put "Message execution error:" & cr & "Error description:" && oxtIDELookupError("execution", pErrorTrace)  & cr & \
                "Hint:" && item 4 to -1 of line 1 of tError into tErrorDisplay
       end if
    else
@@ -835,7 +838,7 @@ end ideMessageBoxFormatErrorForDisplay
 private command __UpdateIntelligenceDisplay
    lock screen
    local tIntelligence
-   put revIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
+   put oxtIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
    lock messages
    try
       do "get the long id of the" && tIntelligence
@@ -843,11 +846,11 @@ private command __UpdateIntelligenceDisplay
    end try
    global gRevDevelopment
    if it is empty or it begins with "stack" or \
-         (not gRevDevelopment and revIDEObjectIsOnIDEStack(it)) then
+         (not gRevDevelopment and oxtIDEObjectIsOnIDEStack(it)) then
       local tCard
       put the short name of this card of me into tCard
       if tCard is "Single Line" or tCard is "Multiple Lines" then
-         revIDESetActiveStack
+         oxtIDESetActiveStack
       end if
    else
       local tControl
@@ -868,34 +871,34 @@ on ideMouseMove
    __UpdateIntelligenceDisplay
 end ideMouseMove
 
-command revIDEUpdateIntelligenceObject
+command oxtIDEUpdateIntelligenceObject
    local tIntelligence
-   put revIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
+   put oxtIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence
    
    if tIntelligence is "selectedObject" then 
-      revIDESubscribe "ideSelectedObjectChanged"
-      revIDEUnsubscribe "ideMouseMove"
+      oxtIDESubscribe "ideSelectedObjectChanged"
+      oxtIDEUnsubscribe "ideMouseMove"
    else if tIntelligence is "mouseControl" then
-      revIDESubscribe "ideMouseMove"
-      revIDEUnsubscribe "ideSelectedObjectChanged"
+      oxtIDESubscribe "ideMouseMove"
+      oxtIDEUnsubscribe "ideSelectedObjectChanged"
    end if
    
    set the cREVIntelligenceObject of me to tIntelligence
    __UpdateIntelligenceDisplay
-end revIDEUpdateIntelligenceObject
+end oxtIDEUpdateIntelligenceObject
 
 on ideActiveStacksChanged
    __UpdateIntelligenceDisplay
 end ideActiveStacksChanged
 
-command revIDESetActiveStack
+command oxtIDESetActiveStack
    local tMode, tTraceStack, tLock, tLink, tTopStack
    
    lock screen
-   put revIDEGetPreference("IDEDebugMode") into tMode
+   put oxtIDEGetPreference("IDEDebugMode") into tMode
    if tMode is true and the traceStack is not empty then
       put the short name of the traceStack into tTraceStack
-      revIDESetPreference "IDEActiveStack",tTraceStack
+      oxtIDESetPreference "IDEActiveStack",tTraceStack
       disableFrameItem "lockDefaultStack"
       disableFrameItem "unlockDefaultStack"
       lock messages
@@ -903,20 +906,20 @@ command revIDESetActiveStack
       disable button "Open Stacks" of group "Stacks" of me 
       unlock messages
    else
-      put revIDEGetPreference("IDELockedToStack") into tLock
-      put revIDEGetPreference("IDELinkedToStack") into tLink
+      put oxtIDEGetPreference("IDELockedToStack") into tLock
+      put oxtIDEGetPreference("IDELinkedToStack") into tLink
       enableFrameItem "lockDefaultStack"
       enableFrameItem "unlockDefaultStack"
       
       if tLock is true and there is a stack tLink then 
-         revIDESetPreference "IDEActiveStack",tLink
+         oxtIDESetPreference "IDEActiveStack",tLink
          lock messages
          set the label of button "Open Stacks" of group "Stacks" of me to tLink
          enable button "Open Stacks" of group "Stacks" of me
          unlock messages
       else
          put the short name of the topStack into tTopStack
-         revIDESetPreference "IDEActiveStack",tTopStack
+         oxtIDESetPreference "IDEActiveStack",tTopStack
          preferenceChanged "ideMessageBox_lockdefaultstack", true
          lock messages
          set the label of button "Open Stacks" of group "Stacks" of me to tTopStack
@@ -925,38 +928,38 @@ command revIDESetActiveStack
       end if
    end if
    unlock screen
-end revIDESetActiveStack 
+end oxtIDESetActiveStack 
 
-command revUpdateActiveStack pOldName, pNewName
-   if revIDEGetPreference("IDELockedToStack") is false then
-      send "revSetActiveStacks" to stack "revfrontscriptlibrary"
-      exit revUpdateActiveStack
+command oxtUpdateActiveStack pOldName, pNewName
+   if oxtIDEGetPreference("IDELockedToStack") is false then
+      send "oxtSetActiveStacks" to stack "revfrontscriptlibrary"
+      exit oxtUpdateActiveStack
    end if
    
-   if revIDEGetPreference("IDELinkedToStack") is pOldName then
+   if oxtIDEGetPreference("IDELinkedToStack") is pOldName then
       lock screen
       local tDefaultStack
       lock messages
       put the defaultStack into tDefaultStack
       set the defaultStack to "message"
       unlock messages
-      revIDESetPreference "IDELinkedToStack",pNewName
-      revIDESetPreference "IDEActiveStack",pNewName
+      oxtIDESetPreference "IDELinkedToStack",pNewName
+      oxtIDESetPreference "IDEActiveStack",pNewName
       lock messages
       set the label of button "Open Stacks" of group "Stacks" to pNewName
       set the defaultStack to tDefaultStack
       unlock messages
       unlock screen
    end if
-end revUpdateActiveStack
+end oxtUpdateActiveStack
 
-command revIDEUpdateGlobalVariables
+command oxtIDEUpdateGlobalVariables
    local tVariableNames, tShow, tFilteredVariables
    
-   put revIDEGlobalVariables() into tVariableNames
+   put oxtIDEGlobalVariables() into tVariableNames
    replace comma with return in tVariableNames
    sort tVariableNames
-   put revIDEGetPreference("cShowRevolutionStacks") into tShow
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow
    
    if tShow is false then
       repeat for each line tLine in tVariableNames
@@ -971,38 +974,38 @@ command revIDEUpdateGlobalVariables
    put empty into field "contents" of card "Global Variables" of me
    set the cREVFullText of field "type" of card "Global Variables" of me to tFilteredVariables
    unlock screen
-end revIDEUpdateGlobalVariables
+end oxtIDEUpdateGlobalVariables
 
-command revIDEPendingMessagesRefresh
+command oxtIDEPendingMessagesRefresh
    lock screen
    send "getDataArray" to card "Pending Messages" of me
    send "renderView" to group "objectList" of card "Pending Messages" of me
-   send "revAutoRefresh" to card "Pending Messages" of me
+   send "oxtAutoRefresh" to card "Pending Messages" of me
    unlock screen
-end revIDEPendingMessagesRefresh
+end oxtIDEPendingMessagesRefresh
 
-command revIDEUpdateFrontScripts
+command oxtIDEUpdateFrontScripts
    lock screen
    send "getDataArray" to card "Front Scripts" of me
    send "renderView" to group "objectList" of card "Front Scripts" of me
    unlock screen
-end revIDEUpdateFrontScripts
+end oxtIDEUpdateFrontScripts
 
-command revIDEUpdateBackScripts
+command oxtIDEUpdateBackScripts
    lock screen
    send "getDataArray" to card "Back Scripts" of me
    send "renderView" to group "objectList" of card "Back Scripts" of me
    unlock screen
-end revIDEUpdateBackScripts
+end oxtIDEUpdateBackScripts
 
-command revIDEUpdateStacksInUse
+command oxtIDEUpdateStacksInUse
    lock screen
    send "getDataArray" to card "Stacks In Use" of me
    send "renderView" to group "objectList" of card "Stacks In Use" of me
    unlock screen
-end revIDEUpdateStacksInUse
+end oxtIDEUpdateStacksInUse
 
-function revIDERequireWarning pObjects
+function oxtIDERequireWarning pObjects
    --returns true if the object is part of the IDE and false otherwise
    local tObject
    repeat for each line tObject in pObjects
@@ -1011,7 +1014,7 @@ function revIDERequireWarning pObjects
       end if
    end repeat
    return false
-end revIDERequireWarning
+end oxtIDERequireWarning
 
 on rawKeyDown pKey
    if word 1 of the target is not "field" then pass rawKeyDown

@@ -1,0 +1,70 @@
+Name: oxtSetSpeechSpeed
+
+Synonyms: revSetSpeechSpeed
+
+Type: command
+
+Syntax: oxtSetSpeechSpeed <wordsPerMinute>
+
+Summary:
+Sets the speed at which the <oxtSpeak> <command> speaks.
+
+Associations: speech library
+
+Introduced: 2.0
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtSetSpeechSpeed 30
+
+Example:
+oxtSetSpeechSpeed field "WPM"
+
+Parameters:
+wordsPerMinute (integer):
+An integer between 1 and 300.
+
+The result:
+If text to speech is not available on the current system, the
+<oxtSetSpeechSpeed> <command> sets the <result> <function> to an error
+message. 
+
+Description:
+Use the <oxtSetSpeechSpeed> <command> to speed up or slow down 
+<text to speech|speech>. 
+
+The greater the <wordsPerMinute>, the faster the speech. (A normal
+speech rate for English is approximately 150 words per minute.)
+
+The speed specified by the <oxtSetSpeechSpeed> <command> is used for all
+speeches following the <command> during the current session. If the
+computer is already speaking when you <execute> the <command>, the new
+speed affects the current speech.
+
+>*Important:*  The <oxtSetSpeechSpeed> <command> is part of the 
+> <Speech library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtSetSpeechSpeed> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtSetSpeechPitch (command), oxtSetSpeechVoice (command),
+oxtSpeak (command), oxtSetSpeechProvider (command),
+function (control structure), oxtGetSpeechVolume (function),
+result (function), Standalone Application Settings (glossary),
+command (glossary), standalone application (glossary), execute (glossary),
+text to speech (glossary), OpenXTalk custom library (glossary),
+Speech library (library)
+
+Tags: multimedia
+

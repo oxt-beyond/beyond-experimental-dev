@@ -40,9 +40,9 @@ If the target is the main frame of the browser then the
 <browserDocumentComplete> <message> is sent instead.
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserOpen (function), function (glossary),
+References: oxtBrowserOpen (function), function (glossary),
 browserDownloadRequest (message),
 browserDocumentComplete (message), message (glossary),
 browserNavigateCompleteFrame (message)

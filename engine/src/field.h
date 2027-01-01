@@ -278,8 +278,6 @@ private:
 	static Boolean contiguous;
 	static int2 narrowmargin;
 	static int2 widemargin;
-	static const Keytranslations emacs_keys[];
-	static const Keytranslations std_keys[];
 
 	// The link that the mouse button went down on: the field that it is in, and
 	// whether it is marked, which it is while the mouse is over it. A handler may
@@ -419,10 +417,11 @@ public:
 	virtual void getwidgetthemeinfo(OXTWidgetInfo &widgetinfo);
 	virtual void unlink(OXTControl *p_control);
 
+	// What the key does, with the modifiers that are down: false when it is not for a field
+	// (fieldkeys.cpp, mac-fieldkeys.cpp)
+	bool getkeyfunction(KeySym key, OXTStringRef p_string, Field_translations& r_function);
+
 	// OXTField functions in fieldf.cc
-	static Field_translations trans_lookup(const Keytranslations table[], KeySym key, uint2 modifiers);
-	static Field_translations lookup_mac_keybinding(KeySym key, uint32_t modifiers);
-	
     void do_recompute(bool p_force_layout);
     
 	void redrawcheck(OXTRectangle &drect);
@@ -438,6 +437,7 @@ public:
 	void gettabs(uint2 *&t, uint2 &n, Boolean &fixed);
     void gettabaligns(intenum_t *&t, uint16_t &n);
 
+	bool showsvscrollbar() const;
 	uint2 getfwidth() const;
 	uint2 getfheight() const;
 	OXTRectangle getfrect() const;

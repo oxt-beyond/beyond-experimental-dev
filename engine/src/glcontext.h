@@ -54,11 +54,8 @@ extern bool OXTGLContextInit(OXTGLContextRef p_context);
 extern void OXTGLContextReset(OXTGLContextRef p_context);
 
 extern bool OXTGLContextSetProjectionTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
-extern bool OXTGLContextConcatProjectionTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
 extern bool OXTGLContextSetWorldTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
-extern bool OXTGLContextConcatWorldTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
 extern bool OXTGLContextSetTextureTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
-extern bool OXTGLContextConcatTextureTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform);
 
 extern bool OXTGLContextSelectProgram(OXTGLContextRef p_context, OXTGLProgramType p_program);
 

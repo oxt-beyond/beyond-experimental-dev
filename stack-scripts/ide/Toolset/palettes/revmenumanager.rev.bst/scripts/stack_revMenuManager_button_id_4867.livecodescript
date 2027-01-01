@@ -6,7 +6,7 @@ script "stack_revMenuManager_button_id_4867"
 
 on mouseUp
   lock screen
-  revCheckNameChanged
+  oxtCheckNameChanged
   if the hilite of me then 
      enable fld "Shortcut"
      --------------------
@@ -20,7 +20,7 @@ on mouseUp
   else
     --remove Shortcut
     put empty into fld "Shortcut"
-    send "revSetShortCut" to fld "Shortcut"
+    send "oxtSetShortCut" to fld "Shortcut"
     disable fld "Shortcut"
     -------------------------
     -- LG 2008-08-26

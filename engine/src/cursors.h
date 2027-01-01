@@ -19,7 +19,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // The cursors that the engine has, and which of them the pointer shows over its stacks
 // (cursors.cpp). A stack asks here for the cursor to show (OXTStack::setcursor), and the
-// screen makes the cursors and shows them (createcursor and setcursor of OXTUIDC).
+// screen makes the cursors (createcursor of OXTUIDC), and its window shows them (OXTStackWindow::SetCursor).
 //
 // All of it is on the thread that scripts run on. The cursors go before the screen does.
 

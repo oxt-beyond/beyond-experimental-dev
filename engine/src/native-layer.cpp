@@ -259,6 +259,20 @@ OXTObject* OXTNativeLayer::findNextLayerAbove(OXTObject* p_object)
 	return t_visitor.found_object;
 }
 
+// The same, where those in groups and those beside the groups are in one window
+OXTObject* OXTNativeLayer::findNextLayerAboveOnCard(OXTObject* p_object)
+{
+	OXTNativeLayerFindObjectVisitor t_visitor;
+	t_visitor.current_object = p_object;
+	t_visitor.found_object = nil;
+	t_visitor.reached_current = false;
+	t_visitor.find_above = true;
+	
+	p_object->getcard()->visit_children(kOXTObjectVisitorRecursive, 0, &t_visitor);
+	
+	return t_visitor.found_object;
+}
+
 OXTObject* OXTNativeLayer::findNextLayerBelow(OXTObject* p_object)
 {
 	OXTNativeLayerFindObjectVisitor t_visitor;

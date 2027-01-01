@@ -527,17 +527,6 @@ bool OXTGLContextSetProjectionTransform(OXTGLContextRef p_context, const OXTGAff
 	return OXTGLContextUpdateTransform(p_context);
 }
 
-bool OXTGLContextConcatProjectionTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform)
-{
-	OXTLog("OXTGLContextConcatProjectionTransform({%f, %f, %f, %f, %f, %f})", p_transform.a, p_transform.b, p_transform.c, p_transform.d, p_transform.tx, p_transform.ty);
-	if (p_context == nil)
-		return false;
-
-	p_context->config.projection_transform = OXTGAffineTransformConcat(p_context->config.projection_transform, p_transform);
-
-	return OXTGLContextUpdateTransform(p_context);
-}
-
 bool OXTGLContextSetWorldTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform)
 {
 	OXTLog("OXTGLContextSetWorldTransform({%f, %f, %f, %f, %f, %f})", p_transform.a, p_transform.b, p_transform.c, p_transform.d, p_transform.tx, p_transform.ty);
@@ -546,17 +535,6 @@ bool OXTGLContextSetWorldTransform(OXTGLContextRef p_context, const OXTGAffineTr
 
 	p_context->config.world_transform = p_transform;
 
-	return OXTGLContextUpdateTransform(p_context);
-}
-
-bool OXTGLContextConcatWorldTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform)
-{
-	OXTLog("OXTGLContextConcatWorldTransform({%f, %f, %f, %f, %f, %f})", p_transform.a, p_transform.b, p_transform.c, p_transform.d, p_transform.tx, p_transform.ty);
-	if (p_context == nil)
-		return false;
-
-	p_context->config.world_transform = OXTGAffineTransformConcat(p_context->config.world_transform, p_transform);
-	
 	return OXTGLContextUpdateTransform(p_context);
 }
 
@@ -570,20 +548,6 @@ bool OXTGLContextSetTextureTransform(OXTGLContextRef p_context, const OXTGAffine
 		return false;
 
 	p_context->config.texture_transform = p_transform;
-
-	return OXTGLUniformAffineTransform(p_context->t_texture_transform, p_context->config.texture_transform);
-}
-
-bool OXTGLContextConcatTextureTransform(OXTGLContextRef p_context, const OXTGAffineTransform &p_transform)
-{
-	OXTLog("OXTGLContextConcatTextureTransform({%f, %f, %f, %f, %f, %f})", p_transform.a, p_transform.b, p_transform.c, p_transform.d, p_transform.tx, p_transform.ty);
-	if (p_context == nil)
-		return false;
-
-	if (p_context->config.program != kOXTGLProgramTypeTexture)
-		return false;
-
-	p_context->config.texture_transform = OXTGAffineTransformConcat(p_context->config.texture_transform, p_transform);
 
 	return OXTGLUniformAffineTransform(p_context->t_texture_transform, p_context->config.texture_transform);
 }

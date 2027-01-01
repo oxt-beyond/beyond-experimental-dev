@@ -93,7 +93,7 @@ def recreations(events):
     in either order: it takes the old one away and then shows the new one
     when a stack's decorations change, and shows the new one and then
     takes the old one away when a shown stack's blendLevel crosses 0
-    (OXTStack::setopacity in engine/src/w32-window.cpp). A window shown
+    (OXTWindowsStackWindow::SetOpacity in engine/src/w32-window.cpp). A window shown
     before stands in only when it came after the window that went did and
     was still up when that one went. Each window stands in for one at
     most: the window that went first takes the one nearest in time (on

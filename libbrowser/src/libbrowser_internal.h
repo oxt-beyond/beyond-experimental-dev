@@ -42,10 +42,8 @@ public:
 	void SetJavaScriptHandler(OXTBrowserJavaScriptHandler *p_handler);
 	void SetProgressHandler(OXTBrowserProgressHandler *p_handler);
 
-	OXTBrowserNavigationRequestHandler *GetNavigationRequestHandler(void);
 	OXTBrowserEventHandler *GetEventHandler(void);
 	OXTBrowserJavaScriptHandler *GetJavaScriptHandler(void);
-	OXTBrowserProgressHandler *GetProgressHandler(void);
 
 	virtual bool OnNavigationRequest(OXTBrowserNavigationRequest *p_request);
 
@@ -163,12 +161,6 @@ inline bool OXTBrowserMemoryReallocate(T *p_block, size_t p_new_size, T*& r_new_
 }
 
 template <class T>
-inline bool OXTBrowserMemoryNewArray(uindex_t p_count, T*&r_array)
-{
-	return OXTBrowserMemoryAllocateClear(sizeof(T) * p_count, (void*&)r_array);
-}
-
-template <class T>
 inline bool OXTBrowserMemoryResizeArray(uindex_t p_new_count, T*& x_array, uindex_t& x_count)
 {
 	if (OXTBrowserMemoryReallocate(x_array, p_new_count * sizeof(T), x_array))
@@ -193,26 +185,6 @@ inline void OXTBrowserMemoryClear(T &p_struct)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-inline void OXTBrowserCStringAssign(char *&x_variable, char *p_value)
-{
-	if (x_variable == p_value)
-		return;
-		
-	if (x_variable != nil)
-		OXTCStringFree(x_variable);
-	x_variable = p_value;
-}
-
-inline bool OXTBrowserCStringAssignCopy(char *&x_variable, const char *p_value)
-{
-	char *t_copy;
-	if (!OXTCStringClone(p_value, t_copy))
-		return false;
-	
-	OXTBrowserCStringAssign(x_variable, t_copy);
-	return true;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -248,7 +220,6 @@ bool OXTBrowserValueGetDictionary(OXTBrowserValue &self, OXTBrowserDictionaryRef
 
 bool OXTBrowserListSetValue(OXTBrowserListRef p_list, uint32_t p_index, const OXTBrowserValue &p_value);
 bool OXTBrowserListGetValue(OXTBrowserListRef p_list, uint32_t p_index, OXTBrowserValue &r_value);
-bool OXTBrowserListAppendValue(OXTBrowserListRef p_list, const OXTBrowserValue &p_value);
 
 bool OXTBrowserDictionarySetValue(OXTBrowserDictionaryRef p_dict, const char *p_key, const OXTBrowserValue &p_value);
 bool OXTBrowserDictionaryGetValue(OXTBrowserDictionaryRef p_dict, const char *p_key, OXTBrowserValue &r_value);

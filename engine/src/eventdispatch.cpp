@@ -43,6 +43,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "graphics_util.h"
 
+#ifdef _MOBILE
+#include "mbltouch.h"
+#endif
+
 // Gives the events of the engine's own queue (eventqueue.cpp) to the stacks they are for, one at
 // each turn of the main loop
 
@@ -50,155 +54,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 static uint32_t s_click_time = 0;
 static uint32_t s_click_count = 0;
-
-#if defined(__EMSCRIPTEN__)
-// OXT-Beyond: true once the press that a button made has started a drag
-// in a web standalone (or would have), so that it starts one at most
-static bool s_drag_click = false;
-#endif
-
-////////////////////////////////////////////////////////////////////////////////
-
-#ifdef _MOBILE
-
-static bool s_touches_for_widget = false;
-
-static void handle_touch(OXTStack *p_stack, OXTEventTouchPhase p_phase, uint32_t p_id, uint32_t p_taps, int32_t x, int32_t y)
-{
-    /* Touch messages might flow to a widget, or to a control.
-     *
-     * If a widget handles the first touch in a sequence, then the sequence is
-     * considered grabbed by the widget event manager and should receive all
-     * subsequent touch events in the sequence.
-     *
-     * If a widget does not handle the first touch in a sequence, then the
-     * sequence is considered not grabbed by the widget event manager and no
-     * touch events should flow into the widget event manager. */
-
-	OXTTouch *&t_touches = OXTEventQueueTouches();
-
-	OXTTouch *t_previous_touch;
-	t_previous_touch = nil;
-	
-	OXTTouch *t_touch;
-	t_touch = nil;
-	
-	OXTObject *t_target;
-	t_target = nil;
-	
-	// IM-2013-09-30: [[ FullscreenMode ]] Translate touch location to stack coords
-	OXTPoint t_touch_loc;
-	t_touch_loc = p_stack->view_viewtostackloc(OXTPointMake(x, y));
-
-    /* If true, then the event should be passed to the widget event manager
-     * first. If the touches are already grabbed by a widget then the event
-     * must be passed to the widget event manager. */
-    bool t_widget_first = s_touches_for_widget;
-
-    if (p_phase != kOXTEventTouchPhaseBegan)
-    {
-        for(t_touch = t_touches; t_touch != nil; t_previous_touch = t_touch, t_touch = t_touch -> next)
-            if (t_touch -> id == p_id)
-                break;
-        
-        /* If there is a touch, fetch the target and delete the touch record if it
-         * is ending or cancelling a touch. */
-        if (t_touch != nil)
-        {
-			if ((t_touch -> target).IsValid())
-			{
-				t_target = t_touch -> target;
-			}
-			
-            // MW-2011-09-05: [[ Bug 9683 ]] Make sure we remove (and delete the touch) here if
-            //   it is 'end' or 'cancelled' so that a cleartouches inside an invoked handler
-            //   doesn't cause a crash.			
-            if (p_phase == kOXTEventTouchPhaseEnded ||
-				p_phase == kOXTEventTouchPhaseCancelled ||
-				!(t_touch -> target).IsValid())
-            {
-                if (t_previous_touch == nil)
-                    t_touches = t_touch -> next;
-                else
-                    t_previous_touch -> next = t_touch -> next;
-                
-                delete t_touch;
-            }
-        }
-    }
-    else
-    {
-        t_touch = new (nothrow) OXTTouch;
-        t_touch -> next = t_touches;
-        t_touch -> id = p_id;
-
-        /* If the touch sequence isn't for widgets, then we must find a control
-         * to send the event to. In this case, if this is the first touch in 
-         * a sequence *and* the target is a widget, we must allow the widget
-         * event manager to have a look at it. */
-        if (!s_touches_for_widget)
-        {
-            t_target = p_stack -> getcurcard() -> hittest(t_touch_loc.x, t_touch_loc.y);
-            if (t_target != nullptr)
-            {
-                if (t_touch->next == nullptr &&
-                    t_target->gettype() == CT_WIDGET)
-                {
-                    t_widget_first = true;
-                }
-            
-                t_touch -> target = t_target -> GetHandle();
-            }
-        }
-        else
-        {
-            t_target = t_touches -> target;
-            t_touch -> target = t_target -> GetHandle();
-        }
-        
-        t_touches = t_touch;
-    }
-    
-	if (t_target != nil)
-	{
-        /* If the touch must be passed to the widget event manager then do that
-         * first. */
-        if (t_widget_first)
-        {
-            /* If the widget handled the touch, or a widget has grabbed all
-             * touches in a sequence (s_touches_for_widget == true), then
-             * make sure all future touches are handled by the widget em and
-             * don't fall through to the engine. */
-            if (OXTWidgetGetEventManager()->event_touch(OXTObjectCast<OXTWidget>(t_target),
-                                                  p_id, p_phase, t_touch_loc.x, t_touch_loc.y) ||
-                s_touches_for_widget)
-            {
-                /* If this was touch event caused the sequence to end, then
-                 * make sure future touch events reconsider the target. */
-                s_touches_for_widget = t_touches != nullptr;
-                return;
-            }
-        }
-        
-        switch(p_phase)
-        {
-            case kOXTEventTouchPhaseBegan:
-                t_target -> message_with_args(OXTM_touch_start, p_id);
-                break;
-            case kOXTEventTouchPhaseMoved:
-                t_target -> message_with_args(OXTM_touch_move, p_id, t_touch_loc.x, t_touch_loc.y);
-                break;
-            case kOXTEventTouchPhaseEnded:
-                t_target -> message_with_args(OXTM_touch_end, p_id);
-                break;
-            case kOXTEventTouchPhaseCancelled:
-                t_target -> message_with_args(OXTM_touch_release, p_id);
-                break;
-        }
-	}
-}
-
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -323,9 +178,7 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
                 
                 OXTInputSetClickLoc(OXTInputGetMouseX(), OXTInputGetMouseY());
 
-#if defined(__EMSCRIPTEN__)
-				s_drag_click = false;
-#endif
+				OXTscreen -> queuedmousedown();
 			}
 			else
 				s_click_time = t_event -> mouse . time;
@@ -439,22 +292,7 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
 			OXTObjectKeeper t_keeper(t_target);
 			t_target -> mfocus(t_mouseloc . x, t_mouseloc . y);
 
-#if defined(__EMSCRIPTEN__)
-			// OXT-Beyond: a web standalone starts a drag as the desktop
-			// engines do (w32-mouse.cpp, mac-mouse.mm): when the mouse has
-			// moved dragDelta points from where a button went down, while
-			// it is still down. The page then follows the drag
-			// (OXTScreenDC::dodragdrop(), em-dc.cpp). Mobile engines have
-			// no drag and drop.
-			if (t_menu == nil && OXTInputGetButtons() != 0 && !s_drag_click &&
-				OXTInputGetMouseStack() != nil && OXTInputGetClickStack() == OXTInputGetMouseStack() &&
-				(OXTU_abs(OXTInputGetMouseX() - OXTInputGetClickX()) >= OXTInterfacePointerSettings() . drag_delta ||
-				 OXTU_abs(OXTInputGetMouseY() - OXTInputGetClickY()) >= OXTInterfacePointerSettings() . drag_delta))
-			{
-				s_drag_click = true;
-				OXTdispatcher -> wmdrag(OXTInputGetMouseStack() -> getwindow());
-			}
-#endif
+			OXTscreen -> queuedmousemove(t_menu != nil);
 		}
 		break;
 
@@ -545,81 +383,11 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
         t_event -> custom . event -> Dispatch();
         break;
 		
+	// (What only a phone's engine puts in the queue)
 	case kOXTEventTypeTouch:
-
-	{
-#ifdef _MOBILE
-		OXTStackHandle t_stack(t_event->touch.stack);
-        if (t_stack)
-        {
-            handle_touch(t_stack, t_event->touch.phase, t_event->touch.id, t_event->touch.taps, t_event->touch.x, t_event->touch.y);
-        }
-#else
-        OXTUnreachable();
-#endif
-
-		break;
-	}
-		
 	case kOXTEventTypeMotion:
 #ifdef _MOBILE
-		{
-			OXTNameRef t_message;
-			OXTStringRef t_motion;
-			switch(t_event -> motion . type)
-			{
-				case kOXTEventMotionShakeBegan:
-					t_motion = OXTSTR("shake");
-					t_message = OXTM_motion_start;
-					break;
-				case kOXTEventMotionShakeEnded:
-					t_motion = OXTSTR("shake");
-					t_message = OXTM_motion_end;
-					break;
-				case kOXTEventMotionShakeCancelled:
-					t_motion = OXTSTR("shake");
-					t_message = OXTM_motion_release;
-					break;
-			}
-			
-			OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(t_message, t_motion);
-		}
-#else
-		OXTUnreachable();
-#endif
-		break;
-		
-	case kOXTEventTypeAcceleration:
-#ifdef _MOBILE
-		{
-			OXTAutoStringRef t_value;
-            /* UNCHECKED */ OXTStringFormat(&t_value, "%.6f,%.6f,%.6f,%f", t_event -> acceleration . x, t_event -> acceleration . y, t_event -> acceleration . z, t_event -> acceleration . t);
-			OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(OXTM_acceleration_changed, *t_value);
-		}
-#else
-		OXTUnreachable();
-#endif
-		break;
-		
-	case kOXTEventTypeOrientation:
-#ifdef _MOBILE
-		OXTDefaultStackGet() -> getcurcard() -> message(OXTM_orientation_changed);
-#else
-		OXTUnreachable();
-#endif
-		break;
-		
-	case kOXTEventTypeLocation:
-#ifdef _MOBILE
-		OXTDefaultStackGet() -> getcurcard() -> message(t_event -> location . error == nil ? OXTM_location_changed : OXTM_location_error);
-#else
-		OXTUnreachable();
-#endif
-		break;
-		
-	case kOXTEventTypeHeading:
-#ifdef _MOBILE
-		OXTDefaultStackGet() -> getcurcard() -> message(t_event -> location . error == nil ? OXTM_heading_changed : OXTM_heading_error);
+		OXTTouchDispatchEvent(t_event);
 #else
 		OXTUnreachable();
 #endif

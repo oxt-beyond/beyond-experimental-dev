@@ -204,7 +204,6 @@ extern Exec_stat OXTF_unparsetextatts(Properties which,
 	                                     uint2 height, uint2 size, uint2 style, OXTValueRef &r_result);
 
 extern Exec_stat OXTF_parsetextstyle(OXTStringRef data, Font_textstyle &style);
-extern const char *OXTF_unparsetextstyle(Font_textstyle style);
 extern void OXTF_changetextstyle(uint2& x_style_set, Font_textstyle p_style, bool p_new_state);
 extern bool OXTF_istextstyleset(uint2 styleset, Font_textstyle style);
 

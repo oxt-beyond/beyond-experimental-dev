@@ -55,7 +55,7 @@ IO_stat OXTScrollbar::extendedload(OXTObjectInputStream& p_stream, uint32_t p_ve
 static uint2 OXTScrollbarGetFilePart(real8 p_number, real8 p_parts, real8 p_rounding)
 {
 	real8 t_part = p_number * p_parts;
-	return (uint2)(t_part < 0.0 ? t_part - p_rounding : t_part + p_rounding);
+	return OXTRealToInteger<uint2>(t_part < 0.0 ? t_part - p_rounding : t_part + p_rounding);
 }
 
 IO_stat OXTScrollbar::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)

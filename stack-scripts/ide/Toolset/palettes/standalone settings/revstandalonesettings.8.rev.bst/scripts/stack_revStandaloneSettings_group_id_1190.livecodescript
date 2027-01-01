@@ -6,26 +6,26 @@ script "stack_revStandaloneSettings_group_id_1190"
 
 on closeField
   set the cRevStandaloneSettings["ErrorDialog,"&the short name of the target] of stack the cRevTargetStack of this stack to the text of the target
-  revSetEdit
+  oxtSetEdit
   pass closeField
 end closeField
 
 on returnInField
   set the cRevStandaloneSettings["ErrorDialog,"&the short name of the target] of stack the cRevTargetStack of this stack to the text of the target
-  revSetEdit
+  oxtSetEdit
   pass returnInField
 end returnInField
 
 on tabKey
   set the cRevStandaloneSettings["ErrorDialog,"&the short name of the target] of stack the cRevTargetStack of this stack to the text of the target
-  revSetEdit
+  oxtSetEdit
   pass tabKey
 end tabKey
 
 on mouseUp
   if word 1 of the target = "button" then
     set the cRevStandaloneSettings["ErrorDialog,"&the short name of the target] of stack the cRevTargetStack of this stack to the hilite of the target
-    revSetEdit
+    oxtSetEdit
   end if
   pass mouseUp
 end mouseUp

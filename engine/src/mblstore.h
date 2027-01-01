@@ -165,7 +165,6 @@ bool OXTStoreMakePurchase(OXTStringRef p_product_id, OXTStringRef p_quantity, OX
 
 bool OXTStoreProductSetType(OXTStringRef p_product_id, OXTStringRef p_type);
 
-bool OXTStoreReceiveProductDetails(OXTStringRef p_product_id, OXTStringRef &r_details);
 bool OXTStoreConsumePurchase(OXTStringRef p_product_id);
 
 OXTPurchase *OXTStoreGetPurchases();

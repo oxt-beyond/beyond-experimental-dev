@@ -639,21 +639,6 @@ void CXMLDocument::Free()
 	doc = NULL;
 }
 
-/*CopyDocument - copies xml tree of other CXMLDocument
-truecopy - if true this is set to point to xmltree of tdocument, 
-otherwise this is set to point to a copy of xmltree in tdocument
-output: tdocument - xml document to copy from
-*/
-void CXMLDocument::CopyDocument(CXMLDocument *tdocument,Bool truecopy)
-{
-	if (!tdocument->isinited()) return;
-	Free();
-	if (truecopy)
-		doc = xmlCopyDoc(tdocument->GetDocPtr(),0);
-	else
-		doc = tdocument->GetDocPtr();
-}
-
 /*GetRootElement
 telement - is set to point to root element, returns false on error
 returns False on error

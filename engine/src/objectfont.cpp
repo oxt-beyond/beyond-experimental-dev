@@ -454,8 +454,8 @@ OXTRectangle OXTObject::measuretext(OXTStringRef p_text, bool p_is_unicode)
         t_bounds . width = OXTFontMeasureText(m_font, p_text, getstack() -> getdevicetransform());
 	else
 		t_bounds . width = 0;
-    t_bounds . y = -OXTFontGetAscent(m_font);
-    t_bounds . height = OXTFontGetDescent(m_font) + OXTFontGetAscent(m_font);
+    t_bounds . y = OXTRealToInteger<int2>(-OXTFontGetAscent(m_font));
+    t_bounds . height = OXTRealToInteger<uint2>(OXTFontGetDescent(m_font) + OXTFontGetAscent(m_font));
     
     if (t_mapped_font)
         unmapfont();

@@ -736,6 +736,13 @@ void __OXTLocaleFinalize();
 bool __OXTValueInitialize(void);
 void __OXTValueFinalize(void);
 
+// Writes a line of a debug build's log (foundation-debug-posix.cpp and the other systems')
+void __OXTLogString(const char *p_file, uint32_t p_line, OXTStringRef p_message);
+
+// What the strings of the system need (system-string-linux.cpp, system-string-w32.cpp, system-string-utf8.cpp)
+bool __OXTSystemStringInitialize(void);
+void __OXTSystemStringFinalize(void);
+
 bool __OXTStringInitialize(void);
 void __OXTStringFinalize(void);
 void __OXTStringDestroy(__OXTString *string);

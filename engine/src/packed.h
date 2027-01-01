@@ -79,14 +79,4 @@ PACKED_INLINE uint32_t packed_multiply_bounded(uint32_t x, uint32_t y)
 	return _combine(_multiply_low(x, y), _multiply_high(x, y));
 }
 
-// r_i = (x_i + y_i) / 2
-PACKED_INLINE uint4 packed_avg(uint4 x, uint4 y)
-{
-	uint4 u, v;
-	u = (((x & 0xff00ff) + (y & 0xff00ff)) >> 1) & 0xff00ff;
-	v = ((((x >> 8) & 0xff00ff) + ((y >> 8) & 0xff00ff)) << 7) & 0xff00ff00;
-
-	return u | v;
-}
-
 #endif

@@ -569,20 +569,6 @@ struct OXTGFont
 
 ////////////////////////////////////////////////////////////////////////////////
 
-inline OXTGFont OXTGFontMake(void *fid, uint16_t size, uint16_t fixed_advance, OXTGFloat ascent, OXTGFloat descent, OXTGFloat leading, bool ideal)
-{
-    OXTGFont t_font;
-    t_font . fid = fid;
-	t_font . size = size;
-	t_font . fixed_advance = fixed_advance;
-	t_font . m_ascent = ascent;
-	t_font . m_descent = descent;
-    t_font . m_leading = leading;
-	t_font . ideal = ideal;
-    
-    return t_font;
-}
-
 // Make the font resources contained in the specified file available for use.
 bool OXTGFontAddPlatformFileResource(OXTStringRef p_file_resource_path);
 bool OXTGFontRemovePlatformFileResource(OXTStringRef p_file_resource_path);
@@ -831,12 +817,10 @@ void OXTGraphicsCompact(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTGPaintCreateWithNone(OXTGPaintRef& r_paint);
 bool OXTGPaintCreateWithSolidColor(OXTGFloat p_red, OXTGFloat p_green, OXTGFloat p_blue, OXTGFloat p_alpha, OXTGPaintRef& r_paint);
 bool OXTGPaintCreateWithPattern(OXTGImageRef p_image, OXTGAffineTransform p_transform, OXTGImageFilter p_filter, OXTGPaintRef& r_paint);
 bool OXTGPaintCreateWithGradient(OXTGGradientFunction function, const OXTGFloat* stops, const OXTGColor* colors, uindex_t ramp_length, bool mirror, bool wrap, uint32_t repeats, OXTGAffineTransform transform, OXTGImageFilter filter, OXTGPaintRef& r_paint);
 
-OXTGPaintRef OXTGPaintRetain(OXTGPaintRef paint);
 void OXTGPaintRelease(OXTGPaintRef paint);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -849,9 +833,6 @@ bool OXTGImageCreateWithRasterNoCopy(const OXTGRaster &raster, OXTGImageRef &r_i
 
 // Create new image with pixel data provided by raster - new image takes ownership of pixel data
 bool OXTGImageCreateWithRasterAndRelease(const OXTGRaster &raster, OXTGImageRef &r_image);
-
-bool OXTGImageCreateWithData(const void *bytes, uindex_t byte_count, OXTGImageRef& r_image);
-bool OXTGImageCreateWithFilename(const char *filename, OXTGImageRef& r_image);
 
 bool OXTGImageGetRaster(OXTGImageRef image, OXTGRaster &r_raster);
 bool OXTGImageGetPixel(OXTGImageRef image, uint32_t x, uint32_t y, uint32_t &r_pixel);
@@ -871,8 +852,6 @@ bool OXTGImageHasPartialTransparency(OXTGImageRef image);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTGMaskCreateWithInfoAndRelease(const OXTGDeviceMaskInfo& info, OXTGMaskRef& r_mask);
-void OXTGMaskRelease(OXTGMaskRef mask);
 OXTGRectangle OXTGMaskGetBounds(OXTGMaskRef mask);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -889,7 +868,6 @@ enum OXTGPathCommand
 	kOXTGPathCommandCount
 };
 
-bool OXTGPathCreate(const OXTGPathCommand *commands, const OXTGFloat *parameters, OXTGPathRef& r_path);
 bool OXTGPathCreateMutable(OXTGPathRef& r_path);
 
 OXTGPathRef OXTGPathRetain(OXTGPathRef path);
@@ -902,7 +880,6 @@ bool OXTGPathIsEqualTo(OXTGPathRef a, OXTGPathRef b);
 void OXTGPathCopy(OXTGPathRef path, OXTGPathRef& r_new_path);
 void OXTGPathCopyAndRelease(OXTGPathRef path, OXTGPathRef& r_new_path);
 void OXTGPathMutableCopy(OXTGPathRef path, OXTGPathRef& r_new_path);
-void OXTGPathMutableCopyAndRelease(OXTGPathRef path, OXTGPathRef& r_new_path);
 
 bool OXTGPathMutableCopySubpaths(OXTGPathRef self, uint32_t p_first, uint32_t p_last, OXTGPathRef &r_subpaths);
 
@@ -988,7 +965,6 @@ void OXTGContextSetClipToRect(OXTGContextRef context, OXTGRectangle rect);
 OXTGRectangle OXTGContextGetClipBounds(OXTGContextRef context);
 OXTGRectangle OXTGContextGetDeviceClipBounds(OXTGContextRef context);
 
-void OXTGContextSetClipToDeviceRegion(OXTGContextRef self, OXTGRegionRef p_region);
 void OXTGContextClipToDeviceRegion(OXTGContextRef self, OXTGRegionRef p_region);
 void OXTGContextSetClipToRegion(OXTGContextRef self, OXTGRegionRef p_region);
 void OXTGContextClipToRegion(OXTGContextRef self, OXTGRegionRef p_region);
@@ -1116,41 +1092,23 @@ OXTGAffineTransform OXTGAffineTransformMakeSkew(OXTGFloat p_xskew, OXTGFloat p_y
 
 OXTGAffineTransform OXTGAffineTransformConcat(const OXTGAffineTransform& transform_1, const OXTGAffineTransform& transform_2);
 OXTGAffineTransform OXTGAffineTransformPreRotate(const OXTGAffineTransform& transform, OXTGFloat angle);
-OXTGAffineTransform OXTGAffineTransformPostRotate(const OXTGAffineTransform& transform, OXTGFloat angle);
 OXTGAffineTransform OXTGAffineTransformPreTranslate(const OXTGAffineTransform& transform, OXTGFloat xoffset, OXTGFloat yoffset);
 OXTGAffineTransform OXTGAffineTransformPostTranslate(const OXTGAffineTransform& transform, OXTGFloat xoffset, OXTGFloat yoffset);
 OXTGAffineTransform OXTGAffineTransformPreScale(const OXTGAffineTransform& transform, OXTGFloat xscale, OXTGFloat yscale);
 OXTGAffineTransform OXTGAffineTransformPostScale(const OXTGAffineTransform& transform, OXTGFloat xscale, OXTGFloat yscale);
 OXTGAffineTransform OXTGAffineTransformPreSkew(const OXTGAffineTransform &p_transform, OXTGFloat p_xskew, OXTGFloat p_yskew);
-OXTGAffineTransform OXTGAffineTransformPostSkew(const OXTGAffineTransform &p_transform, OXTGFloat p_xskew, OXTGFloat p_yskew);
 OXTGAffineTransform OXTGAffineTransformInvert(const OXTGAffineTransform& transform);
 
 // IM-2014-06-11: [[ Bug 12557 ]] Returns transform that would convert rectangle a to rectangle b by scaling + translating
 OXTGAffineTransform OXTGAffineTransformFromRectangles(const OXTGRectangle &p_a, const OXTGRectangle &p_b);
-bool OXTGAffineTransformFromPoints(const OXTGPoint p_src[3], const OXTGPoint p_dst[3], OXTGAffineTransform &r_transform);
 
 OXTGPoint OXTGPointApplyAffineTransform(const OXTGPoint& p_point, const OXTGAffineTransform& p_transform);
 OXTGRectangle OXTGRectangleApplyAffineTransform(const OXTGRectangle& p_rect, const OXTGAffineTransform& p_transform);
 OXTGSize OXTGSizeApplyAffineTransform(const OXTGSize& p_size, const OXTGAffineTransform& p_transform);
 
-static inline bool OXTGAffineTransformHasTranslation(const OXTGAffineTransform &p_transform)
-{
-	return p_transform.tx != 0.0 || p_transform.ty != 0.0;
-}
-
-static inline bool OXTGAffineTransformHasScale(const OXTGAffineTransform &p_transform)
-{
-	return p_transform.a != 1.0 || p_transform.d != 1.0;
-}
-
 static inline bool OXTGAffineTransformHasSkew(const OXTGAffineTransform &p_transform)
 {
 	return p_transform.b != 0.0 || p_transform.c != 0.0;
-}
-
-static inline bool OXTGAffineTransformHasTranslationOnly(const OXTGAffineTransform &p_transform)
-{
-	return !(OXTGAffineTransformHasScale(p_transform) || OXTGAffineTransformHasSkew(p_transform));
 }
 
 //////////
@@ -1201,14 +1159,12 @@ extern bool OXTGRegionAddRect(OXTGRegionRef p_region, const OXTGIntegerRectangle
 extern bool OXTGRegionAddRegion(OXTGRegionRef p_region, OXTGRegionRef p_other);
 
 extern bool OXTGRegionIntersectRect(OXTGRegionRef p_region, const OXTGIntegerRectangle &p_rect);
-extern bool OXTGRegionIntersectRegion(OXTGRegionRef p_region, OXTGRegionRef p_other);
 
 extern bool OXTGRegionTranslate(OXTGRegionRef p_region, int32_t p_dx, int32_t p_dy);
 
 typedef bool (*OXTGRegionIterateCallback)(void *p_context, const OXTGIntegerRectangle &p_rect);
 extern bool OXTGRegionIterate(OXTGRegionRef p_region, OXTGRegionIterateCallback p_callback, void *p_context);
 
-extern bool OXTGRegionCopy(OXTGRegionRef p_region, OXTGRegionRef &r_copy);
 extern bool OXTGRegionCopyWithTransform(OXTGRegionRef p_region, const OXTGAffineTransform &p_transform, OXTGRegionRef &r_copy);
 
 ////////////////////////////////////////////////////////////////////////////////

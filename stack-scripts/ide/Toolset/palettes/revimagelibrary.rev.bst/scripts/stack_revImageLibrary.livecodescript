@@ -34,7 +34,7 @@ on resizeStack
     end repeat
     if the loc of grc "marquee" is not -200,-200 and exists(the cObject of grc "marquee") then set the rect of grc "marquee" to the rect of the cObject of grc "Marquee"
   end if
-  revUpdateGeometry
+  oxtUpdateGeometry
 end resizeStack
 
 on openCard

@@ -106,6 +106,6 @@ on TestTheWindowAsksForThem
    local tScript
    put the script of stack kWindow into tScript
    TestAssert "the pictures of Mobile Support", \
-         tScript contains "revIDEIconsForAppearance the long id of card " & quote & "Mobile Support" & quote & " of me"
-   TestAssert "the frames of the fields", tScript contains "revIDEPlainFieldFrames the long id of me"
+         tScript contains "oxtIDEIconsForAppearance the long id of card " & quote & "Mobile Support" & quote & " of me"
+   TestAssert "the frames of the fields", tScript contains "oxtIDEPlainFieldFrames the long id of me"
 end TestTheWindowAsksForThem

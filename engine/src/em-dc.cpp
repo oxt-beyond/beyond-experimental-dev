@@ -203,17 +203,6 @@ OXTEmscriptenGetStackForWindow(Window p_window)
 	return t_stack;
 }
 
-/* OXT-Beyond: whether a stack takes the user's mouse and keys. A modal
- * dialog disables the stacks under it (OXTOpenStacksEnableForModal(),
- * which openwindow() and closewindow() call, as the Linux engine's do),
- * and a disabled stack gets none of the page's mouse or key events, as a
- * disabled window gets none on the desktop. em-event.js asks before it
- * gives a stack the keyboard. */
-static bool OXTEmscriptenStackTakesEvents(OXTStack *p_stack)
-{
-	return p_stack == nil || !p_stack->getextendedstate(ECS_DISABLED_FOR_MODAL);
-}
-
 OXT_DLLEXPORT_DEF bool
 OXTEmscriptenStackIsEnabled(OXTStack *p_stack)
 {
@@ -244,24 +233,6 @@ OXTEmscriptenStackIsMenu(OXTStack *p_stack)
 	case WM_OPTION:
 	case WM_CASCADE:
 	case WM_COMBO:
-		return true;
-	default:
-		return false;
-	}
-}
-
-/* OXT-Beyond: whether the system would make a stack's window the active
- * one, which has the keyboard, when it opens: a toplevel stack's, a
- * dialog's or a sheet's, not a palette's, a menu's or a tooltip's */
-static bool OXTEmscriptenStackTakesKeyboard(OXTStack *p_stack)
-{
-	switch (p_stack->getmode())
-	{
-	case WM_TOP_LEVEL:
-	case WM_TOP_LEVEL_LOCKED:
-	case WM_MODELESS:
-	case WM_MODAL:
-	case WM_SHEET:
 		return true;
 	default:
 		return false;
@@ -335,6 +306,7 @@ bool OXTEmscriptenHandleMousePosition(OXTStack *p_stack, uint32_t p_time, uint32
 OXTScreenDC::OXTScreenDC()
 	: m_main_window(nil), m_mouse_button_state(0),
 	  m_drag_state(kOXTEmscriptenDragStateNone),
+	  m_drag_click(false),
 	  m_beep_pitch(kOXTEmscriptenBeepPitch),
 	  m_beep_duration(kOXTEmscriptenBeepDuration),
 	  m_beep_loudness(kOXTEmscriptenBeepLoudness)
@@ -391,100 +363,6 @@ OXTScreenDC::close(Boolean force)
  * Window management
  * ================================================================ */
 
-void
-OXTScreenDC::openwindow(Window p_window,
-                       Boolean override)
-{
-	uint32_t t_window = reinterpret_cast<uint32_t>(p_window);
-	/* OXT-Beyond: the engine opens a window that is already on the screen
-	 * too (setting a shown stack's visible, its decorations, ...) */
-	bool t_was_visible = OXTEmscriptenGetWindowVisible(t_window);
-	OXTLog("set window visible");
-	OXTEmscriptenSetWindowVisible(t_window, true);
-
-	OXTLog("find stack");
-	OXTStack *t_stack = OXTdispatcher->findstackd(p_window);
-
-	/* Enable drawing */
-	OXTLog("activate tilecache");
-	t_stack->view_activatetilecache();
-
-	t_stack->setextendedstate(false, ECS_DONTDRAW);
-
-	/* Set up view to match window, as far as possible. The window's rect
-	 * is in points (CSS pixels); its canvas has as many pixels as the
-	 * device has there (OXTStack::view_device_updatewindow()). */
-	OXTEmscriptenSetWindowRect(t_window, t_stack->view_getrect());
-
-	t_stack->view_configure(true);
-	t_stack->dirtyall();
-
-	/* OXT-Beyond: a modal dialog disables the stacks under it, as on the
-	 * desktop (lnxdcs.cpp), and the window that the system would make the
-	 * active one takes the keyboard when the stacks have it. Only when it
-	 * comes onto the screen: showing a window that is there already does
-	 * not activate it on the desktop, so the palette or window the user
-	 * clicked keeps the keyboard (the IDE's Script Editor reopens its
-	 * window while the user types in the Message Box). */
-	OXTOpenStacksEnableForModal(p_window, false);
-	if (!t_was_visible && OXTEmscriptenStackTakesKeyboard(t_stack))
-		OXTEmscriptenPassKeyboard(0, t_window);
-}
-
-void
-OXTScreenDC::closewindow(Window p_window)
-{
-	OXTAssert(p_window);
-
-	/* OXT-Beyond: the stacks that a modal dialog disabled are enabled
-	 * again (the closing stack has left the list), and when the closing
-	 * window has the keyboard, the window that the system would make the
-	 * active one now takes it */
-	OXTOpenStacksEnableForModal(p_window, true);
-	uint32_t t_next = 0;
-	for (uindex_t i = 0; i < OXTOpenStacksGetCount() && t_next == 0; i++)
-	{
-		OXTStack *t_stack = OXTOpenStacksGet(i);
-		if (t_stack->getw() != nil && t_stack->getw() != p_window &&
-		    t_stack->isvisible() && OXTEmscriptenStackTakesKeyboard(t_stack) &&
-		    OXTEmscriptenStackTakesEvents(t_stack))
-			t_next = reinterpret_cast<uint32_t>(t_stack->getw());
-	}
-
-	uint32_t t_window = reinterpret_cast<uint32_t>(p_window);
-	OXTEmscriptenPassKeyboard(t_window, t_next);
-	OXTEmscriptenSetWindowVisible(t_window, false);
-}
-
-void
-OXTScreenDC::destroywindow(Window & x_window)
-{
-	uint32_t t_window = reinterpret_cast<uint32_t>(x_window);
-	OXTEmscriptenDestroyWindow(t_window);
-	
-	x_window = nil;
-}
-
-void
-OXTScreenDC::raisewindow(Window p_window)
-{
-	uint32_t t_window = reinterpret_cast<uint32_t>(p_window);
-	OXTEmscriptenRaiseWindow(t_window);
-}
-
-/* OXT-Beyond: a stack's title (or name) is in its window's title bar, as
- * on the desktop. The main stack's window is the page's canvas, which has
- * none: the page's own title is the stack's when it is built. */
-void
-OXTScreenDC::setname(Window p_window, OXTStringRef p_name)
-{
-	OXTAutoStringRefAsUTF16String t_name;
-	if (p_window == nil || !t_name.Lock(p_name))
-		return;
-
-	OXTEmscriptenSetWindowTitle(reinterpret_cast<uint32_t>(p_window), t_name.Ptr(), t_name.Size());
-}
-
 /* OXT-Beyond: "start using font file": the font of a file in the engine's
  * file system is used by name, as on the desktop. A page has no fonts but
  * its own, so "globally" makes no difference here. */
@@ -517,16 +395,6 @@ OXTScreenDC::uinttowindow(uintptr_t p_uint, Window &r_window)
 void *OXTScreenDC::GetNativeWindowHandle(Window p_window)
 {
     return (void*)dtouint(p_window);
-}
-
-bool
-OXTScreenDC::platform_getwindowgeometry(Window p_window,
-                                       OXTRectangle & r_rect)
-{
-	/* In points (CSS pixels), whatever the device's pixel scale */
-	uint32_t t_window = reinterpret_cast<uint32_t>(p_window);
-	r_rect = OXTEmscriptenGetWindowRect(t_window);
-	return true;
 }
 
 /* ================================================================
@@ -853,13 +721,6 @@ OXTScreenDC::activateIME(Boolean p_activate)
 extern "C" uint32_t OXTEmscriptenCreateStandardCursor(uint32_t p_index);
 extern "C" uint32_t OXTEmscriptenCreateCustomCursor(const void *p_pixels, uint32_t p_width, uint32_t p_height, uint32_t p_stride, int32_t p_xhot, int32_t p_yhot);
 extern "C" void OXTEmscriptenFreeCursor(uint32_t p_cursor);
-extern "C" void OXTEmscriptenSetWindowCursor(uint32_t p_window, uint32_t p_cursor);
-
-/* A cursor is a CSS cursor that em-dc.js keeps */
-struct OXTCursor
-{
-	uint32_t id;
-};
 
 static OXTCursorRef
 OXTEmscriptenNewCursor(uint32_t p_id)
@@ -901,19 +762,6 @@ OXTScreenDC::resetcursors()
 			t_cursor = OXTEmscriptenNewCursor(OXTEmscriptenCreateStandardCursor(i));
 		OXTCursorsSetStandard(i, t_cursor);
 	}
-}
-
-void
-OXTScreenDC::setcursor(Window w, OXTCursorRef c)
-{
-	// Disable cursor setting when we are a drag-target
-	if (OXTDragDropIsTarget())
-		return;
-
-	if (c == nil)
-		c = OXTCursorsGetStandard(PI_ARROW);
-
-	OXTEmscriptenSetWindowCursor(reinterpret_cast<uint32_t>(w), c != nil ? c->id : 0);
 }
 
 OXTCursorRef
@@ -1208,6 +1056,29 @@ OXTEmscriptenDragAllowedAction(OXTDragAction p_action, OXTDragActionSet p_allowe
 	    (p_allowed_actions & p_action) == 0)
 		return DRAG_ACTION_COPY;
 	return p_action;
+}
+
+/* A web standalone starts a drag as the desktop engines do (w32-mouse.cpp,
+ * mac-mouse.mm): when the mouse has moved dragDelta points from where a
+ * button went down, while it is still down. The page then follows the drag
+ * (dodragdrop()). */
+void
+OXTScreenDC::queuedmousedown(void)
+{
+	m_drag_click = false;
+}
+
+void
+OXTScreenDC::queuedmousemove(bool p_menu_is_open)
+{
+	if (!p_menu_is_open && OXTInputGetButtons() != 0 && !m_drag_click &&
+		OXTInputGetMouseStack() != nil && OXTInputGetClickStack() == OXTInputGetMouseStack() &&
+		(OXTU_abs(OXTInputGetMouseX() - OXTInputGetClickX()) >= OXTInterfacePointerSettings() . drag_delta ||
+		 OXTU_abs(OXTInputGetMouseY() - OXTInputGetClickY()) >= OXTInterfacePointerSettings() . drag_delta))
+	{
+		m_drag_click = true;
+		OXTdispatcher -> wmdrag(OXTInputGetMouseStack() -> getwindow());
+	}
 }
 
 OXTDragAction
@@ -1638,6 +1509,18 @@ OXTScreenDC::forcelightappearance(bool p_force)
 	bool t_was_forced = s_light_appearance_forced;
 	s_light_appearance_forced = p_force;
 	return t_was_forced;
+}
+
+/* OXT-Beyond: in the dark appearance an arrow was drawn black on the theme's
+ * dark face (kOXTWebThemeDarkFace, em-theme.cpp), where it could not be seen:
+ * the scroll bars' and the option menus' arrows of the web IDE in a dark
+ * browser. The light appearance draws as before. */
+bool
+OXTScreenDC::haswhitearrowsondark(void)
+{
+	OXTSystemAppearance t_appearance;
+	getsystemappearance(t_appearance);
+	return t_appearance == kOXTSystemAppearanceDark;
 }
 
 /* Every stack is drawn again in the colours of the new appearance (they are

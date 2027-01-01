@@ -139,6 +139,32 @@ OXTVisualInfo;
 
 #define MAX_POINT_IN_POLYGON   3500
 
+enum OXTCursorKind
+{
+	// The hidden cursor
+	kOXTCursorNone,
+
+	// A standard 'theme' cursor
+	kOXTCursorStandard,
+
+	// A custom cursor made from an image
+	kOXTCursorCustom
+};
+
+struct OXTCursor
+{
+	OXTCursorKind kind;
+	union
+	{
+		LPCSTR standard;
+		HCURSOR custom;
+	};
+};
+
+// The cursor that the mouse has now (w32-window.cpp). Windows asks for it whenever the mouse
+// has moved, and keeps none for a window
+void OXTWin32SetCursor(OXTCursorRef p_cursor);
+
 class OXTScreenDC : public OXTUIDC
 {
 	HDC f_src_dc;
@@ -202,7 +228,6 @@ public:
 	virtual Boolean close(Boolean force);
 	
 	virtual void resetcursors();
-	virtual void setcursor(Window w, OXTCursorRef c);
 	
 	virtual void grabpointer(Window w);
 	virtual void ungrabpointer();
@@ -219,7 +244,6 @@ public:
 	virtual uint16_t platform_getheight(void);
 	virtual bool platform_getdisplays(bool p_effective, OXTDisplayList& x_displays);
 	virtual bool platform_displayinfocacheable(void);
-	virtual bool platform_getwindowgeometry(Window w, OXTRectangle &drect);
 	virtual void platform_boundrect(OXTRectangle &rect, Boolean title, Window_mode m, Boolean resizable);
 	virtual void platform_querymouse(int16_t &r_x, int16_t &r_y);
 	virtual void platform_setmouse(int16_t p_x, int16_t p_y);
@@ -236,19 +260,15 @@ public:
 
 	virtual void *GetNativeWindowHandle(Window p_window);
 
-	virtual void openwindow(Window w, Boolean override);
-	virtual void closewindow(Window window);
-	virtual void destroywindow(Window &window);
-	virtual void raisewindow(Window window);
-	virtual void iconifywindow(Window window);
-	virtual void uniconifywindow(Window window);
+	// A stack's window comes onto the screen, or leaves it, for the main window of a program
+	// that has the engine in it (w32-window.cpp)
+	void WindowOpens(HWND p_window);
+	void WindowCloses(HWND p_window);
 	
-	virtual void setname(Window window, OXTStringRef newname);
 	virtual void sync(Window w);
 	virtual void beep();
 	virtual void showtaskbar();
 	virtual void hidetaskbar();
-	virtual void setinputfocus(Window window);
 	
 	// --tperry 11th October 2025: Dark mode detection
 	virtual void getsystemappearance(OXTSystemAppearance &r_appearance);

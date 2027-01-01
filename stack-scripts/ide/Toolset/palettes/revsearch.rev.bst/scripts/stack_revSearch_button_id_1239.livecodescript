@@ -65,12 +65,12 @@ on mouseUp
    
    repeat for each line l in tObjectPaths
       if tReturnAddressing is not empty then set the hcAddressing of stack tStackName to tReturnAddressing
-      put the short name of revIDEStackOfObject(l) into tStackName
+      put the short name of oxtIDEStackOfObject(l) into tStackName
       put the hcAddressing of stack tStackName into tReturnAddressing
       set the hcAddressing of stack tStackName to false
       
       if there is a l then
-         revIDESetEdited tStackName
+         oxtIDESetEdited tStackName
          
          local tModName, tModText, tModScript, tPropList
          local tModOtherProp, tModSpecificProp, nMod

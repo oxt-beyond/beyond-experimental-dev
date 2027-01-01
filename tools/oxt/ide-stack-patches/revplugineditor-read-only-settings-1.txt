@@ -1,7 +1,7 @@
 # Plugin Settings in an install for all users (README limitation 11): a
 # plugin's settings are saved by saving the plugin's stack, which a
 # standard user cannot do in the read-only program folder, so the save
-# failed and the settings were lost. revIDESavePluginSettings
+# failed and the settings were lost. oxtIDESavePluginSettings
 # (revidelibrary.8.livecodescript) saves the stack as this did, and only
 # when that fails keeps the settings in the user's preferences.
 # Text lines are between bars, so that trailing blanks survive editors.
@@ -10,7 +10,7 @@ object: card 1
 replace:
 |        repeat for each line thisPluginPath in the changedStacksList of this stack|
 |            put the stackfileversion into tSavedStackVersion|
-|            set the stackfileversion to revStackFileVersion(thisPluginPath)|
+|            set the stackfileversion to oxtStackFileVersion(thisPluginPath)|
 |            save stack thisPluginPath|
 |            set the stackfileversion to tSavedStackVersion|
 |        end repeat|
@@ -19,5 +19,5 @@ with:
 |            -- OXT-Beyond: saved as before; where the plugin's stack cannot|
 |            -- be saved (an install for all users), its settings are kept|
 |            -- in the user's preferences instead|
-|            revIDESavePluginSettings thisPluginPath|
+|            oxtIDESavePluginSettings thisPluginPath|
 |        end repeat|

@@ -5,7 +5,7 @@ script "stack_revImageLibrary_button_id_1155"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-   if revIDEStackIsIDEStack(the topStack) then
+   if oxtIDEStackIsIDEStack(the topStack) then
       answer warning "Please open a stack first"
       exit mouseUp
    end if

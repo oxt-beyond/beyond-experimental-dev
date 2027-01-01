@@ -18,7 +18,7 @@ on initialize
    local tSettings
    put getSettings() into tSettings
    local tEnabled = false
-   repeat for each item tItem in revSBPlatformArchitectures("Android")
+   repeat for each item tItem in oxtSBPlatformArchitectures("Android")
       set the hilite of button ("Android" && tItem) of group "Android targets" of me to tSettings["Android",tItem] is true
       if tSettings["Android",tItem] then
          put true into tEnabled
@@ -47,8 +47,8 @@ on initialize
    end if
    
    -- PM-2014-03-19: [[ In App Purchasing Updates ]]  We don't support the amazon store in community.
-   if revLicenseType() is not "commercial" \
-         and revLicenseType() is not "professional" \
+   if oxtLicenseType() is not "commercial" \
+         and oxtLicenseType() is not "professional" \
          and tSettings["android,billingProvider"] is "Amazon" then
       put "Google" into tSettings["android,billingProvider"]
       setSettings tSettings
@@ -83,7 +83,7 @@ on updateSettings
    // IM-2012-03-05: initialize min version menu
    // SN-2015-05-13: [[ AndroidVersions ]] Make the Android versions changeable from
    //  a script-only stack
-   dispatch "updateSettings" to button "Minimum Android Version" with computeDefault(tSettings["android,minimum version"], item 1 of revIDEDeployAndroidGetAPIsList())
+   dispatch "updateSettings" to button "Minimum Android Version" with computeDefault(tSettings["android,minimum version"], item 1 of oxtIDEDeployAndroidGetAPIsList())
    
    local tSigning
    put computeDefault(tSettings["android,signing"], "Sign with my key") into tSigning
@@ -229,7 +229,7 @@ on updateAndroidSettingState
    local tSettings
    put getSettings() into tSettings
    local tEnabled = false
-   repeat for each item tItem in revSBPlatformArchitectures("Android")
+   repeat for each item tItem in oxtSBPlatformArchitectures("Android")
       if tSettings["Android",tItem] then
          put true into tEnabled
       end if
@@ -256,8 +256,8 @@ on updateAndroidSettingState
    set the opaque of button "Androidchecked" to false
    
    -- splash screen is not supported in Indy and Business editions
-   if revLicenseType() is "commercial" \
-         or revLicenseType() is "professional" then
+   if oxtLicenseType() is "commercial" \
+         or oxtLicenseType() is "professional" then
       set the enabled of button "Splash Chooser" of group "Android Settings" of me to false
    end if
 end updateAndroidSettingState
@@ -287,7 +287,7 @@ on updateAndroidArch pArch, pBuild
    put pBuild into tSettingsA["Android",pArch]
    
    local tEnabled = false
-   repeat for each item tItem in revSBPlatformArchitectures("Android")
+   repeat for each item tItem in oxtSBPlatformArchitectures("Android")
       if tSettingsA["Android",tItem] then
          put true into tEnabled
          exit repeat
@@ -306,7 +306,7 @@ on updateAndroidArch pArch, pBuild
       buildForEnabled "android"
    end if
    
-   revSetEdit
+   oxtSetEdit
    updateAndroidSettingState
 end updateAndroidArch
 
@@ -340,7 +340,7 @@ on updateInAppPurchaseSettings
       set the enabled of group "Store" of group "In App Purchasing" to false
    end if
    
-   set the visible of button "Amazon" of group "Store" of group "In App Purchasing" to (revLicenseType() is "commercial" or revLicenseType() is "professional")
+   set the visible of button "Amazon" of group "Store" of group "In App Purchasing" to (oxtLicenseType() is "commercial" or oxtLicenseType() is "professional")
    
    unlock screen
 end updateInAppPurchaseSettings

@@ -14,6 +14,11 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
+
 #ifndef __REVSPEECH__
 #define __REVSPEECH__
 
@@ -44,10 +49,6 @@ public:
 	virtual bool Finalize(void) = 0;
 
 	virtual bool Start(const char* p_string, bool p_is_utf8) = 0;
-
-#ifdef FEATURE_REVSPEAKTOFILE	
-	virtual bool SpeakToFile(const char* p_string, const char* p_file) = 0;
-#endif
 
 	virtual bool Stop(void) = 0;
 	virtual bool Busy(void) = 0;

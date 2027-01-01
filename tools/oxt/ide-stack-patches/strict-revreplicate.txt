@@ -15,17 +15,17 @@ with:
 |   local tPolygon, tReplicate, tRepeatCounter, tMillisecs, tNewWidth, tNewHeight, tNewName|
 |   ## EJB 14-07-20414|
 replace:
-|on revRotatePoly|
+|on oxtRotatePoly|
 |  put the long id of last control into lControl|
 with:
-|on revRotatePoly|
+|on oxtRotatePoly|
 |  local tPoints, tLoc, tSinAngle, tCosAngle, tNumItems, tCurrentH, tCurrentV, tTempH, tTempV|
 |  put the long id of last control into lControl|
 replace:
-|function revPoints|
+|function oxtPoints|
 |  put the number of lines in the points of lControl into tNumPoints|
 with:
-|function revPoints|
+|function oxtPoints|
 |  local tNumPoints, tResult, tStartlH, tStartV, tPoints, tCurrentH, tCurrentV|
 |  put the number of lines in the points of lControl into tNumPoints|
 object: button id 1016 of card id 1002

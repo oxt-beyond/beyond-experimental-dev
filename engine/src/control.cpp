@@ -49,9 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 #include "uncaughterror.h"
 
-#if defined(__EMSCRIPTEN__)
 #include "uidc.h"
-#endif
 
 int2 OXTControl::defaultmargin = 4;
 int2 OXTControl::xoffset;
@@ -94,9 +92,6 @@ OXTControl::OXTControl()
 	m_layer_mode_hint = kOXTLayerModeHintStatic;
     m_layer_has_clip_rect = false;
     m_layer_clip_rect = kOXTEmptyRectangle;
-#ifdef _MAC_DESKTOP
-	m_tick_posted = false;
-#endif
 }
 
 OXTControl::OXTControl(const OXTControl &cref) : OXTObject(cref)
@@ -121,9 +116,6 @@ OXTControl::OXTControl(const OXTControl &cref) : OXTObject(cref)
 	m_layer_mode_hint = cref . m_layer_mode_hint;
     m_layer_has_clip_rect = cref.m_layer_has_clip_rect;
     m_layer_clip_rect = cref.m_layer_clip_rect;
-#ifdef _MAC_DESKTOP
-	m_tick_posted = false;
-#endif
 }
 
 OXTControl::~OXTControl()
@@ -417,32 +409,6 @@ void OXTControl::timer(OXTNameRef mptr, OXTParameter *params)
 	else
 		OXTObject::timer(mptr, params);
 }
-
-#ifdef _MAC_DESKTOP
-// Before OS X 10.10 a default button pulsed and a progress bar moved. For that they were
-// drawn again at every tick of a timer, which is not done any more. The ticks are still
-// there for as long as the control can be seen: each one ends a "wait for messages", and a
-// script may need that without knowing it
-void OXTControl::posttick(OXTNameRef p_message, uint4 p_delay)
-{
-	if (m_tick_posted)
-		return;
-	m_tick_posted = true;
-	OXTscreen -> addtimer(this, p_message, p_delay);
-}
-
-void OXTControl::tick(OXTNameRef p_message, uint4 p_delay, bool p_again)
-{
-	m_tick_posted = false;
-	if (opened == 0 || !p_again || !isvisible())
-		return;
-	if (getstack() -> isvisible() && !getstack() -> isiconic())
-		posttick(p_message, p_delay);
-	else
-		// (the ticks go on when the control is drawn again)
-		layer_redrawall();
-}
-#endif
 
 uint2 OXTControl::gettransient() const
 {
@@ -913,19 +879,12 @@ void OXTControl::drawselection(OXTDC *dc, const OXTRectangle& p_dirty)
     dc->setquality(QUALITY_DEFAULT);
 }
 
-#if defined(__EMSCRIPTEN__)
-// OXT-Beyond: on the web, in the dark appearance (a page that follows the
-// browser's colour scheme: em-dc.cpp, OXTScreenDC::getsystemappearance), an
-// arrow was drawn black on the theme's dark face (kOXTWebThemeDarkFace,
-// em-theme.cpp), where it could not be seen: the scroll bars' and the
-// option menus' arrows of the web IDE in a dark browser. There an arrow on
-// a dark background is white, as the theme's text is; one on a light
-// background stays black. The light appearance draws as before.
+// Whether an arrow is drawn white, as the words of the theme are, where the background that this
+// object fills its box with is dark. It is black on every other background, and on a screen that
+// has no such arrows
 static bool OXTControlArrowIsWhite(OXTObject *p_back, OXTDC *p_dc)
 {
-	OXTSystemAppearance t_appearance;
-	OXTscreen -> getsystemappearance(t_appearance);
-	if (t_appearance != kOXTSystemAppearanceDark)
+	if (!OXTscreen -> haswhitearrowsondark())
 		return false;
 
 	// The colour the arrow's box is filled with (a pattern keeps black)
@@ -940,7 +899,6 @@ static bool OXTControlArrowIsWhite(OXTObject *p_back, OXTDC *p_dc)
 	t_luma = (299 * uint32_t(t_color . red) + 587 * uint32_t(t_color . green) + 114 * uint32_t(t_color . blue)) / 1000;
 	return t_luma < 32768;
 }
-#endif
 
 void OXTControl::drawarrow(OXTDC *dc, int2 x, int2 y, uint2 size,
                           Arrow_direction dir, Boolean border, Boolean hilite)
@@ -1107,12 +1065,10 @@ void OXTControl::drawarrow(OXTDC *dc, int2 x, int2 y, uint2 size,
 				else
 					if (flags & F_DISABLED && OXTThemeGetLook() != LF_MOTIF)
 						dc->setforeground(dc->getgray());
-#if defined(__EMSCRIPTEN__)
 					// (the object whose colour the box is filled with, above)
 					else if (OXTControlArrowIsWhite(gettype() == CT_SCROLLBAR && parent->gettype() == CT_FIELD
 					                               ? parent->getparent() : this, dc))
 						dc->setforeground(dc->getwhite());
-#endif
 					else
 						dc->setforeground(dc->getblack());
 			else

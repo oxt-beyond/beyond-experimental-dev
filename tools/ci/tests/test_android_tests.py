@@ -27,6 +27,7 @@ No Android SDK, device or engine is needed.
 """
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -230,7 +231,7 @@ class MemoryCheck(unittest.TestCase):
         self.assertIn('CORRUPTED REAR GUARD', out.getvalue())
         self.assertIsNone(at.says(fault))
 
-    def run_command(self, memory, *flags):
+    def run_command(self, memory, *flags, says=''):
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, at.TESTS_JSON), 'w') as f:
                 json.dump(['x: TestOne'], f)
@@ -242,6 +243,9 @@ class MemoryCheck(unittest.TestCase):
             did = []
             d.install, d.listen, d.close = (lambda apk: did.append('install')), (lambda: did.append('listen')), lambda: None
             d.check_memory = lambda: did.append('check')
+            d.check_jni = lambda: did.append('jni')
+            d.a = lambda *cmd, **kw: (0, says)
+            d.jni_checked = functools.partial(at.Device.jni_checked, d)
             real = at.run_tests
 
             def runs(device, count, timeout, restarts, report=None, **kw):
@@ -261,6 +265,33 @@ class MemoryCheck(unittest.TestCase):
         self.assertEqual(self.run_command(fault, '--memory-check'), (1, ['install', 'check', 'listen']))
         self.assertEqual(self.run_command([], '--memory-check'), (0, ['install', 'check', 'listen']))
         self.assertEqual(self.run_command([]), (0, ['install', 'listen']))
+
+    def test_the_calls_into_java_are_checked_from_every_start(self):
+        d = self.device()
+        with contextlib.redirect_stdout(io.StringIO()):
+            d.check_jni(wait=5, sleep=lambda s: None)
+        self.assertEqual(d.asked[0], ('root',))
+        asked = [x[1] for x in d.asked if x[1:2] and x[1].startswith('setprop')]
+        # (the second is for the Java that the memory check's wrapper begins)
+        self.assertEqual(asked, ['setprop debug.checkjni "1"', 'setprop dalvik.vm.checkjni "true"'])
+        with self.assertRaisesRegex(at.CheckError, 'no JNI check: adb is not root'), contextlib.redirect_stdout(io.StringIO()):
+            self.device(users=('2000',)).check_jni(wait=2, sleep=lambda s: None)
+        with self.assertRaisesRegex(at.CheckError, 'no JNI check: debug.checkjni'), contextlib.redirect_stdout(io.StringIO()):
+            self.device(keeps=False).check_jni(wait=2, sleep=lambda s: None)
+
+    def test_a_run_says_that_the_calls_were_checked_only_where_they_were(self):
+        # as Android 13 says it, of an app that it started and of one that the memory check did
+        pid = '4321'
+        started = 'W/tandalonetests(%s): Late-enabling -Xcheck:jni\n' % pid
+        wrapped = 'D/AndroidRuntime( %s): CheckJNI is ON\n' % pid
+        for said in (started, wrapped, 'I/other( 1): x\n' + started):
+            self.assertEqual(re.findall(at.JNI_CHECKED, said), [pid])
+            self.assertEqual(self.run_command([], '--check-jni', says=said), (0, ['install', 'jni', 'listen']))
+        # nobody's, or another app's
+        for said in ('', started.replace(pid, '77'), 'I/LiveCode( %s): CheckJNI\n' % pid):
+            self.assertEqual(self.run_command([], '--check-jni', says=said), (1, ['install', 'jni', 'listen']))
+        self.assertEqual(self.run_command([], '--memory-check', '--check-jni', says=wrapped),
+                         (0, ['install', 'check', 'jni', 'listen']))
 
 
 class FakeDevice:
@@ -1215,34 +1246,34 @@ class Standalone(unittest.TestCase):
     def test_ssl_and_encryption_puts_the_security_library_in_the_package(self):
         # the chain the build settings rely on: the builder converts the
         # inclusion to "android,include revsecurity" (revsblibrary's
-        # revSBInclusionToMobileKey through revSBConvertSettingsForPlatform),
+        # oxtSBInclusionToMobileKey through oxtSBConvertSettingsForPlatform),
         # which copies librevsecurity.so into the package; "Internet" is the
         # only library the Android builder takes out as built in
         sb = read('ide-support', 'revsblibrary.livecodescript')
-        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        key = sb[sb.index('function oxtSBInclusionToMobileKey'):sb.index('end oxtSBInclusionToMobileKey')]
         self.assertIn('case "SSL & Encryption"\n         put "revsecurity" into tToInclude', key)
         self.assertIn('return pPlatform & ",include" && tToInclude', key)
-        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        convert = sb[sb.index('command oxtSBConvertSettingsForPlatform'):sb.index('end oxtSBConvertSettingsForPlatform')]
         self.assertIn('repeat for each line tLine in xSettings["scriptLibraries"]', convert)
-        self.assertIn('revSBInclusionToMobileKey(tLine, "external", pPlatform)', convert)
+        self.assertIn('oxtSBInclusionToMobileKey(tLine, "external", pPlatform)', convert)
         builtin = sb[sb.index('private command __InitialiseBuiltInInclusions'):
                      sb.index('end __InitialiseBuiltInInclusions')]
-        self.assertEqual(re.findall(r'revSBAddBuiltInInclusion "android", "scriptLibraries", "([^"]+)"', builtin),
+        self.assertEqual(re.findall(r'oxtSBAddBuiltInInclusion "android", "scriptLibraries", "([^"]+)"', builtin),
                          ['Internet'])
         builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
         self.assertIn('if pSettings["android,include revsecurity"] then', builder)
-        self.assertLess(builder.index('revSBConvertSettingsForPlatform pSettings, "android"'),
+        self.assertLess(builder.index('oxtSBConvertSettingsForPlatform pSettings, "android"'),
                         builder.index('if pSettings["android,include revsecurity"] then'))
 
     def test_pdf_printer_puts_the_external_in_the_package(self):
         # as above: the builder converts the inclusion to "android,include
         # revpdfprinter", which copies librevpdfprinter.so into the package
         sb = read('ide-support', 'revsblibrary.livecodescript')
-        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        key = sb[sb.index('function oxtSBInclusionToMobileKey'):sb.index('end oxtSBInclusionToMobileKey')]
         self.assertIn('case "pdfPrinter"\n         put "revpdfprinter" into tToInclude', key)
-        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        convert = sb[sb.index('command oxtSBConvertSettingsForPlatform'):sb.index('end oxtSBConvertSettingsForPlatform')]
         self.assertIn('if xSettings["pdfPrinter"] then\n'
-                      '      put "true" into xSettings[revSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
+                      '      put "true" into xSettings[oxtSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
         builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
         externals = re.search(r'(?m)^constant kAndroidExternals = "([^"]*)"', builder).group(1)
         self.assertIn('revpdfprinter', externals.split())
@@ -1552,8 +1583,10 @@ class Workflow(unittest.TestCase):
         self.assertIn('--engine "$ENGINE"', run)
         self.assertIn('[ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")', run)
         # started by hand, with the memory check
-        self.assertEqual(step['env'], {'MEMORY_CHECK': '${{ inputs.memory_check }}'})
+        self.assertEqual(step['env'], {'MEMORY_CHECK': '${{ inputs.memory_check }}', 'JNI_CHECK': '${{ inputs.jni_check }}'})
         self.assertIn('[ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)', run)
+        # (after the line above, which begins the flags anew)
+        self.assertIn('--memory-check)\n[ "$JNI_CHECK" = true ] && flag+=(--check-jni)\n', run)
         # each run shows that the tests whose lines the log lost can be
         # run again
         self.assertIn('--again-check', run)
@@ -1574,9 +1607,9 @@ class Workflow(unittest.TestCase):
     def test_by_hand(self):
         inputs = (self.wf.get('on') or self.wf[True])['workflow_dispatch']['inputs']
         self.assertEqual({name: x['default'] for name, x in inputs.items()}, {'engine_run': '', 'filter': '',
-                                                                              'memory_check': False})
+                                                                              'memory_check': False, 'jni_check': False})
         # never a part of a command, which it could change
-        self.assertEqual(self.text.count('${{ inputs.'), 3)
+        self.assertEqual(self.text.count('${{ inputs.'), 4)
         for job in self.wf['jobs'].values():
             for step in job['steps']:
                 self.assertNotIn('inputs.', step.get('run', ''))

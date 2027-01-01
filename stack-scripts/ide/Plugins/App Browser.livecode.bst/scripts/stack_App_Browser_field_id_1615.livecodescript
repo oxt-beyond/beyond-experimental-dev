@@ -7,21 +7,21 @@ script "stack_App_Browser_field_id_1615"
 local lTypeText, lClearTimerID
 
 on mouseDown pButton
-  revSelectInListField the long id of me, pButton
+  oxtSelectInListField the long id of me, pButton
   if the num of words in the text of me > 0 \
-      and the platform is "MacOS" and pButton is 3 then revAudioclipFieldPopup
+      and the platform is "MacOS" and pButton is 3 then oxtAudioclipFieldPopup
 end mouseDown
 
 on mouseUp pButton
   if the platform is not "MacOS" and pButton is 3 \
-  and the num of words in the text of me > 0 then revAudioclipFieldPopup
+  and the num of words in the text of me > 0 then oxtAudioclipFieldPopup
 end mouseUp
 
 on mouseDoubleUp
   local tAudioclips, tAction
   global gREVStackName, gREVAudioclips
-  put revSelAudioClips() into tAudioclips
-  put revShortCutAction("audioclips") into tAction 
+  put oxtSelAudioClips() into tAudioclips
+  put oxtShortCutAction("audioclips") into tAction 
   switch tAction
   case "Property Inspector"
     repeat for each line l in tAudioclips
@@ -42,30 +42,33 @@ on mouseDoubleUp
   end switch
 end mouseDoubleUp
 
-on revAudioclipFieldPopup
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtAudioclipFieldPopup
   global gREVStackName
-  if the hilitedLine of me is empty then exit revAudioclipFieldPopup
+  if the hilitedLine of me is empty then exit oxtAudioclipFieldPopup
   if the mode of stack gREVStackName is 0
   then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "Audioclip popup"
   else put "Play" & cr & "Stop" into line 4 to 5 of btn "Audioclip popup"
   popup btn "Audioclip popup" at the clickLoc
-end revAudioclipFieldPopup
+end oxtAudioclipFieldPopup
 
 on mouseEnter
   mouseMove
 end mouseEnter
 
 on mouseMove
-  if "revShowAudioclipTips" is not among the items of the pendingMessages
-  then send "revShowAudioclipTips" to me in 500 milliseconds
+  if "oxtShowAudioclipTips" is not among the items of the pendingMessages
+  then send "oxtShowAudioclipTips" to me in 500 milliseconds
 end mouseMove
 
-on revShowAudioclipTips
+on oxtShowAudioclipTips
   local tLine, tNum
   global gREVAudioclips, gREVStackName
   lock screen
   set the tooltip of me to empty
-  put revFieldMouseLine(the long id of me) into tLine
+  put oxtFieldMouseLine(the long id of me) into tLine
   if tLine is not empty then
     put item 1 of line tLine of gREVAudioclips into tNum
     if tNum is not empty then
@@ -74,7 +77,7 @@ on revShowAudioclipTips
     end if
   end if
   unlock screen
-end revShowAudioclipTips
+end oxtShowAudioclipTips
 
 on scrollbarDrag
   local tHScroll
@@ -91,13 +94,13 @@ on keyDown pKey
   if lClearTimerID is not empty then cancel lClearTimerID
   put pKey after lTypeText
   put lTypeText into fld "Audioclip Info"
-  if "revSelectTyped" is not among the items of the pendingMessages
-  then send "revSelectTyped" to me in 500 milliseconds
+  if "oxtSelectTyped" is not among the items of the pendingMessages
+  then send "oxtSelectTyped" to me in 500 milliseconds
 end keyDown
 
-on revSelectTyped
+on oxtSelectTyped
   local tLine, tAudioclips, tNumChars
-  if the short name of this cd is not "AudioClips" then exit revSelectTyped
+  if the short name of this cd is not "AudioClips" then exit oxtSelectTyped
   put 0 into tLine
   put the text of me into tAudioclips
   set the itemDel to tab
@@ -109,16 +112,16 @@ on revSelectTyped
       exit repeat
     end if
   end repeat
-  send "revClearTyped" to me in 1500 milliseconds
+  send "oxtClearTyped" to me in 1500 milliseconds
   put the result into lClearTimerID
-end revSelectTyped
+end oxtSelectTyped
 
-on revClearTyped
+on oxtClearTyped
   global gREVStackName, gREVAudioclips
-  if the short name of this cd is not "AudioClips" then exit revClearTyped
+  if the short name of this cd is not "AudioClips" then exit oxtClearTyped
   
   put empty into lTypeText
   put empty into fld "Audioclip info"  
-end revClearTyped
+end oxtClearTyped
 
 -----------------------------------------------

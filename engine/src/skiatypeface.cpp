@@ -130,18 +130,3 @@ bool OXTSkiaTypefaceGetMetrics(OXTSkiaTypefaceRef p_typeface, uint32_t p_size, f
 	
 	return true;
 }
-
-bool OXTSkiaTypefaceMeasureText(OXTSkiaTypefaceRef p_typeface, uint32_t p_size, const char *p_text, uint32_t p_text_length, bool p_utf16, float &r_length)
-{
-	// Skia APIs expect typefaces to be passed as shared pointers
-	sk_sp<SkTypeface> t_typeface = sk_ref_sp((SkTypeface *)p_typeface);
-	
-	SkPaint t_paint;
-	t_paint.setTypeface(t_typeface);
-	t_paint.setTextSize(p_size);
-	
-	t_paint.setTextEncoding(p_utf16 ? SkPaint::kUTF16_TextEncoding : SkPaint::kUTF8_TextEncoding);
-	r_length = t_paint.measureText(p_text, p_text_length);
-	
-	return true;
-}

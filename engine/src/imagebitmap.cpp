@@ -705,12 +705,9 @@ bool OXTImageDataIsJPEG(OXTDataRef p_input)
 	if (t_length < 9)
 		return false;
     
-	if (t_data[0] != 0xFF || t_data[1] != 0xD8 || t_data[2] != 0xFF)
-        return false;
-    if (t_data[3] != 0xDB && t_data[3] != 0xE0)
-        return false;
-    
-	return true;
+	// The start of an image, and then any marker: a camera's picture has its Exif there
+	// (0xE1), and other programs put a profile, a comment or a table.
+	return t_data[0] == 0xFF && t_data[1] == 0xD8 && t_data[2] == 0xFF;
 }
 
 bool OXTImageDataIsPNG(OXTDataRef p_input)

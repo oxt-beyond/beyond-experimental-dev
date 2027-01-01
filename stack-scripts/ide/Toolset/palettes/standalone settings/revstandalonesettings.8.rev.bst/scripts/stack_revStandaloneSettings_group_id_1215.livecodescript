@@ -4,10 +4,13 @@ script "stack_revStandaloneSettings_group_id_1215"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-on revGetProfileList
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtGetProfileList
    local tFinalList
    set the cursor to watch
-   put revGetPropertyProfilesList() into tFinalList
+   put oxtGetPropertyProfilesList() into tFinalList
    put tFinalList into fld "include profiles"
    put tFinalList into btn "set objects"
    unlock cursor
@@ -16,4 +19,4 @@ on revGetProfileList
       answer information "There are no profiles in this application"
       click at the loc of btn "remove"
    end if
-end revGetProfileList
+end oxtGetProfileList

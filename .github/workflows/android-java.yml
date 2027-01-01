@@ -61,9 +61,10 @@ on:
       - 'engine/src/mblandroid*.cpp'
       - engine/src/oxtssl.cpp
       - engine/src/mode_standalone.cpp
+      - engine/src/mode_standalone_startup-android.cpp
       - engine/src/native-layer-android.cpp
       - libbrowser/src/libbrowser_android.cpp
-      - libfoundation/src/foundation-java-private.cpp
+      - 'libfoundation/src/foundation-java-*.cpp'
       - 'extensions/**/*.lcb'
       - ide-support/revsaveasandroidstandalone.livecodescript
   push:

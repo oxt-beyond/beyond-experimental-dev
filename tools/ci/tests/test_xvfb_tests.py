@@ -335,7 +335,8 @@ class Workflows(unittest.TestCase):
             pattern = re.search(r" --with-windows '([^']+)' ", step['run']).group(1)
             tests = [x[2] for x in run_engine_tests.lcs_tests(os.path.join(REPO, 'tests', 'lcs'), pattern)]
             for name in ('network/socket: TestTheOtherEndsCloseAtOnce', 'network/datagram: ', 'network/websocket: ',
-                         'network/socket-timeout: ', 'interface/stack-windows: TestBlendLevelLeavesTheWindowWhereItIs'):
+                         'network/socket-timeout: ', 'interface/stack-windows: TestBlendLevelLeavesTheWindowWhereItIs',
+                         'engine/other-languages: TestJScript'):
                 self.assertTrue(any(x.startswith('core/' + name) for x in tests), (job, name))
 
 

@@ -80,9 +80,9 @@ OXTScreenDC::~OXTScreenDC()
             if (colornames[i] != NULL)
                 OXTValueRelease(colornames[i]);
 		}
-		delete colors;
-		delete colornames;
-		delete allocs;
+		delete[] colors;
+		delete[] colornames;
+		delete[] allocs;
 	}
 }
 
@@ -374,11 +374,22 @@ bool OXTScreenDC::unloadfont(OXTStringRef p_path, bool p_globally, void *r_loade
 // anew). fontconfig itself never looks again. It can tell, though: it compares
 // the time of each font folder, and of its own settings, with the time that it
 // read them, which costs a look at each folder and not at the fonts in them.
+// Even so it takes twenty to a hundred times as long as the list itself, and a
+// script may ask for the fontNames once for each of a thousand names. So it
+// looks at most twice a second (fontconfig tells the time of a folder to the
+// second).
 bool OXTScreenDC::takechangedfonts(void)
 {
 	// An older Pango would keep the fonts that it has
 	if (pango_fc_font_map_set_config_ptr == nil)
 		return false;
+
+	// (a clock that was set back is no reason to wait)
+	real8 t_now;
+	t_now = clocktime();
+	if (t_now >= m_fonts_looked_at && t_now - m_fonts_looked_at < 0.5)
+		return false;
+	m_fonts_looked_at = t_now;
 
 	if (!FcInit() || FcConfigUptoDate(nil) != FcFalse)
 		return false;

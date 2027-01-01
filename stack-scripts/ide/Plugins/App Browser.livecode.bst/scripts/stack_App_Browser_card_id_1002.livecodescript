@@ -11,20 +11,23 @@ on resizeStack
   -- Modified to allow stack script to handle this message
   local tHilitedLines
   put the hilitedLines of field "Controls" into tHilitedLines
-  revUpdateGeometry  -- dunno why this was disabled but it broke 4953 KM
+  oxtUpdateGeometry  -- dunno why this was disabled but it broke 4953 KM
   set the hilitedLines of field "Controls" to tHilitedLines
-  revSetVScrollbar the long id of field "Controls", the long id of group "Control Tabs"
+  oxtSetVScrollbar the long id of field "Controls", the long id of group "Control Tabs"
   
   local tTab
   put item (the last item of the cControlTabs of group "Control Tabs") of kTabs into tTab
   set the rect of button tTab of group "Control Tabs" to the topLeft of button tTab of group "Control Tabs", \
-      revLastTabRight(the long id of field "Controls"), the bottom of button tTab of group "Control Tabs"
+      oxtLastTabRight(the long id of field "Controls"), the bottom of button tTab of group "Control Tabs"
   set the hScroll of group "Control Tabs" to the hScroll of field "Controls"
-  --revResizeBrowser
+  --oxtResizeBrowser
   pass resizeStack
 end resizeStack
 
-on revSetControlsLeft
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtSetControlsLeft
   local tHilitedLine
   put the hilitedLine of field "Controls" into tHilitedLine
   set the rect of field "Controls" to the right of button "Resize", \
@@ -33,9 +36,9 @@ on revSetControlsLeft
   set the width of group "Control Tabs" to the width of field "Controls"
   set the left of group "Control Tabs" to the right of button "Resize"
   set the left of field "Control Info" to right of button "Resize" - 1
-end revSetControlsLeft
+end oxtSetControlsLeft
 
-function revSelControls
+function oxtSelControls
    global gREVStackName, gREVControls
    if gREVControls is empty then return empty
    
@@ -55,6 +58,6 @@ function revSelControls
    end repeat
    delete last char of tObjects
    return tObjects
-end revSelControls
+end oxtSelControls
 
 

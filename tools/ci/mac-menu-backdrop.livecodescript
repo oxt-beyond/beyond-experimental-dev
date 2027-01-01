@@ -200,12 +200,14 @@ end mbPendingNames
 
 -- A frontscript that writes a MSG line for each message of the menus, the
 -- backdrop, the windows' focus and the IDE's own handlers for them, and
--- passes it
+-- passes it (a release from before the new names has the two that begin
+-- with "rev")
 command mbInsertLogger
    local tScript, tDefault, tError, tMessage
    repeat for each item tMessage in "mouseDownInBackdrop,mouseUpInBackdrop,suspendStack,resumeStack," & \
          "moveStack,menuPick,mouseDown,mouseUp,mouseRelease,mbSwitchedAway,mbSwitchedBack,mbIDEWindows," & \
-         "mbCheckMacUp,unIconifyStack,iconifyStack,revIDEStackBelowMenuBar,revMenubarBuildMenus," & \
+         "mbCheckMacUp,unIconifyStack,iconifyStack,oxtIDEStackBelowMenuBar,oxtMenubarBuildMenus," & \
+         "revIDEStackBelowMenuBar,revMenubarBuildMenus," & \
          "suspend,resume,closeStackRequest"
       put "on" && tMessage & return & \
             "   mbLogMessage" && quote & tMessage & quote & return & \

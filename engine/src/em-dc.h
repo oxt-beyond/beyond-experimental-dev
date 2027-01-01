@@ -60,7 +60,7 @@ extern "C" void OXTEmscriptenPassKeyboard(uint32_t p_from, uint32_t p_to);
 extern "C" bool OXTEmscriptenHandleDrop(uint32_t p_window, uint32_t p_time, uint32_t p_modifiers, int32_t p_x, int32_t p_y, OXTStringRef p_text, OXTStringRef p_html, uint32_t p_drop);
 
 /* OXT-Beyond: the frame of a window other than the main stack's, as a
- * desktop gives a window its decorations (OXTStack::sethints(),
+ * desktop gives a window its decorations (OXTWebStackWindow,
  * em-stack.cpp; em-dc.js): none, a title bar, or a palette's narrower
  * one, with a close box or not, and edges that resize the window or not.
  * Each window is in a layer, which the page keeps above the layers before
@@ -95,6 +95,14 @@ extern "C" bool OXTEmscriptenHandleWindowClose(uint32_t p_window);
 extern "C" void OXTEmscriptenSetWindowOpacity(uint32_t p_window_id, uint32_t p_level);
 extern "C" void OXTEmscriptenSetWindowIgnoresMouse(uint32_t p_window_id, bool p_ignore);
 
+/* A cursor is a CSS cursor that em-dc.js keeps */
+struct OXTCursor
+{
+	uint32_t id;
+};
+/* The cursor that the mouse has over a window (0: the browser's own) */
+extern "C" void OXTEmscriptenSetWindowCursor(uint32_t p_window, uint32_t p_cursor);
+
 extern "C" uint32_t OXTEmscriptenCreateWindow();
 extern "C" void OXTEmscriptenDestroyWindow(uint32_t p_window_id);
 extern "C" void OXTEmscriptenRaiseWindow(uint32_t p_window_id);
@@ -111,6 +119,11 @@ OXTRectangle OXTEmscriptenGetWindowRect(uint32_t p_window_id);
 void OXTEmscriptenSetWindowRect(uint32_t p_window_id, const OXTRectangle &p_rect);
 /* OXT-Beyond: where the window is with its frame */
 OXTRectangle OXTEmscriptenGetWindowFrameRect(uint32_t p_window_id);
+
+/* Whether a stack takes the user's mouse and keys, and whether its window
+ * has the keyboard when it opens (em-stack.cpp) */
+bool OXTEmscriptenStackTakesEvents(OXTStack *p_stack);
+bool OXTEmscriptenStackTakesKeyboard(OXTStack *p_stack);
 
 /* ----------------------------------------------------------------
  * The page's dialogs (em-dialog.js)
@@ -191,13 +204,6 @@ public:
 	Boolean close(Boolean force);
 
 	/* ---------- Window management */
-	virtual void openwindow(Window p_window, Boolean override);
-	virtual void closewindow(Window p_window);
-	virtual void destroywindow(Window & x_window);
-	virtual void raisewindow(Window p_window);
-	virtual bool platform_getwindowgeometry(Window p_window,
-	                                        OXTRectangle & r_rect);
-
 	uintptr_t dtouint(Drawable d);
 	Boolean uinttowindow(uintptr_t, Window &w);
     void* GetNativeWindowHandle(Window p_window);
@@ -233,15 +239,13 @@ public:
      * (em-dc.js) */
     virtual OXTImageBitmap *snapshot(OXTRectangle &r, uint4 window, OXTStringRef displayname, OXTPoint *size);
 
-    /* OXT-Beyond: a stack's title, in its window's title bar (em-dc.js) */
-    virtual void setname(Window window, OXTStringRef newname);
-
     /* OXT-Beyond: the systemAppearance: the browser's colour scheme on a
      * page that asks for it, and else light, as before (em-dc.js) */
     virtual void getsystemappearance(OXTSystemAppearance &r_appearance);
 
     /* OXT-Beyond: light while a page is printed (OXTPrinter::DoPrint) */
     virtual bool forcelightappearance(bool p_force);
+    virtual bool haswhitearrowsondark(void);
 
     /* OXT-Beyond: "start using font file" and "stop using font file"
      * (em-font.cpp) */
@@ -250,7 +254,6 @@ public:
 
     /* Cursors: the canvases' CSS cursors */
     virtual void resetcursors();
-    virtual void setcursor(Window w, OXTCursorRef c);
     virtual OXTCursorRef createcursor(OXTImageBitmap *image, int2 xhot, int2 yhot);
     virtual void freecursor(OXTCursorRef c);
 
@@ -291,6 +294,8 @@ public:
      * drag's meanwhile, not the stacks': drag_mouse_position() and
      * drag_mouse_press() return true for those that the drag takes. */
     virtual OXTDragAction dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint *p_image_offset);
+    virtual void queuedmousedown(void);
+    virtual void queuedmousemove(bool p_menu_is_open);
     bool drag_mouse_position(void);
     bool drag_mouse_press(OXTMousePressState p_state);
 
@@ -320,6 +325,9 @@ private:
 		kOXTEmscriptenDragStateCancelled,
 	};
 	OXTEmscriptenDragState m_drag_state;
+	/* True once the press that a button made has started a drag (or would
+	 * have), so that it starts one at most */
+	bool m_drag_click;
 
 	int4 m_beep_pitch;
 	int4 m_beep_duration;

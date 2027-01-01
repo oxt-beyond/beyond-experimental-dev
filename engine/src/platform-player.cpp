@@ -125,11 +125,6 @@ void OXTPlatformPlayer::Release(void)
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void OXTPlatformPlayerRetain(OXTPlatformPlayerRef player)
-{
-	player -> Retain();
-}
-
 void OXTPlatformPlayerRelease(OXTPlatformPlayerRef player)
 {
 	player -> Release();
@@ -225,38 +220,6 @@ void OXTPlatformSetPlayerTrackProperty(OXTPlatformPlayerRef player, uindex_t ind
 bool OXTPlatformFindPlayerTrackWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index)
 {
 	return player -> FindTrackWithId(id, r_index);
-}
-
-void OXTPlatformCountPlayerNodes(OXTPlatformPlayerRef player, uindex_t& r_node_count)
-{
-}
-
-void OXTPlatformGetPlayerNodeProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerNodeProperty property, OXTPlatformPropertyType type, void *value)
-{
-}
-
-void OXTPlatformSetPlayerNodeProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerNodeProperty property, OXTPlatformPropertyType type, void *value)
-{
-}
-
-void OXTPlatformFindPlayerNodeWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index)
-{
-}
-
-void OXTPlatformCountPlayerHotSpots(OXTPlatformPlayerRef player, uindex_t& r_node_count)
-{
-}
-
-void OXTPlatformGetPlayerHotSpotProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerHotSpotProperty property, OXTPlatformPropertyType type, void *value)
-{
-}
-
-void OXTPlatformSetPlayerHotSpotProperty(OXTPlatformPlayerRef player, uindex_t index, OXTPlatformPlayerHotSpotProperty property, OXTPlatformPropertyType type, void *value)
-{
-}
-
-void OXTPlatformFindPlayerHotSpotWithId(OXTPlatformPlayerRef player, uint32_t id, uindex_t& r_index)
-{
 }
 
 ////////////////////////////////////////////////////////////////////////////////

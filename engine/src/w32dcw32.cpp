@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "w32-appearance.h"
 #include "w32dc.h"
+#include "w32-window.h"
 #include "dskw32wait.h"
 #include "socket.h"
 
@@ -272,10 +273,6 @@ LRESULT CALLBACK OXTPlayerWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 	return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
-#if defined(OXTSSL) && defined(_WINDOWS)
-extern void SeedSSL(UINT iMesg, WPARAM wParam, LPARAM lParam);
-#endif
-
 #include <crtdbg.h>
 
 // (w32-events.h)
@@ -304,11 +301,6 @@ LRESULT CALLBACK OXTWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 
 	MSG t_message = {hwnd, msg, wParam, lParam};
 	OXTWindowsEventState& t_event = pms->getevent();
-
-	// MW-2005-02-20: Seed the SSL random number generator
-#ifdef OXTSSL
-	SeedSSL(msg, wParam, lParam);
-#endif
 
 	switch (msg)
 	{
@@ -358,7 +350,7 @@ LRESULT CALLBACK OXTWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 			OXTStack *t_stack;
 			t_stack = OXTdispatcher -> findstackd(dw);
 			if (t_stack != nil)
-				t_stack -> onpaint();
+				static_cast<OXTWindowsStackWindow&>(t_stack -> getstackwindow()).Paint();
 		}
 		break;
 
@@ -475,7 +467,7 @@ LRESULT CALLBACK OXTWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 	case WM_GETMINMAXINFO:
 		target = OXTdispatcher->findstackd(dw);
 		if (target != NULL)
-			target->constrain(lParam);
+			static_cast<OXTWindowsStackWindow&>(target->getstackwindow()).Constrain(lParam);
 		break;
 	case WM_ERASEBKGND:
 		break;

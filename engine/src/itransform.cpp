@@ -97,8 +97,10 @@ static void resize_seq_32_32(	const uint1* const src_data, const int src_n, cons
 
 		const real8 k = (v2-v1)/(dst_n-1);
 
+		// OXT-Beyond: (SET rounds. Half of a whole channel was added here too,
+		//   and what went past 255 ran into the next channel)
 		for(i=0 ; i<dst_n ; i++)
-			SET(v1 + k*i + 0.5), curd += dst_step;
+			SET(v1 + k*i), curd += dst_step;
 
 		return;
 	}
@@ -742,8 +744,8 @@ bool OXTImageRotateRotate(OXTImageBitmap *p_src, real64_t p_angle, uint32_t p_ba
 	real8 t_cos = cos(t_angle);
 	real8 t_sin = sin(t_angle);
 
-	uint2 t_width = (uint2)ceil(p_src->width * fabs(t_cos) + p_src->height * fabs(t_sin));
-	uint2 t_height = (uint2)ceil(p_src->width * fabs(t_sin) + p_src->height * fabs(t_cos));
+	uint2 t_width = OXTRealToInteger<uint2>(ceil(p_src->width * fabs(t_cos) + p_src->height * fabs(t_sin)));
+	uint2 t_height = OXTRealToInteger<uint2>(ceil(p_src->width * fabs(t_sin) + p_src->height * fabs(t_cos)));
 
 	if (!OXTImageBitmapCreate(t_width, t_height, r_rotated))
 		return false;
@@ -898,15 +900,18 @@ bool OXTImageBitmapCreateWithTransformedOXTGImage(OXTGImageRef p_src, OXTGAffine
 	OXTGRectangle t_trans_rect;
 	t_trans_rect = OXTGRectangleApplyAffineTransform(t_image_rect, p_transform);
 	
-	uint32_t t_trans_width = ceilf(t_trans_rect.size.width);
-	uint32_t t_trans_height = ceilf(t_trans_rect.size.height);
-	
+	uint32_t t_trans_width, t_trans_height;
 	if (p_target_size != nil)
 	{
 		// IM-2014-09-02: [[ Bug 13295 ]] Adjust transform to fit transformed image within target size
 		p_transform = OXTGAffineTransformConcat(OXTGAffineTransformMakeScale(p_target_size->width / t_trans_rect.size.width, p_target_size->height / t_trans_rect.size.height), p_transform);
 		t_trans_width = p_target_size->width;
 		t_trans_height = p_target_size->height;
+	}
+	else
+	{
+		t_trans_width = OXTRealToInteger<uint32_t>(ceilf(t_trans_rect.size.width));
+		t_trans_height = OXTRealToInteger<uint32_t>(ceilf(t_trans_rect.size.height));
 	}
 
 	OXTImageBitmap *t_bitmap;

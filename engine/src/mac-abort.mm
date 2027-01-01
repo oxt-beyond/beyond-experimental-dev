@@ -29,26 +29,11 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// USE_EVENTTAP:
-//
-// We run a separate thread which has an eventtap monitoring for key events.
-// When a Cmd-. occurs, this global (volatile - to make sure its not optimized
-// away!) is set to true. This can then be picked up in the GetAbortKeyPressed()
-// method.
-//
-// This approach should mean that detecting for the abort-key has zero overhead.
-//
-// Unfortunately this method is not ideal - it requires Accessibility to be turned
-// on, and needs a poke at the event queue during normal script execution which
-// can cause things like redraws to occur at inappropriate points (it seems at
-// least!).
-//
-// NO USE_EVENTTAP:
-//
-// Again, a separate thread is used but instead it polls at a fixed interval to
-// see if the '.' key and Cmd key are down. This should be no worse than the
-// eventtap model in terms of responsiveness, it just means you have to hold down
-// the Cmd-'.' key for a short while (just like on Windows).
+// A separate thread is used, which polls at a fixed interval to
+// see if the '.' key and Cmd key are down. This should be no worse than an
+// eventtap in terms of responsiveness (which requires Accessibility to be turned
+// on, and a poke at the event queue while a script runs), it just means you have
+// to hold down the Cmd-'.' key for a short while (just like on Windows).
 //
 // Of course, the only issue is we need to know what key maps to '.' (how annoying
 // that people like different keyboard layouts ;)) but this can be done using
@@ -93,7 +78,6 @@ static unsigned int s_abort_key_disabled = 0;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#ifndef USE_EVENTTAP
 static TISInputSourceRef s_current_input_source = nil;
 static CGKeyCode s_current_period_keycode = 0xffff;
 static bool s_current_period_needs_shift = false;
@@ -131,28 +115,6 @@ static unichar map_keycode_to_char(TISInputSourceRef p_input_source, CGKeyCode p
 
 	return t_chars[0];
 }
-#endif
-
-#ifdef USE_EVENTTAP
-static CGEventRef abort_key_callback(CGEventTapProxy p_proxy, CGEventType p_type, CGEventRef p_event, void *p_refcon)
-{
-	if ((CGEventGetFlags(p_event) & kCGEventFlagMaskCommand) == 0)
-		return p_event;
-	
-	UniChar t_string[1];
-	UniCharCount t_length;
-	CGEventKeyboardGetUnicodeString(p_event, 1, &t_length, t_string);
-	if (t_length != 1)
-		return p_event;
-	
-	if (t_string[0] != '.')
-		return p_event;
-	
-	s_abort_key_pressed = true;
-	
-	return p_event;
-}
-#endif
 
 static void update_keyboard_input_source()
 {
@@ -259,18 +221,6 @@ static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 	[m_termination_port setDelegate: self];
 	[t_loop addPort: m_termination_port forMode: NSDefaultRunLoopMode];
 	
-#ifdef USE_EVENTTAP
-	ProcessSerialNumber t_psn;
-	GetCurrentProcess(&t_psn);
-	
-	CFMachPortRef t_event_tap_port;
-	t_event_tap_port = CGEventTapCreateForPSN(&t_psn, kCGHeadInsertEventTap, kCGEventTapOptionDefault, CGEventMaskBit(kCGEventKeyDown), abort_key_callback, nil);
-	
-	CFRunLoopSourceRef t_event_tap_source;
-	t_event_tap_source = CFMachPortCreateRunLoopSource(NULL, t_event_tap_port, 0);
-	CFRunLoopAddSource([t_loop getCFRunLoop], t_event_tap_source, kCFRunLoopDefaultMode);
-#endif
-	
 	CFRunLoopTimerRef t_runloop_timer;
 	t_runloop_timer = CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent(), 0.25, 0, 0, abort_key_timer_callback, nil);
 	CFRunLoopAddTimer([t_loop getCFRunLoop], t_runloop_timer, kCFRunLoopDefaultMode);
@@ -282,12 +232,6 @@ static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 
 	CFRunLoopRemoveTimer([t_loop getCFRunLoop], t_runloop_timer, kCFRunLoopDefaultMode);
 	CFRelease(t_runloop_timer);
-	
-#ifdef USE_EVENTTAP
-	CFRunLoopRemoveSource([t_loop getCFRunLoop], t_event_tap_source, kCFRunLoopDefaultMode);
-	CFRelease(t_event_tap_source);
-	CFRelease(t_event_tap_port);
-#endif
 	
 	[m_termination_port release];
 	m_termination_port = nil;
@@ -341,10 +285,6 @@ static OXTAbortKeyThread *s_abort_key_thread = nil;
 
 bool OXTPlatformInitializeAbortKey(void)
 {
-#ifdef USE_EVENTTAP
-	if (!AXAPIEnabled())
-		return true;
-#endif
     
     update_keyboard_input_source();
     

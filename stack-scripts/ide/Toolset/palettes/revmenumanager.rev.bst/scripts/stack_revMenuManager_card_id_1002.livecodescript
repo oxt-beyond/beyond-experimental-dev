@@ -22,7 +22,7 @@ on preOpenStack
       end if
    else set the loc of this stack to the screenLoc
    
-   revMenuManagerInitialisation
+   oxtMenuManagerInitialisation
    
    put the short name of the topStack into tTopStack
    put the menubar of stack tTopStack into tMenubar
@@ -30,10 +30,10 @@ on preOpenStack
       set the cREVMenuID of this stack to the id of grp tMenubar of this cd of stack tTopStack
       set the cREVDefaultStack of this stack to tTopStack
       set the cREVMenubar of this stack to tMenubar
-      revEditMenubar
+      oxtEditMenubar
    else     
-      revReset
-      revInitialise
+      oxtReset
+      oxtInitialise
    end if
    
    --TL 11/2022, fix confusion on platform specific shortcuts
@@ -49,12 +49,12 @@ on preOpenStack
    ----
    set the left of button "Shortcut" of me to the right of me + 10
    -- OXT-Beyond: a frame for each group that can be seen on macOS too
-   revIDEPlainGroupFrames the long id of this stack
+   oxtIDEPlainGroupFrames the long id of this stack
    
    #MJ: adding the window constrain function.
-   revInternal__ConstrainStack the short name of the owner of me
+   oxtInternal__ConstrainStack the short name of the owner of me
    -- OXT-Beyond: arrows that can be seen on a dark window
-   revIDEIconsForAppearance the long id of me
+   oxtIDEIconsForAppearance the long id of me
    pass preOpenStack
 end preOpenStack
 
@@ -70,7 +70,10 @@ on deleteKey
    pass deleteKey
 end deleteKey
 
-on revMenuManagerInitialisation
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtMenuManagerInitialisation
    global gREVTextHeight
    --stuff that only needs to be done once
    --initialisation
@@ -80,7 +83,7 @@ on revMenuManagerInitialisation
    if gREVTextHeight is empty then put 16 into gREVTextHeight
    set the textHeight of fld "Menu Buttons" to gREVTextHeight
    set the textHeight of fld "Menu Items" to gREVTextHeight
-   revInitialiseFieldIcons
+   oxtInitialiseFieldIcons
    
    -- OXT-Beyond: where the Geometry Manager puts the lists and the check
    -- boxes under them as the card opens: where the stack has them, not
@@ -117,9 +120,9 @@ on revMenuManagerInitialisation
    set the cBroughtUpAnswerDialog of fld "Menu Name" to false
    set the cAnswerDialog of fld "Item Name" to false
    set the cBroughtUpAnswerDialog of fld "Item Name" to false
-end revMenuManagerInitialisation
+end oxtMenuManagerInitialisation
 
-on revReset
+on oxtReset
    lock screen
    put empty into fld "Menubar"
    put empty into fld "Menu Buttons"
@@ -132,7 +135,7 @@ on revReset
    set the cREVMenuID of this stack to empty
    set the title of this stack to "Menu Builder"
    unlock screen
-end revReset
+end oxtReset
 
 on closeStackRequest
    --avoid sending messages triggered by closeField
@@ -147,7 +150,7 @@ on closeStack
    pass closeStack
 end closeStack
 
-on revInitialiseFieldIcons
+on oxtInitialiseFieldIcons
    local tNumOldButtons, tNumLines, tTopLeft
    --clone foldout triangles according to size of Items fld
    global gREVTextHeight
@@ -182,9 +185,9 @@ on revInitialiseFieldIcons
    end repeat
    unlock messages
    unlock screen
-end revInitialiseFieldIcons
+end oxtInitialiseFieldIcons
 
-on revLayoutMenuButtons
+on oxtLayoutMenuButtons
    local tMenuButtonIDs, tMenuID, tCardID, tNextLeft, tOriginalRelayerGroupedControls, tOriginalMenuBar, tOriginalDefaultMenuBar, tNumLines, tLayer, tMenuButtonID
    lock screen
    --layout buttons from left to right according to order in Menu Buttons field
@@ -227,9 +230,9 @@ on revLayoutMenuButtons
    unlock menus
    set the defaultStack to "revMenuManager"
    unlock screen
-end revLayoutMenuButtons
+end oxtLayoutMenuButtons
 
-on revInitialise
+on oxtInitialise
    local tNumControls, tNumButtons
    lock screen
    --disable everything
@@ -305,9 +308,9 @@ on revInitialise
       set the showIcon of btn 1 of grp "Foldout Triangles" to false
    end repeat
    unlock screen
-end revInitialise
+end oxtInitialise
 
-on revInitialiseForNewMenu
+on oxtInitialiseForNewMenu
    lock screen
    --update Menu Button controls for new menu
    global gREVActiveMenuButton
@@ -337,9 +340,9 @@ on revInitialiseForNewMenu
    enable btn "New Menu"
    set the hilitedLine of fld "Menu Buttons" to 1
    unlock screen
-end revInitialiseForNewMenu
+end oxtInitialiseForNewMenu
 
-on revFilterItemName
+on oxtFilterItemName
    local tHilitedLine, tMenuLine, tText, tItemName, tOrigItemName, tCommandKeyShortcut, tItemTag, tSkip, tOffset, tMnemonic, tTabCount
    --filter out special characters from the menu item to show it as it would appear in its menu
    global gREVActiveMenuButton, gREVMMMenuItems
@@ -479,9 +482,9 @@ on revFilterItemName
    then set the cREVMnemonic of fld "Item Name" to empty
    else set the cREVMnemonic of fld "Item Name" to char (tMnemonic + 1) of tOrigItemName
    set the cREVTabCount of fld "Item Name" to tTabCount
-end revFilterItemName
+end oxtFilterItemName
 
-on revInitialiseForNoItemSelection
+on oxtInitialiseForNoItemSelection
    lock screen
    global gREVActiveMenuButton
    --disable menu item functionality until one is selected
@@ -532,18 +535,18 @@ on revInitialiseForNoItemSelection
    set the cREVDisabled of button "Option_Alt" to true
    -------------------------------------------
    unlock screen
-end revInitialiseForNoItemSelection
+end oxtInitialiseForNoItemSelection
 
-function revMenuLongID pShortID
+function oxtMenuLongID pShortID
    --return the long id of the menu button currently being edited
    if there is a btn id pShortID of bg id (the cREVMenuID of this stack) of stack (the cREVDefaultStack of this stack) then
       return the long id of btn id pShortID of bg id (the cREVMenuID of this stack) of stack (the cREVDefaultStack of this stack)
    else
       return empty
    end if
-end revMenuLongID
+end oxtMenuLongID
 
-on revUpdateScrollbar
+on oxtUpdateScrollbar
    lock screen
    --update the menu items scrollbar
    global gREVTextHeight
@@ -554,9 +557,9 @@ on revUpdateScrollbar
    if the endValue of sb "Menu Items" > the height of fld "Menu Items" then enable sb "Menu Items"
    else disable sb "Menu Items"
    unlock screen
-end revUpdateScrollbar
+end oxtUpdateScrollbar
 
-on revResetTriangles
+on oxtResetTriangles
    local tLine, tNumTriangles, tIcon
    lock screen
    --update the foldout triangles in the menu items fld
@@ -585,9 +588,9 @@ on revResetTriangles
       end switch
    end repeat
    unlock screen
-end revResetTriangles
+end oxtResetTriangles
 
-on revUpdateField pUnicode
+on oxtUpdateField pUnicode
    local tMenuItems, tCr, tTab
    lock screen
    --update the contents of the Menu Items fld
@@ -611,11 +614,11 @@ on revUpdateField pUnicode
       put tMenuItems into fld "Menu Items"
    end if
    unlock screen
-end revUpdateField
+end oxtUpdateField
 
 
 
-on revGenerateItemsField
+on oxtGenerateItemsField
    local tMenuItems, tCounter, tMenuItemsField, tMenuItem, tWidgetLine, tNumButtons, tIcon
    --set the contents of the menu Items fld, its variable and initialise the foldout triangles
    global gREVTextHeight, gREVMMMenuItems, gREVActiveMenuButton
@@ -695,19 +698,19 @@ on revGenerateItemsField
       end if
    end repeat
    unlock messages
-end revGenerateItemsField
+end oxtGenerateItemsField
 
 command log pMessage
    put pMessage & return after msg
 end log
 
-on revNewMenuItem pItem
+on oxtNewMenuItem pItem
    local tTab, tCr, tUnicode, tHilitedLines, tScroll, tText, tFieldLine, tMenuLine, tNextMenuLine, tItemNum, tItemContents, tNumTabs, tTabIndent, tNewItem2, tStartLine, tFinishLine, tWidgetLoc
    global gREVActiveMenuButton, gREVMMMenuItems, gREVTextHeight
-   if the cAnswerDialog of fld "Item Name" then exit revNewMenuItem
+   if the cAnswerDialog of fld "Item Name" then exit oxtNewMenuItem
    
    lock screen
-   revCheckNameChanged
+   oxtCheckNameChanged
    
    --  if comma is in the effective textFont of gREVActiveMenuButton then
    --    put true into tUnicode
@@ -788,11 +791,11 @@ on revNewMenuItem pItem
    set the unicodeText of button "Preview" to tText
    --put tText into btn "Preview"
    
-   revUpdateField tUnicode
+   oxtUpdateField tUnicode
    set the hilitedLine of fld "Menu Items" to tFieldLine + 1
    set the scroll of fld "Menu Items" to tScroll
-   revResetTriangles
-   revUpdateScrollbar
+   oxtResetTriangles
+   oxtUpdateScrollbar
    
    --update widget
    put item 2 of the loc of grp "Item Insert" + gREVTextHeight into tWidgetLoc
@@ -802,30 +805,30 @@ on revNewMenuItem pItem
    send "mouseUp" to fld "Menu Items"
    select the text of fld "Item Name"
    unlock screen
-end revNewMenuItem
+end oxtNewMenuItem
 
-on revCheckNameChanged
+on oxtCheckNameChanged
    if the short name of the focusedObject is "Menu Name"
-   then send "revCheckAndChangeMenuName" to fld "Menu Buttons"
+   then send "oxtCheckAndChangeMenuName" to fld "Menu Buttons"
    if the short name of the focusedObject is "Item Name"
-   then revCheckandChangeMenuItemName
-end revCheckNameChanged
+   then oxtCheckandChangeMenuItemName
+end oxtCheckNameChanged
 
-on revCheckandChangeMenuItemName
+on oxtCheckandChangeMenuItemName
    if the htmlText of fld "Item Name" is not lMenuItemHtml
-   then send "revChangeMenuItemName" to fld "Item Name"
-end revCheckandChangeMenuItemName
+   then send "oxtChangeMenuItemName" to fld "Item Name"
+end oxtCheckandChangeMenuItemName
 
-on revDeleteMenuManagerGroup
+on oxtDeleteMenuManagerGroup
    lock screen
    --reset menu bar
-   revReset
-   revInitialise
-   revResetTriangles
+   oxtReset
+   oxtInitialise
+   oxtResetTriangles
    unlock screen
-end revDeleteMenuManagerGroup
+end oxtDeleteMenuManagerGroup
 
-on revEditMenubar
+on oxtEditMenubar
    local tMenubar, tDefaultStack, tMenuID, tHCAddressing, tNumButtons, tMenuButtonsList, tMenuButtonIDs, tMenuButtonNames, tNumMenus, tMenuButton, tMnemonic
    put the cREVMenubar of this stack into tMenubar
    put tMenubar into fld "Menubar"
@@ -876,10 +879,10 @@ on revEditMenubar
    --ordered list of ids from leftermost to rightermost, each line corresponding with the line in fld "Menu Buttons"
    -- OXT-Beyond: the IDE's handler (it was revSetEdited, which does not
    -- exist, so the Menu Builder stopped here)
-   revIDESetEdited tDefaultStack
-   revInitialiseForNewMenu
+   oxtIDESetEdited tDefaultStack
+   oxtInitialiseForNewMenu
    send "mouseUp" to fld "Menu Buttons"
-   revInitialiseForNoItemSelection
+   oxtInitialiseForNoItemSelection
    
    --initialise menuBar checkbox
    if the menuBar of stack tDefaultstack is the short name of bg id tMenuID of stack tDefaultStack
@@ -890,9 +893,9 @@ on revEditMenubar
    
    select the text of fld "Menubar"
    unlock screen
-end revEditMenubar
+end oxtEditMenubar
 
-function revMenuDescription
+function oxtMenuDescription
    local tReturn, tHtml, tOffset
    global gREVActiveMenuButton
    put "menu button" && the short name of gREVActiveMenuButton into tReturn
@@ -906,9 +909,9 @@ function revMenuDescription
       put " (labelled" && tHtml & ")" after tReturn
    end if
    return tReturn   
-end revMenuDescription
+end oxtMenuDescription
 
-function revNewMenuName pMenuGroup, pMinNum
+function oxtNewMenuName pMenuGroup, pMinNum
    local tNumBtns, tName
    put the num of btns in pMenuGroup into tNumBtns
    repeat with i = 1 to tNumBtns
@@ -920,9 +923,9 @@ function revNewMenuName pMenuGroup, pMinNum
       end if
    end repeat
    return "Menu" && pMinNum into tButtonName
-end revNewMenuName
+end oxtNewMenuName
 
-function revUniUpdateLine pLineContents, pLine, pText, pUnicode  --TL 12/22, fix for null chars added to non-unicode text
+function oxtUniUpdateLine pLineContents, pLine, pText, pUnicode  --TL 12/22, fix for null chars added to non-unicode text
    global gREVActiveMenuButton
    if pUnicode then
       put uniEncode(pLineContents,"UTF8") into pLineContents
@@ -930,7 +933,7 @@ function revUniUpdateLine pLineContents, pLine, pText, pUnicode  --TL 12/22, fix
       delete line pLine of pText
    else put pLineContents into line pLine of pText
    return pText
-end revUniUpdateLine
+end oxtUniUpdateLine
 
 ----------------------------------------------
 -- LG 2008-08-28
@@ -1153,7 +1156,7 @@ command updateMenuLine
    
    --set the text of gREVActiveMenuButton to the text of field "Menu Items" of me
    put tText into btn "Preview"  --TL 12/22, remove comment mark to update btn Preview
-   --revUpdateField tUnicode
+   --oxtUpdateField tUnicode
    --set the hilitedLines of fld "Menu Items" to tHilitedLines
    --set the scroll of fld "Menu Items" to tScroll
    unlock screen

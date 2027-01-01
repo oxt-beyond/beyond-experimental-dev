@@ -141,21 +141,6 @@ void OXTCalendarGetCalendars(OXTExecContext& ctxt)
     ctxt.Throw();
 }
 
-void OXTCalendarExecFindEvent(OXTExecContext& ctxt, OXTDateTime p_start_date, OXTDateTime p_end_date)
-{
-    OXTAutoStringRef t_result;
-    
-    if (OXTSystemFindEvent(p_start_date, p_end_date, &t_result))
-    {
-        ctxt.SetTheResultToValue(*t_result);
-        return;
-    }
-    
-    ctxt.SetTheResultToEmpty();
-    ctxt.Throw();
-}
-
-
 ////////////////////////////////////////////////////////////////////////////////
 
 

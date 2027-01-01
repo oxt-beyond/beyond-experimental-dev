@@ -366,55 +366,8 @@ OXTRectangle OXTScreenDC::fullscreenrect(const OXTDisplay& p_display)
 	return p_display . workarea;
 }
 
-void OXTScreenDC::openwindow(Window p_window, Boolean override)
-{
-	if (p_window == nil)
-		return;
-	
-	open_window(p_window);
-}
-
-void OXTScreenDC::closewindow(Window p_window)
-{
-	if (p_window == nil)
-		return;
-	
-	close_window(p_window);
-}
-
-void OXTScreenDC::destroywindow(Window &p_window)
-{
-	p_window = nil;
-}
-
-void OXTScreenDC::raisewindow(Window p_window)
-{
-	if (p_window == nil)
-		return;
-	
-	open_window(p_window);
-}
-
-void OXTScreenDC::setname(Window p_window, OXTStringRef p_new_name)
-{
-}
-
-void OXTScreenDC::iconifywindow(Window window)
-{
-}
-
-void OXTScreenDC::uniconifywindow(Window window)
-{
-}
-
 void OXTScreenDC::sync(Window w)
 {
-}
-
-void OXTScreenDC::setinputfocus(Window p_window)
-{
-	if (p_window != nil)
-		focus_window(p_window);
 }
 
 void OXTScreenDC::device_boundrect(OXTRectangle &rect, Boolean title, Window_mode m)
@@ -539,10 +492,6 @@ Boolean OXTScreenDC::getmouse(uint2 button, Boolean& r_abort)
 ////////////////////////////////////////////////////////////////////////////////
 
 void OXTScreenDC::resetcursors(void)
-{
-}
-
-void OXTScreenDC::setcursor(Window p_window, OXTCursorRef p_cursor)
 {
 }
 

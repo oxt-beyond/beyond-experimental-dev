@@ -82,15 +82,18 @@ local sAppearanceMsg, sAppearanceTries
 -- since makes it again (ideExtensionsChanged, openStack)
 local sToolsWidgetSig
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on preOpenStack
    if the cREVLaunching of stack "Home" is true then set the blendlevel of this stack to 99 -- tperry 1/5/24
    
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of me
    
    set the title of me to "Tools"
    
    # Preferences
-   if revIDEGetPreference("revTools_columns") is not a number then revIDESetPreference "revTools_columns", kToolsColumnCountDefault
+   if oxtIDEGetPreference("revTools_columns") is not a number then oxtIDESetPreference "revTools_columns", kToolsColumnCountDefault
    --addFrameItem "revTools_columns", "header", "preference", "View Columns", "enum","2,3,4", "framePreferenceSelected", the long id of me
    --addFrameItem "add_widget","header", "action", "Find More Widgets", "plus", "plus","findMoreWidgets", the long id of me
    
@@ -103,7 +106,7 @@ on preOpenStack
    delete the last char of tAllViewList
    
    local tObjectViewsPreferenceSetting, tObjectViewsToShow
-   put revIDEGetPreference("revTools_show") into tObjectViewsPreferenceSetting
+   put oxtIDEGetPreference("revTools_show") into tObjectViewsPreferenceSetting
    
    # AL-2015-03-13: [[ Bug 14934 ]] Ensure empty preference results in all tools showing in the palette
    if tObjectViewsPreferenceSetting is empty then
@@ -122,7 +125,7 @@ on preOpenStack
    
    # Set the preference in the frame
    if tObjectViewsToShow is not tObjectViewsPreferenceSetting then 
-      revIDESetPreference "revTools_show", tObjectViewsToShow
+      oxtIDESetPreference "revTools_show", tObjectViewsToShow
    end if
    --addFrameItem "revTools_show", "header", "preference", "Show Sections", "set","widget:Widgets Controls,classic:Classic Controls,graphic:Graphic Objects,graphictools:Graphic Tools,paint:Paint Tools", "framePreferenceSelected", the long id of me
    
@@ -158,7 +161,7 @@ on openStack
   tToolsFixup
   send "tfixwindowsToolsDrag" to me in 1 second
   -- OXT-Beyond: below the menu bar, once its title bar's height is known
-  send "revIDEKeepToolsBelowMenubar" to me in 500 milliseconds
+  send "oxtIDEKeepToolsBelowMenubar" to me in 500 milliseconds
   pass openstack
 end openStack
 
@@ -193,29 +196,29 @@ end ensureToolsIsDraggable
 
 on registerForMessages
    ### Messages
-   revIDESubscribe "idePreferenceChanged:revTools_columns"
-   revIDESubscribe "idePreferenceChanged:revTools_show"
-   revIDESubscribe "idePreferenceOfSetChanged"
-   revIDESubscribe "ideToolChanged"
+   oxtIDESubscribe "idePreferenceChanged:revTools_columns"
+   oxtIDESubscribe "idePreferenceChanged:revTools_show"
+   oxtIDESubscribe "idePreferenceOfSetChanged"
+   oxtIDESubscribe "ideToolChanged"
    -- OXT-Beyond: Tools > Modern Tools Palette
-   revIDESubscribe "idePreferenceChanged:revTools_look"
+   oxtIDESubscribe "idePreferenceChanged:revTools_look"
    -- OXT-Beyond: either look chooses dark or light when it is drawn, so
    -- it is drawn again when the desktop switches
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
    -- OXT-Beyond: Preferences > Compatibility turns the Player tool on or off
-   revIDESubscribe "idePreferenceChanged:cDisablePlayerTool"
+   oxtIDESubscribe "idePreferenceChanged:cDisablePlayerTool"
    -- OXT-Beyond: a widget installed or uninstalled shows, or goes, at
    -- once, in either look, as in LiveCode (this was commented out, so it
    -- took a switch of look or a restart: bwmilby, forum, 2026-11-07).
    -- The extension library sends it once a batch of changes
    -- (revideextensionlibrary's __extensionsChanged), and the palette is
    -- made again only when its widgets changed (ideExtensionsChanged)
-   revIDESubscribe "ideExtensionsChanged"
+   oxtIDESubscribe "ideExtensionsChanged"
 end registerForMessages
 
 on findMoreWidgets
    lock screen
-   revIDEFindMoreWidgets
+   oxtIDEFindMoreWidgets
    unlock screen
 end findMoreWidgets
 
@@ -230,11 +233,11 @@ on ideExtensionsChanged
 end ideExtensionsChanged
 
 -- OXT-Beyond: what the palette shows of the installed widgets, both looks
--- (revIDEWidgets, as generatePalette and tmViewsData read it): each
+-- (oxtIDEWidgets, as generatePalette and tmViewsData read it): each
 -- widget's id, version, title and icons, in order
 function toolsWidgetSignature
    local tData, tKeys, tKey, tSig
-   put revIDEWidgets() into tData
+   put oxtIDEWidgets() into tData
    put the keys of tData into tKeys
    sort lines of tKeys
    repeat for each line tKey in tKeys
@@ -308,7 +311,7 @@ on idePreferenceChanged pPreference
          break
       case "cDisablePlayerTool"
          -- OXT-Beyond: the Player tool is shown or hidden at once, in
-         -- either look (revIDEClassicControls reads the setting)
+         -- either look (oxtIDEClassicControls reads the setting)
          lock screen
          generatePalette
          resizeStack
@@ -363,11 +366,11 @@ on framePreferenceSelected pPreference, pValue
    switch pPreference
       case "revTools_columns"
          if pValue is not a number then exit framePreferenceSelected
-         revIDESetPreference "revTools_columns", pValue
+         oxtIDESetPreference "revTools_columns", pValue
          break
       case "revTools_show"
          local tCurrentPreferenceValue, tPreferencePosition, tItemOffset
-         put revIDEGetPreference("revTools_show") into tCurrentPreferenceValue
+         put oxtIDEGetPreference("revTools_show") into tCurrentPreferenceValue
          put itemOffset(pValue, tCurrentPreferenceValue) into tItemOffset
          if tItemOffset is not 0 then
             delete item tItemOffset of tCurrentPreferenceValue
@@ -378,7 +381,7 @@ on framePreferenceSelected pPreference, pValue
                put comma & pValue after tCurrentPreferenceValue
             end if
          end if
-         revIDESetPreference "revTools_show", tCurrentPreferenceValue
+         oxtIDESetPreference "revTools_show", tCurrentPreferenceValue
          break
    end switch
 end framePreferenceSelected
@@ -416,7 +419,7 @@ on generatePalette
    
    # Get the appropriate platform theme folder
    local tThemePath
-   put revIDEThemePath() into tThemePath
+   put oxtIDEThemePath() into tThemePath
    -- tperry 19-1-24 (add in support for variable dark themes)
    put "" into tThemeClarify
    -- OXT-Beyond: and on Windows, whose themes have dark pictures too: its
@@ -456,27 +459,27 @@ on generatePalette
    
    # Get the data used for generating the palette
    local tViews, sViewsData
-   put revIDEGetPreference("revTools_show") into tViews
+   put oxtIDEGetPreference("revTools_show") into tViews
    
-   put revIDERunEditTools() into sViewsData["runedit"]
+   put oxtIDERunEditTools() into sViewsData["runedit"]
    repeat for each item tView in tViews
       switch tView
          case "widget"
-            put revIDEWidgets() into sViewsData["widget"]
+            put oxtIDEWidgets() into sViewsData["widget"]
             break
          case "classic"
-            put revIDEClassicControls() into sViewsData["classic"]
+            put oxtIDEClassicControls() into sViewsData["classic"]
             break
          case "graphic"
-            put revIDEGraphics() into sViewsData["graphic"]
+            put oxtIDEGraphics() into sViewsData["graphic"]
             break 
          case "graphictools"
-            put revIDEGraphicTools() into sViewsData["graphictools"]
-            put revIDEGraphicToolControllers() into sViewsData["graphictoolscontrols"]
+            put oxtIDEGraphicTools() into sViewsData["graphictools"]
+            put oxtIDEGraphicToolControllers() into sViewsData["graphictoolscontrols"]
             break 
          case "paint"
-            put revIDEPaintTools() into sViewsData["paint"]
-            put revIDEPaintToolControllers() into sViewsData["paintcontrols"]
+            put oxtIDEPaintTools() into sViewsData["paint"]
+            put oxtIDEPaintToolControllers() into sViewsData["paintcontrols"]
             break
       end switch
    end repeat
@@ -506,7 +509,7 @@ on generatePalette
    set the width of the templategraphic to BLOCK_SIZE
    set the height of the templategraphic to BLOCK_SIZE
    -- changes the hilited colour behind the paint and draw tools (tperry)
-   set the backgroundcolor of the templategraphic to (the cToolSelectorColor of stack "revPreferences") -- was: revIDEColor("edition_color")
+   set the backgroundcolor of the templategraphic to (the cToolSelectorColor of stack "revPreferences") -- was: oxtIDEColor("edition_color")
    
    # Create hilite and hover graphic for tools
    create graphic "tool_hover" in group "contents"
@@ -576,11 +579,11 @@ on generatePalette
             # Create a group to store the error icons
             if there is not a group "errors" of group "contents" then create group "errors" in group "contents"
             
-            set the filename of the templateimage to revIDESpecialFolderPath("Toolset") & "/resources/supporting_files/images/warning.png"
+            set the filename of the templateimage to oxtIDESpecialFolderPath("Toolset") & "/resources/supporting_files/images/warning.png"
             set the name of the templateimage to tControlTypeID
             set the visible of the templateimage to true
             create image in group "errors" of group "contents"
-            set the id of it to revIDENewIconID()
+            set the id of it to oxtIDENewIconID()
          end if
          
          local tImageID, tFilename
@@ -589,16 +592,16 @@ on generatePalette
          else if there is a file (tThemePath & slash & tControlTypeID & ".icon.png") then 
             put tThemePath & slash & tControlTypeID & ".icon.png" into tFilename
          else
-            -- put revIDEDefaultExtensionIcon("widget") into tFilename -- previously, replaced with a 'widget' graphic if it can't find the tool (19-1-24)
+            -- put oxtIDEDefaultExtensionIcon("widget") into tFilename -- previously, replaced with a 'widget' graphic if it can't find the tool (19-1-24)
             put tThemePath & slash & tControlTypeID & ".icon.png" into tFilename
          end if
          set the name of the templateimage to tControlTypeID & ".icon.png"
          set the visible of the templateimage to false
          set the filename of the templateimage to tFilename
          create image in group "images" of group "contents"
-         set the id of it to revIDENewIconID()
+         set the id of it to oxtIDENewIconID()
          put the long id of image (tControlTypeID & ".icon.png") of group "images" of group "contents" into tImageID
-         revIDEResizeImageInBounds tImageID, BLOCK_SIZE * 2,BLOCK_SIZE
+         oxtIDEResizeImageInBounds tImageID, BLOCK_SIZE * 2,BLOCK_SIZE
          set the icon of the templatebutton to the ID of tImageID
          
          # If the object is a tool, set the key custom properties to make it behave like a tool
@@ -669,7 +672,7 @@ on generatePalette
             set the height of widget tControlTypeID to BLOCK_SIZE
             -- widget icons should be easier to see in dark mode
             -- (OXT-Beyond: also on Linux, whose systemAppearance is always light)
-            if revIDEAppearanceIsDark() then
+            if oxtIDEAppearanceIsDark() then
                set the foregroundColor of widget tControlTypeID to 210,210,210
             else
                set the foregroundColor of widget tControlTypeID to 100,100,100
@@ -724,7 +727,7 @@ on layoutPalette
    
    # Set the width based on the number of columns in the preference
    local tColumns
-   put revIDEGetPreference("revTools_columns") into tColumns
+   put oxtIDEGetPreference("revTools_columns") into tColumns
    if tColumns < 2 or tColumns is not a number then put 2 into tColumns
    
    # Set the width of the palette based on number of columns in preference
@@ -898,7 +901,7 @@ on layoutPalette
    end if -- end conditional section headings (tperry 15-1-25)
    
    -- revTools_show
-   put revIDEGetPreference("revTools_show") into tToolsOnShow
+   put oxtIDEGetPreference("revTools_show") into tToolsOnShow
    if not (the last char of tToolsOnShow is ",") then put tToolsOnShow & "," into tToolsOnShow
    --tToolsOnShow
    
@@ -1019,7 +1022,7 @@ on mouseDoubleUp
    
    lock screen
    local tObject
-   revIDECreateObject the short name of the target, the long ID of the topStack, the loc of this cd of the topStack
+   oxtIDECreateObject the short name of the target, the long ID of the topStack, the loc of this cd of the topStack
    put the result into tObject
    
          
@@ -1048,7 +1051,7 @@ on mouseDown pButton
    end if
    switch the cTool of the target
       case "tool"
-         revIDESetTool the cToolName of the target
+         oxtIDESetTool the cToolName of the target
          break
       case "graphic tool"
          -- OXT-Beyond: every vector tile chooses the graphic tool, with the
@@ -1058,15 +1061,15 @@ on mouseDown pButton
          -- stayed on the one before (micmac, openxtalk.org p=25846)
          local tWasTool
          put the tool into tWasTool
-         revToolsConfigureTemplateGraphic the cStyle of the target, the cName of the target
-         revIDESetTool the cToolName of the target
+         oxtToolsConfigureTemplateGraphic the cStyle of the target, the cName of the target
+         oxtIDESetTool the cToolName of the target
          if tWasTool is the cToolName of the target then ideToolChanged
          break
       case "paint tool"
          local tTool
          put the cToolName of the target into tTool
-         revToolsConfigurePaint
-         revIDESetTool tTool
+         oxtToolsConfigurePaint
+         oxtIDESetTool tTool
          put hCreateSuitableImage (tTool) into tImgCmd
          send "tDoImgCmd" to me in 1 ticks
          
@@ -1087,10 +1090,10 @@ on mouseDown pButton
          end switch
          break
       case "option"
-         revToolsOptionClicked pButton, the long id of the target
+         oxtToolsOptionClicked pButton, the long id of the target
          break
       default
-         revIDESetCursor "com.livecode.cursor.grabclose"
+         oxtIDESetCursor "com.livecode.cursor.grabclose"
          break
    end switch
    if the cTool of the target is not empty then 
@@ -1130,7 +1133,7 @@ on mouseDown pButton
    
    # Create a control and Generate a drag image
    
-   revIDECreateObject tObjectTypeID, the long ID of card 1 of this stack, "0,0"
+   oxtIDECreateObject tObjectTypeID, the long ID of card 1 of this stack, "0,0"
    if the result is false then exit mouseDown
    
    local tControlLongID
@@ -1160,7 +1163,7 @@ on mouseDown pButton
    # Let the user drag around
    local tValidDropStacks
    local tStackList,tStackName,tStackCount
-   put revIDEEditableStacks() into tStackList
+   put oxtIDEEditableStacks() into tStackList
    put 1 into tStackCount
    repeat for each line tStackName in tStackList
       if tStackName begins with "revDataViewControl" then next repeat
@@ -1213,7 +1216,7 @@ on mouseDown pButton
    end repeat
    
    # Change the cursor back
-   revIDEResetCursor
+   oxtIDEResetCursor
    
    local tDropScreenLocation
    put the screenmouseloc into tDropScreenLocation
@@ -1237,10 +1240,10 @@ on mouseDown pButton
          put item 2 of tDropScreenLocation - item 2 of tValidDropStacks[x]["rect"] into tTop
          
          set the defaultstack to tValidDropStacks[x]["long id"]
-         revIDECreateObject tObjectTypeID, tValidDropStacks[x]["long id"], tLeft & comma & tTop
+         oxtIDECreateObject tObjectTypeID, tValidDropStacks[x]["long id"], tLeft & comma & tTop
          put the result into tCreateObjectID
          set the defaultstack to tToolsStackID
-         revIDESetTool "pointer"
+         oxtIDESetTool "pointer"
          select tCreateObjectID    
          
          -- this flat rectangle graphic doesn't seem to have an NS styles equivalent in MacOS
@@ -1280,17 +1283,17 @@ on mouseEnter
    if the cType of the target is empty then exit mouseEnter
    if the cDisabled of the target is true then exit mouseEnter
    if word 1 of the target is "widget" then
-      revIDESetCursor "com.livecode.cursor.grab"
+      oxtIDESetCursor "com.livecode.cursor.grab"
       -- finally, found where the widgets get their hover colour from (tperry)
-      set the foregroundColor of the target to (the cToolSelectorColor of stack "revPreferences") -- was revIDEColor("edition_color")
+      set the foregroundColor of the target to (the cToolSelectorColor of stack "revPreferences") -- was oxtIDEColor("edition_color")
    else if the cTool of the target is empty and the cStatus of the target is not "error" then 
       # We are hovering over a draggable item
-      revIDESetCursor "com.livecode.cursor.grab"
+      oxtIDESetCursor "com.livecode.cursor.grab"
       set the coloroverlay["opacity"] of the target to "100" -- was 50 (tperry)
       set the coloroverlay["color"] of the target to "0,0,0"
    else if the cStatus of the target is "error" then
       # Not working on windows.. get the egg timer so disabling for now
-      --revIDESetCursor "help"
+      --oxtIDESetCursor "help"
    else if the cTool of the target is not empty then
       # We are hovering over a tool
       set the loc of graphic "tool_hover" of group "contents" to the loc of the target
@@ -1309,7 +1312,7 @@ on mouseLeave
       if word 1 of the target is "widget" then
          -- widget icons should be easier to see in dark mode
          -- (OXT-Beyond: also on Linux, as in generatePalette)
-         if revIDEAppearanceIsDark() then
+         if oxtIDEAppearanceIsDark() then
             set the foregroundColor of the target to 210,210,210
          else
             set the foregroundColor of the target to 100,100,100
@@ -1321,7 +1324,7 @@ on mouseLeave
          end if
       end if
    end try
-   revIDEResetCursor
+   oxtIDEResetCursor
 end mouseLeave
 
 on dragEnter
@@ -1353,7 +1356,7 @@ private on __hiliteAdd pStackLongID
    put the backcolor of tCardID into sOldBGColor
    put the backPattern of tCardID into sOldBGPattern
    -- the colour the card changes when you drag in a control from the tools palette (tperry)
-   set the backgroundcolor of tCardID to "125,125,125" -- was: revIDEColor("edition_color")
+   set the backgroundcolor of tCardID to "125,125,125" -- was: oxtIDEColor("edition_color")
    
    unlock messages
    unlock screen
@@ -1408,19 +1411,19 @@ on groupDisable pWhich, pDisable
    local tTools
    switch pWhich
       case "widget"
-         put revIDEWidgets() into tTools
+         put oxtIDEWidgets() into tTools
          break
       case "classic"
-         put revIDEClassicControls() into tTools
+         put oxtIDEClassicControls() into tTools
          break
       case "graphic"
-         put revIDEGraphics() into tTools
+         put oxtIDEGraphics() into tTools
          break 
       case "graphictools"
-         put revIDEGraphicTools() into tTools
+         put oxtIDEGraphicTools() into tTools
          break 
       case "paint"
-         put revIDEPaintTools() into tTools
+         put oxtIDEPaintTools() into tTools
          break
    end switch
    
@@ -1487,7 +1490,7 @@ function absoluteRectOfObject pObject
    else if there is a widget tTool of me then
       put the rect of widget tTool into tRect
    end if
-   return revIDERelativeRectToAbsolute(tRect, me)
+   return oxtIDERelativeRectToAbsolute(tRect, me)
 end absoluteRectOfObject
 
 on highlightObject pObject
@@ -1597,7 +1600,7 @@ end toolObjectName
 
 local sToolColors, sLineSizes, sBrushes, sPolygon, sPolygonSides
 
-on revToolsOptionClicked pButton, pTarget
+on oxtToolsOptionClicked pButton, pTarget
    local tNewCol, tSelObj
    local tToolName, tSection
    put the cToolName of the target into tToolName
@@ -1635,7 +1638,7 @@ on revToolsOptionClicked pButton, pTarget
             put the selectedObject into tSelObj
             if tSelObj is empty then
                -- no selected object
-               revToolsConfigureTemplateGraphicProperties
+               oxtToolsConfigureTemplateGraphicProperties
             else
                -- we have a selection
                if word 1 of tSelObj is "graphic" then -- make sure it's a graphic
@@ -1660,16 +1663,16 @@ on revToolsOptionClicked pButton, pTarget
          break
       case "paint line size tool"
       case "graphic line size tool"
-         revToolsPopupLineSizeMenu tToolName
+         oxtToolsPopupLineSizeMenu tToolName
          break
       case "paint polygon shape tool"
-         revToolsPopupPolygonMenu tToolName
+         oxtToolsPopupPolygonMenu tToolName
          break
       case "paint polygon sides tool"
-         revToolsPopupPolygonSidesMenu tToolName
+         oxtToolsPopupPolygonSidesMenu tToolName
          break
       case "paint polygon radius tool"
-         revToolsPopupRadiusMenu tToolName
+         oxtToolsPopupRadiusMenu tToolName
          break
       case "paint brush pattern tool"
          local tBrush, tTool
@@ -1694,11 +1697,11 @@ on revToolsOptionClicked pButton, pTarget
    end switch
    
    if tSection is "graphic" then
-      revToolsConfigureTemplateGraphicProperties
+      oxtToolsConfigureTemplateGraphicProperties
    else if tSection is "paint" then
-      revToolsConfigurePaint
+      oxtToolsConfigurePaint
    end if
-end revToolsOptionClicked
+end oxtToolsOptionClicked
 
 -- tperry 23-4-24 (this is to fix a bug where brush size doesn't stick)
 on reAffirmBrushChoice
@@ -1778,39 +1781,39 @@ constant kLineSizeMenu = "None\n1\n2\n3\n4\n6\n8\n10\n-\nOther..."
 constant kPolygonSidesMenu = "3\n4\n5\n6\n7\n8\n9\n10\n-\nOther..."
 constant kPolygonRadiusMenu = "0\n2\n4\n6\n8\n10\n12\n14\n16\n-\nOther..."
 
-on revToolsPopupLineSizeMenu pTarget
+on oxtToolsPopupLineSizeMenu pTarget
    set the cChosenTool of this card to pTarget -- store tool in card props
    if there is a fld "debug" of stack "untitled 1" then
       put pTarget into cd fld "debug" of stack "Untitled 1"
    end if
-   revToolsPopupMenu "lineSizeMenu", pTarget, kLineSizeMenu, 1
-end revToolsPopupLineSizeMenu
+   oxtToolsPopupMenu "lineSizeMenu", pTarget, kLineSizeMenu, 1
+end oxtToolsPopupLineSizeMenu
 
-on revToolsPopupPolygonMenu pTarget
+on oxtToolsPopupPolygonMenu pTarget
    if there is a fld "debug" of stack "untitled 1" then
       put pTarget into cd fld "debug" of stack "Untitled 1"
    end if
-   revToolsPopupMenu "polygonMenu", pTarget, kPolygonMenu, "Line Tool"
-end revToolsPopupPolygonMenu
+   oxtToolsPopupMenu "polygonMenu", pTarget, kPolygonMenu, "Line Tool"
+end oxtToolsPopupPolygonMenu
 
-on revToolsPopupPolygonSidesMenu pTarget
+on oxtToolsPopupPolygonSidesMenu pTarget
    if there is a fld "debug" of stack "untitled 1" then
       put pTarget into cd fld "debug" of stack "Untitled 1"
    end if
-   revToolsPopupMenu "polygonSidesMenu", pTarget, kPolygonSidesMenu, 4
-end revToolsPopupPolygonSidesMenu
+   oxtToolsPopupMenu "polygonSidesMenu", pTarget, kPolygonSidesMenu, 4
+end oxtToolsPopupPolygonSidesMenu
 
 -- restoring the ability to set a radius on the roundRect paint tool
-on revToolsPopupRadiusMenu pTarget
+on oxtToolsPopupRadiusMenu pTarget
    if there is a fld "debug" of stack "untitled 1" then
       put pTarget into cd fld "debug" of stack "Untitled 1"
    end if
    set the cChosenTool of this card to pTarget -- store tool in card props
-   revToolsPopupMenu "polygonRadiusMenu", pTarget, kPolygonRadiusMenu, 4
-end revToolsPopupRadiusMenu
+   oxtToolsPopupMenu "polygonRadiusMenu", pTarget, kPolygonRadiusMenu, 4
+end oxtToolsPopupRadiusMenu
 
 # Generic popup menu creation
-on revToolsPopupMenu pButtonName, pTool, pMenuText, pDefault
+on oxtToolsPopupMenu pButtonName, pTool, pMenuText, pDefault
    local tChosenPopupLine, tPopupItems
    -- tperry, rewriting all this 24-4-24
    
@@ -1853,7 +1856,7 @@ on revToolsPopupMenu pButtonName, pTool, pMenuText, pDefault
    --set the text of btn pButtonName to tPopupItems
    
    popup tLongID
-end revToolsPopupMenu
+end oxtToolsPopupMenu
 
 on hApplyThePopupSelection
    local tPopupBtnName, tPopupBtnID, tChosenPopupLine, tChosenPopupItem, tChosenTool, tSelObj, tLineCmd, tPolySidesToSet, tRRectRadiusToSet
@@ -1944,7 +1947,7 @@ on hApplyThePopupSelection
          -- put tLineCmd into cd fld "debug" of stack "untitled 1" -- debug out
          do tLineCmd
       end if
-      -- see handler revToolsConfigureTemplateGraphicProperties
+      -- see handler oxtToolsConfigureTemplateGraphicProperties
    end if
    if tPopupBtnName is "polygonSidesMenu" then
       -- we set polygon sides here (min 3)
@@ -1985,7 +1988,7 @@ on hApplyThePopupSelection
    end if
 end hApplyThePopupSelection
 
-on revToolsConfigureTemplateGraphic pStyle, pName
+on oxtToolsConfigureTemplateGraphic pStyle, pName
    # Make sure the template graphic has the properties selected in the tools palette
    --reset the templategraphic
    if pStyle is not empty then
@@ -1994,10 +1997,10 @@ on revToolsConfigureTemplateGraphic pStyle, pName
    if pName is not empty then
       set the name of the templategraphic to pName
    end if
-   revToolsConfigureTemplateGraphicProperties
-end revToolsConfigureTemplateGraphic
+   oxtToolsConfigureTemplateGraphicProperties
+end oxtToolsConfigureTemplateGraphic
 
-on revToolsConfigureTemplateGraphicProperties
+on oxtToolsConfigureTemplateGraphicProperties
    local tLineSizeToSet, tLineColToSet, tFillColToSet
    -- set properties for unselected template graphics
    put the tNewGraphicLineSize of card 1 of stack "revTools" into tLineSizeToSet
@@ -2014,9 +2017,9 @@ on revToolsConfigureTemplateGraphicProperties
    
    -- we are assuming it should be filled
    set the opaque of the templategraphic to true
-end revToolsConfigureTemplateGraphicProperties
+end oxtToolsConfigureTemplateGraphicProperties
 
-on revToolsConfigurePaint
+on oxtToolsConfigurePaint
    # Make sure the paint properties are those selected in the tools palette
    set the penColor to sToolColors["paint line color tool"]
    set the brushColor to sToolColors["paint fill color tool"]
@@ -2038,14 +2041,14 @@ on revToolsConfigurePaint
             break
       end switch      
    end if
-end revToolsConfigurePaint
+end oxtToolsConfigurePaint
 
-on revToolsConfigurePolygon pTool
+on oxtToolsConfigurePolygon pTool
    if the tool is "regular polygon tool" and sPolygonSides[pTool] is not empty then
       set the polysides to sPolygonSides[pTool]
    end if
-   revToolsConfigurePaint
-end revToolsConfigurePolygon
+   oxtToolsConfigurePaint
+end oxtToolsConfigurePolygon
 
 on moveStack
    ideSetWindowBoundingRect
@@ -2115,7 +2118,7 @@ function hCreateSuitableImage tTool
    -- of the IDE's own (the menu bar), and an image made there was a script
    -- error that nobody saw. The tool is chosen all the same, and the first
    -- stroke on a card with no image makes one, as the engine always did.
-   if revIDEStackNameIsIDEStack(tTheCurrentStackName) then
+   if oxtIDEStackNameIsIDEStack(tTheCurrentStackName) then
       set the tNewImgCmd of stack "revTools" to ""
       return true
    end if
@@ -2436,7 +2439,7 @@ end hPositionAccentsInTools
 -- "com.livecode.interface.classic.Button", with the same cType, cTool,
 -- cToolName, cStyle, cName and cStatus, in a group of group "contents"
 -- named for its section, so the classic mouseDown, mouseDoubleUp,
--- revToolsOptionClicked, isolateTool, toolObjectName and the rest work on
+-- oxtToolsOptionClicked, isolateTool, toolObjectName and the rest work on
 -- it unchanged; group "images" holds the same icons by the same names
 -- (Home reads the Browse tool's for a cursor). A widget's SVG icon and a
 -- name are drawn below its button, which is transparent, so a click
@@ -2496,7 +2499,7 @@ end tmSections
 -- The modern look is the default: only "classic", which Tools > Modern
 -- Tools Palette and the menu's Classic Look save, gives the classic one
 function tmIsModern
-   return revIDEGetPreference("revTools_look") is not "classic"
+   return oxtIDEGetPreference("revTools_look") is not "classic"
 end tmIsModern
 
 -- The colours: Learn's (revLearnKit's lkColor), light or dark
@@ -2593,7 +2596,7 @@ private function tmIconPaths pName
 end tmIconPaths
 
 -- An icon image in the hidden group "tmIcons", with an ID in the IDE's
--- reserved range (revIDENewIconID), as the classic icons have, so that no
+-- reserved range (oxtIDENewIconID), as the classic icons have, so that no
 -- user's image of the same ID is drawn in its place; returns its ID
 private function tmIcon pName, pIcon, pColor, pSize
    return tmSvgIcon(pName, tmIconPaths(pIcon), pColor, pSize)
@@ -2613,7 +2616,7 @@ private function tmSvgIcon pName, pPaths, pColor, pSize
    put it into tObj
    set the text of tObj to drawingSvgCompile(tSvg)
    -- (a new ID makes the long id in tObj name nothing)
-   put revIDENewIconID() into tID
+   put oxtIDENewIconID() into tID
    set the id of tObj to tID
    set the lockLoc of image id tID of me to true
    set the rect of image id tID of me to 0, 0, pSize, pSize
@@ -2682,7 +2685,7 @@ end tmShapeSvg
 -- eraser, hexagon, image; and square-check, with a larger tick,
 -- for the check box), the
 -- rest are drawn here. The fill and line colour tools are white where
--- the colour chosen goes: revToolsOptionClicked tints that white with a
+-- the colour chosen goes: oxtToolsOptionClicked tints that white with a
 -- colorOverlay, as it tinted the pictures'. Empty for any other type,
 -- which keeps its picture (tmMakeItem), as does every type when the
 -- menu's Drawn Icons is off (tmDrawnIcons).
@@ -2838,7 +2841,7 @@ end tmDrawnIconSvg
 -- default): the controls and tools drawn (tmDrawnIconSvg); off, the
 -- classic look's pictures, as 0.2.7-rc.6.4 and before showed them
 private function tmDrawnIcons
-   return revIDEGetPreference("revTools_modernPictures") is not true
+   return oxtIDEGetPreference("revTools_modernPictures") is not true
 end tmDrawnIcons
 
 private function tmField pName, pText, pSize, pColor, pGroup
@@ -2913,7 +2916,7 @@ end tmHitButton
 -- every one is turned off
 function tmShownSections
    local tShow
-   put revIDEGetPreference("revTools_modernShow") into tShow
+   put oxtIDEGetPreference("revTools_modernShow") into tShow
    if tShow is empty then return "widget,classic,graphic"
    if tShow is "none" then return empty
    return tShow
@@ -2932,7 +2935,7 @@ command tmToggleSection pView
       put comma & pView after tShow
    end if
    if tShow is empty then put "none" into tShow
-   revIDESetPreference "revTools_modernShow", tShow
+   oxtIDESetPreference "revTools_modernShow", tShow
    if tmIsModern() then
       lock screen
       tmGenerate
@@ -2946,25 +2949,25 @@ end tmToggleSection
 private function tmViewsData
    local tViews, tData
    put tmShownSections() into tViews
-   put revIDERunEditTools() into tData["runedit"]
+   put oxtIDERunEditTools() into tData["runedit"]
    repeat for each item tView in tViews
       switch tView
          case "widget"
-            put revIDEWidgets() into tData["widget"]
+            put oxtIDEWidgets() into tData["widget"]
             break
          case "classic"
-            put revIDEClassicControls() into tData["classic"]
+            put oxtIDEClassicControls() into tData["classic"]
             break
          case "graphic"
-            put revIDEGraphics() into tData["graphic"]
+            put oxtIDEGraphics() into tData["graphic"]
             break
          case "graphictools"
-            put revIDEGraphicTools() into tData["graphictools"]
-            put revIDEGraphicToolControllers() into tData["graphictoolscontrols"]
+            put oxtIDEGraphicTools() into tData["graphictools"]
+            put oxtIDEGraphicToolControllers() into tData["graphictoolscontrols"]
             break
          case "paint"
-            put revIDEPaintTools() into tData["paint"]
-            put revIDEPaintToolControllers() into tData["paintcontrols"]
+            put oxtIDEPaintTools() into tData["paint"]
+            put oxtIDEPaintToolControllers() into tData["paintcontrols"]
             break
       end switch
    end repeat
@@ -3075,7 +3078,7 @@ end tmClassicModernButton
 
 -- (once the click is over: the palette is made again)
 command tmChooseModern
-   revIDESetPreference "revTools_look", "modern"
+   oxtIDESetPreference "revTools_look", "modern"
 end tmChooseModern
 
 -- Tools > Modern Tools Palette, or the menu's Classic Look
@@ -3128,11 +3131,11 @@ command tmGenerate
    else
       set the cUsingTheme of me to "light"
    end if
-   put revIDEThemePath() into tThemePath
+   put oxtIDEThemePath() into tThemePath
    if sTmDark and there is a folder (tThemePath & "/dark") then put tThemePath & "/dark" into tThemePath
 
    set the backgroundColor of me to tmColor("bg")
-   if sTmFolded is empty then put revIDEGetPreference("revTools_modernFolded") into sTmFolded
+   if sTmFolded is empty then put oxtIDEGetPreference("revTools_modernFolded") into sTmFolded
 
    reset the templateButton
    reset the templateGraphic
@@ -3276,10 +3279,10 @@ private command tmMakeItem pView, pTypeID, @pItem, pThemePath
    -- (a white glyph, such as the macOS and Linux check box's and radio
    -- button's, made for the classic look's grey, inked for the light one)
    if not sTmDark then tmInkPaleIcon tImage
-   set the id of tImage to revIDENewIconID()
+   set the id of tImage to oxtIDENewIconID()
    put the long id of image (pTypeID & ".icon.png") of group "images" of group "contents" of me into tImage
-   revIDEResizeImageInBounds tImage, BLOCK_SIZE * 2, BLOCK_SIZE
-   -- Large Icons: half as large again (revIDEResizeImageInBounds only
+   oxtIDEResizeImageInBounds tImage, BLOCK_SIZE * 2, BLOCK_SIZE
+   -- Large Icons: half as large again (oxtIDEResizeImageInBounds only
    -- makes an image smaller)
    if tmLarge() then
       set the resizeQuality of tImage to "best"
@@ -3489,10 +3492,10 @@ end tmFitLabel
 -- or false is the user's own, and is kept as it is
 private function tmShowNames
    local tNames
-   put revIDEGetPreference("revTools_modernNames") into tNames
+   put oxtIDEGetPreference("revTools_modernNames") into tNames
    if tNames is empty then
-      put revIDEGetPreference("revTools_modernSize") is empty into tNames
-      revIDESetPreference "revTools_modernNames", tNames
+      put oxtIDEGetPreference("revTools_modernSize") is empty into tNames
+      oxtIDESetPreference "revTools_modernNames", tNames
    end if
    return tNames is true
 end tmShowNames
@@ -3500,7 +3503,7 @@ end tmShowNames
 -- The menu's Large Icons (revTools_modernLarge): the icons and the tiles
 -- half as large again, for a screen where they are too small to make out
 private function tmLarge
-   return revIDEGetPreference("revTools_modernLarge") is true
+   return oxtIDEGetPreference("revTools_modernLarge") is true
 end tmLarge
 
 -- A tile's or an icon's measure, at the size Large Icons chooses
@@ -3761,7 +3764,7 @@ end tmWindowLimits
 -- The size kept from before (revTools_modernSize), or empty
 private function tmKeptSize
    local tSize
-   put revIDEGetPreference("revTools_modernSize") into tSize
+   put oxtIDEGetPreference("revTools_modernSize") into tSize
    if item 1 of tSize is a number and item 2 of tSize is a number then
       return max(kTmMinWidth, item 1 of tSize) & comma & max(kTmMinHeight, item 2 of tSize)
    end if
@@ -3796,7 +3799,7 @@ private command tmApplySize pLayout
 end tmApplySize
 
 -- OXT-Beyond: the IDE has put the palette in its place
--- (revIDEPositionPalette). The modern look's first height is taken again,
+-- (oxtIDEPositionPalette). The modern look's first height is taken again,
 -- for the room there is below that; a size kept from before stays
 on toolsFitPlace
    if tmIsModern() and tmKeptSize() is empty and sTmContentHeight is a number then tmApplySize
@@ -3804,7 +3807,7 @@ end toolsFitPlace
 
 -- Keeps the window's size for the next time, once the user stops sizing
 private command tmKeepSize
-   if the width of me & comma & the height of me is revIDEGetPreference("revTools_modernSize") then exit tmKeepSize
+   if the width of me & comma & the height of me is oxtIDEGetPreference("revTools_modernSize") then exit tmKeepSize
    if sTmSaveMsg is not empty then cancel sTmSaveMsg
    send "tmSaveSize" to me in 600 milliseconds
    put the result into sTmSaveMsg
@@ -3813,7 +3816,7 @@ end tmKeepSize
 on tmSaveSize
    put empty into sTmSaveMsg
    if not tmIsModern() then exit tmSaveSize
-   revIDESetPreference "revTools_modernSize", the width of me & comma & the height of me
+   oxtIDESetPreference "revTools_modernSize", the width of me & comma & the height of me
 end tmSaveSize
 
 -- The slim thumb at the right, when what the palette shows is taller than
@@ -3885,13 +3888,13 @@ command tmMouseEnter pTarget
       show graphic "tool_hover" of me
    end if
    if the cTool of pTarget is empty and the cStatus of pTarget is not "error" then
-      revIDESetCursor "com.livecode.cursor.grab"
+      oxtIDESetCursor "com.livecode.cursor.grab"
    end if
 end tmMouseEnter
 
 command tmMouseLeave pTarget
    if there is a graphic "tool_hover" of me then hide graphic "tool_hover" of me
-   revIDEResetCursor
+   oxtIDEResetCursor
 end tmMouseLeave
 
 -- A click on the look's own controls (the header, the corner, the thumb,
@@ -3989,7 +3992,7 @@ private command tmFold pKey
    else
       put comma & pKey after sTmFolded
    end if
-   revIDESetPreference "revTools_modernFolded", sTmFolded
+   oxtIDESetPreference "revTools_modernFolded", sTmFolded
    tmLayout
 end tmFold
 
@@ -4031,11 +4034,11 @@ end tmCheck
 command tmMenuPick pWhich
    switch pWhich
       case "Show Names"
-         revIDESetPreference "revTools_modernNames", not tmShowNames()
+         oxtIDESetPreference "revTools_modernNames", not tmShowNames()
          tmLayout
          break
       case "Large Icons"
-         revIDESetPreference "revTools_modernLarge", not tmLarge()
+         oxtIDESetPreference "revTools_modernLarge", not tmLarge()
          -- (the icons are sized when they are made)
          lock screen
          -- wide enough for the widgets and controls in two columns, as
@@ -4052,7 +4055,7 @@ command tmMenuPick pWhich
          unlock screen
          break
       case "Drawn Icons"
-         revIDESetPreference "revTools_modernPictures", tmDrawnIcons()
+         oxtIDESetPreference "revTools_modernPictures", tmDrawnIcons()
          lock screen
          tmGenerate
          tmLayout
@@ -4077,7 +4080,7 @@ command tmMenuPick pWhich
          findMoreWidgets
          break
       case "Classic Look"
-         revIDESetPreference "revTools_look", "classic"
+         oxtIDESetPreference "revTools_look", "classic"
          break
    end switch
 end tmMenuPick

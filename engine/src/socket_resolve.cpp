@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "network-settings.h"
 
+#include "async-core.h"
 #include "socket.h"
 #include "socket_list.h"
 #include "notify.h"
@@ -42,9 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
 #include <ws2tcpip.h>
 #include <wspiapi.h>
-#include <process.h>
 #else
-#include <pthread.h>
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <sys/param.h>
@@ -110,85 +109,8 @@ bool sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_lookup_ho
 
 ////////////////////////////////////////////////////////////////////////////////
 
-
 typedef void (*_thread_function)(void *p_context);
 typedef void (*_notify_callback)(void *p_context);
-
-struct _thread_info
-{
-	_thread_function m_function;
-	void * m_context;
-};
-
-#if defined(_WIN32)
-unsigned int __stdcall w32_thread(void *p_context)
-{
-	_thread_info *t_info = (_thread_info*)p_context;
-
-	t_info->m_function(t_info->m_context);
-
-	OXTMemoryDelete(t_info);
-	return 0;
-}
-
-bool platform_launch_thread(_thread_function p_thread, void *p_context)
-{
-	bool t_success = true;
-
-	_thread_info *t_info = NULL;
-	t_success = OXTMemoryNew(t_info);
-
-	if (t_success)
-	{
-		t_info->m_function = p_thread;
-		t_info->m_context = p_context;
-		HANDLE t_thread_handle = NULL;
-		t_thread_handle = (HANDLE)_beginthreadex(NULL, 0, w32_thread, t_info, 0, NULL);
-		t_success = (t_thread_handle != 0);
-		CloseHandle(t_thread_handle);
-	}
-
-	if (!t_success)
-		OXTMemoryDelete(t_info);
-
-	return t_success;
-}
-#elif defined(_MACOSX) || defined(_LINUX) || defined(TARGET_SUBPLATFORM_ANDROID) || defined(_LINUX_SERVER) || defined(_MAC_SERVER) || defined(__EMSCRIPTEN__)
-void * pthread_thread(void *p_context)
-{
-	_thread_info *t_info = (_thread_info*)p_context;
-
-	t_info->m_function(t_info->m_context);
-
-	OXTMemoryDelete(t_info);
-	return NULL;
-}
-
-bool platform_launch_thread(_thread_function p_thread, void *p_context)
-{
-	bool t_success = true;
-
-	_thread_info *t_info = NULL;
-	t_success = OXTMemoryNew(t_info);
-
-	if (t_success)
-	{
-		t_info->m_function = p_thread;
-		t_info->m_context = p_context;
-		pthread_attr_t t_thread_attr;
-		pthread_attr_init(&t_thread_attr);
-		pthread_attr_setdetachstate(&t_thread_attr, PTHREAD_CREATE_DETACHED);
-		pthread_t t_thread_id = 0;
-		t_success = pthread_create(&t_thread_id, &t_thread_attr, pthread_thread, t_info) == 0;
-		pthread_attr_destroy(&t_thread_attr);
-	}
-
-	if (!t_success)
-		OXTMemoryDelete(t_info);
-
-	return t_success;
-}
-#endif
 
 struct _thread_notify_info
 {
@@ -233,7 +155,7 @@ bool launch_thread_with_notify(_thread_function p_thread, _notify_callback p_cal
 		t_info->m_callback = p_callback;
 		t_info->m_context = p_context;
 
-		t_success = platform_launch_thread(notify_thread, t_info);
+		t_success = OXTAsyncThreadStart(notify_thread, t_info);
 	}
 
 	if (!t_success)

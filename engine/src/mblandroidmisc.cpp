@@ -356,6 +356,54 @@ static void OXTTextEncodingEnumToAndroidSystemEncodingEnum(uint32_t p_OXTTextEnc
     }
 }
 
+// OXT-Beyond: Java's name of a Windows code page, or nil for one that the other
+// engines do not have either (and for 1252, which is read as before)
+static const char *OXTAndroidNameOfCodepage(uint32_t p_codepage)
+{
+	static const struct { uint32_t codepage; const char *name; } s_codepages[] =
+	{
+		{ 437, "IBM437" },
+		{ 850, "IBM850" },
+		{ 874, "cp874" },
+		{ 932, "Shift_JIS" },
+		{ 936, "GBK" },
+		{ 949, "windows-949" },
+		{ 950, "Big5" },
+		{ 1250, "windows-1250" },
+		{ 1251, "windows-1251" },
+		{ 1253, "windows-1253" },
+		{ 1254, "windows-1254" },
+		{ 1255, "windows-1255" },
+		{ 1256, "windows-1256" },
+		{ 1257, "windows-1257" },
+		{ 1258, "windows-1258" },
+	};
+
+	for (uint32_t i = 0; i < sizeof(s_codepages) / sizeof(s_codepages[0]); i++)
+		if (s_codepages[i] . codepage == p_codepage)
+			return s_codepages[i] . name;
+
+	return nil;
+}
+
+// OXT-Beyond: text in one of these, as UTF-16. Java gives nothing for a text with
+// bytes that are no character, or half of one
+static bool OXTAndroidConvertFromCodepage(const char *p_codepage_name, const byte_t *p_input, uindex_t p_input_length, OXTDataRef& r_output)
+{
+	OXTAutoDataRef t_input;
+	if (!OXTDataCreateWithBytes(p_input, p_input_length, &t_input))
+		return false;
+
+	r_output = nil;
+	OXTAndroidEngineCall("convertCharset", "ddss", &r_output, *t_input, p_codepage_name, "UTF-16LE");
+	if (r_output != nil && OXTDataGetLength(r_output) > 0)
+		return true;
+
+	OXTValueRelease(r_output);
+	r_output = nil;
+	return false;
+}
+
 bool OXTAndroidSystem::TextConvertToUnicode(uint32_t p_input_encoding, const void *p_input, uint4 p_input_length, void *p_output, uint4& p_output_length, uint4& r_used)
 {
     // SN-2015-06-18: [[ Bug 11803 ]] Implement the function.
@@ -377,6 +425,79 @@ bool OXTAndroidSystem::TextConvertToUnicode(uint32_t p_input_encoding, const voi
             r_used = t_length;
             return true;
         }
+    }
+    
+    // OXT-Beyond: text of a Mac or of another code page, as RTF has it, was read
+    // as Windows 1252. (RTF can name these two by their numbers)
+    if (p_input_encoding == kOXTTextEncodingWindowsNative + 10000)
+        p_input_encoding = kOXTTextEncodingMacNative;
+    else if (p_input_encoding == kOXTTextEncodingWindowsNative + 65001)
+        p_input_encoding = kOXTTextEncodingUTF8;
+    
+    const char *t_codepage_name;
+    t_codepage_name = nil;
+    if (p_input_encoding >= kOXTTextEncodingWindowsNative)
+        t_codepage_name = OXTAndroidNameOfCodepage(p_input_encoding - kOXTTextEncodingWindowsNative);
+
+    if (t_codepage_name != nil || p_input_encoding == kOXTTextEncodingMacNative)
+    {
+        // (as in the other engines: how much room is enough for any of them)
+        r_used = p_input_length * 4;
+        if (p_input_length == 0)
+            return true;
+        if (p_output_length == 0)
+            return false;
+        
+        if (t_codepage_name == nil)
+        {
+            if (p_output_length < p_input_length * 2)
+                return false;
+            for (uint4 i = 0; i < p_input_length; i++)
+                ((unichar_t *)p_output)[i] = unichar_t(OXTUnicodeMapFromNative_MacRoman(((const char_t *)p_input)[i]));
+            r_used = p_input_length * 2;
+            return true;
+        }
+        
+        const byte_t *t_input;
+        t_input = (const byte_t *)p_input;
+        
+        OXTAutoDataRef t_converted;
+        if (OXTAndroidConvertFromCodepage(t_codepage_name, t_input, p_input_length, &t_converted))
+        {
+            if (OXTDataGetLength(*t_converted) > p_output_length)
+                return false;
+            OXTMemoryCopy(p_output, OXTDataGetBytePtr(*t_converted), OXTDataGetLength(*t_converted));
+            r_used = OXTDataGetLength(*t_converted);
+            return true;
+        }
+        
+        // Letter by letter, which is of one byte or of two: U+FFFD for a byte that
+        // is none, as in the other engines
+        uint4 t_used;
+        t_used = 0;
+        for (uint4 i = 0; i < p_input_length; )
+        {
+            unichar_t t_none;
+            t_none = 0xFFFD;
+            
+            const void *t_letter;
+            uint4 t_letter_size, t_bytes;
+            OXTAutoDataRef t_one, t_two;
+            if (OXTAndroidConvertFromCodepage(t_codepage_name, t_input + i, 1, &t_one))
+                t_letter = OXTDataGetBytePtr(*t_one), t_letter_size = OXTDataGetLength(*t_one), t_bytes = 1;
+            else if (i + 1 < p_input_length && OXTAndroidConvertFromCodepage(t_codepage_name, t_input + i, 2, &t_two))
+                t_letter = OXTDataGetBytePtr(*t_two), t_letter_size = OXTDataGetLength(*t_two), t_bytes = 2;
+            else
+                t_letter = &t_none, t_letter_size = sizeof(t_none), t_bytes = 1;
+            
+            if (t_used + t_letter_size > p_output_length)
+                return false;
+            OXTMemoryCopy((byte_t *)p_output + t_used, t_letter, t_letter_size);
+            t_used += t_letter_size;
+            i += t_bytes;
+        }
+        r_used = t_used;
+        return true;
     }
     
     OXTTextEncodingEnumToAndroidSystemEncodingEnum(p_input_encoding, t_android_encoding);
@@ -596,13 +717,6 @@ bool OXTSystemExportImageToAlbum(OXTStringRef& r_save_result, OXTDataRef p_raw_d
     OXTAndroidEngineCall("exportImageToAlbum", "xdxx", &r_save_result, p_raw_data, p_file_name, *t_android_filetype);
     
     return true;
-}
-
-// SN-2014-12-11: [[ Merge-6.7.1-rc-4 ]]
-bool OXTSystemGetIsVoiceOverRunning(bool& r_is_vo_running)
-{
-    // Not implemented on Android
-    return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

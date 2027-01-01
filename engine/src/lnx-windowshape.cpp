@@ -58,11 +58,7 @@ OXTWindowShape *OXTImage::makewindowshape(const OXTGIntegerSize &p_size)
 		t_mask -> height = t_bitmap->height;
 		
 		t_has_mask = OXTImageBitmapHasTransparency(t_bitmap, t_has_alpha);
-#ifdef LIBGRAPHICS_BROKEN
-		if (t_has_alpha)
-#else
 		if (t_has_mask)
-#endif
 		{
 			// The mask is not sharp.
 			t_mask -> is_sharp = false;
@@ -76,33 +72,6 @@ OXTWindowShape *OXTImage::makewindowshape(const OXTGIntegerSize &p_size)
 			if (t_success)
 				surface_extract_alpha(t_bitmap->data, t_bitmap->stride, t_mask->data, t_mask->stride, t_mask->width, t_mask->height);
 		}
-#ifdef LIBGRAPHICS_BROKEN
-		else if (t_has_mask)
-		{
-			// The mask is sharp.
-			t_mask -> is_sharp = true;
-
-			// Stride and data are zero.
-			t_mask -> stride = 0;
-			t_mask -> data = nil;
-
-			// Handle is region.
-			Pixmap t_drawdata = nil, t_drawmask = nil;
-			OXTBitmap *t_maskimagealpha = nil;
-			t_success = OXTImageSplitPixmaps(t_bitmap, t_drawdata, t_drawmask, t_maskimagealpha);
-
-			if (t_success)
-			{
-				t_mask -> handle = (void*)t_drawmask;
-				t_drawmask = nil;
-			}
-
-			OXTscreen->freepixmap(t_drawdata);
-			OXTscreen->freepixmap(t_drawmask);
-			if (t_maskimagealpha != nil)
-				OXTscreen->destroyimage(t_maskimagealpha);
-		}
-#endif
 		else
 			t_success = false;
 	}

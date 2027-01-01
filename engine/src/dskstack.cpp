@@ -37,18 +37,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTWindowTraits OXTStack::getwindowtraits()
+OXTWindowTraits OXTDesktopStackWindow::GetTraits(void) const
 {
 	OXTWindowTraits t_traits;
-	t_traits.mode = mode;
-	t_traits.is_resizable = getflag(F_RESIZABLE);
-	t_traits.has_decorations = getflag(F_DECORATIONS);
-	t_traits.decorations = decorations;
-	t_traits.has_shape = m_window_shape != nil;
-	t_traits.is_composited = !isopaque() || (m_window_shape != nil && !m_window_shape->is_sharp);
-	t_traits.is_translucent = blendlevel < 100;
-	t_traits.ignores_mouse = getextendedstate(ECS_IGNORE_MOUSE_EVENTS);
-	t_traits.width = view_getrect().width;
+	t_traits.mode = m_stack.getrealmode();
+	t_traits.is_resizable = m_stack.getflag(F_RESIZABLE);
+	t_traits.has_decorations = m_stack.getflag(F_DECORATIONS);
+	t_traits.decorations = m_stack.getdecorations();
+	t_traits.has_shape = GetShape() != nil;
+	t_traits.is_composited = !m_stack.isopaque() || (GetShape() != nil && !HasSharpShape());
+	t_traits.is_translucent = m_stack.getblendlevel() < 100;
+	t_traits.ignores_mouse = m_stack.getextendedstate(ECS_IGNORE_MOUSE_EVENTS);
+	t_traits.width = m_stack.view_getrect().width;
 	return t_traits;
 }
 
@@ -62,15 +62,24 @@ OXTRectangle OXTWindowGetRectWithFrame(const OXTRectangle& p_rect, const OXTRect
 						   p_rect.height + (p_frame.height - p_content.height));
 }
 
+OXTRectangle OXTDesktopStackWindow::GetRect(void) const
+{
+	// (Without a user interface no stack has a window. This is what it has for its view then)
+	if (m_handle == nil)
+		return OXTRectangleMake(0, 0, 32, 32);
+
+	return GetContentRect();
+}
+
 // The effective rect of the stack: of its window with the frame. It is the one that the window
 // will have, when that is not the one it has now
-OXTRectangle OXTStack::view_platform_getwindowrect(OXTGAffineTransform& x_transform) const
+OXTRectangle OXTDesktopStackWindow::GetRectWithFrame(OXTGAffineTransform& x_transform) const
 {
-	if (window == nil)
-		return rect;
+	if (m_handle == nil)
+		return m_stack.getrect();
 
 	OXTRectangle t_content, t_frame;
-	view_platform_getframe(t_content, t_frame);
+	GetFrame(t_content, t_frame);
 
 	OXTRectangle t_rect;
 	t_rect = t_content;
@@ -79,12 +88,12 @@ OXTRectangle OXTStack::view_platform_getwindowrect(OXTGAffineTransform& x_transf
 		// The window gets the stack's rect when the screen is unlocked. (Without the
 		// stack's scale, that was wrong for one that has a scaleFactor or fills the screen)
 		OXTRectangle t_adjusted_rect;
-		view_calculate_viewports(rect, t_adjusted_rect, t_rect, x_transform);
+		m_stack.view_calculate_viewports(m_stack.getrect(), t_adjusted_rect, t_rect, x_transform);
 	}
 	else
 		// (On Linux this is what the window will have, when the window manager has not
 		// come yet to what it was asked for)
-		/* UNCHECKED */ OXTscreen->platform_getwindowgeometry(window, t_rect);
+		t_rect = GetContentRect();
 
 	return OXTWindowGetRectWithFrame(t_rect, t_content, t_frame);
 }
@@ -104,7 +113,7 @@ void OXTStack::setgeom()
 
 	// MW-2009-09-25: Ensure things are the right size when doing
 	//   remote dialog/menu windows.
-	if (window == nullptr)
+	if (!haswindow())
 	{
 		state &= ~CS_NEED_RESIZE;
 		// MW-2011-08-18: [[ Redraw ]] Update to use redraw.

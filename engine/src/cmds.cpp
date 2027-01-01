@@ -859,7 +859,8 @@ void OXTPut::exec_ctxt(OXTExecContext& ctxt)
             return;
         
 		OXTAutoValueRef t_val;
-		if (is_unicode && (prep == PT_UNDEFINED || prep == PT_CONTENT || prep == PT_MARKUP))
+		if (prep == PT_BINARY ||
+			(is_unicode && (prep == PT_UNDEFINED || prep == PT_CONTENT || prep == PT_MARKUP)))
         {
             OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kOXTExecValueTypeDataRef, &(&t_val));
 			if (ctxt . HasError())
@@ -1489,68 +1490,4 @@ void OXTAssertCmd::exec_ctxt(OXTExecContext& ctxt)
         ctxt . IgnoreLastError();
     
     OXTDebuggingExecAssert(ctxt, m_type, t_success, t_result);
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 }
-
-OXTMacSetIconCmd::~OXTMacSetIconCmd()
-{
-	delete m_icon_path;
-	delete m_file_path;
-}
-
-Parse_stat OXTMacSetIconCmd::parse(OXTScriptPoint &sp)
-{
-	initpoint(sp);
-	
-	// Check for optional opening parenthesis (function-style syntax)
-	bool t_has_paren = (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL);
-	
-	// Parse first expression
-	if (sp.parseexp(False, False, &m_icon_path) != PS_NORMAL)
-	{
-		sp.adderror(PE_MACSETICON_BADPARAM);
-		return PS_ERROR;
-	}
-	
-	// Expect comma separator
-	Symbol_type type;
-	if (sp.next(type) != PS_NORMAL || type != ST_SEP)
-	{
-		sp.adderror(PE_MACSETICON_BADPARAM);
-		return PS_ERROR;
-	}
-	
-	// Parse second expression
-	if (sp.parseexp(False, False, &m_file_path) != PS_NORMAL)
-	{
-		sp.adderror(PE_MACSETICON_BADPARAM);
-		return PS_ERROR;
-	}
-	
-	// Check for optional closing parenthesis
-	if (t_has_paren && sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
-	{
-		sp.adderror(PE_MACSETICON_BADPARAM);
-		return PS_ERROR;
-	}
-	
-	return PS_NORMAL;
-}
-
-void OXTMacSetIconCmd::exec_ctxt(OXTExecContext &ctxt)
-{
-	OXTAutoStringRef t_icon_path;
-	if (!ctxt . EvalExprAsStringRef(m_icon_path, EE_MACSETICON_BADPARAM, &t_icon_path))
-		return;
-	
-	OXTAutoStringRef t_file_path;
-	if (!ctxt . EvalExprAsStringRef(m_file_path, EE_MACSETICON_BADPARAM, &t_file_path))
-		return;
-	
-	OXTStringRef t_result;
-	OXTFilesEvalMacSetIcon(ctxt, *t_icon_path, *t_file_path, t_result);
-	OXTValueRelease(t_result);
-}
-#else /* OXT-TOM: Windows */
-}
-#endif /* OXT-TOM */

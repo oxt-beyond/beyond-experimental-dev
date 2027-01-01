@@ -46,6 +46,14 @@
 				'include',
 				'src',
 			],
+
+			'defines':
+			[
+				# What OpenSSL 3 has put aside (OPENSSL_API_COMPAT says that
+				# it is that version: thirdparty/libopenssl/libopenssl.gyp)
+				# is not in its headers then, so that it cannot come back
+				'OPENSSL_NO_DEPRECATED',
+			],
 			
 			'sources':
 			[
@@ -70,6 +78,27 @@
                             # We use some features that are behind config macros in old versions of Pango
                             'PANGO_ENABLE_BACKEND',
                             'PANGO_ENABLE_ENGINE',
+						],
+					},
+				],
+				[
+					# A player plays with the system's player there (the
+					# server's players play nothing)
+					'OS == "mac" or OS == "win"',
+					{
+						'sources!':
+						[
+							'src/player-legacy.cpp',
+						],
+					},
+				],
+				[
+					# The players of Android play nothing, as the server's
+					'OS != "android"',
+					{
+						'sources!':
+						[
+							'src/player-none.cpp',
 						],
 					},
 				],
@@ -141,7 +170,13 @@
 						[
 							# The OpenSSL API that libopenssl_stubs asks
 							# for, as on the desktop
-							'OPENSSL_API_COMPAT=0x10100000L',
+							'OPENSSL_API_COMPAT=0x30000000L',
+						],
+
+						# em-facecolors.cpp has what this one does not
+						'sources!':
+						[
+							'src/facecolors-noweb.cpp',
 						],
 					},
 				],
@@ -154,6 +189,13 @@
 							# dispatch methods as it helps catch certain errors at
 							# compile time rather than run time.
 							'OBJC_OLD_DISPATCH_PROTOTYPES=0',
+						],
+
+						# mac-facecolors.cpp has what this one does not
+						# (the server has no screen, and keeps this one)
+						'sources!':
+						[
+							'src/facecolors-nomac.cpp',
 						],
 					},
 				],

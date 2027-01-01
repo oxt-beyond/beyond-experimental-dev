@@ -10,7 +10,7 @@ script "revHyperCardScriptLibrary"
 -- reaching the bad line. (A sweep of 2,186 stacks found 69% losing at
 -- least one script, and 22% of all handlers lost with them.)
 --
--- revHyperCardFixScripts goes over the scripts of a stack just imported
+-- oxtHyperCardFixScripts goes over the scripts of a stack just imported
 -- and, for each one that does not compile:
 --
 -- 1. rewrites the HyperTalk forms below, outside string literals and
@@ -208,7 +208,7 @@ script "revHyperCardScriptLibrary"
 -- exists"" with fspec "cd fld Title", "do "global" && tNames" naming
 -- fileName or sound). The do's text goes through the library's
 -- hcDoText, which gives it back unchanged when it compiles as a statement
--- and otherwise as these rules rewrite it (revHyperCardDoText), with the
+-- and otherwise as these rules rewrite it (oxtHyperCardDoText), with the
 -- variables T2 renamed in the handler the do is in named as there. Text
 -- that compiles runs as before, and text the rules cannot fix stops as
 -- before.
@@ -435,15 +435,15 @@ local sFiredTotal
 -- out
 local sLeftOut, sLinesLeftOut
 
--- T81: the texts revHyperCardDoText has rewritten (by the stack's message
+-- T81: the texts oxtHyperCardDoText has rewritten (by the stack's message
 -- order, the renamed variables and the text: what it gave), and the
 -- variables of the handler a do is in that T2 renamed, which _Rewrite
 -- renames in the do's text too
 local sDoTexts, sDoRenamed
 
--- The handlers the last revHyperCardFixScripts left out, for
--- revHyperCardLeftOutHandlers, the lines it left out of handlers, for
--- revHyperCardLeftOutLines, and the object whose script it is fixing
+-- The handlers the last oxtHyperCardFixScripts left out, for
+-- oxtHyperCardLeftOutHandlers, the lines it left out of handlers, for
+-- oxtHyperCardLeftOutLines, and the object whose script it is fixing
 local sLeftOutLog, sLinesLeftOutLog, sObject, sLeftOutStack
 
 -- The pieces of the last _Match
@@ -453,6 +453,9 @@ local sMatch
 -- XCMDs (sStandInNames) and the XFCNs (sStandInFunctions)
 local sStandInNames
 local sStandInFunctions
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 -- The IDE loads this library at startup (revInternal__LoadLibrary, which
 -- sends extensionInitialize); without these handlers it was loaded but
@@ -499,7 +502,7 @@ behavior.
 
 Messages are locked while it runs, so that no handler of the stack runs.
 */
-function revHyperCardFixScripts pStack
+function oxtHyperCardFixScripts pStack
    local tObjects, tObject, tLines, tDefines, tExternals, tReport
    local tChanged, tSalvaged, tStubs, tLinesOut, tStill, tWasLocked, tLine, tSummary, tStandIns
 
@@ -610,11 +613,11 @@ function revHyperCardFixScripts pStack
 
    set the lockMessages to tWasLocked
    return tReport
-end revHyperCardFixScripts
+end oxtHyperCardFixScripts
 
 /*
 Rewrites one HyperTalk script so that it compiles here, without salvage
-and without probing: the rules revHyperCardFixScripts applies, for a
+and without probing: the rules oxtHyperCardFixScripts applies, for a
 script that is not in a stack.
 
 pScript (String): The HyperTalk script, as the engine imported it.
@@ -628,7 +631,7 @@ out), where doMenu keeps its name.
 
 Returns (String): The rewritten script.
 */
-function revHyperCardRewriteScript pScript, pExternals, pHyperTalk
+function oxtHyperCardRewriteScript pScript, pExternals, pHyperTalk
    local tExternals, tLine
    repeat for each line tLine in pExternals
       if tLine is not empty then put true into tExternals[_Lower(tLine)]
@@ -639,7 +642,7 @@ function revHyperCardRewriteScript pScript, pExternals, pHyperTalk
    put empty into sFunctionDefiners
    put empty into sObject
    return _Rewrite(pScript, empty, tExternals, false)
-end revHyperCardRewriteScript
+end oxtHyperCardRewriteScript
 
 /*
 Rewrites the text a "do" of an imported HyperCard stack runs, so that it
@@ -667,7 +670,7 @@ a script's handler, with the renamed variables named as in the handler the
 do runs in, so that the text puts into and reads the variables the handler
 does.
 */
-function revHyperCardDoText pText, pRenamed, pStack
+function oxtHyperCardDoText pText, pRenamed, pStack
    local tKey, tScript, tFixed, tExternals, tHyperTalk, tWord, tSaved, tCount
    if pText is empty then return pText
    -- An exit or a pass names the handler the do runs in, which the text
@@ -691,7 +694,7 @@ function revHyperCardDoText pText, pRenamed, pStack
    if _Compiles(tScript) and not _NamesRenamed(pText, pRenamed) then
       put pText into tFixed
    else
-      -- (the state of a revHyperCardFixScripts that is running, kept)
+      -- (the state of a oxtHyperCardFixScripts that is running, kept)
       put sHyperTalk into tSaved["hypertalk"]
       put sFired into tSaved["fired"]
       put sStackFunctions into tSaved["functions"]
@@ -737,7 +740,7 @@ function revHyperCardDoText pText, pRenamed, pStack
    if the number of elements of sDoTexts >= 500 then put empty into sDoTexts
    put tFixed into sDoTexts[tKey]
    return tFixed
-end revHyperCardDoText
+end oxtHyperCardDoText
 
 -- T81: whether pText has an exit or a pass (not in a string or a
 -- comment), whose handler name is the running handler's
@@ -791,7 +794,7 @@ true, so it is not done twice. Only properties are set: nothing a script
 reads changes but the colours, the threeD and the style of a standard
 button.
 */
-command revHyperCardClassicLook pStack
+command oxtHyperCardClassicLook pStack
    local tObject, tStyle, tKind
    if word 1 of pStack is not "stack" then put the long id of stack pStack into pStack
    if the uHyperCard["classic"] of pStack is true then return empty
@@ -825,11 +828,11 @@ command revHyperCardClassicLook pStack
    set the uHyperCard["classic"] of pStack to true
    unlock screen
    return empty
-end revHyperCardClassicLook
+end oxtHyperCardClassicLook
 
 -- The Mac fonts HyperCard stacks name that other systems do not have, and
 -- the faces to show each in, best first: "Name:face,face|...". Chicago's
--- is ChicagoFLF, which ships with the IDE (revHyperCardMacFontFile); the
+-- is ChicagoFLF, which ships with the IDE (oxtHyperCardMacFontFile); the
 -- others are faces of the same kind that Windows, macOS or Linux come
 -- with (Geneva in a wide sans like Verdana or DejaVu Sans, Monaco in a
 -- monospaced face), until look-alikes whose licences allow it ship too
@@ -837,14 +840,14 @@ constant kMacFontStandIns = "Chicago:ChicagoFLF|Geneva:Verdana,DejaVu Sans,Bitst
 
 /*
 The file of ChicagoFLF, the public-domain look-alike of the Mac font
-Chicago that <revHyperCardMacFonts> shows Chicago in: the IDE's
+Chicago that <oxtHyperCardMacFonts> shows Chicago in: the IDE's
 resources/supporting_files/fonts/hypercard/ChicagoFLF.ttf. The IDE does
-not load that folder at startup; <revHyperCardUseMacFonts> loads it.
+not load that folder at startup; <oxtHyperCardUseMacFonts> loads it.
 
 Returns (String): The path, or empty when this copy of the library has
 no such file beside it (the web Stack Player's).
 */
-function revHyperCardMacFontFile
+function oxtHyperCardMacFontFile
    local tPath
    set the itemDelimiter to slash
    put the effective filename of me into tPath
@@ -852,21 +855,21 @@ function revHyperCardMacFontFile
    put item 1 to -3 of tPath & "/resources/supporting_files/fonts/hypercard/ChicagoFLF.ttf" into tPath
    if there is not a file tPath then return empty
    return tPath
-end revHyperCardMacFontFile
+end oxtHyperCardMacFontFile
 
 /*
-Loads ChicagoFLF (<revHyperCardMacFontFile>) for this session, unless it
-is loaded: File > Import Stack does this before <revHyperCardMacFonts>,
+Loads ChicagoFLF (<oxtHyperCardMacFontFile>) for this session, unless it
+is loaded: File > Import Stack does this before <oxtHyperCardMacFonts>,
 and the IDE as a stack it gave the look-alikes opens again.
 
 Returns: Empty, or why the font was not loaded (the engine's "can't load
 font file", or "no font file"). A font that does not load is never an
 error: the text it would show is shown as it was.
 */
-command revHyperCardUseMacFonts
+command oxtHyperCardUseMacFonts
    local tFile, tError
    if "ChicagoFLF" is among the lines of the fontNames then return empty
-   put revHyperCardMacFontFile() into tFile
+   put oxtHyperCardMacFontFile() into tFile
    if tFile is empty then return "no font file"
    try
       start using font file tFile
@@ -874,7 +877,7 @@ command revHyperCardUseMacFonts
       return "can't load font file"
    end try
    return the result
-end revHyperCardUseMacFonts
+end oxtHyperCardUseMacFonts
 
 /*
 Shows the Mac fonts an imported HyperCard stack names in look-alikes
@@ -889,7 +892,7 @@ the fontNames when left out).
 
 Description:
 File > Import Stack does this for a new import unless the preference
-cHyperCardMacFonts is false, after <revHyperCardUseMacFonts>. Off the
+cHyperCardMacFonts is false, after <oxtHyperCardUseMacFonts>. Off the
 Mac, the engine shows a font it does not have in its default face,
 whose widths differ, so that text wrapped and spilled where it did not
 in HyperCard. The textFont of the stack, its cards, backgrounds and
@@ -902,7 +905,7 @@ load. What each name became is kept in the stack's uHyperCard["fonts"]
 true, so that it is not done twice. Stacks imported before are not
 changed.
 */
-command revHyperCardMacFonts pStack, pFontNames
+command oxtHyperCardMacFonts pStack, pFontNames
    local tMap, tName, tKey, tObject, tFont, tUsed, tBgOf, tBg, i, tId, tCard, tList, tOut
    if word 1 of pStack is not "stack" then put the long id of stack pStack into pStack
    if the uHyperCard["macfonts"] of pStack is true then return empty
@@ -965,7 +968,7 @@ command revHyperCardMacFonts pStack, pFontNames
    set the uHyperCard["macfonts"] of pStack to true
    unlock screen
    return empty
-end revHyperCardMacFonts
+end oxtHyperCardMacFonts
 
 -- The font runs of the text of pField that name a font of pMap set to its
 -- look-alike; each one found is set to true in pUsed. The runs are read
@@ -997,7 +1000,7 @@ came in and was converted, what the library stands in for, and what was
 dropped and why, each with where to look. File > Import Stack shows it
 after an import.
 
-pStack (String): The imported stack, after <revHyperCardFixScripts>.
+pStack (String): The imported stack, after <oxtHyperCardFixScripts>.
 
 pImportLog (String): The engine's import log, the hcImportStat (optional;
 the hcImportStat when left out).
@@ -1010,7 +1013,7 @@ nothing, or give empty, here) and "Dropped:" (the handlers and lines left
 out, what the import could not convert, the fonts this system lacks). A
 part with nothing in it is left out.
 */
-function revHyperCardImportSummary pStack, pImportLog
+function oxtHyperCardImportSummary pStack, pImportLog
    local tOut, tReport, tLine, tCount, tLeft, i, tNames, tType, tName, tLibrary, tDefines
    local tSounds, tMace, tTypes, tKind, tPicts, tFonts, tFont, tObject, tKey, tConverted
    local tDone, tStood, tDropped, tFunctionStandIns
@@ -1034,7 +1037,7 @@ function revHyperCardImportSummary pStack, pImportLog
    if tLine is not empty then put "From the resource fork:" && tLine & "." & return after tDone
 
    -- Dropped: what still does not compile
-   put revHyperCardLeftOutHandlers() into tLeft
+   put oxtHyperCardLeftOutHandlers() into tLeft
    if the number of elements of tLeft > 0 and sLeftOutStack is pStack then
       put "Left out:" && the number of elements of tLeft && _Plural(the number of elements of tLeft, "handler") && "still" \
             && _Plural(the number of elements of tLeft, "does", "do") && "not compile here, kept commented out in a handler that passes its message:" & return after tDropped
@@ -1043,7 +1046,7 @@ function revHyperCardImportSummary pStack, pImportLog
       end repeat
       if the number of elements of tLeft > 12 then put "   and" && the number of elements of tLeft - 12 && "more" & return after tDropped
    end if
-   put revHyperCardLeftOutLines() into tLeft
+   put oxtHyperCardLeftOutLines() into tLeft
    if the number of elements of tLeft > 0 and sLeftOutStack is pStack then
       put "Lines left out:" && the number of elements of tLeft && _Plural(the number of elements of tLeft, "line") && "of handlers" \
             && _Plural(the number of elements of tLeft, "does", "do") && "not compile here, each kept as a comment: its handler goes on past it," \
@@ -1075,7 +1078,7 @@ function revHyperCardImportSummary pStack, pImportLog
    set the itemDelimiter to comma
    -- (an XFCN that got no stand-in, a name that cannot be a handler's,
    -- is still dropped)
-   repeat for each line tLine in revHyperCardLibraryScript()
+   repeat for each line tLine in oxtHyperCardLibraryScript()
       if word 1 of tLine is among the words of "on function command" then put true into tLibrary[_Lower(word 2 of tLine)]
    end repeat
    repeat for each line tObject in _Objects(pStack)
@@ -1136,7 +1139,7 @@ function revHyperCardImportSummary pStack, pImportLog
       put "Resources not converted:" && tNames & return after tDropped
    end if
 
-   -- the Mac fonts shown in look-alikes (revHyperCardMacFonts)
+   -- the Mac fonts shown in look-alikes (oxtHyperCardMacFonts)
    put empty into tNames
    set the itemDelimiter to tab
    repeat for each line tLine in the uHyperCard["fonts"] of pStack
@@ -1166,7 +1169,7 @@ function revHyperCardImportSummary pStack, pImportLog
    if tDropped is not empty then put return & "Dropped:" & return & tDropped after tOut
    put return & "The full log is the stack's uHyperCard[" & quote & "scripts" & quote & "] and the hcImportStat." after tOut
    return tOut
-end revHyperCardImportSummary
+end oxtHyperCardImportSummary
 
 -- pWord for one, else its plural (pPlural, or pWord & "s")
 private function _Plural pCount, pWord, pPlural
@@ -1189,7 +1192,7 @@ private function _ShortObject pObject
 end _ShortObject
 
 /*
-The handlers the last <revHyperCardFixScripts> left out because they
+The handlers the last <oxtHyperCardFixScripts> left out because they
 still did not compile after its rewrites (each one's HyperTalk is kept,
 commented out, in a handler that passes its message): what a corpus
 sweep counts (tools/hypercard-sweep).
@@ -1199,12 +1202,12 @@ keys "object" (the long id of the object whose script it is in), "name",
 "error" (the first line of the engine's compile error, "number,line,
 column,token") and "text" (the handler as rewritten).
 */
-function revHyperCardLeftOutHandlers
+function oxtHyperCardLeftOutHandlers
    return sLeftOutLog
-end revHyperCardLeftOutHandlers
+end oxtHyperCardLeftOutHandlers
 
 /*
-The lines the last <revHyperCardFixScripts> left out of handlers that
+The lines the last <oxtHyperCardFixScripts> left out of handlers that
 did not compile: each a statement that still did not compile after its
 rewrites, in a handler that compiled without it and was kept so (rule
 T39). The line is a comment in the handler, which goes on past it; in a
@@ -1215,16 +1218,16 @@ Returns (Array): One element per line, numbered from 1, each with the
 keys "object" (the long id of the object whose script it is in), "name"
 (the handler's), "line" (its number in the handler, from 1 for the on
 line), "text" (its HyperTalk, on one line), "error" (the first line of
-the engine's compile error, as for <revHyperCardLeftOutHandlers>) and
+the engine's compile error, as for <oxtHyperCardLeftOutHandlers>) and
 "how" ("skipped" or "stops").
 */
-function revHyperCardLeftOutLines
+function oxtHyperCardLeftOutLines
    return sLinesLeftOutLog
-end revHyperCardLeftOutLines
+end oxtHyperCardLeftOutLines
 
 /*
 The script of the substack "HyperCard Library (<stack name>)" that
-<revHyperCardFixScripts> adds to an imported stack: the file
+<oxtHyperCardFixScripts> adds to an imported stack: the file
 revhypercardlibrary.livecodescript beside this library, without its
 first line. A copy of this library with no such file beside it (the web
 Stack Player carries one in its own stack) keeps that script in its
@@ -1232,7 +1235,7 @@ custom property cHyperCardLibraryScript.
 
 Returns (String): The script.
 */
-function revHyperCardLibraryScript
+function oxtHyperCardLibraryScript
    local tPath, tScript
    if the cHyperCardLibraryScript of me is not empty then
       return the cHyperCardLibraryScript of me
@@ -1245,7 +1248,7 @@ function revHyperCardLibraryScript
    -- the file is a script-only stack: its first line names it
    if word 1 of line 1 of tScript is "script" then delete line 1 of tScript
    return tScript
-end revHyperCardLibraryScript
+end oxtHyperCardLibraryScript
 
 ----------------------------------------------------------------------
 -- The objects and the library
@@ -1323,7 +1326,7 @@ private function _StandIns pStack, pDefines
    put empty into sStandInFunctions
    -- (an XCMD is called as a command, which a function of the library of
    -- its name, hcX_Replace, does not answer; an XFCN as a function)
-   repeat for each line tLine in revHyperCardLibraryScript()
+   repeat for each line tLine in oxtHyperCardLibraryScript()
       if word 1 of tLine is among the words of "on command" then put true into tLibrary[_Lower(word 2 of tLine)]
       if word 1 of tLine is "function" then put true into tFunctions[_Lower(word 2 of tLine)]
    end repeat
@@ -1362,7 +1365,7 @@ private function _StandIns pStack, pDefines
          put tName after sStandInNames
       end if
    end repeat
-   if tOut is not empty and not _Compiles(revHyperCardLibraryScript() & tOut) then
+   if tOut is not empty and not _Compiles(oxtHyperCardLibraryScript() & tOut) then
       put empty into sStandInNames
       put empty into sStandInFunctions
       return empty
@@ -1483,7 +1486,7 @@ private function _AddLibrary pStack, pStandIns
       _CreateHiddenStack tTemp
       set the mainStack of stack tTemp to the short name of pStack
       set the name of stack tTemp of pStack to tName
-      set the script of stack tName of pStack to revHyperCardLibraryScript() & pStandIns
+      set the script of stack tName of pStack to oxtHyperCardLibraryScript() & pStandIns
       set the uHyperCard["library"] of stack tName of pStack to true
       -- create opens it: closed, it is not the topStack the IDE's
       -- palettes and menus act on, and it stays a substack
@@ -1612,7 +1615,7 @@ private command _LogLeftOut pName, pText
 end _LogLeftOut
 
 -- The lines _LeaveOutLines left out of the handler pName (T39), for
--- revHyperCardLeftOutLines
+-- oxtHyperCardLeftOutLines
 private command _LogLinesLeftOut pName, pLines
    local tCount, i
    repeat with i = 1 to the number of elements of pLines
@@ -1646,7 +1649,7 @@ private function _VariableRefused pName
    if pName is not among the words of kRefused then return false
    if sVariableRefused[pName] is empty then
       if sProbe is empty then
-         -- (no probe outside revHyperCardFixScripts: trust the list)
+         -- (no probe outside oxtHyperCardFixScripts: trust the list)
          return true
       end if
       put not _Compiles("on hcProbe" && pName & return & "global" && pName & return & "put 1 into" && pName & return & "end hcProbe") into sVariableRefused[pName]
@@ -1825,7 +1828,7 @@ end _ForkExternal
 -- pName
 private function _LibraryCommand pName
    local tLine
-   repeat for each line tLine in revHyperCardLibraryScript()
+   repeat for each line tLine in oxtHyperCardLibraryScript()
       if word 1 of tLine is among the words of "on command" and word 2 of tLine is pName then return true
    end repeat
    return false
@@ -1889,7 +1892,7 @@ end _RenamedMessages
 -- call that found no handler of the stack's on to its own function (a
 -- card's function called from another card), which the call that is not
 -- renamed still reaches here, and the new name would reach nothing. (A
--- script in no stack, revHyperCardRewriteScript's, defines what it
+-- script in no stack, oxtHyperCardRewriteScript's, defines what it
 -- calls)
 private function _Reached pName
    local tId
@@ -2227,7 +2230,7 @@ private function _Rewrite pScript, pDefines, pExternals, pCompiled
             put "where" into tRename[tWord]
          end if
       end repeat
-      -- T81: in the text of a do (revHyperCardDoText), the variables T2
+      -- T81: in the text of a do (oxtHyperCardDoText), the variables T2
       -- renamed in the handler the do is in
       repeat for each key tWord in sDoRenamed
          put true into tVars[tWord]
@@ -3170,7 +3173,7 @@ end _DoTextCalls
 -- Whether the script being fixed is a field's or a button's, whose "me"
 -- is the control's text, here as in HyperCard: its long id begins "field
 -- id" or "button id" ("card field id", "bkgnd button id" with HyperCard's
--- addressing). (revHyperCardRewriteScript's script is no object's)
+-- addressing). (oxtHyperCardRewriteScript's script is no object's)
 private function _MeIsControl
    if word 1 of sObject is among the words of "card bkgnd" then return word 2 of sObject is among the words of "field button"
    return word 1 of sObject is among the words of "field button"
@@ -6605,7 +6608,7 @@ end _WindowRef
 -- "the" ("currTime of window x"). A property of this engine's objects
 -- (kChunkObjectProperties), a chunk's word or a word of the grammar is
 -- left to the other rules, and with no probe (outside
--- revHyperCardFixScripts) none is refused. A read is probed in a put:
+-- oxtHyperCardFixScripts) none is refused. A read is probed in a put:
 -- "get currTime of window x" compiles here, as "get currTime" and a call
 -- of a handler "of" with the window as its parameter, which fails each
 -- time it runs (a window is no container), so a get is fixed with the
@@ -7089,7 +7092,7 @@ end _MenuMessagesText
 -- statement rather than an expression: it starts with a name (not a
 -- function's, before "(") and does not compile as get's value (in
 -- parentheses, as get leaves what follows its expression); or, with no
--- probe (a script rewritten outside revHyperCardFixScripts), it starts
+-- probe (a script rewritten outside oxtHyperCardFixScripts), it starts
 -- with one of HyperTalk's commands followed by more
 private function _MenuMessageIsStatement pTokens, pIdx, pFrom, pTo, pSpan
    if pTokens[pIdx[pFrom]]["k"] is not "w" or (pFrom < pTo and _T(pTokens, pIdx[pFrom + 1]) is "(") then return false
@@ -8180,7 +8183,7 @@ end _Salvage
 -- it was imported, line for line (the rules keep a handler's lines), for
 -- the comments. Returns the handler, or empty if it still does not
 -- compile so; pLeftOut gets the lines left out, for
--- revHyperCardLeftOutLines
+-- oxtHyperCardLeftOutLines
 private function _LeaveOutLines pText, pHyperTalk, @pLeftOut
    local tLines, tCount, tHyperTalk, tLine, n, tError, tTries, k, s, e, m, tTokens, tCode, tFirst, tIndent, tStatement, tPart
    put empty into pLeftOut

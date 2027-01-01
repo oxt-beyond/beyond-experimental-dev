@@ -1,0 +1,72 @@
+Name: oxtMoveToPreviousRecord
+
+Synonyms: revMoveToPreviousRecord
+
+Type: command
+
+Syntax: oxtMoveToPreviousRecord <recordSetID>
+
+Summary:
+Moves to the previous <record> in a <record set (glossary)>. 
+
+Associations: database library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtMoveToPreviousRecord 31
+
+Example:
+oxtMoveToPreviousRecord testResults
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase function when the record set
+was created.
+
+The result:
+If the command could not move to the previous record because it's
+already at the first record or there are no records in the record set,
+the result <function> returns an error message that begins with the
+<string> "revdberr".
+
+Description:
+Use the <oxtMoveToPreviousRecord> <command> to move around within the
+selected set of <record|records>.
+
+>*Note:* Not all <database|databases> support the
+> <oxtMoveToPreviousRecord> <command>. Currently the
+> <oxtMoveToPreviousRecord> command is not supported by Oracle databases
+> and certain ODBC data sources.
+
+>*Important:*  The <oxtMoveToPreviousRecord> <command> is part of the 
+> <Database library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtMoveToPreviousRecord> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtMoveToNextRecord (command), function (control structure),
+oxtQueryIsAtStart (function), OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), record (glossary),
+command (glossary), record set (glossary),
+standalone application (glossary), database (glossary), string (keyword),
+Database library (library)
+
+Tags: database
+

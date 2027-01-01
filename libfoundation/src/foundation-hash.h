@@ -157,16 +157,6 @@ public:
  * representation is a subset of the object representation. */
 
 template <typename T>
-inline hash_t OXTHashObject(T p_object)
-{
-    /* TODO[C++11] Enable this assertion once all our C++ compilers support it. */
-    /* static_assert(std::is_trivially_copyable<T>::value,
-           "OXTHashObject can only be used with trivially copyable types"); */
-    return OXTHashBytes(reinterpret_cast<const void*>(&p_object),
-                       sizeof(p_object));
-}
-
-template <typename T>
 inline hash_t OXTHashObjectStream(hash_t p_start,
                                  T p_object)
 {

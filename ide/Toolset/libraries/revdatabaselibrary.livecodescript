@@ -1,4 +1,10 @@
 script "revdatabaselibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is not me then
@@ -8,10 +14,10 @@ on extensionInitialize
 
    -- If we are running in development mode, we must set the driver path
    if the environment is "development" then
-      if revEnvironmentIsInstalled() then
-         revSetDatabaseDriverPath revEnvironmentExternalsPath() & slash & "Database Drivers"
+      if oxtEnvironmentIsInstalled() then
+         oxtSetDatabaseDriverPath oxtEnvironmentExternalsPath() & slash & "Database Drivers"
       else
-         revSetDatabaseDriverPath revEnvironmentBinariesPath()
+         oxtSetDatabaseDriverPath oxtEnvironmentBinariesPath()
       end if
    end if
 end extensionInitialize
@@ -61,9 +67,9 @@ global gREVDatabaseConnection
 # Returns
 #   A sorted string containing all the connection details for pObect, in the format of a "Database connection info string".
 #   (See comment at top of script for details).
-function revQueryConnectionInfo pObject
+function oxtQueryConnectionInfo pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
   local tInfo
   put "dbtype",tolower(the cREVDatabaseQuery["dbtype"] of tObject) & return & \
@@ -76,7 +82,7 @@ function revQueryConnectionInfo pObject
   sort tInfo
   
   return tInfo
-end revQueryConnectionInfo
+end oxtQueryConnectionInfo
 
 # Parameters
 #   pObject : reference to the query object to act on
@@ -86,26 +92,26 @@ end revQueryConnectionInfo
 #   Retrieves the database connection details from pObject and first checks if the query is already connected
 #   if so then returns the connection id. 
 #   If the query is is not connected then the function attempts to connect. If this succeeds then the connection id is returned.
-#   If the attempted connection fails, then the message "revDatabaseError" is sent to the query object and empty is returned.
-function revCheckConnection pObject
+#   If the attempted connection fails, then the message "oxtDatabaseError" is sent to the query object and empty is returned.
+function oxtCheckConnection pObject
   local tResult
-  put revQueryLongName(pObject) into pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tInfo
-  put revQueryConnectionInfo(pObject) into tInfo
+  put oxtQueryConnectionInfo(pObject) into tInfo
   
   local tIndex
   put base64Encode(tInfo) into tIndex
   put gREVDatabaseConnection[tIndex] into tResult
-  if (tResult is a number) and (tResult is not among the items of revdb_connections()) then
+  if (tResult is a number) and (tResult is not among the items of oxtdb_connections()) then
     -- if the connection is disconnected while still having items in the connection cache
     split tInfo by return and comma
     
     local tConnectResult
     if tInfo["dbtype"] is "valentina" then
-      put revdb_connect(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"], 3 * 1024, tInfo["dbuser"], tInfo["dbpassword"]) into tConnectResult
+      put oxtdb_connect(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"], 3 * 1024, tInfo["dbuser"], tInfo["dbpassword"]) into tConnectResult
     else
-      put revdb_connect(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"], tInfo["dbport"], tInfo["dbssl"]) into tConnectResult
+      put oxtdb_connect(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"], tInfo["dbport"], tInfo["dbssl"]) into tConnectResult
     end if
     
     if tConnectResult is a number then
@@ -113,12 +119,12 @@ function revCheckConnection pObject
       put tConnectResult into tResult
     else
       set the cREVDatabaseQuery["sqlresult"] of pObject to tConnectResult
-      revHandleQueryError pObject, "Connect", pObject
+      oxtHandleQueryError pObject, "Connect", pObject
       put empty into tResult
     end if
   end if
   return tResult
-end revCheckConnection
+end oxtCheckConnection
 
 # Parameters
 #   pDB : A connection info string, see comments at start of script for details
@@ -126,7 +132,7 @@ end revCheckConnection
 #   true if pDB represents a known database connection for a query object, false otherwise
 # Description
 #   Known database connections are stored in the global array gREVDatabaseConnection.
-function revIsConnection pDB
+function oxtIsConnection pDB
   local tIndex
   put base64Encode(pDB) into tIndex
   
@@ -137,7 +143,7 @@ function revIsConnection pDB
   else
     return false
   end if
-end revIsConnection
+end oxtIsConnection
 
 # Parameters
 #   pObject : reference to the query object to act on
@@ -147,18 +153,18 @@ end revIsConnection
 #   Retrieves the connection details from the query object and checks that there is a known database connection associated with the query.
 #   Gets the list of names that the connection has (some of these may be from other query objects), finds the name that the current
 #   query object refers to the connection by, and replaces it with pNewName in the global array gREVDatabaseConnection.
-on revChangeConnection pObject, pNewName
-  put revQueryLongName(pObject) into pObject
-  if revValidConnection(pObject) then
+on oxtChangeConnection pObject, pNewName
+  put oxtQueryLongName(pObject) into pObject
+  if oxtValidConnection(pObject) then
     local tInfo
-    put revQueryConnectionInfo(pObject) into tInfo
+    put oxtQueryConnectionInfo(pObject) into tInfo
     
-    # OK-2007-10-23 : This looks like a bug because revIsConnection base64Encodes tInfo again...
+    # OK-2007-10-23 : This looks like a bug because oxtIsConnection base64Encodes tInfo again...
     # This line should be moved when there is time to test it doesn't break stuff
     local tIndex
     put base64Encode(tInfo) into tIndex
     -- checks if there is a database connection and changes the name
-    if revIsConnection(tInfo) then
+    if oxtIsConnection(tInfo) then
       
       local tName
       put the cREVDatabaseQuery["name"] of pObject into tName
@@ -174,13 +180,13 @@ on revChangeConnection pObject, pNewName
       end if
     end if
   end if
-end revChangeConnection
+end oxtChangeConnection
 
-on revAddConnection pObject, pID
-  put revQueryLongName(pObject) into pObject
+on oxtAddConnection pObject, pID
+  put oxtQueryLongName(pObject) into pObject
   
   local tInfo
-  put revQueryConnectionInfo(pObject) into tInfo
+  put oxtQueryConnectionInfo(pObject) into tInfo
   
   local tIndex
   put base64Encode(tInfo) into tIndex
@@ -206,13 +212,13 @@ on revAddConnection pObject, pID
     put tNumber into gREVDatabaseConnection[tIndex,"Number"]
     put tName into item tNumber of gREVDatabaseConnection[tIndex,"Name"]
   end if
-end revAddConnection
+end oxtAddConnection
 
-on revRemoveConnection pObject
-  put revQueryLongName(pObject) into pObject
+on oxtRemoveConnection pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tInfo
-  put revQueryConnectionInfo(pObject) into tInfo
+  put oxtQueryConnectionInfo(pObject) into tInfo
   
   local tIndex
   put base64Encode(tInfo) into tIndex
@@ -230,7 +236,7 @@ on revRemoveConnection pObject
       put gREVDatabaseConnection[tIndex] into tConnectionId
       
       local tResult
-      put revdb_disconnect(tConnectionId) after tResult
+      put oxtdb_disconnect(tConnectionId) after tResult
       put empty into gREVDatabaseConnection[tIndex]
       put empty into gREVDatabaseConnection[tIndex,"Number"]
       put empty into gREVDatabaseConnection[tIndex,"Name"]
@@ -248,9 +254,9 @@ on revRemoveConnection pObject
       delete item tItemNumber of gREVDatabaseConnection[tIndex,"Name"]
     end if
   end if
-end revRemoveConnection
+end oxtRemoveConnection
 
-function revGetDatabaseConnection pStack
+function oxtGetDatabaseConnection pStack
   local tResult
   
   local tStackObject
@@ -267,13 +273,13 @@ function revGetDatabaseConnection pStack
     local tObject
     put the long id of background i into tObject
     put the short name of tObject into tObject
-    put revQueryLongName(tObject) into tObject
-    if (tObject is not empty) and (revValidConnection(tObject)) then
+    put oxtQueryLongName(tObject) into tObject
+    if (tObject is not empty) and (oxtValidConnection(tObject)) then
       
       local tInfo
-      put revQueryConnectionInfo(tObject) into tInfo
+      put oxtQueryConnectionInfo(tObject) into tInfo
       
-      if revIsConnection(tInfo) then
+      if oxtIsConnection(tInfo) then
         
         local tIndex
         put base64Encode(tInfo) into tIndex
@@ -285,7 +291,7 @@ function revGetDatabaseConnection pStack
         put gREVDatabaseConnection[tIndex,"Number"] into tNumber
         put "Query Names:" & tab & tNames & tab & cr after tResult
         put "Number of Connections:" & tab & tNumber & tab & cr after tResult
-        put "Connection ID:" & tab & revCheckConnection(tObject) & tab & cr after tResult
+        put "Connection ID:" & tab & oxtCheckConnection(tObject) & tab & cr after tResult
         put "Type:" & tab & tolower(the cREVDatabaseQuery["dbtype"] of tObject) & tab & cr after tResult
         put "Host:" & tab & the cREVDatabaseQuery["dbhost"] of tObject & tab & cr after tResult
         put "Database:" & tab & the cREVDatabaseQuery["dbdatabase"] of tObject & tab & cr after tResult
@@ -299,58 +305,58 @@ function revGetDatabaseConnection pStack
   end repeat
   if the last char of tResult is cr then delete the last char of tResult
   return tResult
-end revGetDatabaseConnection
+end oxtGetDatabaseConnection
 
-on revConnectQuery pObject
-   put revQueryLongName(pObject) into pObject
+on oxtConnectQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tInfo
-   put revQueryConnectionInfo(pObject) into tInfo
+   put oxtQueryConnectionInfo(pObject) into tInfo
    
-   if revIsConnection(tInfo) is false then
+   if oxtIsConnection(tInfo) is false then
       split tInfo by return and comma
       if tInfo["dbtype"] is "valentina" then
          if the platform is "Win32" then
             replace "/" with "\" in tInfo["dbdatabase"]
          end if
          local tResult
-         put revdb_connect(tInfo["dbtype"],tInfo["dbhost"],tInfo["dbdatabase"],tInfo["dbuser"],tInfo["dbpassword"],3*1024,tInfo["dbuser"],tInfo["dbpassword"]) into tResult
+         put oxtdb_connect(tInfo["dbtype"],tInfo["dbhost"],tInfo["dbdatabase"],tInfo["dbuser"],tInfo["dbpassword"],3*1024,tInfo["dbuser"],tInfo["dbpassword"]) into tResult
       else
          # OK-2008-07-03 : Bug 6333 : Connection to MySQL / PostgreSQL was failing with non-default ports.
          # If the database is of a type where ports can be specified and a port has been specified, then pass this
-         # to the revOpenDatabase function after the hostname parameter.
+         # to the oxtOpenDatabase function after the hostname parameter.
          if (tInfo["dbtype"] is "MySQL" or tInfo["dbtype"] is "PostgreSQL") and (tInfo["dbport"] is not empty) then
-            put revOpenDatabase(tInfo["dbtype"], (tInfo["dbhost"] & ":" & tInfo["dbport"]), tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"],tInfo["dbssl"]) into tResult
+            put oxtOpenDatabase(tInfo["dbtype"], (tInfo["dbhost"] & ":" & tInfo["dbport"]), tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"],tInfo["dbssl"]) into tResult
          else
-            put revOpenDatabase(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"],tInfo["dbssl"]) into tResult
+            put oxtOpenDatabase(tInfo["dbtype"], tInfo["dbhost"], tInfo["dbdatabase"], tInfo["dbuser"], tInfo["dbpassword"],tInfo["dbssl"]) into tResult
          end if
       end if
       if tResult is a number then
-         revAddConnection pObject,tResult
+         oxtAddConnection pObject,tResult
       else
          set the cREVDatabaseQuery["sqlresult"] of pObject to tResult
-         revHandleQueryError pObject, "Connect", pObject
+         oxtHandleQueryError pObject, "Connect", pObject
       end if
    else
-      revAddConnection pObject
+      oxtAddConnection pObject
    end if   
    return tResult
-end revConnectQuery
+end oxtConnectQuery
 
 
 #engine syntax: disconnect query
-on revDisconnectQuery pObject
-  put revQueryLongName(pObject) into pObject
-  if revCursorOfQuery(pObject) is not empty then
-    revCloseCursorOfQuery pObject
+on oxtDisconnectQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  if oxtCursorOfQuery(pObject) is not empty then
+    oxtCloseCursorOfQuery pObject
   end if
-  revRemoveConnection pObject
-end revDisconnectQuery
+  oxtRemoveConnection pObject
+end oxtDisconnectQuery
 
 #engine syntax: none connection dies when query is deleted
-# OK-2008-03-05 : Bug 5974. Added the pDontUpdateView parameter. See comment above revDBQueryRefreshSQL.
-on revCloseCursorOfQuery pObject, pDontUpdateView
-   put revQueryLongName(pObject) into pObject
+# OK-2008-03-05 : Bug 5974. Added the pDontUpdateView parameter. See comment above oxtDBQueryRefreshSQL.
+on oxtCloseCursorOfQuery pObject, pDontUpdateView
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -362,18 +368,18 @@ on revCloseCursorOfQuery pObject, pDontUpdateView
       set the cRevDatabaseQuery["columncount"] of pObject to empty
       set the cRevDatabaseQuery["columntypes"] of pObject to empty
    else if cursorVerify(pObject, tCursorId) is not empty then
-      get revdb_closecursor(tCursorId)
+      get oxtdb_closecursor(tCursorId)
    end if
    set the cREVDatabaseQuery["cursorid"] of pObject to empty
    
    if pDontUpdateView is not "true" then
-      revDisplayQuery pObject -- clear linked objects
+      oxtDisplayQuery pObject -- clear linked objects
    end if
-end revCloseCursorOfQuery
+end oxtCloseCursorOfQuery
 
-on revAddQueryObjectLink pObject,pDataLinkedObject
-  revDBDisplayLinkedObject pDataLinkedObject
-end revAddQueryObjectLink
+on oxtAddQueryObjectLink pObject,pDataLinkedObject
+  oxtDBDisplayLinkedObject pDataLinkedObject
+end oxtAddQueryObjectLink
 
 # OK-2007-10-24 : Modified library to support generation of SQL queries on demand from a set
 # of properties.
@@ -383,9 +389,9 @@ end revAddQueryObjectLink
 # Returns
 #   The sql command for the specified query object. This may be dynamically generated from other properties of the object
 #   but not in all cases.
-private function revQuerySqlCommand pObject
+private function oxtQuerySqlCommand pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
   # If there is a hardcoded sql query set on the object (i.e. old behavior) then just return this
   local tAdvancedQuery
@@ -396,10 +402,10 @@ private function revQuerySqlCommand pObject
   
   # Otherwise generate a query from the object's properties
   local tTable, tColumns, tFilters, tOrder
-  put revQueryFormatIdentifier(revGetQueryProperty(tObject, "sqlTable")) into tTable
-  put revGetQueryProperty(tObject, "sqlColumns") into tColumns
-  put revGetQueryProperty(tObject, "sqlFilters") into tFilters
-  put revGetQueryProperty(tObject, "sqlOrder") into tOrder
+  put oxtQueryFormatIdentifier(oxtGetQueryProperty(tObject, "sqlTable")) into tTable
+  put oxtGetQueryProperty(tObject, "sqlColumns") into tColumns
+  put oxtGetQueryProperty(tObject, "sqlFilters") into tFilters
+  put oxtGetQueryProperty(tObject, "sqlOrder") into tOrder
   
   # Default to all columns if none specified
   if tColumns is empty then
@@ -410,40 +416,40 @@ private function revQuerySqlCommand pObject
   put "SELECT " & tColumns & " FROM " & tTable into tSql
   
   if tFilters is not empty then
-    put " WHERE " & revQueryProcessFilters(tFilters, pObject) after tSql
+    put " WHERE " & oxtQueryProcessFilters(tFilters, pObject) after tSql
   end if
   
   if tOrder is not empty then
-    put " ORDER BY " & revQueryProcessOrder(tOrder, pObject) after tSQL
+    put " ORDER BY " & oxtQueryProcessOrder(tOrder, pObject) after tSQL
   end if
   
   return tSQL
-end revQuerySqlCommand
+end oxtQuerySqlCommand
 
 # Parameters
 #   pColumns : return delimited list of column names
 # Returns
 #   A comma delimited list of formatted column names suitable for use in an sql query
-private function revQueryProcessColumns pColumns
+private function oxtQueryProcessColumns pColumns
   if pColumns is empty then
     return "*"
   end if
   
   local tProcessedColumns
   repeat for each line tColumn in pColumns
-    put revQueryFormatIdentifier(tColumn) & comma after tProcessedColumns
+    put oxtQueryFormatIdentifier(tColumn) & comma after tProcessedColumns
   end repeat
   delete the last char of tProcessedColumns
   
   return tProcessedColumns
-end revQueryProcessColumns
+end oxtQueryProcessColumns
 
 # Parameters
 #   pFilters : return delimited list of urlEncoded filter details, format described below
 #   pObject  : reference to the query object to act on
 # Returns
 #   A partial sql statement that links ao
-private function revQueryProcessFilters pFilters, pObject
+private function oxtQueryProcessFilters pFilters, pObject
   local tSql
   
   local tColumn, tOperator, tValue
@@ -454,9 +460,9 @@ private function revQueryProcessFilters pFilters, pObject
     put line 4 of it into tValue
     
     local tFilterApplication
-    put revGetQueryProperty(pObject, "sqlFilterApplication") into tFilterApplication
+    put oxtGetQueryProperty(pObject, "sqlFilterApplication") into tFilterApplication
     
-    put revQueryFormatIdentifier(tColumn) && tOperator && revQueryFormatFilterValue(tValue) into tSql
+    put oxtQueryFormatIdentifier(tColumn) && tOperator && oxtQueryFormatFilterValue(tValue) into tSql
     if tFilterApplication is "all" then
       put " AND " after tSql
     else
@@ -466,55 +472,55 @@ private function revQueryProcessFilters pFilters, pObject
   delete the last word of tSql
   
   return tSql
-end revQueryProcessFilters
+end oxtQueryProcessFilters
 
 # Parameters
 #   pOrder : a two line string. Line 1 is the name of the column to order by. Line 2 is either "DESC" and "ASC"
 #            and represents the direction to order in.
-private function revQueryProcessOrder pOrder
+private function oxtQueryProcessOrder pOrder
   local tColumn, tDirection
   put line 1 of pOrder into tColumn
   put line 2 of pOrder into tDirection
   
   local tSql
-  put revQueryFormatIdentifier(tColumn) && toUpper(tDirection) into tSql
+  put oxtQueryFormatIdentifier(tColumn) && toUpper(tDirection) into tSql
   return tSql
-end revQueryProcessOrder
+end oxtQueryProcessOrder
 
 # Parameters
 #   pValue : the filter value to format
 # Returns
 #   The formatted filter value ready for use in an sql statement.
-private function revQueryFormatFilterValue pValue
+private function oxtQueryFormatFilterValue pValue
   return pValue
-end revQueryFormatFilterValue
+end oxtQueryFormatFilterValue
 
 # Parameters
 #   pIdentifier : an sql identifier e.g. column or table name
 # Returns
 #   The formatted version of the identifier suitable for use in an SQL query
-private function revQueryFormatIdentifier pIdentifier
+private function oxtQueryFormatIdentifier pIdentifier
   return "`" & pIdentifier & "`"
-end revQueryFormatIdentifier
+end oxtQueryFormatIdentifier
 
 # OK-2008-03-05 : Added extra parameter to fix bug 5974
-# The bug was caused when this command was called by revDBDisplayLinkedObject,
-# and the cursor was non-emtpy. This resulted in revCloseCursorOfQuery being called
-# which after closing the query, refreshed the view, causing revDBDisplayLinkedObject
+# The bug was caused when this command was called by oxtDBDisplayLinkedObject,
+# and the cursor was non-emtpy. This resulted in oxtCloseCursorOfQuery being called
+# which after closing the query, refreshed the view, causing oxtDBDisplayLinkedObject
 # to be triggered again, and thus entering an infinite loop. I added the extra parameter
-# to avoid changing the semantics of revCloseCursorOfQuery.
-on revDBQueryRefreshSQL pObject, pDontUpdateView
-   put revQueryLongName(pObject) into pObject
-   if revCursorOfQuery(pObject) is not empty then
-      revCloseCursorOfQuery pObject, pDontUpdateView
+# to avoid changing the semantics of oxtCloseCursorOfQuery.
+on oxtDBQueryRefreshSQL pObject, pDontUpdateView
+   put oxtQueryLongName(pObject) into pObject
+   if oxtCursorOfQuery(pObject) is not empty then
+      oxtCloseCursorOfQuery pObject, pDontUpdateView
    end if
    
    local tQuery
    --put the cREVDatabaseQuery["sqlquery"] of pObject into tQuery
-   put revQuerySqlCommand(pObject) into tQuery
+   put oxtQuerySqlCommand(pObject) into tQuery
    
    local tConnection
-   put revConnectionOfQuery(pObject) into tConnection
+   put oxtConnectionOfQuery(pObject) into tConnection
    
    local tResult, tNoConnection
    if tQuery is empty or tConnection is empty then 
@@ -524,27 +530,27 @@ on revDBQueryRefreshSQL pObject, pDontUpdateView
    if (word 1 of tQuery is among the items of "select,show,describe") and (tNoConnection is not true) then
       # OK-2008-01-28 : Separate function for blobs no longer required
       --    if the cRevDatabaseQuery["displaybinarydata"] of pObject is true then
-      --      put revdb_queryblob(tConnection, tQuery) into tResult
+      --      put oxtdb_queryblob(tConnection, tQuery) into tResult
       --    else
       
-      put revdb_query(tConnection, tQuery) into tResult
+      put oxtdb_query(tConnection, tQuery) into tResult
       
       --    end if
       if tResult is not a number then
          set the cREVDatabaseQuery["cursorid"] of pObject to empty
          set the cREVDatabaseQuery["sqlresult"] of pObject to tResult
-         revHandleQueryError pObject, "ExecuteQuery", pObject
+         oxtHandleQueryError pObject, "ExecuteQuery", pObject
       else
          local tCursorId
          put tResult into tCursorId
          set the cREVDatabaseQuery["cursorid"] of pObject to tCursorId
       end if
       if the cRevDatabaseQuery["cacheresults"] of pObject is true then
-         RevDBQueryCacheSQLResults pObject
+         oxtDBQueryCacheSQLResults pObject
          set the cREVDatabaseQuery["cursorid"] of pObject to "cached"
          
          if cursorVerify(pObject, tCursorId) is not empty then
-            get revdb_closecursor(tCursorId)
+            get oxtdb_closecursor(tCursorId)
          end if
       end if
    else
@@ -556,68 +562,68 @@ on revDBQueryRefreshSQL pObject, pDontUpdateView
    
    
    return tResult
-end revDBQueryRefreshSQL
+end oxtDBQueryRefreshSQL
 
-on revDBQueryCacheSQLResults pObject
-   put revQueryLongName(pObject) into pObject
+on oxtDBQueryCacheSQLResults pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    
    # OK-2007-10-24 : Added to prevent infinite loop in the case of invalid cursor id
    if cursorVerify(pObject, tCursorId) is empty then
-      exit revDBQueryCacheSQLResults
+      exit oxtDBQueryCacheSQLResults
    end if
    
-   get revDB_MoveFirst(tCursorId)
+   get oxtdb_movefirst(tCursorId)
    
    local tRecordCount
    put 0 into tRecordCount
    
    local tColumnNames
-   put revdb_columnnames(tCursorId) into tColumnNames
+   put oxtdb_columnnames(tCursorId) into tColumnNames
    
    local tColumnCount
    local tDataArray
-   repeat while revDB_IsEOF(tCursorId) is not true
+   repeat while oxtdb_iseof(tCursorId) is not true
       add 1 to tRecordCount
       put 0 into tColumnCount
       repeat for each item tColumnName in tColumnNames
          add 1 to tColumnCount
          
          local tColumnData
-         if revDB_ColumnIsNull(tCursorId, tColumnCount) is true then
+         if oxtdb_columnisnull(tCursorId, tColumnCount) is true then
             put "NULL" into tColumnData
          else
-            put revDB_ColumnByNumber(tCursorId, tColumnCount) into tColumnData
+            put oxtdb_columnbynumber(tCursorId, tColumnCount) into tColumnData
          end if
          put tColumnData into tDataArray[tRecordCount, tColumnName]
       end repeat
-      get revDB_MoveNext(tCursorId)
+      get oxtdb_movenext(tCursorId)
    end repeat
-   get revDB_MoveFirst(tCursorId)
+   get oxtdb_movefirst(tCursorId)
    
    set the customproperties["CRevDatabaseQueryCache"] of pObject to tDataArray
    set the cRevDatabaseQuery["currentrecord"] of pObject to 1
    set the cRevDatabaseQuery["recordcount"] of pObject to tRecordCount
    set the cRevDatabaseQuery["columnnames"] of pObject to tColumnNames
-   set the cRevDatabaseQuery["columncount"] of pObject to revdb_columncount(tCursorId)
-   set the cRevDatabaseQuery["columnlengths"] of pObject to revdb_columnlengths(tCursorId)
-   set the cRevDatabaseQuery["columntypes"] of pObject to revdb_columntypes(tCursorId)
-end revDBQueryCacheSQLResults
+   set the cRevDatabaseQuery["columncount"] of pObject to oxtdb_columncount(tCursorId)
+   set the cRevDatabaseQuery["columnlengths"] of pObject to oxtdb_columnlengths(tCursorId)
+   set the cRevDatabaseQuery["columntypes"] of pObject to oxtdb_columntypes(tCursorId)
+end oxtDBQueryCacheSQLResults
 
-on revRefreshQuery pObject
-  put revQueryLongName(pObject) into pObject
-  revDBQueryRefreshSQL pObject
-  revDisplayQuery pObject
-end revRefreshQuery
+on oxtRefreshQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  oxtDBQueryRefreshSQL pObject
+  oxtDisplayQuery pObject
+end oxtRefreshQuery
 
-on revDisplayQuery pObject
-  put revQueryLongName(pObject) into pObject
+on oxtDisplayQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tDefault
   put the short name of the defaultStack into tDefault
-  set the defaultStack to revTargetStack(pObject)
+  set the defaultStack to oxtTargetStack(pObject)
   repeat with i = 1 to the number of controls
     
     local tDataLinkObject
@@ -630,7 +636,7 @@ on revDisplayQuery pObject
       if the first char of tWhichQueryControl is quote then delete the first char of tWhichQueryControl
       if the last char of tWhichQueryControl is quote then delete the last char of tWhichQueryControl
       if (tWhichQueryControl) is (the short name of pObject) then
-        revDBDisplayLinkedObject tDataLinkObject
+        oxtDBDisplayLinkedObject tDataLinkObject
       end if
       put the cREVDatabase["menuqueryobject"] of tDataLinkObject into tWhichQueryControl
       if tWhichQueryControl is empty then next repeat
@@ -638,7 +644,7 @@ on revDisplayQuery pObject
       if the first char of tWhichQueryControl is quote then delete the first char of tWhichQueryControl
       if the last char of tWhichQueryControl is quote then delete the last char of tWhichQueryControl
       if (tWhichQueryControl) is (the short name of pObject) then
-        revDBUpdateMenuText tDataLinkObject
+        oxtDBUpdateMenuText tDataLinkObject
       end if
     end if
   end repeat
@@ -646,7 +652,7 @@ on revDisplayQuery pObject
   # OK-2008-02-14 : Added message to allow user stack's to perform actions in response to query refresh.
   lock screen
   try
-    send "queryRecordChanged" && revQueryShortName(pObject) to this card
+    send "queryRecordChanged" && oxtQueryShortName(pObject) to this card
   catch someError
     -- do nothing if there is no handler
   end try
@@ -654,15 +660,15 @@ on revDisplayQuery pObject
    
    
   set the defaultStack to tDefault
-end revDisplayQuery
+end oxtDisplayQuery
 
-on revChangeQueryObjectName pObject,pNewName
-  put revQueryLongName(pObject) into pObject
-  revChangeConnection pObject,pNewName
+on oxtChangeQueryObjectName pObject,pNewName
+  put oxtQueryLongName(pObject) into pObject
+  oxtChangeConnection pObject,pNewName
   
   local tDefault
   put the short name of the defaultStack into tDefault
-  set the defaultStack to revTargetStack(pObject)
+  set the defaultStack to oxtTargetStack(pObject)
   repeat with i = 1 to the number of controls
     
     local tDataLinkObject
@@ -674,30 +680,30 @@ on revChangeQueryObjectName pObject,pNewName
       if the first char of tWhichQueryControl is quote then delete the first char of tWhichQueryControl
       if the last char of tWhichQueryControl is quote then delete the last char of tWhichQueryControl
       if (tWhichQueryControl) is (the short name of pObject) then
-        revDBChangeQueryObjectName tDataLinkObject, pNewName
+        oxtDBChangeQueryObjectName tDataLinkObject, pNewName
       end if
     end if
   end repeat
   set the defaultStack to tDefault
-end revChangeQueryObjectName
+end oxtChangeQueryObjectName
 
-on revDBChangeQueryObjectName pDataLinkObject, pNewName
+on oxtDBChangeQueryObjectName pDataLinkObject, pNewName
   if the cREVDatabase["queryobject"] of pDataLinkObject is not empty then
     local tObject
     put the cREVDatabase["queryobject"] of pDataLinkObject into tObject
   else
-    exit revDBChangeQueryObjectName
+    exit oxtDBChangeQueryObjectName
   end if
-  put revQueryLongName(tObject) into tObject
+  put oxtQueryLongName(tObject) into tObject
   -- just want to replace the name of the background not the stack if it has the same name
   put quote & pNewName & quote into pNewName
   put pNewName into word 2 of tObject
   set the cREVDatabase["queryobject"] of pDataLinkObject to tObject
-end revDBChangeQueryObjectName
+end oxtDBChangeQueryObjectName
 
-command revDBDisplayLinkedObject pDataLinkObject
+command oxtDBDisplayLinkedObject pDataLinkObject
   if the cREVDatabase["queryobject"] of pDataLinkObject is empty then
-    exit revDBDisplayLinkedObject
+    exit oxtDBDisplayLinkedObject
   end if
   
   local tObject
@@ -707,10 +713,10 @@ command revDBDisplayLinkedObject pDataLinkObject
   put the cREVDatabase["linkcolumn"] of pDataLinkObject into tWhichColumn
   if tWhichColumn is empty then
     if the cREVDatabase["showRecordNumber"] of pDataLinkObject is true then
-      revDBDisplayRecordNumber pDataLinkObject, tObject
+      oxtDBDisplayRecordNumber pDataLinkObject, tObject
     end if
      
-    exit revDBDisplayLinkedObject
+    exit oxtDBDisplayLinkedObject
   end if
    
   # OK-2008-01-28 : Unfortunately the below change caused problems when using a table field with only a single column displaying
@@ -719,15 +725,15 @@ command revDBDisplayLinkedObject pDataLinkObject
      
     # TM-2007-10-26 : Changed from ">=" due to unwanted table behaviour in single-line fields
     --if tWhichColumn is "show all" or the number of items of tWhichColumn > 1 then
-    revDBQueryDisplayTable tObject, pDataLinkObject
-    exit revDBDisplayLinkedObject
+    oxtDBQueryDisplayTable tObject, pDataLinkObject
+    exit oxtDBDisplayLinkedObject
   end if
    
   local tData
   if tWhichColumn is a number then
-    revDBQueryColumnByNumber tObject, tWhichColumn, tData
+    oxtDBQueryColumnByNumber tObject, tWhichColumn, tData
   else
-    revDBQueryColumnByName tObject, tWhichColumn, tData
+    oxtDBQueryColumnByName tObject, tWhichColumn, tData
   end if
   
   switch word 1 of pDataLinkObject
@@ -774,7 +780,7 @@ command revDBDisplayLinkedObject pDataLinkObject
           put the cREVDatabase["menuqueryobject"] of pDataLinkObject into tMenuQueryObject
           if tMenuQueryObject is not empty then
             local tKeysValues
-            put revGetKeysValuesOfQuery(tMenuQueryObject) into tKeysValues
+            put oxtGetKeysValuesOfQuery(tMenuQueryObject) into tKeysValues
             put lineOffset(tData, tKeysValues) into tData
           end if
           break
@@ -797,95 +803,95 @@ command revDBDisplayLinkedObject pDataLinkObject
     else set the hilitedButtonName of pDataLinkObject to tData
     break
   end switch
-end revDBDisplayLinkedObject
+end oxtDBDisplayLinkedObject
 
-private command revDBDisplayRecordNumber pObject, pQuery
+private command oxtDBDisplayRecordNumber pObject, pQuery
   local tRecordNumber
-  put revCurrentRecordOfQuery(pQuery) into tRecordNumber
+  put oxtCurrentRecordOfQuery(pQuery) into tRecordNumber
   
   switch word 1 of pObject
   case "field"
     set the text of pObject to tRecordNumber
     break
   end switch
-end revDBDisplayRecordNumber
+end oxtDBDisplayRecordNumber
 
-on revDBUpdateMenuText pDataLinkObject
+on oxtDBUpdateMenuText pDataLinkObject
   local tObject
   put the cREVDatabase["menuqueryobject"] of pDataLinkObject into tObject
   if tObject is not empty then
     local tResult
     put empty into tResult
-    put revQueryLongName(tObject) into tObject
+    put oxtQueryLongName(tObject) into tObject
     
     local tConnectionId
-    put revConnectionOfQuery(tObject) into tConnectionId
-    if tConnectionId is empty then exit revDBUpdateMenuText
+    put oxtConnectionOfQuery(tObject) into tConnectionId
+    if tConnectionId is empty then exit oxtDBUpdateMenuText
     
     -- first determine the column numbers to display
     local tColumnToDisplay
     put the cREVDatabase["menulinkcolumn"] of pDataLinkObject into tColumnToDisplay
     
     local tColumnNames
-    put revColumnNamesOfQuery(tObject) into tColumnNames
+    put oxtColumnNamesOfQuery(tObject) into tColumnNames
     
     local tItemNumber
     put itemOffset(tColumnToDisplay, tColumnNames) into tItemNumber
     
     local tRecordCount
-    put revRecordCountOfQuery(tObject) into tRecordCount
+    put oxtRecordCountOfQuery(tObject) into tRecordCount
     local columndata
     if tRecordCount <> 0 then
       local tOldCurrentRecord
-      put revCurrentRecordOfQuery(tObject) into tOldCurrentRecord
-      get revDBQueryMoveFirst(tObject)
+      put oxtCurrentRecordOfQuery(tObject) into tOldCurrentRecord
+      get oxtDBQueryMoveFirst(tObject)
       repeat tRecordCount times
-        if revDBQueryColumnIsNull(tObject, tItemNumber) is true then
+        if oxtDBQueryColumnIsNull(tObject, tItemNumber) is true then
           put "NULL" & return after tResult
         else
-          revDBQueryColumnByNumber tObject, tItemNumber, columndata
+          oxtDBQueryColumnByNumber tObject, tItemNumber, columndata
           put columndata & return after tResult
         end if
-        get revDBQueryMoveNext(tObject)
+        get oxtDBQueryMoveNext(tObject)
       end repeat
       delete char -1 of tResult
-      revDBQueryGoToRecord tObject, tOldCurrentRecord
+      oxtDBQueryGoToRecord tObject, tOldCurrentRecord
     end if
     set the text of pDataLinkObject to tResult
   end if
-end revDBUpdateMenuText
+end oxtDBUpdateMenuText
 
 #engine syntax: commit query xxx
-on revCommitQuery pObject
-  put revQueryLongName(pObject) into pObject
+on oxtCommitQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionId
-  put revConnectionOfQuery(pObject) into tConnectionId
+  put oxtConnectionOfQuery(pObject) into tConnectionId
   
   local tResult
-  put revdb_commit(tConnectionId) into tResult
+  put oxtdb_commit(tConnectionId) into tResult
   return tResult
-end revCommitQuery
+end oxtCommitQuery
 
-on revExecuteWithQuery pObject,pSQL
-  put revQueryLongName(pObject) into pObject
+on oxtExecuteWithQuery pObject,pSQL
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionId
-  put revConnectionOfQuery(pObject) into tConnectionId
-  return revdb_execute(tConnectionId, pSQL)
-end revExecuteWithQuery
+  put oxtConnectionOfQuery(pObject) into tConnectionId
+  return oxtdb_execute(tConnectionId, pSQL)
+end oxtExecuteWithQuery
 
 #engine syntax: rollback query xxx
-function revRollBackQuery pObject
-  put revQueryLongName(pObject) into pObject
+function oxtRollBackQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionId
-  put revConnectionOfQuery(pObject) into tConnectionId
+  put oxtConnectionOfQuery(pObject) into tConnectionId
   
   local tResult
-  put revdb_rollback(tConnectionId) into tResult
+  put oxtdb_rollback(tConnectionId) into tResult
   return tResult
-end revRollBackQuery
+end oxtRollBackQuery
 
 # OK-2007-08-02 : Changed semantics and added pRecordNumber parameter to fix bug where updating
 # any row apart from the first would not work.
@@ -897,57 +903,57 @@ end revRollBackQuery
 # Comments
 #   If pRecordNumber is empty then the primary key values for the first record are returned (to be consistent with
 #   previous behavior).
-function revGetKeysValuesOfQuery pObject, pRecordNumber
-   put revQueryLongName(pObject) into pObject
+function oxtGetKeysValuesOfQuery pObject, pRecordNumber
+   put oxtQueryLongName(pObject) into pObject
    
    local tPrimaryKeyStrings
    put the cREVDatabaseQuery["primarykey"] of pObject into tPrimaryKeyStrings
    
    local tOldRecordNumber
-   put revCurrentRecordOfQuery(pObject) into tOldRecordNumber
+   put oxtCurrentRecordOfQuery(pObject) into tOldRecordNumber
    
    # First move down until we get to the correct record (and hope this doesn't break anything)
-   get revDBQueryMoveFirst(pObject)
+   get oxtDBQueryMoveFirst(pObject)
    if pRecordNumber is not empty and pRecordNumber > 0 then
       # OK-2008-07-07 : Bug 6679 - As Record numbers are now 0 based, we don't have to subtract one anymore
       --repeat pRecordNumber - 1 times
       repeat pRecordNumber times
-         get revDBQueryMoveNext(pObject)
+         get oxtDBQueryMoveNext(pObject)
       end repeat
    end if
    
    local tKeyValues
    repeat for each line tPrimaryKey in tPrimaryKeyStrings
       local tPrimaryKeyValue
-      revDBQueryColumnByName pObject, tPrimaryKey, tPrimaryKeyValue
+      oxtDBQueryColumnByName pObject, tPrimaryKey, tPrimaryKeyValue
       put tPrimaryKeyValue & return after tKeyValues
    end repeat
    delete the last char of tKeyValues
    
    # OK-2008-07-07 : Bug 6679 - This function should not change the current record, so we have to restore it to its previous
    # value before returning our result.
-   get revDBQueryMoveFirst(pObject)
+   get oxtDBQueryMoveFirst(pObject)
    if tOldRecordNumber is not empty and tOldRecordNumber > 0 then
       repeat tOldRecordNumber times
-         get revDBQueryMoveNext(pObject)
+         get oxtDBQueryMoveNext(pObject)
       end repeat
    end if
    
    return tKeyValues
-end revGetKeysValuesOfQuery
+end oxtGetKeysValuesOfQuery
 
-on revUpdateQueryObject pDataLinkedObject
+on oxtUpdateQueryObject pDataLinkedObject
    if there is not a pDataLinkedObject then 
-      exit revUpdateQueryObject
+      exit oxtUpdateQueryObject
    end if
    
    if the cREVGeneral["database"] of pDataLinkedObject is not true or the cREVDatabase["updateafterediting"] of pDataLinkedObject is not true then
-      exit revUpdateQueryObject
+      exit oxtUpdateQueryObject
    end if
    
    local tObject
    put the cREVDatabase["queryobject"] of pDataLinkedObject into tObject
-   put revQueryLongName(tObject) into tObject
+   put oxtQueryLongName(tObject) into tObject
    
    local tColumnName
    put the cREVDatabase["linkcolumn"] of pDataLinkedObject into tColumnName
@@ -957,12 +963,12 @@ on revUpdateQueryObject pDataLinkedObject
    # I think is the correct if statement below.
    
    --    if tcolumn is empty or tcolumn is "show all" then
-   --      exit revUpdateQueryObject
+   --      exit oxtUpdateQueryObject
    --    end if
    --    
    
    if tColumnName is empty or tColumnName is "show all" then
-      exit revUpdateQueryObject
+      exit oxtUpdateQueryObject
    end if
    
    switch word 1 of pDataLinkedObject
@@ -985,7 +991,7 @@ on revUpdateQueryObject pDataLinkedObject
                            put the cREVDatabase["menuqueryobject"] of pDataLinkedObject into tMenuQueryObject
                            if tMenuQueryObject is not empty then
                               local tKeysValues
-                              put revGetKeysValuesOfQuery(tMenuQueryObject) into tKeysValues
+                              put oxtGetKeysValuesOfQuery(tMenuQueryObject) into tKeysValues
                               put line tvalue of tKeysValues into tValue
                            end if
                         break
@@ -1028,12 +1034,12 @@ on revUpdateQueryObject pDataLinkedObject
    end switch # word 1 of pDataLinkedObject
    
    # OK-2008-07-04 : Bug 6679 : "Cell editing" would not previously work with anything but the first record,
-   # to fix this, we obtain the current record number, and pass it to revGetKeysValuesOfQuery.
+   # to fix this, we obtain the current record number, and pass it to oxtGetKeysValuesOfQuery.
    local tCurrentRecord
-   put revCurrentRecordOfQuery(tObject) into tCurrentRecord
+   put oxtCurrentRecordOfQuery(tObject) into tCurrentRecord
    
    local tKeyValues
-   put revGetKeysValuesOfQuery(tObject, tCurrentRecord) into tKeyValues
+   put oxtGetKeysValuesOfQuery(tObject, tCurrentRecord) into tKeyValues
    
    local tDataType
    if word 1 of pDataLinkedObject is "image" then
@@ -1042,26 +1048,26 @@ on revUpdateQueryObject pDataLinkedObject
       put "text" into tDataType
    end if
    
-   revWriteCellData tObject, tColumnName, tValue, tKeyValues, tDataType
-end revUpdateQueryObject
+   oxtWriteCellData tObject, tColumnName, tValue, tKeyValues, tDataType
+end oxtUpdateQueryObject
 
-on revUpdateColumnOfQuery pObject,pColumnName,pValue
-  put revQueryLongName(pObject) into pObject
+on oxtUpdateColumnOfQuery pObject,pColumnName,pValue
+  put oxtQueryLongName(pObject) into pObject
   local tKeyValues
-  put revGetKeysValuesOfQuery(pObject) into tKeyValues
-  revWriteCellData pObject, pColumnName, pValue, tKeyValues, "text"
-end revUpdateColumnOfQuery
+  put oxtGetKeysValuesOfQuery(pObject) into tKeyValues
+  oxtWriteCellData pObject, pColumnName, pValue, tKeyValues, "text"
+end oxtUpdateColumnOfQuery
 
 #engine syntax: update query xxx to force an update
-on revUpdateQuery pObject
-  put revQueryLongName(pObject) into pObject
+on oxtUpdateQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   if pObject is empty then
-    exit revUpdateQuery
+    exit oxtUpdateQuery
   end if
   
   local tDefault
   put the short name of the defaultStack into tDefault
-  set the defaultStack to revTargetStack(pObject)
+  set the defaultStack to oxtTargetStack(pObject)
   repeat with i = 1 to the number of controls
     
     local tDataLinkObject
@@ -1076,18 +1082,18 @@ on revUpdateQuery pObject
       if (tWhichQueryControl) is (the short name of pObject) then
          # OK-2008-07-07 : This appears to be wrong and is throwing an error, copied the code from 2.8.1 in to replace it.
          --tWhichQueryControl tDataLinkObject
-         revUpdateQueryObject tDataLinkObject
+         oxtUpdateQueryObject tDataLinkObject
       end if
     end if
   end repeat
   set the defaultStack to tDefault
-end revUpdateQuery
+end oxtUpdateQuery
 
-function revSetQueryString pObject, pColumnName
+function oxtSetQueryString pObject, pColumnName
   -- generates part of the query string for updating the columns
   -- pColumnName and pColumnVal are a line separated list of columns
   -- and their associated values
-  put revQueryLongName(pObject) into pObject
+  put oxtQueryLongName(pObject) into pObject
   local tColumnCount
   put the number of lines in pColumnName into tColumnCount
   
@@ -1100,13 +1106,13 @@ function revSetQueryString pObject, pColumnName
   end repeat
   delete last word of tResult
   return tResult
-end revSetQueryString
+end oxtSetQueryString
 
-function revKeyQueryString pObject, pKey
+function oxtKeyQueryString pObject, pKey
   -- generates part of the query string for the primary keys
   -- pKey is a line separated list of different key values used to
   -- form the primary key
-  put revQueryLongName(pObject) into pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tPrimaryKey
   put the cREVDatabaseQuery["primarykey"] of pObject into tPrimaryKey
@@ -1126,29 +1132,29 @@ function revKeyQueryString pObject, pKey
   end repeat
   delete last word of tResult
   return tResult
-end revKeyQueryString
+end oxtKeyQueryString
 
-on revWriteCellData pObject, pColumnName, pColumnVal, pKey, pDataType
+on oxtWriteCellData pObject, pColumnName, pColumnVal, pKey, pDataType
    -- updates the database using the primary key value(s) where the columns
    -- name and values are specified.
-   put revQueryLongName(pObject) into pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tConnectionId
-   put revConnectionOfQuery(pObject) into tConnectionId
+   put oxtConnectionOfQuery(pObject) into tConnectionId
    if tConnectionId is not a number then
-      revConnectQuery pObject
-      put revConnectionOfQuery(pObject) into tConnectionId
+      oxtConnectQuery pObject
+      put oxtConnectionOfQuery(pObject) into tConnectionId
    end if
    if tConnectionId is empty then 
-      revHandleQueryError pObject, "Connect", empty
-      exit revWriteCellData
+      oxtHandleQueryError pObject, "Connect", empty
+      exit oxtWriteCellData
    end if
    
    local tPrimaryKeyTest
    put the cREVDatabaseQuery["primarykey"] of pObject into tPrimaryKeyTest
    if tPrimaryKeyTest is empty then
-      revHandleQueryError pObject, "Nokey", pObject
-      exit revWriteCellData
+      oxtHandleQueryError pObject, "Nokey", pObject
+      exit oxtWriteCellData
    end if
    if the cREVDatabaseQuery["defaulttablename"] of pObject is not empty then
       
@@ -1158,28 +1164,28 @@ on revWriteCellData pObject, pColumnName, pColumnVal, pKey, pDataType
       put the cREVDatabaseQuery["tablename"] of pObject into tCurrentTable
    end if
    if tCurrentTable is empty then
-      revHandleQueryError pObject, "NoTable", pObject
-      exit revWriteCellData
+      oxtHandleQueryError pObject, "NoTable", pObject
+      exit oxtWriteCellData
    end if
    
    local tPrimaryKey
-   put revKeyQueryString(pObject,pKey) into tPrimaryKey
+   put oxtKeyQueryString(pObject,pKey) into tPrimaryKey
    
    local tUpdatedColumns
-   put revSetQueryString(pObject,pColumnName) into tUpdatedColumns
+   put oxtSetQueryString(pObject,pColumnName) into tUpdatedColumns
    
    local tQuery
    put "UPDATE " & tCurrentTable & " SET " & tUpdatedColumns & " WHERE " & tPrimaryKey into tQuery
    
    local tDatabaseResult
    if pDataType is "binary" then
-      put revdb_execute(tConnectionId,tQuery,"*b"&"pColumnVal") into tDatabaseResult
+      put oxtdb_execute(tConnectionId,tQuery,"*b"&"pColumnVal") into tDatabaseResult
    else
-      put revdb_execute(tConnectionId,tQuery,"pColumnVal") into tDatabaseResult
+      put oxtdb_execute(tConnectionId,tQuery,"pColumnVal") into tDatabaseResult
    end if
    
    if tDatabaseResult is not a number then
-      revHandleQueryError pObject, "WriteData", tQuery
+      oxtHandleQueryError pObject, "WriteData", tQuery
    else
       if the cRevDatabaseQuery["cursorid"] of pObject is "cached" then
          local tCurrentRecord
@@ -1188,59 +1194,59 @@ on revWriteCellData pObject, pColumnName, pColumnVal, pKey, pDataType
       else
          # OK-2008-07-07 : Bug 6679 - Remember the old current record and preserve this after updating query
          local tOldRecordNumber
-         put revCurrentRecordOfQuery(pObject) into tOldRecordNumber
+         put oxtCurrentRecordOfQuery(pObject) into tOldRecordNumber
          
          # OK-2008-03-19: Bug 6125. If the table was sucessfully updated, we
          # need to re-execute the query and obtain a new cursor so that
          # when the linked controls are next updated, they contain the new value.
          # This is only done if we are not caching the record set.
-         revDBQueryRefreshSQL pObject, true
+         oxtDBQueryRefreshSQL pObject, true
          
          if tOldRecordNumber is not empty and tOldRecordNumber > 0 then
             repeat tOldRecordNumber times
-               get revDBQueryMoveNext(pObject)
+               get oxtDBQueryMoveNext(pObject)
             end repeat
          end if
          
       end if
    end if
-end revWriteCellData
+end oxtWriteCellData
 
-on revWriteImageData pDataLinkedObject, pImage
+on oxtWriteImageData pDataLinkedObject, pImage
   set the text of pDataLinkedObject to URL ("binfile:" & pImage)
-  revUpdateQueryObject pDataLinkedObject
-end revWriteImageData
+  oxtUpdateQueryObject pDataLinkedObject
+end oxtWriteImageData
 
 -- **Bookmark Entry** accessors
 --accessors
-function revConnectionErr pObject
-  put revQueryLongName(pObject) into pObject
+function oxtConnectionErr pObject
+  put oxtQueryLongName(pObject) into pObject
   local tConnectionId
   put the cREVDatabase["connectionid"] of pObject into tConnectionId
   
   local tResult
-  put revdb_connectionerr(tConnectionId) into tResult
+  put oxtdb_connectionerr(tConnectionId) into tResult
   return tResult
-end revConnectionErr
+end oxtConnectionErr
 
-on revSetCurrentTableOfQuery pObject, pTable
-  put revQueryLongName(pObject) into pObject
+on oxtSetCurrentTableOfQuery pObject, pTable
+  put oxtQueryLongName(pObject) into pObject
   set the cREVDatabaseQuery["tablename"] of pObject to pTable
-end revSetCurrentTableOfQuery
+end oxtSetCurrentTableOfQuery
 
-function revUseBinaryDataOfQuery pObject
-  put revQueryLongName(pObject) into pObject
+function oxtUseBinaryDataOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tResult
   put the cREVDatabaseQuery["displaybinarydata"] of pObject into tResult
   return tResult
-end revUseBinaryDataOfQuery
+end oxtUseBinaryDataOfQuery
 
 #engine: the currentrecord of query xxx
-function revCurrentRecordOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtCurrentRecordOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then
       return empty
    end if
@@ -1250,18 +1256,18 @@ function revCurrentRecordOfQuery pObject
       put the cRevDatabaseQuery["currentrecord"] of pObject into tResult
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_currentrecord(tCursorId) into tResult
+         put oxtdb_currentrecord(tCursorId) into tResult
       end if
    end if
    return tResult
-end revCurrentRecordOfQuery
+end oxtCurrentRecordOfQuery
 
 #engine: the cursorerror of query xxx
-function revCursorErrorOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtCursorErrorOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    
    local tResult
    if tCursorId is empty then
@@ -1271,25 +1277,25 @@ function revCursorErrorOfQuery pObject
       put empty into tResult
    else 
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_cursorerr(tCursorId) into tResult
+         put oxtdb_cursorerr(tCursorId) into tResult
       end if
    end if
    return tResult
-end revCursorErrorOfQuery
+end oxtCursorErrorOfQuery
   
 
 #engine syntax: the databasetype of query xxx
-function revDatabaseTypeOfQuery pObject
-  put revQueryLongName(pObject) into pObject
+function oxtDatabaseTypeOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionid
-  put revConnectionOfQuery(pObject) into tConnectionid
+  put oxtConnectionOfQuery(pObject) into tConnectionid
   if tConnectionid is empty then return empty
   
   local tResult
-  put revdb_dbtype(tConnectionid) into tResult
+  put oxtdb_dbtype(tConnectionid) into tResult
   return tResult
-end revDatabaseTypeOfQuery
+end oxtDatabaseTypeOfQuery
 
 
 # Parameters
@@ -1297,21 +1303,21 @@ end revDatabaseTypeOfQuery
 #   pSQL : the sql query to set
 # Description
 #   Sets the SQL statement that the specified query object should use to refresh itself, then refreshes the query.
-on revSetSQLOfQuery pObject, pSQL
-  put revQueryLongName(pObject) into pObject
+on oxtSetSQLOfQuery pObject, pSQL
+  put oxtQueryLongName(pObject) into pObject
   set the cRevDatabaseQuery["sqlquery"] of pObject to pSQL
-  revRefreshQuery pObject
-end revSetSQLOfQuery
+  oxtRefreshQuery pObject
+end oxtSetSQLOfQuery
 
 # Parameters
 #   pObject : reference to the query object to act on
 # Description
 #   Returns the SQL statement that the specified query object uses to refresh itself
-function revGetSQLOfQuery pObject
+function oxtGetSQLOfQuery pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
-  return revQuerySQLCommand(tObject)
-end revGetSQLOfQuery
+  put oxtQueryLongName(pObject) into tObject
+  return oxtQuerySqlCommand(tObject)
+end oxtGetSQLOfQuery
 
 # OK-2007-10-19 : Added functions to allow arbitrary query properties to be set on query objects
 # These are used by the new query builder. Note that these functions do not automatically refresh the query
@@ -1329,11 +1335,11 @@ end revGetSQLOfQuery
 #   pValue : value to set
 # Description
 #   Sets the cREVDatabaseQuery[pTag] of the query object pObject to pValue
-command revSetQueryProperty pObject, pTag, pValue
+command oxtSetQueryProperty pObject, pTag, pValue
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   set the cRevDatabaseQuery[pTag] of tObject to pValue
-end revSetQueryProperty
+end oxtSetQueryProperty
 
 # Parameters
 #   pObject : reference to the query object to act on
@@ -1342,11 +1348,11 @@ end revSetQueryProperty
 #   The current value of the property
 # Description
 #   Returns the cREVDatabaseQuery[pTag] of the query object pObject
-function revGetQueryProperty pObject, pTag
+function oxtGetQueryProperty pObject, pTag
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
     return the cRevDatabaseQuery[pTag] of tObject
-end revGetQueryProperty
+end oxtGetQueryProperty
 
 # OK-2007-10-19 : Added function that returns SQL for a query object generated from a set of custom properties
 
@@ -1359,30 +1365,30 @@ end revGetQueryProperty
 #   If no columns have been set, the default is to display all columns, so a query of the form
 #   SELECT * FROM is generated. If insufficient information is available to generate a valid query
 #   then empty is returned. This will happen in particular if no table has been selected.
-function revGenerateQuerySQL pObject
+function oxtGenerateQuerySQL pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
   local tColumns
-  put revGetQueryProperty(tObject, "sqlColumns") into tColumns
+  put oxtGetQueryProperty(tObject, "sqlColumns") into tColumns
   replace return with comma in tColumns
   if tColumns is empty then
     put "*" into tColumns
   end if
   
   local tTable
-  put revGetQueryProperty(tObject, "sqlTable") into tTable
+  put oxtGetQueryProperty(tObject, "sqlTable") into tTable
   if tTable is empty then
     return empty
   end if
   
   # Basic query, eg SELECT <columns> FROM <table>
   local tSQL
-  put "SELECT " & tColumns & " FROM " & revGetQueryProperty(tObject, "sqlTable") into tSQL
+  put "SELECT " & tColumns & " FROM " & oxtGetQueryProperty(tObject, "sqlTable") into tSQL
   
   # Filters and ordering, these are of course optional
   local tFilters
-  put revGetQueryProperty(tObject, "sqlFilters") into tFilters
+  put oxtGetQueryProperty(tObject, "sqlFilters") into tFilters
   
   # Decode the filters and construct the appropriate SQL. Each filter is urlEncoded and contains 4 lines
   # Line 1 : The filter id (an integer used internally by the query builder)
@@ -1395,8 +1401,8 @@ function revGenerateQuerySQL pObject
     put line 2 of it into tColumn
     put line 3 of it into tOperator
     put line 4 of it into tValue
-    put revQueryFormatIdentifier(tColumn) && tOperator && tValue after tFilterSQL
-    if revGetQueryProperty(tObject, "sqlFilterApplication") is "all" then
+    put oxtQueryFormatIdentifier(tColumn) && tOperator && tValue after tFilterSQL
+    if oxtGetQueryProperty(tObject, "sqlFilterApplication") is "all" then
       put " AND " after tFilterSQL
     else 
       put " OR " after tFilterSQL
@@ -1410,7 +1416,7 @@ function revGenerateQuerySQL pObject
   
   # Order, just a single column at the moment...
   local tOrderColumn, tOrderDirection
-  get revGetQueryProperty(tObject, "sqlOrder")
+  get oxtGetQueryProperty(tObject, "sqlOrder")
   put line 1 of it into tOrderColumn
   put line 2 of it into tOrderDirection
   
@@ -1425,54 +1431,54 @@ function revGenerateQuerySQL pObject
   end if
    
   return tSQL
-end revGenerateQuerySQL
+end oxtGenerateQuerySQL
 
 
-function revRecordCountOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtRecordCountOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    if tCursorId is "cached" then
       local tResult
       put the cRevDatabaseQuery["recordcount"] of pObject into tResult
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_recordcount(tCursorId) into tResult
+         put oxtdb_recordcount(tCursorId) into tResult
       end if
    end if
    return tResult
-end revRecordCountOfQuery
+end oxtRecordCountOfQuery
   
 
 #engine syntax: the columncount of query xxx
-function revColumnCountOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtColumnCountOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    if tCursorId is "cached" then
       local tResult
       put the cRevDatabaseQuery["columncount"] of pObject into tResult
    else 
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_columncount(tCursorId) into tResult
+         put oxtdb_columncount(tCursorId) into tResult
       end if
    end if
    return tResult
-end revColumnCountOfQuery
+end oxtColumnCountOfQuery
 
 # Parameters
 #   pObject : reference to the query object to act on
 # Returns
 #   A comma-delimited list of the available column names of the query, or empty if a connection cannot be established
-function revColumnNamesOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtColumnNamesOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    
    local tResult
@@ -1480,17 +1486,17 @@ function revColumnNamesOfQuery pObject
       put the cREVDatabaseQuery["columnnames"] of pObject into tResult
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_columnnames(tCursorId) into tResult
-         if (tResult is "Tables_in_test") and (revDatabaseTypeOfQuery(pObject) is "mysql") then
-            revRefreshQuery pObject
-            put revCursorOfQuery(pObject) into tCursorId
-            put revdb_columnnames(tCursorId) into tResult
+         put oxtdb_columnnames(tCursorId) into tResult
+         if (tResult is "Tables_in_test") and (oxtDatabaseTypeOfQuery(pObject) is "mysql") then
+            oxtRefreshQuery pObject
+            put oxtCursorOfQuery(pObject) into tCursorId
+            put oxtdb_columnnames(tCursorId) into tResult
          end if
       end if
    end if
    if item 1 of tResult is "revdberr" then put empty into tResult
    return tResult
-end revColumnNamesOfQuery
+end oxtColumnNamesOfQuery
 
 # OK-2007-10-30 : Added as this seemed to be missing.
 # Parameters
@@ -1499,72 +1505,72 @@ end revColumnNamesOfQuery
 #   A comma-delimited list of column names
 # Description
 #   This function returns the columns that are available in the current table of the query, as apposed to 
-#   revColumnNamesOfQuery which returns the columns which are actually being displayed. If the query is 
+#   oxtColumnNamesOfQuery which returns the columns which are actually being displayed. If the query is 
 #   "advanced", then we technically do no know the table name and therefore we just return the same value as
-#   revColumnNamesOfQuery. Returns empty if an error occurs.
-function revAvailableColumnsOfQuery pObject
+#   oxtColumnNamesOfQuery. Returns empty if an error occurs.
+function oxtAvailableColumnsOfQuery pObject
   local tTable
-  put revGetQueryProperty(pObject, "sqlTable") into tTable
+  put oxtGetQueryProperty(pObject, "sqlTable") into tTable
   if tTable is empty then
-    return revColumnNamesOfQuery(pObject)
+    return oxtColumnNamesOfQuery(pObject)
   end if
   
   local tConnection
-  put revConnectionOfQuery(pObject) into tConnection
+  put oxtConnectionOfQuery(pObject) into tConnection
   
   local tQuery
   put "SELECT * FROM " & tTable & " WHERE 0" into tQuery
   
   local tCursor
-  put revQueryDatabase(tConnection, tQuery) into tCursor
+  put oxtQueryDatabase(tConnection, tQuery) into tCursor
   
   local tColumns
-  put revDatabaseColumnNames(tCursor) into tColumns
+  put oxtDatabaseColumnNames(tCursor) into tColumns
   
-  revCloseCursor tCursor
+  oxtCloseCursor tCursor
   
   if item 1 of tColumns is "revdberr" then
     return empty
   else
     return tColumns
   end if
-end revAvailableColumnsOfQuery
+end oxtAvailableColumnsOfQuery
 
 #engine syntax: the columnlengths of query xxx
-function revColumnLengthsOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtColumnLengthsOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    if tCursorId is "cached" then
       local tResult
       put the cRevDatabaseQuery["columnlengths"] of pObject into tResult
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_columnlengths(tCursorId) into tResult
+         put oxtdb_columnlengths(tCursorId) into tResult
       end if
    end if
    return tResult
-end revColumnLengthsOfQuery
+end oxtColumnLengthsOfQuery
 
 #engine syntax: the columntypes of query xxx
-function revColumnTypesOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtColumnTypesOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    if tCursorId is "cached" then
       local tResult
       put the cRevDatabaseQuery["columntypes"] of pObject into tResult
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         put revdb_columntypes(tCursorId) into tResult
+         put oxtdb_columntypes(tCursorId) into tResult
       end if
    end if 
    return tResult
-end revColumnTypesOfQuery
+end oxtColumnTypesOfQuery
 
 # OK-2008-06-19 : Bug 6564 - An error will now by thrown by revDB if invalid cursor is passed to it
 # ensure this does not happen.
@@ -1575,12 +1581,12 @@ end revColumnTypesOfQuery
 #   If the cursor is valid, returns pCursorId, else returns empty
 private function cursorVerify pObject, pCursorId
    local tConnection
-   put revConnectionOfQuery(pObject) into tConnection
+   put oxtConnectionOfQuery(pObject) into tConnection
    if tConnection is empty then
       return empty
    end if
    
-   if pCursorId is among the items of revDatabaseCursors(tConnection) then
+   if pCursorId is among the items of oxtDatabaseCursors(tConnection) then
       return  pCursorId
    else
       return empty
@@ -1589,8 +1595,8 @@ end cursorVerify
   
 
 #engine syntax: the cursor of query
-function revCursorOfQuery pObject
-   put revQueryLongName(pObject) into pObject
+function oxtCursorOfQuery pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1600,13 +1606,13 @@ function revCursorOfQuery pObject
          # ensure this does not happen.
          if cursorVerify(pObject, tCursorId) is not empty then
             local tResult
-            put revdb_cursorerr(tCursorId) into tResult
+            put oxtdb_cursorerr(tCursorId) into tResult
             if item 1 of tResult is "revdberr" then return empty
          end if
       end if
    end if
    return tCursorId
-end revCursorOfQuery
+end oxtCursorOfQuery
 
 #engine syntax: the connection of query
 
@@ -1615,25 +1621,25 @@ end revCursorOfQuery
 # Returns
 #   The integer connection id of the database connection associated with pObject,
 #   or empty if the query is not connected.
-function revConnectionOfQuery pObject
-  put revQueryLongName(pObject) into pObject
+function oxtConnectionOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionId
-  put revCheckConnection(pObject) into tConnectionId
+  put oxtCheckConnection(pObject) into tConnectionId
   --put the cREVDatabaseQuery["connectionid"] of pObject into connectionid
-  if tConnectionId is empty or tConnectionId is not among the items of revdb_connections() \
+  if tConnectionId is empty or tConnectionId is not among the items of oxtdb_connections() \
       then return empty
   return tConnectionId
-end revConnectionOfQuery
+end oxtConnectionOfQuery
 
 # Parameters
 #   pObject : reference to the query object to act on
 # Returns
 #   A return-delimited list of table names, or empty if a connection cannot be established
-function revTableNamesOfQuery pObject
-  put revQueryLongName(pObject) into pObject
+function oxtTableNamesOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
   local tConnectionId
-  put revConnectionOfQuery(pObject) into tConnectionId
+  put oxtConnectionOfQuery(pObject) into tConnectionId
   
   local tResult
   if tConnectionId is empty then
@@ -1643,10 +1649,10 @@ function revTableNamesOfQuery pObject
     local tQuery
     put the cREVDatabaseQuery["defaulttablequery"] of pObject into tQuery
     if tQuery is not empty then
-      put revdb_querylist(tab,return,tConnectionId,tQuery) into tResult
+      put oxtdb_querylist(tab,return,tConnectionId,tQuery) into tResult
     else
       local tType
-      put revdb_dbtype(tConnectionId) into tType
+      put oxtdb_dbtype(tConnectionId) into tType
       switch item 1 of tType
       case "mysql"
       case "oracle"
@@ -1654,24 +1660,24 @@ function revTableNamesOfQuery pObject
       case "postgresql"
       case "frontbase"
       case "sqlite"
-        put revdb_tablenames(tConnectionId) into tResult
+        put oxtdb_tablenames(tConnectionId) into tResult
         break
       case "odbc"
         switch item 2 of tType
         case "mysql"
-          put revdb_querylist(tab,return,tConnectionId,"SHOW tables;") into tResult
+          put oxtdb_querylist(tab,return,tConnectionId,"SHOW tables;") into tResult
           break
         case "oracle"
-          put revdb_querylist(tab,return,tConnectionId,"SELECT * from tab;") into tResult
+          put oxtdb_querylist(tab,return,tConnectionId,"SELECT * from tab;") into tResult
           break
         case "postgresql"
-          put revdb_querylist(tab,return,tConnectionId,"SELECT tablename FROM pg_tables WHERE tablename NOT LIKE 'pg%';") into tResult
+          put oxtdb_querylist(tab,return,tConnectionId,"SELECT tablename FROM pg_tables WHERE tablename NOT LIKE 'pg%';") into tResult
           break
         case "access"
-          put revdb_querylist(tab,return,tConnectionId,"SELECT name FROM MSysObjects WHERE type IN (1,6) AND name NOT LIKE 'MSys%';") into tResult
+          put oxtdb_querylist(tab,return,tConnectionId,"SELECT name FROM MSysObjects WHERE type IN (1,6) AND name NOT LIKE 'MSys%';") into tResult
           break
         default
-          put revdb_tablenames(tConnectionId) into tResult
+          put oxtdb_tablenames(tConnectionId) into tResult
           break
         end switch
         break
@@ -1679,13 +1685,13 @@ function revTableNamesOfQuery pObject
     end if
   end if
   return tresult
-end revTableNamesOfQuery
+end oxtTableNamesOfQuery
 
-on revDBQueryGoToRecord  pObject,trecordnum
-   put revQueryLongName(pObject) into pObject
+on oxtDBQueryGoToRecord  pObject,trecordnum
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
-   put revCursorOfQuery(pObject) into tCursorId
+   put oxtCursorOfQuery(pObject) into tCursorId
    if tCursorId is empty then return empty
    if tCursorId is "cached" then 
       if trecordnum > 0 and trecordnum <= the cRevDatabaseQuery["recordcount"] of pObject then
@@ -1693,63 +1699,63 @@ on revDBQueryGoToRecord  pObject,trecordnum
       end if
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         switch revDatabaseTypeOfQuery(pObject)
+         switch oxtDatabaseTypeOfQuery(pObject)
             case "mysql"
             case "valentina"
             case "postgresql"
-               get revdb_movefirst(tCursorId)
+               get oxtdb_movefirst(tCursorId)
                subtract 1 from trecordnum
                repeat trecordnum
-                  get revdb_movenext(tCursorId)
+                  get oxtdb_movenext(tCursorId)
                end repeat
                break
                
-               # OK-2010-02-15: Bug 7897 - revGoToRecordOfQuery not working with SQLite.
+               # OK-2010-02-15: Bug 7897 - oxtGoToRecordOfQuery not working with SQLite.
             case "sqlite"
-               revMoveToRecord tCursorId, trecordnum
+               oxtMoveToRecord tCursorId, trecordnum
                break
          end switch
       end if
    end if
-end revDBQueryGoToRecord
+end oxtDBQueryGoToRecord
 
-function revDBQueryMoveNext pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryMoveNext pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
    if tCursorId is "cached" then
-      if revDBQueryIsEOF(pObject) is false then
+      if oxtDBQueryIsEOF(pObject) is false then
          set the cREVDatabaseQuery["currentrecord"] of pObject to the cREVDatabaseQuery["currentrecord"] of pObject + 1
       end if
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         get revdb_movenext(tCursorId)
+         get oxtdb_movenext(tCursorId)
       end if
    end if
-end revDBQueryMoveNext
+end oxtDBQueryMoveNext
 
 
-function revDBQueryColumnIsNull pObject,pColumnNum
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryColumnIsNull pObject,pColumnNum
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
    if tCursorId is "cached" then
       local tdata
-      revDBQueryColumnByNumber pObject,pColumnNum,tdata
+      oxtDBQueryColumnByNumber pObject,pColumnNum,tdata
       return tdata is "NULL"
    else 
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_columnisnull(tCursorId,pColumnNum)
+         return oxtdb_columnisnull(tCursorId,pColumnNum)
       end if
    end if
-end revDBQueryColumnIsNull
+end oxtDBQueryColumnIsNull
 
 
 
-function revDBQueryIsBOF pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryIsBOF pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1757,13 +1763,13 @@ function revDBQueryIsBOF pObject
       return the cREVDatabaseQuery["currentrecord"] of pObject is 1
    else 
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_isbof(tCursorId)
+         return oxtdb_isbof(tCursorId)
       end if
    end if
-end revDBQueryIsBOF
+end oxtDBQueryIsBOF
 
-function revDBQueryIsEOF pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryIsEOF pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1772,13 +1778,13 @@ function revDBQueryIsEOF pObject
       the cREVDatabaseQuery["recordcount"] of pObject
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_iseof(tCursorId)
+         return oxtdb_iseof(tCursorId)
       end if
    end if
-end revDBQueryIsEOF
+end oxtDBQueryIsEOF
 
-function revDBQueryMoveFirst pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryMoveFirst pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1786,13 +1792,13 @@ function revDBQueryMoveFirst pObject
       set the cREVDatabaseQuery["currentrecord"] of pObject to 1
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_movefirst(tCursorId)
+         return oxtdb_movefirst(tCursorId)
       end if
    end if
-end revDBQueryMoveFirst
+end oxtDBQueryMoveFirst
 
-function revDBQueryMoveLast pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryMoveLast pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1801,32 +1807,32 @@ function revDBQueryMoveLast pObject
       the cREVDatabaseQuery["recordcount"] of pObject
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_movelast(tCursorId)
+         return oxtdb_movelast(tCursorId)
       end if
    end if
-end revDBQueryMoveLast
+end oxtDBQueryMoveLast
 
-function revDBQueryMovePrev pObject
-   put revQueryLongName(pObject) into pObject
+function oxtDBQueryMovePrev pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
    if tCursorId is "cached" then
-      if revDBQueryIsBOF(pObject) is false then
+      if oxtDBQueryIsBOF(pObject) is false then
          set the cREVDatabaseQuery["currentrecord"] of pObject to \
          the cREVDatabaseQuery["currentrecord"] of pObject - 1
       end if
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         return revdb_moveprev(tCursorId)
+         return oxtdb_moveprev(tCursorId)
       end if
    end if
-end revDBQueryMovePrev
+end oxtDBQueryMovePrev
 
 #engine: put column yy of record xx of query zzz
-on revDBQueryColumnByName pObject, pWhichcolumn, @pHolder
+on oxtDBQueryColumnByName pObject, pWhichcolumn, @pHolder
    -- The holder parameter is necessary for storing binary data.
-   put revQueryLongName(pObject) into pObject
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1837,18 +1843,18 @@ on revDBQueryColumnByName pObject, pWhichcolumn, @pHolder
       put the cREVDatabaseQueryCache[tcurrentrecord,pWhichcolumn]of pObject into pHolder
    else
       if cursorVerify(pObject, tCursorId) is not empty then
-         if revDatabaseTypeOfQuery(pObject) is "Valentina" then
-            put revdb_columnbyname(tCursorId,pWhichcolumn) into pHolder
+         if oxtDatabaseTypeOfQuery(pObject) is "Valentina" then
+            put oxtdb_columnbyname(tCursorId,pWhichcolumn) into pHolder
          else
-            get revdb_columnbyname(tCursorId,pWhichcolumn,"pHolder")
+            get oxtdb_columnbyname(tCursorId,pWhichcolumn,"pHolder")
          end if
       end if
       if item 1 of pHolder is "revdberr" then put empty into pHolder
    end if
-end revDBQueryColumnByName
+end oxtDBQueryColumnByName
 
-on revDBQueryColumnByNumber pObject, pWhichcolumn, @pHolder
-   put revQueryLongName(pObject) into pObject
+on oxtDBQueryColumnByNumber pObject, pWhichcolumn, @pHolder
+   put oxtQueryLongName(pObject) into pObject
    
    local tCursorId
    put the cREVDatabaseQuery["cursorid"] of pObject into tCursorId
@@ -1863,10 +1869,10 @@ on revDBQueryColumnByNumber pObject, pWhichcolumn, @pHolder
    else
       local tHolder
       if cursorVerify(pObject, tCursorId) is not empty then
-         if revDatabaseTypeOfQuery(pObject) is "Valentina" then
-            put revdb_columnbynumber(tCursorId,pWhichcolumn) into tHolder
+         if oxtDatabaseTypeOfQuery(pObject) is "Valentina" then
+            put oxtdb_columnbynumber(tCursorId,pWhichcolumn) into tHolder
          else
-            get revdb_columnbynumber(tCursorId,pWhichcolumn,"tHolder")
+            get oxtdb_columnbynumber(tCursorId,pWhichcolumn,"tHolder")
          end if
       end if
       
@@ -1877,42 +1883,42 @@ on revDBQueryColumnByNumber pObject, pWhichcolumn, @pHolder
       # OK-2007-08-03 : It seems this part was forgotten
       put tHolder into pHolder
    end if
-end revDBQueryColumnByNumber
+end oxtDBQueryColumnByNumber
 
 #engine: go to first record of query xxx
-on revGoFirstRecordOfQuery pObject
-  put revQueryLongName(pObject) into pObject
-  get revDBQueryMoveFirst(pObject)
-  revDisplayQuery pObject
-end revGoFirstRecordOfQuery
+on oxtGoFirstRecordOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  get oxtDBQueryMoveFirst(pObject)
+  oxtDisplayQuery pObject
+end oxtGoFirstRecordOfQuery
 
 #engine: go to record y of query xxx
-on revGoToRecordOfQuery pObject,pNumber
-  put revQueryLongName(pObject) into pObject
-  revDBQueryGoToRecord pObject,pNumber
-  revDisplayQuery pObject
-end revGoToRecordOfQuery
+on oxtGoToRecordOfQuery pObject,pNumber
+  put oxtQueryLongName(pObject) into pObject
+  oxtDBQueryGoToRecord pObject,pNumber
+  oxtDisplayQuery pObject
+end oxtGoToRecordOfQuery
 
 #engine: go to last record of query xxx
-on revGoLastRecordOfQuery pObject
-  put revQueryLongName(pObject) into pObject
-  get revDBQueryMoveLast(pObject)
-  revDisplayQuery pObject
-end revGoLastRecordOfQuery
+on oxtGoLastRecordOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  get oxtDBQueryMoveLast(pObject)
+  oxtDisplayQuery pObject
+end oxtGoLastRecordOfQuery
 
 #engine: go to next record of query xxx
-on revGoNextRecordOfQuery pObject
-  put revQueryLongName(pObject) into pObject
-  get revDBQueryMoveNext(pObject)
-  revDisplayQuery pObject
-end revGoNextRecordOfQuery
+on oxtGoNextRecordOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  get oxtDBQueryMoveNext(pObject)
+  oxtDisplayQuery pObject
+end oxtGoNextRecordOfQuery
 
 #engine: go to previous record of query xxx
-on revGoPrevRecordOfQuery pObject
-  put revQueryLongName(pObject) into pObject
-  get revDBQueryMovePrev(pObject)
-  revDisplayQuery pObject
-end revGoPrevRecordOfQuery
+on oxtGoPrevRecordOfQuery pObject
+  put oxtQueryLongName(pObject) into pObject
+  get oxtDBQueryMovePrev(pObject)
+  oxtDisplayQuery pObject
+end oxtGoPrevRecordOfQuery
 
 # Parameters
 #   pStack : reference to the stack to list objects in
@@ -1920,7 +1926,7 @@ end revGoPrevRecordOfQuery
 #   A return delimited list of references to query objects on the stack (long names). Returns empty if none are found
 # Description
 #  pStack added OK-2007-10-23. If pStack is empty then the defaultStack is used (if not an IDE stack). Failing this, the topstack
-function revQueryObjects pStack
+function oxtQueryObjects pStack
   local tObject
   
   if pStack is not empty then
@@ -1942,17 +1948,17 @@ function revQueryObjects pStack
   delete last char of tObjectList
   sort tObjectList
   return tObjectList
-end revQueryObjects
+end oxtQueryObjects
 
-command revDBQueryDisplayTable pObject, pDataLinkedObject
+command oxtDBQueryDisplayTable pObject, pDataLinkedObject
   local tResult
   put empty into tResult
-  put revQueryLongName(pObject) into pObject
+  put oxtQueryLongName(pObject) into pObject
   
   local tConnectionId
-  put revConnectionOfQuery(pObject) into tConnectionId
+  put oxtConnectionOfQuery(pObject) into tConnectionId
   if tConnectionId is empty then 
-    exit revDBQueryDisplayTable
+    exit oxtDBQueryDisplayTable
   end if
   
   -- first determine the column numbers to display
@@ -1961,7 +1967,7 @@ command revDBQueryDisplayTable pObject, pDataLinkedObject
   
   if tColumnsToDisplay is not "Show all" then
     local tColumnNames
-    put revColumnNamesOfQuery(pObject) into tColumnNames
+    put oxtColumnNamesOfQuery(pObject) into tColumnNames
     
     # OK-2007-08-03 : Fixed problem where it was not possible to change the order in which columns are displayed
     # Also restructed loop for greater speed.
@@ -1974,47 +1980,47 @@ command revDBQueryDisplayTable pObject, pDataLinkedObject
   end if
    
   local tRecordCount
-  put revRecordCountOfQuery(pObject) into tRecordCount
+  put oxtRecordCountOfQuery(pObject) into tRecordCount
   
   local columndata
   if tRecordCount <> 0 then
     local tOldCurrentRecord
-    put revCurrentRecordOfQuery(pObject) into tOldCurrentRecord
-    get revDBQueryMoveFirst(pObject)
+    put oxtCurrentRecordOfQuery(pObject) into tOldCurrentRecord
+    get oxtDBQueryMoveFirst(pObject)
     if tColumnsToDisplay is "Show all" then
       local tColumnCount
-      put revColumnCountOfQuery(pObject) into tColumnCount
+      put oxtColumnCountOfQuery(pObject) into tColumnCount
       
       repeat tRecordCount times
         repeat with i = 1 to tColumnCount
-          if revDBQueryColumnIsNull(pObject,i) is true then
+          if oxtDBQueryColumnIsNull(pObject,i) is true then
             put "NULL" & tab after tResult
           else
-            revDBQueryColumnByNumber pObject, i, columndata
+            oxtDBQueryColumnByNumber pObject, i, columndata
             put columndata & tab after tResult
           end if
         end repeat
         put return after tResult
-        get revDBQueryMoveNext(pObject)
+        get oxtDBQueryMoveNext(pObject)
       end repeat
     else
       repeat tRecordCount times
         repeat for each item i in tColumnNumbers
-          if revDBQueryColumnIsNull(pObject,i) is true then
+          if oxtDBQueryColumnIsNull(pObject,i) is true then
             put "NULL" & tab after tResult
           else
-            revDBQueryColumnByNumber pObject, i, columndata
+            oxtDBQueryColumnByNumber pObject, i, columndata
             put columndata & tab after tResult
           end if
         end repeat
         put return after tResult
-        get revDBQueryMoveNext(pObject)
+        get oxtDBQueryMoveNext(pObject)
       end repeat
     end if
     delete char -1 of tResult
     
     if tOldCurrentRecord > 0 then 
-      revDBQueryGoToRecord pObject, tOldCurrentRecord
+      oxtDBQueryGoToRecord pObject, tOldCurrentRecord
     end if
   end if
   
@@ -2024,27 +2030,27 @@ command revDBQueryDisplayTable pObject, pDataLinkedObject
   if the cREVGeneral["table"] of pDataLinkedObject is true then
     set the cREVTable["currentview"] of pDataLinkedObject to the cREVDatabase["returnedview"] of pDataLinkedObject
     
-    revDisplayFormattedData pDataLinkedObject
+    oxtDisplayFormattedData pDataLinkedObject
   else
     set the text of pDataLinkedObject to tResult
   end if
-end revDBQueryDisplayTable
+end oxtDBQueryDisplayTable
 
-on revUpdateDatabase pDataLinkedObject, pXCell, pYCell, pValue
+on oxtUpdateDatabase pDataLinkedObject, pXCell, pYCell, pValue
   if (the cREVGeneral["database"] of pDataLinkedObject is not true) or (the cREVDatabase["updateafterediting"] of pDataLinkedObject is not true) then
-    exit revUpdateDatabase
+    exit oxtUpdateDatabase
   end if
    
   local tObject
   put the cREVDataBase["queryobject"] of pDataLinkedObject into tObject
-  put revQueryLongName(tObject) into tObject
+  put oxtQueryLongName(tObject) into tObject
    
   local tColumnsToDisplay
   put the cREVDatabase["linkcolumn"] of pDataLinkedObject into tColumnsToDisplay
   if tColumnsToDisplay is "Show all" then
      
     local tColumnNames
-    put revColumnNamesOfQuery(tObject) into tColumnNames
+    put oxtColumnNamesOfQuery(tObject) into tColumnNames
     replace comma with return in tColumnNames
      
     local tColumnName
@@ -2055,13 +2061,13 @@ on revUpdateDatabase pDataLinkedObject, pXCell, pYCell, pValue
   end if
    
   local tKeysValuesList
-  put revGetKeysValuesOfQuery(tObject, pYCell) into tKeysValuesList
+  put oxtGetKeysValuesOfQuery(tObject, pYCell) into tKeysValuesList
    
   local tKeyValues
   put tKeysValuesList into tKeyValues
   
-  revWriteCellData tObject, tColumnName, pValue, tKeyValues, "text"
-end revUpdateDatabase
+  oxtWriteCellData tObject, tColumnName, pValue, tKeyValues, "text"
+end oxtUpdateDatabase
 
 # Parameters
 #   pObject : reference to a query object to act on
@@ -2069,10 +2075,10 @@ end revUpdateDatabase
 #   true if pObject contains valid connection settings, i.e. all the correct properties are set in order to
 #   make a connection to that database type. Does not check that the connection will actually work, just that the
 #   required values are non-empty.
-function revValidConnection pObject
+function oxtValidConnection pObject
   local tResult
   put false into tResult
-  put revQueryLongName(pObject) into pObject
+  put oxtQueryLongName(pObject) into pObject
   if (the cREVDatabaseQuery["dbtype"] of pObject is not empty) then
     switch (the cREVDatabaseQuery["dbtype"] of pObject)
     case "Valentina"
@@ -2095,18 +2101,18 @@ function revValidConnection pObject
     end switch
   end if
   return tResult
-end revValidConnection
+end oxtValidConnection
 
 # Parameters
 #   pObject : the long id of a database query object
 # Returns
 #   Empty if pObject does not exist, the short name of pObject otherwise
-function revQueryShortName pObject
+function oxtQueryShortName pObject
   if there is no pObject then
     return empty
   end if
   return the short name of pObject
-end revQueryShortName
+end oxtQueryShortName
 
 
 # OK-2007-10-24 : Added ability to specify a stack other than the default stack.
@@ -2117,7 +2123,7 @@ end revQueryShortName
 #   The long name, in the form of a reference to the query object that pName refers to. Returns empty if the object cannot be found.
 #   If a stack is specified in the pStack parameter then the query is assumed to be in this stack, otherwise it is assumed to be in 
 #   the default stack.
-function revQueryLongName pName, pStack
+function oxtQueryLongName pName, pStack
   if pName is empty then
     return empty
   end if
@@ -2143,11 +2149,11 @@ function revQueryLongName pName, pStack
   end if
   
   local tQueryLongNames
-  put revQueryObjects(pStack) into tQueryLongNames
+  put oxtQueryObjects(pStack) into tQueryLongNames
   
   local tQueryShortNames
   repeat for each line i in tQueryLongNames
-    put revQueryShortName(i) & cr after tQueryShortNames
+    put oxtQueryShortName(i) & cr after tQueryShortNames
   end repeat
   delete last char of tQueryShortNames
   set the wholeMatches to true
@@ -2158,7 +2164,7 @@ function revQueryLongName pName, pStack
   local tWhichLongName
   put line tNumber of tQueryLongNames into tWhichLongName
   return tWhichLongName
-end revQueryLongName
+end oxtQueryLongName
 
 # OK-2008-01-25
 
@@ -2173,9 +2179,9 @@ local sErrorStates
 #   Returns the transient error state of the query. A query enters an error state when an exception is thrown
 #   by the database library for the query. The state can be reset using revResetQueryError. The error state is 
 #   implemented by a virtual setProp and getProp in the query object script.
-function revGetQueryError pObject
+function oxtGetQueryError pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
   local tState
   put sErrorStates[tObject] into tState
@@ -2184,46 +2190,46 @@ function revGetQueryError pObject
   end if
   
   return tState
-end revGetQueryError
+end oxtGetQueryError
 
 # Parameters
 #   pObject : reference to a query object to act on
 # Description
 #   Resets a query object's transient error state. Use this to allow a query to start working again even though it has thrown an error
-command revUnsetQueryError pObject
+command oxtUnsetQueryError pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
    
   put false into sErrorStates[tObject]
-end revUnsetQueryError
+end oxtUnsetQueryError
 
 # Parameters
 #   pObject : reference to a query object to act on
 # Description
 #   Puts a query into an error state.
-command revSetQueryError pObject
+command oxtSetQueryError pObject
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
   put true into sErrorStates[tObject]
-end revSetQueryError
+end oxtSetQueryError
 
 # Parameters
 #   pObject : reference to a query object to act on
 # Description
 #   Called whenever an error is detected in a query. If the query is already known to be in an inconsistent state, or has an error
-#   set, then does nothing. Otherwise, sets the query's error state to true and sends a "revDatabaseError" message to the object.
-private command revHandleQueryError pObject, pType, pError
+#   set, then does nothing. Otherwise, sets the query's error state to true and sends a "oxtDatabaseError" message to the object.
+private command oxtHandleQueryError pObject, pType, pError
   local tObject
-  put revQueryLongName(pObject) into tObject
+  put oxtQueryLongName(pObject) into tObject
   
-  if revGetQueryError(tObject) or revGetQueryProperty(tObject, "consistent") is "false" then
-    exit revHandleQueryError
+  if oxtGetQueryError(tObject) or oxtGetQueryProperty(tObject, "consistent") is "false" then
+    exit oxtHandleQueryError
   end if
   
-  revSetQueryError tObject
+  oxtSetQueryError tObject
   send "revDatabaseError pType, pError, tObject" to tObject
-end revHandleQueryError
+end oxtHandleQueryError
 
 # OK-2008-07-07 : Bug 6679 - This command is called when the current record is about to be changed in response to a mouseUp
 # action on a database linked button. It ensures that any changes made in the currently focused field are updated into the database
@@ -2232,7 +2238,7 @@ private command updateFromFocusedObject
    local tFocusedObject
    put the long id of the focusedObject into tFocusedObject
    if the cREVGeneral["database"] of tFocusedObject is true and the cREVDatabase["updateafterediting"] of tFocusedObject is true then
-      revUpdateQueryObject tFocusedObject
+      oxtUpdateQueryObject tFocusedObject
    end if 
 end updateFromFocusedObject
 
@@ -2243,12 +2249,12 @@ on mouseUp
       
       local tObject
       put the cREVDatabase["queryobject"] of tWhichObject into tObject
-      put revQueryLongName(tObject) into tObject
+      put oxtQueryLongName(tObject) into tObject
       if exists(tObject) and the cREVGeneral["databasequeryobject"] of tObject is true then
          switch the style of tWhichObject
             case "menu"
             case "checkbox"
-               revUpdateQueryObject tWhichObject
+               oxtUpdateQueryObject tWhichObject
             break
             default
                switch the cREVDatabase["clickaction"] of tWhichObject
@@ -2260,29 +2266,29 @@ on mouseUp
                      # should make sure the database is updated according to the previous values of the controls first. 
                   case "Move To First Record"
                      updateFromFocusedObject
-                     revGoFirstRecordOfQuery tObject
+                     oxtGoFirstRecordOfQuery tObject
                   break
                   case "Move To Last Record"
                      updateFromFocusedObject
-                     revGoLastRecordOfQuery tObject
+                     oxtGoLastRecordOfQuery tObject
                   break
                   case "Move To Next Record"
                      updateFromFocusedObject
-                     revGoNextRecordOfQuery tObject
+                     oxtGoNextRecordOfQuery tObject
                   break
                   case "Move To Previous Record"
                      updateFromFocusedObject
-                     revGoPrevRecordOfQuery tObject
+                     oxtGoPrevRecordOfQuery tObject
                   break
                   case "Refresh SQL"
                      updateFromFocusedObject
-                     revRefreshQuery tObject
+                     oxtRefreshQuery tObject
                   break
                   case "Delete Record"
                      answer "not implemented yet"
                   break
                   case "Update Record"
-                     revUpdateQuery tObject
+                     oxtUpdateQuery tObject
                   break
                   case "Insert Record"
                      answer "not implemented yet"
@@ -2292,7 +2298,7 @@ on mouseUp
          end switch
       end if
    else if word 1 of tWhichObject is "group" and the cREVGeneral["database"] of tWhichObject is true then
-      revUpdateQueryObject tWhichObject
+      oxtUpdateQueryObject tWhichObject
    end if
    pass mouseup
 end mouseUp
@@ -2307,9 +2313,9 @@ on closeCard
     
     if the cRevGeneral["databasequeryobject"] of tObject is true and the cREVDatabaseQuery["closewhen"] of tObject is "card closes" then
       # OK-2007-10-11 : Removed these two lines as they seem to be redundant
-      -- put revQueryShortName(tObject) into tObject
-      -- put revQueryLongName(tObject) into tObject
-      revDisconnectQuery tObject
+      -- put oxtQueryShortName(tObject) into tObject
+      -- put oxtQueryLongName(tObject) into tObject
+      oxtDisconnectQuery tObject
     end if
   end repeat
   pass closeCard
@@ -2322,17 +2328,17 @@ on closeStack
     put the long id of background i into tObject
     if there is not a tObject then next repeat
     
-    # OK-2008-03-28 : Bug 6245. Ensure that revUnsetQueryError is not called unless the object is a database query object,
+    # OK-2008-03-28 : Bug 6245. Ensure that oxtUnsetQueryError is not called unless the object is a database query object,
     # as this will significantly slow down stacks with large numbers of backgrounds.
     if the cRevGeneral["databasequeryobject"] of tObject is true then
       # OK-2008-01-28 : Remove error states from any query objects when the stack is closed
-      revUnsetQueryError tObject
+      oxtUnsetQueryError tObject
        
       if the cREVDatabaseQuery["closewhen"] of tObject is "stack closes" then
         # OK-2007-10-11 : Removed this line as it seemed to be redundant
-        -- put revQueryShortName(tObject) into tObject
-        put revQueryLongName(tObject) into tObject
-        revDisconnectQuery tObject
+        -- put oxtQueryShortName(tObject) into tObject
+        put oxtQueryLongName(tObject) into tObject
+        oxtDisconnectQuery tObject
       end if
     end if
   end repeat
@@ -2350,10 +2356,10 @@ on preOpenCard
     end if
     if the cRevGeneral["databasequeryobject"] of tObject is true and the cREVDatabaseQuery["openwhen"] of tObject is "card opens" then
       # OK-2007-10-11 : Removed these two lines as they seem to be redundant
-      -- put revQueryShortName(tObject) into tObject
-      -- put revQueryLongName(tObject) into tObject
-      revConnectQuery tObject
-      revRefreshQuery tObject
+      -- put oxtQueryShortName(tObject) into tObject
+      -- put oxtQueryLongName(tObject) into tObject
+      oxtConnectQuery tObject
+      oxtRefreshQuery tObject
     end if
   end repeat
   pass preOpenCard
@@ -2367,10 +2373,10 @@ on preOpenStack
     if there is not a tObject then next repeat
     if the cRevGeneral["databasequeryobject"] of tObject is true and the cREVDatabaseQuery["openwhen"] of tObject is "stack opens" then
       # OK-2007-10-11 : Removed these two lines as they seem to be redundant
-      -- put revQueryShortName(tObject) into tObject
-      -- put revQueryLongName(tObject) into tObject
-      revConnectQuery tObject
-      revRefreshQuery tObject
+      -- put oxtQueryShortName(tObject) into tObject
+      -- put oxtQueryLongName(tObject) into tObject
+      oxtConnectQuery tObject
+      oxtRefreshQuery tObject
     end if
   end repeat
   pass preOpenStack
@@ -2379,7 +2385,7 @@ end preOpenStack
 on closeField
   local tDataLinkedObject
   put the long id of the target into tDataLinkedObject
-  revUpdateQueryObject tDataLinkedObject
+  oxtUpdateQueryObject tDataLinkedObject
   pass closeField
 end closeField
 

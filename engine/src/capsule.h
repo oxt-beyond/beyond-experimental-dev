@@ -208,6 +208,17 @@ typedef struct OXTCapsule *OXTCapsuleRef;
 // The capsule callback definition.
 typedef bool (*OXTCapsuleCallback)(void *state, const uint8_t *digest, OXTCapsuleSectionType type, uint32_t length, IO_handle stream);
 
+// Where the capsule of a program is. The structure is in an executable 'section'
+// of its own, which the deploy command can locate and modify: it puts the capsule
+// there when it builds a standalone or an installer. (When it is in a file beside
+// the program instead, the top bit of the size says so.)
+// Until then the size is 0.
+struct OXTCapsuleInfo
+{
+	uint32_t size;
+	uint32_t data[3];
+};
+
 // This method opens a capsule making it ready to receive data via Fill. When
 // sections are processed, they will invoke the specified callback
 bool OXTCapsuleOpen(OXTCapsuleCallback callback, void *callback_state, OXTCapsuleRef& r_self);
@@ -215,15 +226,9 @@ bool OXTCapsuleOpen(OXTCapsuleCallback callback, void *callback_state, OXTCapsul
 // This method closes a capsule freeing any data it has associated with it.
 void OXTCapsuleClose(OXTCapsuleRef self);
 
-// This method returns true if the capsule is currently blocked because the
-// size of an intermediate buffer has overflown the internal limit. In this
-// case, the caller must wait until all data is available before continuing.
-bool OXTCapsuleBlocked(OXTCapsuleRef self);
-
 // This method provides data to the capsule from the given buffer. The capsule
 // takes a copy and stores the data ready for processing. If the finished flag
 // is true, it means there is no more data to come.
-bool OXTCapsuleFill(OXTCapsuleRef self, const void *data, uint32_t data_length, bool finished);
 bool OXTCapsuleFillNoCopy(OXTCapsuleRef self, const void *data, uint32_t data_length, bool finished);
 
 // This method provides data to the capsule from the given file. The capsule

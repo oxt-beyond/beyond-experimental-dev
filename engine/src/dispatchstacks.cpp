@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "uidc.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -138,14 +139,14 @@ OXTStack *OXTStack::findstackwindowid(uintptr_t p_win_id)
 {
 	if (p_win_id == 0)
 		return NULL;
-	if (OXTscreen->dtouint((Drawable)window) == p_win_id)
+	if (OXTscreen->dtouint((Drawable)m_window->GetHandle()) == p_win_id)
 		return this;
 	if (substacks != NULL)
 	{
 		OXTStack *tptr = substacks;
 		do
 		{
-			if (OXTscreen->dtouint((Drawable)tptr->window) == p_win_id)
+			if (OXTscreen->dtouint((Drawable)tptr->m_window->GetHandle()) == p_win_id)
 				return tptr;
 			tptr = (OXTStack *)tptr->next();
 		}

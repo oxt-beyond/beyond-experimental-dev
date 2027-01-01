@@ -2246,13 +2246,8 @@ Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
                 o -> getlegacywords(p_di, dc_type, c);
             return True;
         }
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-    }
-
-#else /* OXT-TOM: Windows */
     }
     
-#endif /* OXT-TOM */
 	switch (di)
 	{
 
@@ -2608,7 +2603,7 @@ void OXTObject::drawshadow(OXTDC *dc, const OXTRectangle &drect, int2 soffset)
 	{
 		trect.y = drect.y - soffset;
 		trect.width = -soffset;
-		trect.height = drect.height + (soffset << 1);
+		trect.height = drect.height + soffset * 2;
 	}
 	else
 	{
@@ -2956,7 +2951,7 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 	// memory for) used to be used regardless, and the engine crashed
 	// drawing into it; now the snapshot fails and the caller throws.
 	OXTImageBitmap *t_bitmap = nil;
-	if (!OXTImageBitmapCreate(ceil(t_context_width * p_scale_factor), ceil(t_context_height * p_scale_factor), t_bitmap))
+	if (!OXTImageBitmapCreate(OXTRealToInteger<uindex_t>(ceil(t_context_width * p_scale_factor)), OXTRealToInteger<uindex_t>(ceil(t_context_height * p_scale_factor)), t_bitmap))
 	{
 		if (r_failed != nullptr)
 			*r_failed = true;
@@ -3221,7 +3216,7 @@ static OXTRectangle compute_objectshape_rect(OXTObjectShape& p_shape)
 		t_scale = p_shape . mask . scale == 0.0 ? 1.0 : p_shape . mask . scale;
 		
 		OXTRectangle t_mask_rect;
-		t_mask_rect = OXTRectangleMake(p_shape . mask . origin . x, p_shape . mask . origin . y, ceilf(p_shape . mask . bits -> width / t_scale), ceilf(p_shape . mask . bits -> height) / t_scale);
+		t_mask_rect = OXTRectangleMake(p_shape . mask . origin . x, p_shape . mask . origin . y, OXTRealToInteger<uint16_t>(ceilf(p_shape . mask . bits -> width / t_scale)), OXTRealToInteger<uint16_t>(ceilf(p_shape . mask . bits -> height) / t_scale));
 		
 		return OXTU_intersect_rect(p_shape . bounds, t_mask_rect);
 	}
@@ -3327,7 +3322,7 @@ static bool mask_intersects_with_rect(const OXTRectangle &p_rect, const object_m
 	t_scaled_rect = OXTGRectangleGetIntegerBounds(OXTGRectangleScale(OXTRectangleToOXTGRectangle(p_rect), p_mask.scale));
 
 	OXTRectangle t_scaled_mask_rect;
-	t_scaled_mask_rect = OXTRectangleMake(floorf(p_mask.origin.x * p_mask.scale), floorf(p_mask.origin.y * p_mask.scale), p_mask.image->width, p_mask.image->height);
+	t_scaled_mask_rect = OXTRectangleMake(OXTRealToInteger<int16_t>(floorf(p_mask.origin.x * p_mask.scale)), OXTRealToInteger<int16_t>(floorf(p_mask.origin.y * p_mask.scale)), p_mask.image->width, p_mask.image->height);
 	
 	OXTRectangle t_rect;
 	t_rect = OXTU_intersect_rect(t_scaled_rect, t_scaled_mask_rect);
@@ -3362,7 +3357,7 @@ static void mask_fill_scanline(const object_mask_info &p_mask, uint8_t p_thresho
 	t_line = p_mask.image->data + OXTMin(p_y, p_mask.image->height - 1) * (p_mask.image->stride / sizeof(uint32_t));
 	
 	uint32_t t_first;
-	t_first = floorf(p_start_x);
+	t_first = OXTRealToInteger<uint32_t>(floorf(p_start_x));
 	
 	p_start_x -= t_first;
 	
@@ -3372,7 +3367,7 @@ static void mask_fill_scanline(const object_mask_info &p_mask, uint8_t p_thresho
 		// OXT-Beyond: (never one that the mask has not got: the positions are added
 		// up, and so are the errors of rounding them)
 		uint32_t t_x;
-		t_x = OXTMin(t_first + (uint32_t)floorf(p_start_x), p_mask.image->width - 1);
+		t_x = OXTMin(t_first + OXTRealToInteger<uint32_t>(floorf(p_start_x)), p_mask.image->width - 1);
 		
 		if (OXTGPixelGetNativeAlpha(t_line[t_x]) >= p_threshold)
 			p_scanline[i / 8] |= 0x80 >> (i % 8);
@@ -3417,11 +3412,11 @@ static bool mask_intersects_with_mask(const OXTRectangle& p_rect, const object_m
 	for(uint32_t y = 0; y < p_rect . height; y++)
 	{
 		// Fill the scanline for this.
-		mask_fill_scanline(p_this_mask, p_threshold, (uint32_t)floorf(t_this_y), t_this_x, t_this_x_inc, p_rect.width, t_this_scanline . Ptr());
+		mask_fill_scanline(p_this_mask, p_threshold, OXTRealToInteger<uint32_t>(floorf(t_this_y)), t_this_x, t_this_x_inc, p_rect.width, t_this_scanline . Ptr());
 		t_this_y += t_this_y_inc;
 		
 		// Fill the scanline for other.
-		mask_fill_scanline(p_other_mask, p_threshold, (uint32_t)floorf(t_other_y), t_other_x, t_other_x_inc, p_rect.width, t_other_scanline . Ptr());
+		mask_fill_scanline(p_other_mask, p_threshold, OXTRealToInteger<uint32_t>(floorf(t_other_y)), t_other_x, t_other_x_inc, p_rect.width, t_other_scanline . Ptr());
 		t_other_y += t_other_y_inc;
 		
 		// Check to see if they intersect.

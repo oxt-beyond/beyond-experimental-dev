@@ -6,7 +6,7 @@ script "stack_revMenuManager_button_id_4881"
 
 on mouseUp
   global gREVActiveMenuButton
-  revCheckNameChanged
+  oxtCheckNameChanged
   --edit script of menu button
   edit script of gREVActiveMenuButton
   pass mouseUp

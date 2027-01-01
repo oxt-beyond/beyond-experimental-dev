@@ -92,7 +92,7 @@ def guide_markdown():
 
 def make_guide(folder):
     """guide.html with the viewer's css/ and js/, and one long guide, as
-    the IDE writes built_guide.js (revIDERegenerateBuiltGuides)."""
+    the IDE writes built_guide.js (oxtIDERegenerateBuiltGuides)."""
     for part in ('css', 'js', 'fonts'):
         shutil.copytree(os.path.join(VIEWER, part), os.path.join(folder, part))
     with open(os.path.join(VIEWER, 'guide.html.template'), encoding='utf-8') as f:

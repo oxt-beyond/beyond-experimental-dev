@@ -1127,11 +1127,6 @@ void OXTMacPlatformWindow::MapOXTPointToNSPoint(OXTPoint p_location, NSPoint& r_
 	r_location . y = m_content . height - p_location . y;
 }
 
-void OXTMacPlatformWindow::MapOXTRectangleToNSRect(OXTRectangle p_rect, NSRect& r_ns_rect)
-{
-	r_ns_rect = [m_view mapOXTRectangleToNSRect: p_rect];
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTMacPlatformWindow::IsSynchronizing(void)

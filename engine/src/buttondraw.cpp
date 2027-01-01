@@ -295,7 +295,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 					{
 						if (style == F_MENU && menumode == WM_TOP_LEVEL)
 						{
-							uint2 theight = OXTFontGetAscent(m_font) + 8 - 1;
+							uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 8 - 1);
 							trect.y += theight;
 							trect.height -= theight;
 						}
@@ -611,7 +611,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 					break;
 				case F_ALIGN_CENTER:
                         // OXT-Beyond: (rounded the same way above the window's edge)
-                        centery = floorf(centery - ((theight / 2) + 1));
+                        centery = OXTRealToInteger<int2>(floorf(centery - ((theight / 2) + 1)));
                         sy = shadowrect.y + shadowrect.height - bottommargin - theight
                             + fascent - fdescent - 1;
 					break;
@@ -697,7 +697,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 					dc -> setforeground(t_disabled_ink);
 				else if ((flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95)
 				{
-					drawlabel(dc, floorf(sx + 1 + loff), floorf(sy + 1 + loff), twidth, shadowrect, line, fontstyle, t_mnemonic);
+					drawlabel(dc, OXTRealToInteger<int2>(floorf(sx + 1 + loff)), OXTRealToInteger<int>(floorf(sy + 1 + loff)), OXTRealToInteger<uint2>(twidth), shadowrect, line, fontstyle, t_mnemonic);
 					if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE)
 					{
 						shadowrect.x++;
@@ -769,7 +769,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
         
 #endif
 #endif /* OXT-TOM */
-				drawlabel(dc, floorf(sx + loff), floorf(sy + loff), twidth, shadowrect, line, fontstyle, t_mnemonic);
+				drawlabel(dc, OXTRealToInteger<int2>(floorf(sx + loff)), OXTRealToInteger<int>(floorf(sy + loff)), OXTRealToInteger<uint2>(twidth), shadowrect, line, fontstyle, t_mnemonic);
 
 				if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE && !t_themed_menu)
 					drawcascade(dc, shadowrect); // draw arrow in text color
@@ -785,7 +785,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 			if (labelwidth != 0 && !isunnamed())
 			{
 				OXTStringRef t_name = OXTNameGetString(getname());
-                drawdirectionaltext(dc, rect.x + leftmargin, starty, t_name, m_font);
+                drawdirectionaltext(dc, rect.x + leftmargin, OXTRealToInteger<int2>(starty), t_name, m_font);
 			}
 			
 			// MW-2012-01-27: [[ Bug 9432 ]] Native GTK handles focus borders itself
@@ -794,7 +794,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 			{
 				OXTRectangle trect;
 				if (indicator && nlines == 1)
-					OXTU_set_rect(trect, sx - 1, starty - fascent, twidth + 2, fascent + fdescent);
+					OXTU_set_rect(trect, OXTRealToInteger<int2>(sx - 1), OXTRealToInteger<int2>(starty - fascent), OXTRealToInteger<uint2>(twidth + 2), OXTRealToInteger<uint2>(fascent + fdescent));
 				else
 					trect = OXTU_reduce_rect(shadowrect, 3);
 
@@ -891,7 +891,7 @@ void OXTButton::drawlabel(OXTDC *dc, int2 sx, int sy, uint2 twidth, const OXTRec
 	if (fstyle & FA_STRIKEOUT)
 	{
 		int32_t fascent;
-		fascent = OXTFontGetAscent(m_font);
+		fascent = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font));
 		dc->drawline(sx, sy - (fascent >> 1), sx + twidth, sy - (fascent >> 1));
 	}
 	if (!IsMacLF() && mnemonic
@@ -1503,7 +1503,6 @@ void OXTButton::drawpulldown(OXTDC *dc, OXTRectangle &srect)
 				OXTWidgetInfo widgetinfo;
 				widgetinfo.type = WTHEME_TYPE_PULLDOWN;
 				getwidgetthemeinfo(widgetinfo);
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 #ifdef _MACOSX
 				uint2 i;
 				if (!getcindex(DI_BACK, i) && !getpindex(DI_BACK, i))
@@ -1513,17 +1512,6 @@ void OXTButton::drawpulldown(OXTDC *dc, OXTRectangle &srect)
 #else
 				OXTThemeGetCurrent()->drawwidget(dc, widgetinfo, srect);
 #endif
-#else /* OXT-TOM: Windows */
-#ifdef _MACOSX
-				uint2 i;
-				if (!getcindex(DI_BACK, i) && !getpindex(DI_BACK, i))
-					OXTThemeGetCurrent()->drawwidget(dc, widgetinfo, srect);
-				else
-					draw3d(dc, srect, ETCH_RAISED, borderwidth);
-#else
-				OXTThemeGetCurrent()->drawwidget(dc, widgetinfo, srect);
-#endif
-#endif /* OXT-TOM */
 
 			}
 			else
@@ -1785,7 +1773,7 @@ void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
 	OXTPoint box[6]; //polygon for outline the entire tab box
 	int2 topx = 0;
 	uint2 topwidth = 0;
-    uint2 theight = ceilf(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
+    uint2 theight = OXTRealToInteger<uint2>(ceilf(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font)));
     uint2 t_tab_button_height = theight + 4;      // Magic number for padding
     uint2 t_pane_y_offset = t_tab_button_height;
 	int2 taboverlap,tabrightmargin,tableftmargin,tabstartoffset;
@@ -1810,7 +1798,7 @@ void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
             t_pane_y_offset = t_tab_button_height / 2;
 	}
 	int2 curx = srect.x + tabstartoffset;
-    int2 cury = srect.y + (t_tab_button_height - theight + 1)/2 + ceilf(OXTFontGetAscent(m_font) + OXTFontGetLeading(m_font));
+    int2 cury = OXTRealToInteger<int2>(srect.y + (t_tab_button_height - theight + 1)/2 + ceilf(OXTFontGetAscent(m_font) + OXTFontGetLeading(m_font)));
 	int2 yoffset = 0;
 	uint2 i;
 	uint2 curtab = MAXUINT2;

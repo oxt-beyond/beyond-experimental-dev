@@ -1601,6 +1601,55 @@ class DevicePlace(unittest.TestCase):
 
 
 @unittest.skipIf(os.name == 'nt', 'the stand-in adb is a shell script')
+class DeviceCheckJNI(unittest.TestCase):
+    """device --check-jni with a stand-in adb: Android is told to check the
+    app's calls into Java before the app starts, must say that it does, and is
+    told to stop at the end"""
+
+    setUp = Device.setUp
+    tearDown = Device.tearDown
+    device = Device.device
+    calls = Device.calls
+    LOG = Device.LOG.split('I/lowmemorykiller')[0]
+    ON = 'I/zygote64( %s): Late-enabling -Xcheck:jni\n'
+
+    def check(self, log, argv=('--check-jni',)):
+        with open(os.path.join(self.tmp.name, 'logcat.txt'), 'w') as f:
+            f.write(log)
+        return self.device('echo 3475', argv=argv)
+
+    def test_on_before_the_start_and_off_after(self):
+        status, out = self.check(self.ON % '3475' + self.LOG)
+        self.assertEqual(status, 0, out)
+        self.assertIn("Android checks the probe's calls into Java\n", out)
+        calls = self.calls()
+        on, off = (calls.index('shell setprop debug.checkjni %d' % x) for x in (1, 0))
+        start = next(i for i, c in enumerate(calls) if c.startswith('shell am start'))
+        self.assertLess(on, start)
+        self.assertGreater(off, start)
+        # and not without the option
+        os.remove(os.path.join(self.tmp.name, 'platform-tools', 'calls'))
+        status, out = self.check(self.LOG, ())
+        self.assertEqual(status, 0, out)
+        self.assertEqual([x for x in self.calls() if 'checkjni' in x], [])
+
+    def test_it_must_be_on(self):
+        # no line, or another app's
+        for log in (self.LOG, self.ON % '3612' + self.LOG):
+            status, out = self.check(log)
+            self.assertEqual(status, 1, out)
+            self.assertIn("PROBLEM: Android does not say that it checks the probe's calls into Java", out)
+
+    def test_a_wrong_call(self):
+        # Android 13's words for a call with the JNIEnv of another thread
+        said = ('F/xtalk.check( 3475): java_vm_ext.cc:594] JNI DETECTED ERROR IN APPLICATION: thread '
+                'Thread[24,3475,Native,Thread*=0x1,peer=0x2,"Thread-3"] using JNIEnv* from thread '
+                'Thread[1,3474,Native,Thread*=0x3,peer=0x4,"main"]\n')
+        status, out = self.check(self.ON % '3475' + self.LOG + said)
+        self.assertEqual(status, 1, out)
+        self.assertRegex(out, r'PROBLEM: .*using JNIEnv\* from thread')
+
+
 class DeviceSound(unittest.TestCase):
     """device --sound with a stand-in adb: once the app has left the screen its
     sound goes on, from a service in the foreground on Android 17 and newer,
@@ -1873,6 +1922,10 @@ class Phone(object):
     - guesses: a new window while the keyboard shows gives it a size too low,
       and the right one once the keyboard has gone, which is allowed
     - no keyboard, stays: the keyboard never comes, or never goes
+    - goes unsaid, goes said late: the keyboard goes, and the log has no line
+      of it, or has it a moment after
+    - closes for the fold: the log has that line for the window's new size,
+      and none for the tap that sends the keyboard away
     - settles: the bars have their new size a moment after the window, and it
       says its size twice, first a little too low
     - turns late: as upright, a moment after the window
@@ -1889,6 +1942,7 @@ class Phone(object):
         self.does, self.serial, self.keys_setting, self.api = does, serial, keys_setting, api
         self.window, self.density, self.turned, self.keyboard = self.OWN, self.DENSITY, False, False
         self.log, self.calls, self.pid = [], [], '3475'
+        self.closings, self.late = '', 0
         self.stack = None
         self.shown = None
         self.settled = None
@@ -1917,6 +1971,8 @@ class Phone(object):
             self.turns = 6
         self.window = window
         self.dialog = 'dialog' in self.does
+        if self.does == 'closes for the fold' and self.keyboard:
+            self.closes()
         if self.does == 'restarts':
             self.pid = '4000'
         if self.does == 'crashes':
@@ -1931,10 +1987,17 @@ class Phone(object):
             height -= 2
         self.take((width, height))
 
+    def closes(self):
+        self.closings += '1798774882.101  %s  %s D InsetsController: hide(ime(), fromIme=true)\n' % (self.pid, self.pid)
+
     def keys(self, shown):
         if self.does == 'no keyboard' or (self.does == 'stays' and not shown):
             return
         self.keyboard = shown
+        if not shown and self.does == 'goes said late':
+            self.late = 3
+        elif not shown and self.does not in ('goes unsaid', 'closes for the fold'):
+            self.closes()
         width, height = self.room()
         self.take((width, height - self.KEYS) if shown and self.does == 'keyboard' else self.stack
                   if self.does == 'keeps' else (width, height))
@@ -1970,6 +2033,12 @@ class Phone(object):
             self.resize(self.OWN[::-1] if command[-1] == ac.TURNS[0] else self.OWN, turn=True)
         elif said == 'logcat -c':
             self.log = []
+        elif said == 'logcat -d -v epoch -s InsetsController':
+            if self.late:
+                self.late -= 1
+                if not self.late:
+                    self.closes()
+            return 0, self.closings
         elif said.startswith('logcat -d'):
             lines = '\n'.join(self.log) + '\n'
             if self.settled:
@@ -2016,10 +2085,10 @@ class DeviceSizes(unittest.TestCase):
     window, a foldable's, a part of the screen's and a turn's, and none that
     only the keyboard makes, in the process it started in"""
 
-    def run_sizes(self, phone, wait=0):
+    def run_sizes(self, phone, wait=0, keys=0):
         args = argparse.Namespace(serial=phone.serial, out=None)
         out = io.StringIO()
-        with mock.patch.multiple(ac, SIZE_WAIT=wait, KEYBOARD_WAIT=0, KEYBOARD_STILL=0, SIZE_STEP=1,
+        with mock.patch.multiple(ac, SIZE_WAIT=wait, KEYBOARD_WAIT=keys, KEYBOARD_STILL=0, SIZE_STEP=1,
                                  screen_now=phone.screen), \
                 mock.patch.object(ac.time, 'sleep'), contextlib.redirect_stdout(out):
             problems = ac.takes_every_size(args, 'adb', phone.adb, '3475', ['lib/x86_64/librevandroid.so'])
@@ -2146,6 +2215,25 @@ class DeviceSizes(unittest.TestCase):
         self.assertEqual(problems, ['a tap on the probe did not bring the keyboard in 0 s'])
         problems, _ = self.run_sizes(Phone('stays'))
         self.assertIn('the keyboard did not go in 0 s', problems)
+
+    def test_a_keyboard_that_goes_unsaid_fails(self):
+        # the check of a back key knows one that the keyboard had by that
+        # line: on an Android that has no such line it would be blind
+        problems, out = self.run_sizes(Phone('goes unsaid'))
+        self.assertEqual(problems, ['the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
+                                    "probe's, by which a back key that the keyboard had is known"])
+        self.assertIn("What the log has of the keyboard (the probe's process is 3475):\n", out)
+
+    def test_a_keyboard_that_says_it_late_passes(self):
+        # Android told of a keyboard that is not shown before the app had
+        # heard of it (run 53103556473)
+        problems, out = self.run_sizes(Phone('goes said late'), keys=30)
+        self.assertEqual(problems, [], out)
+
+    def test_a_keyboard_that_a_turning_screen_closed_passes(self):
+        # the app's line of it is there before the tap that sends it away
+        problems, out = self.run_sizes(Phone('closes for the fold'))
+        self.assertEqual(problems, [], out)
 
     def test_a_device_that_is_no_emulator_is_not_turned(self):
         phone = Phone(serial='R3CT20')
@@ -2677,28 +2765,74 @@ class DestroyHeld(unittest.TestCase):
         saved = ac.time.sleep
         ac.time.sleep = lambda s: None
         try:
-            before = ac.press_back(a)
-            self.assertEqual(before, (True, focused.strip(), False))
+            before = ac.press_back(a, '3475')
+            self.assertEqual(before, (True, focused.strip(), False, set(), 0))
             self.assertEqual(calls[-2:], ['shell dumpsys input_method', 'shell input keyevent KEYCODE_BACK'])
             self.assertEqual(calls.count('shell input keyevent KEYCODE_BACK'), 1)
-            self.assertEqual(ac.back_lost(a, before), [])
+            self.assertEqual(ac.back_lost(a, before, '3475'), [])
             # a window that never has it: pressed all the same after
             # FOCUS_WAIT, and the loss has its reason
             windows[:] = [other]
             wait, ac.FOCUS_WAIT = ac.FOCUS_WAIT, 0
             try:
-                before = ac.press_back(a)
+                before = ac.press_back(a, '3475')
             finally:
                 ac.FOCUS_WAIT = wait
-            self.assertEqual(ac.back_lost(a, before),
+            self.assertEqual(ac.back_lost(a, before, '3475'),
                              ["the probe's window did not have the focus (mCurrentFocus=Window{1f u0 "
                               "NotificationShade})"])
             # the keyboard up, and a dumpsys that says nothing
-            self.assertEqual(ac.back_lost(a, (True, '', True)),
+            self.assertEqual(ac.back_lost(a, (True, '', True, set(), 0), '3475'),
                              ['the soft keyboard was up, and Android gives it a back key first'])
-            self.assertEqual(ac.back_lost(a, (None, '', None)), [])
+            self.assertEqual(ac.back_lost(a, (None, '', None, set(), 0), '3475'), [])
         finally:
             ac.time.sleep = saved
+
+    # the app's own words as its soft keyboard goes away, as `logcat -d -v
+    # epoch -s InsetsController` gives them
+    CLOSED = '        1798774882.%s  3475  3475 D InsetsController: hide(ime(), fromIme=%s)\n'
+
+    def test_the_keyboards_closings(self):
+        asked = []
+
+        def a(*cmd, timeout=180):
+            asked.append(' '.join(cmd))
+            return 0, said
+        said = ('--------- beginning of main\n' + self.CLOSED % ('101', 'false') +
+                '        1798774883.400  3475  3475 D InsetsController: show(ime(), fromIme=false)\n' +
+                self.CLOSED % ('906', 'true') +
+                '        1798774884.000  1108  1130 D InsetsController: hide(ime(), fromIme=false)\n')
+        self.assertEqual(ac.keyboard_closings(a, '3475'), {'1798774882.101', '1798774882.906'})
+        self.assertEqual(asked, ['logcat -d -v epoch -s InsetsController'])
+        self.assertEqual(ac.keyboard_closings(a, '3475 1108'),
+                         {'1798774882.101', '1798774882.906', '1798774884.000'})
+        self.assertEqual(ac.keyboard_closings(a, ''), set())
+        said = None
+        self.assertEqual(ac.keyboard_closings(a, '3475'), set())
+
+    def test_a_back_key_the_keyboard_had(self):
+        # run 53081136120: the keyboard was not up as it was looked for,
+        # came up, and the key closed it
+        finish = ('I/wm_finish_activity(  750): [0,12357753,9,org.openxtalk.check.androidprobe/.mblandroid,'
+                  'app-request]\n')
+        log = self.CLOSED % ('101', 'false')
+        events = finish.replace('.mblandroid', 'com.runrev.android.RelaunchActivity')
+
+        def a(*cmd, timeout=180):
+            if cmd[:2] == ('logcat', '-d'):
+                return 0, events if 'events' in cmd else log
+            return 0, '  mInputShown=false\n' if cmd[-1] == 'input_method' else ''
+        before = ac.press_back(a, '3475')
+        self.assertEqual(before, (None, '', False, {'1798774882.101'}, 1))
+        # nothing since the key: nothing stood in its way
+        self.assertEqual(ac.back_lost(a, before, '3475'), [])
+        log += self.CLOSED % ('906', 'false')
+        self.assertEqual(ac.back_lost(a, before, '3475'),
+                         ['the soft keyboard came up just then and closed, and Android gives it a back key first'])
+        # an activity that finished had the key, and its window's keyboard
+        # goes with it: a process that stays then is the app's own
+        events += finish
+        self.assertEqual(ac.back_lost(a, before, '3475'), [])
 
     def test_the_pauses(self):
         events = ('I/wm_pause_activity(  482): [0,100411923,org.openxtalk.check.androidprobe/.mblandroid,'
@@ -2761,7 +2895,8 @@ class DeviceOnceInAProcess(unittest.TestCase):
         that the engine finished what it drew first), the density's reset (new: started again in a new
         process; crash: as new, and the process before it crashes in Java;
         hang: its process stays), the back key (ends: its process ends;
-        stays; second: it ends with the second key), the second am start (new: a new process where none is left;
+        stays; second: it ends with the second key; keyboard: as second,
+        and the first key closes the soft keyboard), the second am start (new: a new process where none is left;
         crash: none) and a tap at the 4 x 4 screen's middle (waits: the
         screen turns the wait colour, as the probe's mouseUp turns it;
         nothing); adb answers pidof's call number offline_at with "adb:
@@ -2819,11 +2954,15 @@ class DeviceOnceInAProcess(unittest.TestCase):
                                      % {'d': d, 'new': new(4000)}}[density],
                'back': {'ends': ': > "%s/pid"' % d, 'stays': 'true',
                         'second': '[ $(grep -c "^shell input keyevent KEYCODE_BACK" "%(d)s/platform-tools/calls") '
-                                  '-lt 2 ] || : > "%(d)s/pid"' % {'d': d}}[back],
+                                  '-lt 2 ] || : > "%(d)s/pid"' % {'d': d},
+                        'keyboard': 'if [ -f "%(d)s/closed.txt" ]; then : > "%(d)s/pid"; else echo "1798774882.906  '
+                                    '3475  3475 D InsetsController: hide(ime(), fromIme=false)" > "%(d)s/closed.txt"; '
+                                    'fi' % {'d': d}}[back],
                'tap': {'waits': 'cp "%(d)s/wait.raw" "%(d)s/screen.raw"' % {'d': d}, 'nothing': 'true',
                        'paused': 'if [ $(%(n)s) -le 1 ]; then %(pause)s; else cp "%(d)s/wait.raw" "%(d)s/screen.raw"; '
                                  'fi' % {'d': d, 'n': taps, 'pause': pause},
                        'always-paused': pause}[tap]})
+        cases += '  "logcat -d -v epoch -s InsetsController") cat "%s/closed.txt" 2>/dev/null ;;\n' % d
         if held is not None:
             cases += ('  "logcat -d -b events -v epoch") printf "%s" ;;\n'
                       % self.held_events(held).replace('handleRelaunchActivity', relaunch_reason)
@@ -3296,6 +3435,22 @@ class DeviceOnceInAProcess(unittest.TestCase):
         self.assertEqual(status, 1, out)
         self.assertEqual(calls.count('shell input keyevent KEYCODE_BACK'), 1)
         self.assertIn("PROBLEM: the app's process was still there 3 s after its stack quit (the back key)\n", out)
+        # and what the log has of it since the key is said
+        self.assertIn('The window with the focus now: mCurrentFocus=Window{8530cf u0 org.openxtalk.check.androidprobe/',
+                      out)
+        self.assertIn("the probe's own lines (every level), since the back key:", out)
+
+    def test_a_back_key_that_closed_a_keyboard_just_come_up_is_given_again(self):
+        # run 53081136120: the keyboard came up between the look for it and
+        # the key, which closed it; pressed again, the probe's stack quits
+        status, out, calls = self.run_probe(['--relaunch'], back='keyboard', window=self.FOCUSED)
+        self.assertEqual(status, 0, out)
+        self.assertEqual(calls[1:], ['shell input keyevent KEYCODE_BACK'] * 2 +
+                         ['shell am start -W -n %s/.mblandroid' % ac.IDENTIFIER])
+        self.assertIn('  The back key did not reach the probe, as the soft keyboard came up just then and closed, '
+                      'and Android gives it a back key first: pressing it again\n', out)
+        self.assertIn('After the back key: process none: it ended', out)
+        self.assertNotIn('since the back key', out)
 
     def test_a_back_key_lost_to_another_apps_dialog_is_given_again(self):
         # runs 49314126675 and 50705388830: System UI was not responding,
@@ -3600,7 +3755,7 @@ class Overlay(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.classes = os.path.join(self.root, 'Runtime', 'Android', 'Classes')
         os.makedirs(os.path.dirname(self.classes))
         with open(self.classes, 'wb') as f:
@@ -3630,6 +3785,28 @@ class Overlay(unittest.TestCase):
         for rel in ac.OVERLAY:
             with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(rel)), encoding='utf-8') as f:
                 self.assertEqual(f.read(), read(*rel.split('/')))
+
+    def test_release_from_before_the_new_names(self):
+        """The builder calls the libraries, the externals and the rest of the
+        IDE by the names that such a release has, and has its own handlers
+        by those that the rest of it calls"""
+        with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(ac.OVERLAY[0])), 'w') as f:
+            f.write('old')
+        problems, out = self.overlay()
+        self.assertEqual(problems, [])
+        self.assertEqual(out.count('with the old names'), len(ac.OVERLAY))
+        for rel in ac.OVERLAY:
+            new = read(*rel.split('/'))
+            with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(rel)), encoding='utf-8') as f:
+                old = f.read()
+            self.assertEqual(len(old.split('\n')), len(new.split('\n')))
+            names = {x.lower() for x in re.findall(r'\w+', new)} - {x.lower() for x in re.findall(r'\w+', old)}
+            self.assertGreater(len(names), 0, rel)
+            self.assertTrue(all(x.startswith('oxt') for x in names), sorted(names))
+        with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(ac.OVERLAY[0])), encoding='utf-8') as f:
+            old = f.read()
+        self.assertRegex(old, r'(?m)^command revSaveAsMobileStandalone\b|^on revSaveAsMobileStandalone\b')
+        self.assertNotRegex(old, r'(?i)\boxt(CreateXMLTree|SaveAsMobileStandalone|IDE\w+)\b')
 
     def test_classes(self):
         problems, out = self.overlay(self.new)
@@ -3701,7 +3878,7 @@ class OverlayEngine(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.android = os.path.join(self.root, 'Runtime', 'Android')
         self.engine = os.path.join(self.tmp.name, 'android-runtime')
         for folder, what in ((self.android, b'old'), (self.engine, b'new')):
@@ -3808,7 +3985,7 @@ class OverlayBeyond(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.android = os.path.join(self.root, 'Runtime', 'Android')
         self.beyond = os.path.join(self.android, ac.BEYOND)
         self.engine = os.path.join(self.tmp.name, 'android-runtime')
@@ -5896,9 +6073,28 @@ class OneSystem(unittest.TestCase):
         at = body.index('      put soundCalls() after tScript\n')
         self.assertLess(at, body.index('\n   put "   set the backgroundColor of me to"'))
         calls = re.search(r'(?s)private function soundCalls\n(.*?)\nend soundCalls', script).group(1)
-        self.assertTrue(calls.endswith('"   androidStartAudioPlayingInBackground tFile" & return'), calls)
+        # it starts the tone, stops it and starts it again, and is green only
+        # when it plays each time: the last start is the one that --sound hears
+        self.assertEqual(re.search(r'constant kSoundStarts = (\d+)\n', script).group(1), '2')
+        order = [calls.index(x) for x in ('"   repeat with tStart = 1 to" && kSoundStarts & return',
+                                          '"      if tStart > 1 then" & return',
+                                          '"         androidStopAudioPlayingInBackground" & return',
+                                          '"         wait" && kSoundPause && "seconds with messages" & return',
+                                          '"      androidStartAudioPlayingInBackground tFile" & return',
+                                          '"      wait until androidIsAudioPlayingInBackground() or',
+                                          '"OXT-Beyond probe: sound started"',
+                                          '"      if tPlays is not true then" & return',
+                                          'quote & kFailColor & quote', '"         exit openStack" & return')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(calls.count('AudioPlayingInBackground tFile'), 1)
+        self.assertTrue(calls.endswith('"      end if" & return & \\\n         "   end repeat" & return'), calls)
         seconds = int(re.search(r'constant kSoundSeconds = (\d+)\n', script).group(1))
+        waits = sum(int(re.search(r'constant kSound%s = (\d+)\n' % x, script).group(1)) for x in ('Wait', 'Pause'))
         self.assertGreater(seconds, 4 * ac.SOUND_AWAY)
+        # (a probe that never plays says so before the check gives up on its green)
+        given = re.findall(r"(?m)^    d\.add_argument\('--timeout', type=int, default=(\d+)\)$",
+                           read('tools', 'ci', 'android_check.py'))
+        self.assertLess(2 * waits, int(given[0]))
 
     def test_a_probe_for_another_target(self):
         # ide --target: the stack's "android,target sdk", as the card's
@@ -6496,7 +6692,8 @@ class OneSystem(unittest.TestCase):
                         workflow.index('- name: Run the size probe on Android 13'))
         engine = read('.github', 'workflows', 'android-engine.yml')
         self.assertIn('--no-units --builds debug --probe size \\\n            --android-engine beyond\n'
-                      '          for probe in app java size; do\n', engine)
+                      '          python3 tools/ci/android_check.py ide ', engine)
+        self.assertIn('          for probe in app java size sound; do\n', engine)
         self.assertIn('$([ "$probe" = size ] && echo --fills-large-screens)\n', engine)
         self.assertEqual(engine.count('--apk "$WORK/size/out/debug.apk" --serial emulator-5554'), 2)
         self.assertEqual(engine.count('--within-bars --sizes\n'), 2)

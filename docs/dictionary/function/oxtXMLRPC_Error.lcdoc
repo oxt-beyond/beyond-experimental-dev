@@ -1,0 +1,56 @@
+Name: oxtXMLRPC_Error
+
+Synonyms: revXMLRPC_Error
+
+Type: function
+
+Syntax: oxtXMLRPC_Error(<XMLRPCdocumentID>)
+
+Summary:
+If an error occurred during the execution of an <XML-RPC> request, this
+function returns the error.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+local tError
+put oxtXMLRPC_Error(tRequest) into tError
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the oxtXMLRPC_CreateRequest function when you
+created the <XML-RPC> request.
+
+Returns (string):
+If the <oxtXMLRPC_Error> function encounters
+an error, it returns an error message starting with "xmlrpcerr" .. If no
+error was encountered during the execution of the <XML-RPC> request, you
+can retrieve the XML-RPC document ID of the response, by calling the
+<oxtXMLRPC_GetResponse> function.
+
+Description:
+Use the <oxtXMLRPC_Error> <function> to check if an error occurred
+during the execution of an <XML-RPC> request.
+
+>*Note:* The word <oxtXMLRPC_Error> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLRPC_GetResponse (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), function (glossary),
+XML-RPC (glossary), XML-RPC library (library)
+
+Tags: networking

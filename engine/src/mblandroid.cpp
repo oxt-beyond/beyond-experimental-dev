@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 #include "globals.h"
+#include "hooks.h"
 #include "scriptresult.h"
 #include "uidc.h"
 
@@ -49,7 +50,9 @@ bool OXTAndroidSystem::Initialize(void)
     IO_stdin = OXTsystem -> OpenFd(0, kOXTOpenFileModeRead);
     IO_stdout = OXTsystem -> OpenFd(1, kOXTOpenFileModeWrite);
     IO_stderr = OXTsystem -> OpenFd(2, kOXTOpenFileModeWrite);
-    
+
+    OXTMobileRegisterHooks();
+
 	return true;
 }
 
@@ -75,7 +78,7 @@ void OXTAndroidSystem::Debug(OXTStringRef p_string)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTSystemInterface *OXTMobileCreateAndroidSystem(void)
+OXTSystemInterface *OXTSystemCreate(void)
 {
 	return new OXTAndroidSystem;
 }
@@ -195,5 +198,3 @@ void OXTAndroidSystem::ShowMessageDialog(OXTStringRef p_title,
     
     OXTscreen -> popupanswerdialog(nil, 0, 0, p_title, p_message, true);
 }
-
-////////////////////////////////////////////////////////////////////////////////

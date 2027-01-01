@@ -307,77 +307,6 @@ Exec_stat OXTDeployDietMacOSX(const OXTDeployDietParameters& p_params);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-struct OXTDeployDmgItem
-{
-	uinteger_t parent;
-	OXTStringRef name;
-	bool is_folder;
-
-	// BSD permission info
-	uinteger_t owner_id;
-	uinteger_t group_id;
-	uinteger_t file_mode;
-
-	// If any of these are 0 they take on 'default' values.
-	uinteger_t create_date;
-	uinteger_t content_mod_date;
-	uinteger_t attribute_mod_date;
-	uinteger_t access_date;
-	uinteger_t backup_date;
-
-	union
-	{
-		struct
-		{
-			char *data_fork;
-
-			uint32_t file_type;
-			uint32_t file_creator;
-
-			int16_t location_x;
-			int16_t location_y;
-		} file;
-
-		struct
-		{
-			int16_t window_x;
-			int16_t window_y;
-			int16_t window_width;
-			int16_t window_height;
-
-			int16_t location_x;
-			int16_t location_y;
-		} folder;
-	};
-	
-	OXTDeployDmgItem()
-	{
-		name = nil;
-	}
-	
-	~OXTDeployDmgItem()
-	{
-		if (name != nil)
-			OXTValueRelease(name);
-	}
-};
-
-struct OXTDeployDmgParameters
-{
-	// The items to include in the dmg
-	OXTDeployDmgItem *items;
-	uint32_t item_count;
-
-	// Where to put the output
-	char *output;
-};
-
-Exec_stat OXTDeployDmgBuild(OXTDeployDmgParameters& params);
-
-bool OXTDeployDmgDump(const char *p_dmg_file, void (*p_log)(void *, const char *, ...), void *p_context);
-
-////////////////////////////////////////////////////////////////////////////////
-
 Exec_stat OXTDeployExtractMacOSX(OXTStringRef p_filename, OXTStringRef p_segment, OXTStringRef p_section, void*& r_data, uint32_t& r_data_size);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -455,6 +384,8 @@ enum OXTDeployError
 	kOXTDeployErrorNoCertificate,
 	kOXTDeployErrorBadCertificate,
 	kOXTDeployErrorEmptyCertificate,
+	// A file with both the certificate and its key, which nothing here reads
+	kOXTDeployErrorNoCertificateStore,
 	kOXTDeployErrorNoPrivateKey,
 	kOXTDeployErrorBadPrivateKey,
 

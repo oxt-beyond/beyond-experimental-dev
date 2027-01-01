@@ -1,0 +1,70 @@
+Name: oxtSpeechVoices
+
+Synonyms: revSpeechVoices
+
+Type: function
+
+Syntax: oxtSpeechVoices([<voiceGender>])
+
+Summary:
+<return|Returns> a list of available voices to use with the
+<oxtSetSpeechVoice> <command>.
+
+Associations: speech library
+
+Introduced: 2.0
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtSpeechVoices()
+
+Example:
+oxtSpeechVoices("female")
+
+Example:
+put oxtSpeechVoices("neuter") into button "Voices Menu"
+
+Parameters:
+voiceGender:
+One of "male", "female", or "neuter". If you don't specify a
+voiceGender, all voices are returned.
+
+Returns:
+The <oxtSpeechVoices> <function> <return|returns> a list of voice names,
+one per <line>.
+
+Description:
+Use the <oxtSpeechVoices> <function> to find out what voices can be used
+to speak text on the current system.
+
+The <oxtSpeechVoices> <function> returns a list of voices installed on
+the current system. Each voice is either male, female, or neuter, and
+you can use the optional <voiceGender> <parameter> to request one of the
+genders. 
+
+>*Important:*  The <oxtSpeechVoices> <function> is part of the 
+> <Speech library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtSpeechVoices> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtSetSpeechVoice (command), oxtSpeak (command),
+oxtSetSpeechProvider (command), function (control structure),
+parameter (glossary), Standalone Application Settings (glossary),
+command (glossary), return (glossary), standalone application (glossary),
+OpenXTalk custom library (glossary), line (keyword),
+Speech library (library)
+
+Tags: multimedia
+

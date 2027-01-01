@@ -548,6 +548,20 @@ jobs:
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_workers_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/workers" --browser "$BROWSER"
 
+      # The windows of stacks in a page, and the stack that has the page's own
+      # canvas: where each is, its title bar, its order, full screen, dialogs
+      # and what a user does with them, held to what was written down
+      # (tools/ci/web_window_check.py, which says what it checks). That is of
+      # Chromium. Its files go in the uploaded folder, in windows.
+      - name: Check the windows of stacks
+        if: matrix.browser == 'chromium'
+        timeout-minutes: 10
+        run: |
+          mkdir -p "$RUNNER_TEMP/web-check/windows"
+          "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_window_check.py --runtime "$RUNNER_TEMP/web-runtime" \
+            --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/windows" \
+            --log "$RUNNER_TEMP/web-check/windows/windows.log"
+
       # The Mobile Web library (extensions/script-libraries/mobileweb) and
       # the Phone Starter (tools/web-player/stacks) on emulated phones:
       # taps, drags, swipes, a pinch and a long press, the keyboard and a

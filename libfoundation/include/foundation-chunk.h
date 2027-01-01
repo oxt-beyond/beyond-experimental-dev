@@ -301,6 +301,5 @@ public:
 OXTTextChunkIterator *OXTChunkCreateTextChunkIterator(OXTStringRef p_text, OXTRange *p_range, OXTChunkType p_chunk_type, OXTStringRef p_line_delimiter, OXTStringRef p_item_delimiter, OXTStringOptions p_options);
 
 OXTChunkType OXTChunkTypeSimplify(OXTStringRef p_string, OXTChunkType p_type);
-OXTChunkType OXTChunkTypeFromCharChunkType(OXTCharChunkType p_type);
 
 #endif // __OXT_FOUNDATION_CHUNK__

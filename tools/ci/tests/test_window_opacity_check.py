@@ -283,36 +283,34 @@ class EngineFix(unittest.TestCase):
     """old_blendlevel is the opacity the stack's window was last given;
     applyupdates gives the window the blendLevel when the two differ."""
 
-    def test_a_set_does_not_move_it_on_the_desktop_or_the_web(self):
+    def test_a_set_does_not_move_it(self):
         body = function(read('engine', 'src', 'exec-interface-stack.cpp'),
                         'void OXTStack::SetBlendLevel(OXTExecContext& ctxt, uinteger_t p_level)')
-        # moved on only where nothing gives the window its opacity after
-        m = re.search(r'#if !\(defined\(_DESKTOP\) \|\| defined\(__EMSCRIPTEN__\)\)\s*'
-                      r'old_blendlevel = blendlevel;\s*#endif', body)
-        self.assertIsNotNone(m, body)
-        self.assertEqual(body.count('old_blendlevel'), 1, body)
+        self.assertNotIn('m_window', body)
 
     def test_applyupdates_gives_the_window_the_blendlevel(self):
         body = function(read('engine', 'src', 'stack2.cpp'), 'void OXTStack::applyupdates(void)')
-        self.assertIn('if (window != nil && old_blendlevel != blendlevel)', body)
+        self.assertRegex(body, r'if \(haswindow\(\) && m_window->GetBlendLevel\(\) != blendlevel\)\s*\{\s*'
+                               r'm_window->SetBlendLevel\(blendlevel\);\s*m_window->SetOpacity\(getopacity\(\)\);')
 
     def test_each_window_records_the_opacity_it_is_made_with(self):
-        mac = function(read('engine', 'src', 'desktop-stack.cpp'), 'void OXTStack::realize(void)')
-        given = mac.index('setopacity(blendlevel * 255 / 100);')
-        self.assertLess(given, mac.index('old_blendlevel = blendlevel;'))
+        mac = function(read('engine', 'src', 'desktop-stack.cpp'), 'void OXTMacStackWindow::Make(void)')
+        given = 'SetOpacity(m_stack.getopacity());'
+        recorded = 'SetBlendLevel(m_stack.getblendlevel());'
+        self.assertLess(mac.index(given), mac.index(recorded))
 
-        web = function(read('engine', 'src', 'em-stack.cpp'), 'OXTStack::realize()')
-        self.assertLess(web.index('setopacity(blendlevel * 255 / 100);'), web.index('old_blendlevel = blendlevel;'))
+        web = function(read('engine', 'src', 'em-stack.cpp'), 'OXTWebStackWindow::Make()')
+        self.assertLess(web.index(given), web.index(recorded))
 
-        win = function(read('engine', 'src', 'w32-window.cpp'), 'void OXTStack::realize()')
-        self.assertLess(win.index('setopacity(blendlevel * 255 / 100);'),
-                        win.index('if (m_window_shape == NULL || m_window_shape -> is_sharp)\n\t\told_blendlevel = blendlevel;'))
+        win = function(read('engine', 'src', 'w32-window.cpp'), 'void OXTWindowsStackWindow::Make(void)')
+        self.assertLess(win.index(given),
+                        win.index('if (GetShape() == NULL || HasSharpShape())\n\t\t' + recorded))
 
         # Linux gives a new window no opacity: it is opaque until
         # applyupdates gives it the blendLevel
-        lnx = function(read('engine', 'src', 'lnx-window.cpp'), 'void OXTStack::realize()')
-        self.assertLess(lnx.index('window = gdk_window_new('), lnx.index('old_blendlevel = 100;'))
-        self.assertNotIn('setopacity', lnx)
+        lnx = function(read('engine', 'src', 'lnx-window.cpp'), 'void OXTLinuxStackWindow::Make(void)')
+        self.assertLess(lnx.index('m_handle = gdk_window_new('), lnx.index('SetBlendLevel(100);'))
+        self.assertNotIn('SetOpacity', lnx)
 
 
 if __name__ == '__main__':

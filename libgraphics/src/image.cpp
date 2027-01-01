@@ -153,18 +153,6 @@ bool OXTGImageGetPixel(OXTGImageRef p_image, uint32_t x, uint32_t y, uint32_t &r
 	return true;
 }
 
-bool OXTGImageCreateWithData(const void *p_bytes, uindex_t p_byte_count, OXTGImageRef& r_image)
-{
-	// TODO: Implement
-	return false;
-}
-
-bool OXTGImageCreateWithFilename(const char *p_filename, OXTGImageRef& r_image)
-{
-	// TODO: Implement
-	return false;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 OXTGImageRef OXTGImageRetain(OXTGImageRef self)

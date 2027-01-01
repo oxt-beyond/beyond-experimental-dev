@@ -68,6 +68,16 @@ And once more for a name that is typed into the dialog to save a file, fast:
     its windows ten times a second while a dialog is open. It took key presses
     that were the dialog's too, one in some 400, and dropped them.
 
+And once more with a window manager (openbox), for a window that a user makes
+smaller with the mouse, by its corner:
+
+  * the stack has a new size again and again while the mouse moves. GDK 3 promises
+    the window manager an answer for each size, once the window is drawn in it, and
+    gives it when GDK draws. The engine draws its windows itself, and the display
+    asks for no drawing where a window gets smaller. So the window stood still:
+    here until the button was let go, with GNOME's and Xfce's window managers for
+    up to a second, and with KDE's for good.
+
 The GTK 3 build puts a field, a slider and an option menu together from the
 parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
 started again in each theme that is in GTK 3 itself, light, dark and of high
@@ -95,8 +105,9 @@ those do not (OTHERS), for a picture of a card whose colour is no theme's:
 pixel: tools/ci/drawing_diff.py.) With --log, the pictures are written beside
 that file.
 
-Needs Xvfb, xdotool, xsettingsd for the desktop's settings and xwininfo for the
-window's visual (without one of them that part is left out), and dbus-launch
+Needs Xvfb, xdotool, xsettingsd for the desktop's settings, xwininfo for the
+window's visual and openbox for the window that is resized (without one of them
+that part is left out), and dbus-launch
 (Debian's and Ubuntu's dbus-x11) for the bus: a machine without it can start
 none. Exit status 0 when every check passed, 1 otherwise.
 """
@@ -171,6 +182,8 @@ DESKTOPS = (('DejaVu Sans', 11, 'Adwaita'), ('DejaVu Serif', 16, 'Adwaita'), ('D
 # How many times as long the theme's font and colours may take as properties
 # that no theme has a say in (it is 3, and was 300)
 SLOWER = 30
+# How many times the mouse is moved that drags a window's corner
+MOVES = 40
 
 
 def log(msg=''):
@@ -219,6 +232,21 @@ def visual_check(screen, window):
 def xwininfo(display, *args):
     return subprocess.run(['xwininfo', '-display', display] + list(args), stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, timeout=30).stdout.decode('utf-8', 'replace')
+
+
+def xprop(display, *args):
+    return subprocess.run(['xprop', '-display', display] + list(args), stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, timeout=30).stdout.decode('utf-8', 'replace')
+
+
+def frame_corner(window, frame):
+    """Where a user takes hold of a window to resize it: the lower right corner of
+    its frame, from what xwininfo said of it and xprop of _NET_FRAME_EXTENTS."""
+    at = [int(re.search(r'^\s*%s:\s*(-?\d+)' % name, window, re.M).group(1))
+          for name in ('Absolute upper-left X', 'Absolute upper-left Y', 'Width', 'Height')]
+    sides = re.search(r'= (\d+), (\d+), (\d+), (\d+)', frame)
+    right, bottom = (int(sides.group(2)), int(sides.group(4))) if sides else (0, 0)
+    return at[0] + at[2] + right - 2, at[1] + at[3] + bottom - 2
 
 
 def stop_bus(files):
@@ -693,6 +721,56 @@ def run_typing(engine):
     return [(ok, 'the dialog to save a file: %s' % what, detail) for ok, what, detail in results]
 
 
+def resize_check(lines, moved):
+    """The check of a window that a user resizes: lines is the script's log as the
+    mouse button is still down, moved how many times the mouse was moved."""
+    sizes = [line.split()[1] for line in lines[lines.index('READY'):] if line.startswith('SIZE ')]
+    # (a slow machine takes some of them together)
+    return (len(set(sizes)) * 5 >= moved, 'it follows the mouse',
+            'the mouse moved %d times, and the stack had these sizes meanwhile: %s' % (moved, sizes or 'none'))
+
+
+def run_resize(engine):
+    """The check of a window that a user makes smaller by its corner."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-resize-')
+    procs = []
+    results = []
+
+    def manage(display):
+        said = os.path.join(work, 'openbox.txt')
+
+        def managed():
+            # (a display that another is started beside can refuse the first who asks)
+            if not procs or procs[-1].args[0] != 'openbox' or procs[-1].poll() is not None:
+                with open(said, 'ab') as out:
+                    procs.append(subprocess.Popen(['openbox', '--sm-disable'], stdout=out, stderr=out,
+                                                  env=dict(os.environ, DISPLAY=display, HOME=work)))
+            return 'window id' in xprop(display, '-root', '_NET_SUPPORTING_WM_CHECK')
+        if not wait_until(managed):
+            raise RuntimeError('openbox did not start: %s' % read_lines(said)[-5:])
+
+    try:
+        env, lines_file = start_engine(engine, work, procs, {'OXT_GTK_CHECK_RESIZE': '1'}, manage)
+        if not wait_for(lines_file, 'READY', procs[0]):
+            raise RuntimeError('its lines were %s' % read_lines(lines_file)[:3])
+        window = [line[len('WINDOW '):] for line in read_lines(lines_file) if line.startswith('WINDOW ')][0]
+        corner = frame_corner(xwininfo(env['DISPLAY'], '-id', window),
+                              xprop(env['DISPLAY'], '-id', window, '_NET_FRAME_EXTENTS'))
+        drag = ['xdotool', 'mousemove', str(corner[0]), str(corner[1]), 'sleep', '0.3', 'mousedown', '1', 'sleep', '0.1']
+        for _ in range(MOVES):
+            drag += ['mousemove_relative', '--', '-4', '-3', 'sleep', '0.02']
+        x(drag, env)
+        # (as long as the last of them takes, and the button is down still)
+        time.sleep(0.2)
+        results.append(resize_check(read_lines(lines_file), MOVES))
+        x(['xdotool', 'mouseup', '1'], env)
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        end(procs, work)
+    return [(ok, 'a window that is resized: %s' % what, detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
@@ -760,6 +838,10 @@ def main(argv=None):
         results += run_follow(engine, gtk)
     else:
         lines.append("SKIP the desktop's settings: xsettingsd is not installed")
+    if shutil.which('openbox') and shutil.which('xprop') and shutil.which('xwininfo'):
+        results += run_resize(engine)
+    else:
+        lines.append('SKIP a window that is resized: openbox, xprop or xwininfo is not installed')
     if not shutil.which('xwininfo'):
         lines.append("SKIP the window's visual: xwininfo is not installed")
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')

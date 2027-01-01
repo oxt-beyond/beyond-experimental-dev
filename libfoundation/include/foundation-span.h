@@ -440,15 +440,6 @@ OXT_DLLEXPORT
 hash_t OXTHashChars(OXTSpan<const unichar_t> chars);
 
 template <typename ElementType>
-inline hash_t OXTHashSpan(OXTSpan<ElementType> p_span)
-{
-    /* TODO[C++11] Enable this assertion once all our C++ compilers support it. */
-    /* static_assert(std::is_trivially_copyable<ElementType>::value,
-           "OXTHashObjectSpan can only be used with trivially copyable types"); */
-    return OXTHashBytes(p_span.data(), p_span.sizeBytes());
-}
-
-template <typename ElementType>
 inline hash_t OXTHashSpanStream(hash_t p_previous,
                                OXTSpan<ElementType> p_span)
 {

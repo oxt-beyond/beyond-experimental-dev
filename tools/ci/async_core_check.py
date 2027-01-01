@@ -22,10 +22,11 @@
 
 engine/src/async-core.cpp (the threads behind the Background Jobs library:
 files read, written, copied and listed, and processes run, off the engine's
-main thread) is built with tools/ci/async-core-check.cpp by the system's
-C++ compiler and run in a folder of its own: every kind of job, its errors,
-cancelling, many at once, no threads at all (as in a browser), and stopping
-with jobs still running. The same checks run on Linux, macOS and Windows:
+main thread) is built with the part that is the system's own
+(async-core-posix.cpp or async-core-win32.cpp) and with
+tools/ci/async-core-check.cpp by the system's C++ compiler, and run in a
+folder of its own: every kind of job, its errors, cancelling, many at once,
+no threads at all (as in a browser), and stopping with jobs still running. The same checks run on Linux, macOS and Windows:
 the processes they start are the check itself.
 
 --sanitize address builds with AddressSanitizer and
@@ -49,7 +50,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-SOURCES = (os.path.join(REPO, 'engine', 'src', 'async-core.cpp'), os.path.join(HERE, 'async-core-check.cpp'))
+CORE = os.path.join(REPO, 'engine', 'src', 'async-core')
+CHECK = os.path.join(HERE, 'async-core-check.cpp')
 MINGW = 'x86_64-w64-mingw32-g++'
 SANITIZERS = {
     'address': ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined'],
@@ -80,7 +82,7 @@ def build_command(output, compiler, sanitize=None, windows=False):
            '-I' + os.path.join(REPO, 'engine', 'src')]
     if sanitize:
         cmd += SANITIZERS[sanitize]
-    cmd += list(SOURCES)
+    cmd += [CORE + '.cpp', CORE + ('-win32.cpp' if windows else '-posix.cpp'), CHECK]
     # Windows: MinGW-w64's runtime inside the program, which is then run
     # from a folder that has none of its libraries
     cmd += ['-static'] if windows else ['-pthread']

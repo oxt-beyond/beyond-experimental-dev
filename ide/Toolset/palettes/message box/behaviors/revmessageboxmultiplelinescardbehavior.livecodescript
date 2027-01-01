@@ -11,14 +11,14 @@ on preOpenCard
    local tMessage, tActiveStack
    lock screen
    
-   if revIDEGetPreference("IDELockedToStack") is true 
+   if oxtIDEGetPreference("IDELockedToStack") is true 
    then showFrameItem "unlockDefaultStack"
    else showFrameItem "lockDefaultStack"
    
    send "revInitialise" to field "script" of me
    
-   if revIDEGetPreference("IDEMultipleLinesMessageHistory") is not empty then
-      put line 1 of revIDEGetPreference("IDEMultipleLinesMessageHistory") into tMessage
+   if oxtIDEGetPreference("IDEMultipleLinesMessageHistory") is not empty then
+      put line 1 of oxtIDEGetPreference("IDEMultipleLinesMessageHistory") into tMessage
       replace "\n" with return in tMessage
       put tMessage into field "script"
    else
@@ -29,8 +29,8 @@ on preOpenCard
    select the text of field "script"
    dispatch "scriptFormat" to the owner of field "script" with "script"
    
-   put revIDEGetPreference("IDEActiveStack") into tActiveStack
-   revUpdateActiveStack tActiveStack, tActiveStack
+   put oxtIDEGetPreference("IDEActiveStack") into tActiveStack
+   oxtUpdateActiveStack tActiveStack, tActiveStack
    set the label of button "Open Stacks" to tActiveStack
    
    set the cREVMinHeight of field "script" of this card to 50

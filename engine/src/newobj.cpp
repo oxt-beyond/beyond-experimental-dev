@@ -184,13 +184,11 @@ OXTStatement *EngineSyntax::NewStatement(int2 which)
 	case S_LOCK:
 		return new OXTLock;
     case S_LOG:
-#if defined(_MACOSX) /* OXT-TOM: macOS */
         return new OXTLogCmd;
+#ifdef _MACOSX
     case S_MAC_SET_ICON:
-        return new OXTMacSetIconCmd;
-#else /* OXT-TOM: Windows */
-        return new OXTLogCmd;
-#endif /* OXT-TOM */
+        return OXTNewMacSetIconCommand();
+#endif
     case S_MARK:
 		return new OXTMarkCommand;
 	case S_MODAL:
@@ -509,13 +507,11 @@ OXTExpression *EngineSyntax::NewFunction(int2 which)
 	case F_LONG_FILE_PATH:
 		return new OXTLongFilePath;
 	case F_MACHINE:
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 		return new OXTMachine;
+#ifdef _MACOSX
 	case F_MAC_SET_ICON:
-		return new OXTMacSetIcon;
-#else /* OXT-TOM: Windows */
-		return new OXTMachine;
-#endif /* OXT-TOM */
+		return OXTNewMacSetIconFunction();
+#endif
 	case F_MAC_TO_ISO:
 		return new OXTMacToIso;
 	case F_MAIN_STACKS:

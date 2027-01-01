@@ -284,6 +284,8 @@ const char *OXTDeployErrorToString(OXTDeployError p_error)
 			return "could not load doc icon";
 		case kOXTDeployErrorWindowsBadManifest:
 			return "could not load manifest";
+		case kOXTDeployErrorWindowsBadSecuritySection:
+			return "the signature of the windows standalone is not at its end";
 			
 		case kOXTDeployErrorLinuxNoHeader:
 		case kOXTDeployErrorLinuxBadHeaderMagic:
@@ -313,6 +315,9 @@ const char *OXTDeployErrorToString(OXTDeployError p_error)
 		case kOXTDeployErrorMacOSXBadTarget:
 			return "invalid mac/ios standalone engine file";
 
+		case kOXTDeployErrorMacOSXNoPayloadSegment:
+			return "invalid mac installer engine file";
+
 		case kOXTDeployErrorEmscriptenBadStack:
 			return "could not prepare startup stack";
 		
@@ -328,6 +333,8 @@ const char *OXTDeployErrorToString(OXTDeployError p_error)
 			return "could not decode certificate";
 		case kOXTDeployErrorEmptyCertificate:
 			return "certificate chain empty";
+		case kOXTDeployErrorNoCertificateStore:
+			return "certificate stores are not supported";
 
 		case kOXTDeployErrorNoPrivateKey:
 			return "could not load private key";
@@ -353,6 +360,8 @@ const char *OXTDeployErrorToString(OXTDeployError p_error)
 
 		case kOXTDeployErrorNoArchs:
 			return "no architectures left";
+		case kOXTDeployErrorCannotDiet:
+			return "could not remove architectures";
 
 		default:
 			break;

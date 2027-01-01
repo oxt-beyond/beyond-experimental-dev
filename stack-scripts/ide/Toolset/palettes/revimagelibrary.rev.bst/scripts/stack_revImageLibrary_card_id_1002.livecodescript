@@ -15,9 +15,9 @@ on preopencard
    if the cSavedWidth of this cd is not empty then
       set the rect of this stack to the topLeft of this stack,the left of this stack+the cSavedWidth of this cd,the bottom of this stack
    end if
-   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
-   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
-   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
+   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
+   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
    repeat for each line l in tList
       if there is not a stack l then next repeat -- windows placeholder
       if char 1 to 6 of the short name of stack l is "revLib" then put char 7 to -1 of the short name of stack l & cr after tStacksList
@@ -33,7 +33,7 @@ on preopencard
    set the loc of grc "marquee" to -200,-200
    set the foreColor of grc "marquee" to the accentColor
    put empty into fld "image id"
-   revUpdatePalette
+   oxtUpdatePalette
 end preOpenCard
 
 on mouseEnter
@@ -41,7 +41,10 @@ on mouseEnter
   else if word 1 of the target is "Button" then set the toolTip of the target to empty
 end mouseEnter
 
-on revUpdatePalette
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdatePalette
   disable btn "Import Selected"
   if (the selObj) is empty or "This Stack" is word 1 to 2 of the label of btn "library chooser" then
     disable btn "Import Selected"
@@ -54,9 +57,9 @@ on revUpdatePalette
   else
     enable btn "Import File..."
   end if
-end revUpdatePalette
+end oxtUpdatePalette
 
-function revLibraryStackName pWhich
+function oxtLibraryStackName pWhich
   if char 1 to 6 of pWhich is "revLib" then put char 7 to -1 of pWhich into pWhich
   else if char 1 to 3 of pWhich is "rev" then put char 4 to -1 of pWhich into pWhich
   if pWhich is "Standard images" then
@@ -69,7 +72,7 @@ function revLibraryStackName pWhich
     put the short name of the topStack into tStackName
   else put "revLib" & pWhich into tStackName
   return tStackName
-end revLibraryStackName
+end oxtLibraryStackName
 
 on closeCard
   set the cSavedWidth of this cd to the width of this cd

@@ -30,6 +30,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mode.h"
 #include "oxtstring.h"
 #include "stack.h"
+#include "util.h"
+#include "mode_installer.h"
 
 #include "w32dc.h"
 
@@ -380,4 +382,110 @@ bool OXTModeHandleRelaunch(OXTStringRef &r_id)
 {
 	/* UNCHECKED */ OXTStringCopy(OXTNameGetString(OXTDefaultStackGet() -> getname()), r_id);
 	return OXTDefaultStackGet() -> handlesmessage(OXTM_relaunch);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+static void *OXTExecutableFindSection(const char *p_name)
+{
+	// The 'module handle' is nothing more than the base address of the PE image
+	void *t_base;
+	t_base = GetModuleHandle(NULL);
+
+	// PE images start with a DOS_HEADER
+	IMAGE_DOS_HEADER *t_dos_header;
+	t_dos_header = (IMAGE_DOS_HEADER *)t_base;
+
+	// The main (NT) header is located based on an offset in the DOS header
+	IMAGE_NT_HEADERS *t_nt_headers;
+	t_nt_headers = (IMAGE_NT_HEADERS *)((char *)t_base + t_dos_header -> e_lfanew);
+
+	// The list of sections is after the 'OPTIONAL_HEADER', this macro computes
+	// the address for us.
+	IMAGE_SECTION_HEADER *t_sections;
+	t_sections = IMAGE_FIRST_SECTION(t_nt_headers);
+
+	// Now just loop through until we find the section we are looking for. Note
+	// that the 'VirtualAddress' field is relative to ImageBase - hence the
+	// adjustment.
+	for(uint32_t i = 0; i < t_nt_headers -> FileHeader . NumberOfSections; i++)
+		if (memcmp(t_sections[i] . Name, p_name, OXTU_min((unsigned)IMAGE_SIZEOF_SHORT_NAME, OXTCStringLength(p_name))) == 0)
+			return (void *)(t_sections[i] . VirtualAddress + t_nt_headers -> OptionalHeader . ImageBase);
+
+	// We didn't find the section - oh dear.
+	return NULL;
+}
+
+// (Each section is referred to, so that an extra-clever optimising linker does not
+// discard it)
+
+#pragma section(".payload", read, discard)
+__declspec(allocate(".payload")) volatile OXTCapsuleInfo OXTpayload = {};
+#pragma section(".project", read, discard)
+__declspec(allocate(".project")) volatile OXTCapsuleInfo OXTcapsule = {};
+
+OXTCapsuleInfo *OXTInstallerFindProject(void)
+{
+#ifdef _DEBUG
+	// The installer has started, and asks for its stacks first: an easy way to
+	// attach VS to one, to debug startup.
+	if (getenv("TEST_BREAK") != nil)
+	{
+		while(!IsDebuggerPresent())
+			Sleep(50);
+		Sleep(250);
+		DebugBreak();
+	}
+#endif
+
+	(void)OXTcapsule.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".project");
+}
+
+OXTCapsuleInfo *OXTInstallerFindPayloadSection(void)
+{
+	(void)OXTpayload.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".payload");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+static HANDLE s_payload_file = INVALID_HANDLE_VALUE;
+static HANDLE s_payload_map = nil;
+static void *s_payload_data = nil;
+
+bool OXTInstallerMapPayload(const char *p_file_name, const void *&r_payload_data, uint32_t &r_payload_size)
+{
+	OXTInstallerUnmapPayload();
+
+	s_payload_file = CreateFileA(p_file_name, GENERIC_READ, FILE_SHARE_READ, nil, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY, nil);
+	if (s_payload_file != INVALID_HANDLE_VALUE)
+		s_payload_map = CreateFileMappingA(s_payload_file, nil, PAGE_READONLY, 0, 0, nil);
+	if (s_payload_map != nil)
+		s_payload_data = MapViewOfFile(s_payload_map, FILE_MAP_READ, 0, 0, 0);
+
+	if (s_payload_data == nil)
+	{
+		OXTInstallerUnmapPayload();
+		return false;
+	}
+
+	r_payload_data = s_payload_data;
+	r_payload_size = GetFileSize(s_payload_file, nil);
+	return true;
+}
+
+void OXTInstallerUnmapPayload(void)
+{
+	if (s_payload_data != nil)
+		UnmapViewOfFile(s_payload_data);
+	s_payload_data = nil;
+
+	if (s_payload_map != nil)
+		CloseHandle(s_payload_map);
+	s_payload_map = nil;
+
+	if (s_payload_file != INVALID_HANDLE_VALUE)
+		CloseHandle(s_payload_file);
+	s_payload_file = INVALID_HANDLE_VALUE;
 }

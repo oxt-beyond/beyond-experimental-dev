@@ -1,5 +1,5 @@
 script "TestStandaloneBuilderMac32Bit"
--- OXT-Beyond: tests of revSBRemove32BitMacFromSettings
+-- OXT-Beyond: tests of oxtSBRemove32BitMacFromSettings
 -- (ide-support/revsblibrary.livecodescript), which the standalone builder
 -- (revDoSaveAsStandalone in ide-support/revsaveasstandalone.livecodescript)
 -- calls on its copy of a stack's standalone settings. OXT-Beyond has no
@@ -13,7 +13,7 @@ script "TestStandaloneBuilderMac32Bit"
 -- to 32-bit, whatever else they have.
 
 constant kStack = "TestStandaloneBuilderMac32BitStack"
-constant kHandler = "revSBRemove32BitMacFromSettings"
+constant kHandler = "oxtSBRemove32BitMacFromSettings"
 constant kMacTargets = "MacOSX x86-32,MacOSX x86-64,MacOSX x64-ARM64"
 
 -- The function as the library has it, in the script of a button in the
@@ -105,7 +105,7 @@ private command checkSettings p32, p64, pArm, pReturns, pTargets
    local tSettingsA, tBeforeA, tReturned
    put makeSettings(p32, p64, pArm) into tSettingsA
    put tSettingsA into tBeforeA
-   put revSBRemove32BitMacFromSettings(tSettingsA) into tReturned
+   put oxtSBRemove32BitMacFromSettings(tSettingsA) into tReturned
    TestDiagnostic macTargets(tBeforeA) && "->" && macTargets(tSettingsA) && "returned" && tReturned
    TestAssert macTargets(tBeforeA) && "returns" && pReturns, tReturned is pReturns
    TestAssert macTargets(tBeforeA) && "becomes" && pTargets, macTargets(tSettingsA) is pTargets
@@ -155,8 +155,8 @@ end TestNot32BitLeftAsItIs
 on TestMac32BitByReference
    local tSettingsA
    put makeSettings(true, false, false) into tSettingsA
-   get revSBRemove32BitMacFromSettings(tSettingsA)
+   get oxtSBRemove32BitMacFromSettings(tSettingsA)
    TestAssert "the caller's settings are changed", macTargets(tSettingsA) is "false,true,false"
-   TestAssert "a second call returns false", revSBRemove32BitMacFromSettings(tSettingsA) is false
+   TestAssert "a second call returns false", oxtSBRemove32BitMacFromSettings(tSettingsA) is false
    TestAssert "a second call changes nothing", macTargets(tSettingsA) is "false,true,false"
 end TestMac32BitByReference

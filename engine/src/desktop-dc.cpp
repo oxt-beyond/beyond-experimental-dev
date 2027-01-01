@@ -320,15 +320,6 @@ void OXTScreenDC::resetcursors()
 	}
 }
 
-void OXTScreenDC::setcursor(Window w, OXTCursorRef c)
-{
-	// Disable cursor setting when we are a drag-target
-	if (OXTDragDropIsTarget())
-		return;
-	
-	OXTPlatformSetWindowProperty(w, kOXTPlatformWindowPropertyCursor, kOXTPlatformPropertyTypeCursorRef, &c);
-}
-
 OXTCursorRef OXTScreenDC::createcursor(OXTImageBitmap *image, int2 xhot, int2 yhot)
 {
     if (image == nil)
@@ -348,67 +339,6 @@ void OXTScreenDC::freecursor(OXTCursorRef c)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-bool OXTScreenDC::platform_getwindowgeometry(Window w, OXTRectangle &drect)
-{
-	if (w == nil)
-		return false;
-	OXTPlatformGetWindowContentRect(w, drect);
-	return true;
-}
-
-void OXTScreenDC::openwindow(Window w, Boolean override)
-{
-	OXTStack *t_stack;
-	t_stack = OXTdispatcher -> findstackd(w);
-	if (t_stack == nil)
-		return;
-	
-	OXTPlatformWindowRef t_parent;
-	if (t_stack != nil)
-		t_parent = t_stack -> getparentwindow();
-		
-	if (t_stack -> getmode() != WM_SHEET)
-		OXTPlatformShowWindow(w);
-	else
-		OXTPlatformShowWindowAsSheet(w, t_parent);
-}
-
-void OXTScreenDC::closewindow(Window window)
-{
-	OXTPlatformHideWindow(window);
-}
-
-void OXTScreenDC::destroywindow(Window &window)
-{
-	OXTPlatformReleaseWindow(window);
-	window = nil;
-}
-
-void OXTScreenDC::raisewindow(Window window)
-{
-	OXTPlatformRaiseWindow(window);
-}
-
-void OXTScreenDC::iconifywindow(Window window)
-{
-	OXTPlatformIconifyWindow(window);
-}
-
-void OXTScreenDC::uniconifywindow(Window window)
-{
-	OXTPlatformUniconifyWindow(window);
-}
-
-void OXTScreenDC::setname(Window window, OXTStringRef newname)
-{
-	OXTPlatformSetWindowProperty(window, kOXTPlatformWindowPropertyTitle, kOXTPlatformPropertyTypeOXTString, &newname);
-}
-
-void OXTScreenDC::setinputfocus(Window window)
-{
-	OXTPlatformFocusWindow(window);
-}
 
 uintptr_t OXTScreenDC::dtouint(Drawable d)
 {

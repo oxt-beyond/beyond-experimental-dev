@@ -107,7 +107,9 @@ inline Chunk_term ct_class(Chunk_term src)
 	return CT_TYPES;
 }
 
-enum Convert_form {
+// (An int, as a form can have CF_ENGLISH and CF_SYSTEM added to it, which makes a number
+// that is none of these)
+enum Convert_form : int {
     CF_UNDEFINED,
     CF_SHORT,
     CF_ABBREVIATED,
@@ -926,7 +928,9 @@ enum Print_mode {
 	PM_LINK_URL,
 };
 
-enum Properties {
+// (An int, as OXTProperty adds 1000 or 2000 to some: "the english date", "the working
+// screenRect")
+enum Properties : int {
     // not really properties
     P_UNDEFINED,
     P_SHORT,

@@ -9,6 +9,9 @@
 #?author
 # Marcus van Houdt
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is me then
       insert the script of me into back
@@ -26,7 +29,7 @@ on extensionFinalize
 end extensionFinalize
 
 -- OXT-Beyond: the libraries that "Search for required inclusions" keeps
--- when a stack's scripts call one of their handlers (revCheckObject).
+-- when a stack's scripts call one of their handlers (oxtCheckObject).
 -- tsNetCompat and liburlHttp answer LiveCode's tsNet and liburlHttp calls
 -- by name, so a stack that calls them was written for them; with them
 -- come curlHelpers and the curlxt library they require. A library whose
@@ -38,7 +41,7 @@ constant kSBLibrariesKeptWhenFound = "com.livecode.library.mobileweb,tsNetCompat
 -- every use of it begins with. It is looked for as a whole word, not as
 -- the handlers above are: a script with a name such as
 -- "sRemoteConnection" in it, or with remoteError for a variable, may be
--- older than the library and has no use for it (revCheckObject). What the
+-- older than the library and has no use for it (oxtCheckObject). What the
 -- library needs goes in with it, however it was chosen
 -- (__InitialiseInclusionDependencies)
 constant kSBRemoteClientLibrary = "com.livecode.library.remoteclient"
@@ -52,7 +55,7 @@ local sScriptLibraries
 # Copies the file pSourceFile to the folder pTargetFolder (which is not created if it does not exist).
 #?author
 # Marcus van Houdt
-on revSBCopyFileToFolder pSourceFile, pTargetFolder, pCallback, pCallbackTarget
+on oxtSBCopyFileToFolder pSourceFile, pTargetFolder, pCallback, pCallbackTarget
    if there is no folder pTargetFolder then
       return "target folder not found"
    end if
@@ -61,25 +64,25 @@ on revSBCopyFileToFolder pSourceFile, pTargetFolder, pCallback, pCallbackTarget
    put pTargetFolder & "/" & item -1 of pSourceFile into tTargetFile
    __revSBCopyFile pSourceFile, tTargetFile, pCallback, pCallbackTarget
    return the result
-end revSBCopyFileToFolder
+end oxtSBCopyFileToFolder
 
-on revSBCopyFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
+on oxtSBCopyFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
    __revSBCopyFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
    return the result
-end revSBCopyFile
+end oxtSBCopyFile
 
-on revSBCopyFileToFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
+on oxtSBCopyFileToFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
    __revSBCopyFile pSourceFile, pTargetFile, pCallback, pCallbackTarget
    return the result
-end revSBCopyFileToFile
+end oxtSBCopyFileToFile
 
-on revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget
+on oxtSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget
    __revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget
    return the result
-end revSBCopyFolder
+end oxtSBCopyFolder
 
 # Slightly unfortunate naming, perhaps, but what do I call it folderToFolder?!
-on revSBCopyFolderToDestination pSourceFolder, pDestinationFolder, pCallback, pCallbackTarget, pSettings
+on oxtSBCopyFolderToDestination pSourceFolder, pDestinationFolder, pCallback, pCallbackTarget, pSettings
    if there is no folder pDestinationFolder then
       return "destination folder not found"
    end if
@@ -88,9 +91,9 @@ on revSBCopyFolderToDestination pSourceFolder, pDestinationFolder, pCallback, pC
    put pDestinationFolder & "/" & item -1 of pSourceFolder into tTargetFolder
    __revSBCopyFolder pSourceFolder, tTargetFolder, pCallback, pCallbackTarget, pSettings
    return the result
-end revSBCopyFolderToDestination
+end oxtSBCopyFolderToDestination
 
-on revSBReadFile pFile, pMode, @rData, pCallback, pCallbackTarget
+on oxtSBReadFile pFile, pMode, @rData, pCallback, pCallbackTarget
    local tResult
    
    if tResult is empty then
@@ -153,7 +156,7 @@ on revSBReadFile pFile, pMode, @rData, pCallback, pCallbackTarget
    end if
    
    return tResult
-end revSBReadFile
+end oxtSBReadFile
 
 
 local sLog = "false"
@@ -165,7 +168,7 @@ end log
 
 
 # This handler has not been tested..
-on revSBWriteFile pFile, pMode, @pData, pCallback, pCallbackTarget, pLog
+on oxtSBWriteFile pFile, pMode, @pData, pCallback, pCallbackTarget, pLog
    local tResult
    
    put pLog into sLog
@@ -224,7 +227,7 @@ on revSBWriteFile pFile, pMode, @pData, pCallback, pCallbackTarget, pLog
    end if
    
    return tResult
-end revSBWriteFile
+end oxtSBWriteFile
 
 
 ---
@@ -238,7 +241,7 @@ end revSBWriteFile
 -- Windows and Linux build waited on thousands of them (openxtalk.org,
 -- Richmond, 2026-11-29: building for Mac Intel, Windows and Linux 64 at
 -- once takes a very long time, on an Intel Mac with macOS 12). Between
--- revSBBeginShellBatch and revSBEndShellBatch (a folder copy is one, and
+-- oxtSBBeginShellBatch and oxtSBEndShellBatch (a folder copy is one, and
 -- the builder's copy of the CEF files another) the files' symbolic links
 -- are found with one shell call, and their permissions and owners are
 -- given at the end, a chmod for all the files of one mode and a chown
@@ -247,7 +250,7 @@ end revSBWriteFile
 -- standalone is the one it was. A path holding a character the shell
 -- reads inside double quotes ($ ` \ ") or a line break has its commands
 -- run alone, as before, and so does a file whose Mac slices are removed
--- after it is copied (revSBRemoveUnneededSlicesFromMacCode), to keep
+-- after it is copied (oxtSBRemoveUnneededSlicesFromMacCode), to keep
 -- them before lipo's.
 local sSBBatching = false
 local sSBLinksA
@@ -273,10 +276,10 @@ end __SBPathBatchable
 -- Starts a batch (see sSBBatching) on macOS and Linux, and finds which
 -- of pSourceFiles (full paths, a line each) are symbolic links. Returns
 -- true when it started one, which the caller ends with
--- revSBEndShellBatch; false when there is no shell to batch, or a batch
+-- oxtSBEndShellBatch; false when there is no shell to batch, or a batch
 -- already (that one goes on, with pSourceFiles' links found too, and its
 -- end runs the commands).
-function revSBBeginShellBatch pSourceFiles
+function oxtSBBeginShellBatch pSourceFiles
    if the platform is not "macos" and the platform is not "Linux" then return false
    if sSBBatching then
       __SBFindLinks pSourceFiles
@@ -288,13 +291,13 @@ function revSBBeginShellBatch pSourceFiles
    __SBFindLinks pSourceFiles
    put true into sSBBatching
    return true
-end revSBBeginShellBatch
+end oxtSBBeginShellBatch
 
--- Ends the batch revSBBeginShellBatch started: runs its chmods, then its
+-- Ends the batch oxtSBBeginShellBatch started: runs its chmods, then its
 -- chowns, the results unread as each one's was before
-command revSBEndShellBatch
+command oxtSBEndShellBatch
    local tPass, tKey, tLine, tChunk, tPath
-   if not sSBBatching then exit revSBEndShellBatch
+   if not sSBBatching then exit oxtSBEndShellBatch
    put false into sSBBatching
    put empty into sSBLinksA
    put empty into sSBDetailedFilesA
@@ -319,7 +322,7 @@ command revSBEndShellBatch
       wait 0 with messages
    end if
    put empty into sSBDeferredA
-end revSBEndShellBatch
+end oxtSBEndShellBatch
 
 -- Adds the command pLine to the script xChunk, running xChunk first when
 -- the two would be too long for one shell call
@@ -419,7 +422,7 @@ private command __revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget, 
    local tResourceList
    local tResult
    
-   put revSBReadLink(pSource) into pSource
+   put oxtSBReadLink(pSource) into pSource
    
    local tOldFolder
    put the defaultfolder into tOldFolder
@@ -451,7 +454,7 @@ private command __revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget, 
             put pSource & "/" & tResource & return after tSourceFiles
          end if
       end repeat
-      put revSBBeginShellBatch(tSourceFiles) into tBatch
+      put oxtSBBeginShellBatch(tSourceFiles) into tBatch
    end if
    
    local tNumberCopied
@@ -507,7 +510,7 @@ private command __revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget, 
    -- wrote (also when it stopped on an error, as each was given them
    -- before)
    if tBatch then
-      revSBEndShellBatch
+      oxtSBEndShellBatch
    end if
    
    -- make sure we finish on a "full" callback
@@ -520,7 +523,7 @@ private command __revSBCopyFolder pSource, pTarget, pCallback, pCallbackTarget, 
    set the defaultFolder to tOldFolder
    
    if tResult is not empty then
-      revStandaloneAddWarning tResult & ":" && quote & pSource & quote
+      oxtStandaloneAddWarning tResult & ":" && quote & pSource & quote
    end if
    
    return tResult
@@ -673,7 +676,7 @@ private command __revSBCopyFile pSourceFile, pTargetFile, pCallback, pCallbackTa
    
    -- Remove unneeded slices from the MacOS externals
    if tRemoveSlices then
-      revSBRemoveUnneededSlicesFromMacCode pTargetFile, pSettings
+      oxtSBRemoveUnneededSlicesFromMacCode pTargetFile, pSettings
    end if
    
    if tOldFolder is not empty then
@@ -696,12 +699,12 @@ end __revSBCopyFile
 # Creates a folder and all parents as required.
 #?author
 # Marcus van Houdt
-on revSBEnsureFolder pFolder
+on oxtSBEnsureFolder pFolder
    __revSBEnsureFolder pFolder
    return the result
-end revSBEnsureFolder
+end oxtSBEnsureFolder
 
-command revSBRemoveUnneededSlicesFromMacCode pTargetFile, pSettings
+command oxtSBRemoveUnneededSlicesFromMacCode pTargetFile, pSettings
    if the platform is "macos" and pSettings is not empty then
       local tRemove
       if pSettings["MacOSX x86-64"] is true and pSettings["MacOSX x86-32"] is not true then
@@ -718,7 +721,7 @@ command revSBRemoveUnneededSlicesFromMacCode pTargetFile, pSettings
       end if
    end if
    
-end revSBRemoveUnneededSlicesFromMacCode
+end oxtSBRemoveUnneededSlicesFromMacCode
 
 private command __revSBEnsureFolder pFolder
    set the itemDel to "/"
@@ -732,9 +735,9 @@ private command __revSBEnsureFolder pFolder
    end if
 end __revSBEnsureFolder
 
-function revSBEnumerateFolder pFolder, pRecursive
+function oxtSBEnumerateFolder pFolder, pRecursive
    return __EnumerateFolder(pFolder, "", pRecursive)
-end revSBEnumerateFolder
+end oxtSBEnumerateFolder
 
 private function __EnumerateFolder pFolder, pPrefix, pRecursive
    local tRecursive
@@ -766,7 +769,7 @@ private function __EnumerateFolder pFolder, pPrefix, pRecursive
    return tResult
 end __EnumerateFolder
 
-function revSBCalculateRelativePath pRoot, pFile
+function oxtSBCalculateRelativePath pRoot, pFile
    local tResult, tCount
    set the itemDel to "/"
    put 1 into tCount
@@ -790,9 +793,9 @@ function revSBCalculateRelativePath pRoot, pFile
    end if
    
    return tResult
-end revSBCalculateRelativePath
+end oxtSBCalculateRelativePath
 
-function revSBCalculateAbsolutePath pRoot, pRelativeFile
+function oxtSBCalculateAbsolutePath pRoot, pRelativeFile
    if pRelativeFile is empty then
       return __revSBCalculateAbsolutePath(pRoot)
    else
@@ -807,7 +810,7 @@ function revSBCalculateAbsolutePath pRoot, pRelativeFile
          return __revSBCalculateAbsolutePath(tRoot & "/" & pRelativeFile)
       end if
    end if
-end revSBCalculateAbsolutePath
+end oxtSBCalculateAbsolutePath
 
 private function __revSBCalculateAbsolutePath pPath
    local tPath
@@ -832,7 +835,7 @@ end __revSBCalculateAbsolutePath
 
 #?Semantics
 # Returns "absolute" or "relative" depending on the type of path.
-function revSBPathType pPath
+function oxtSBPathType pPath
    if the platform is "macos" then
       if char 1 of pPath is "/" then
          return "absolute"
@@ -847,12 +850,12 @@ function revSBPathType pPath
          return "relative"
       end if
    end if
-end revSBPathType
+end oxtSBPathType
 
-function revSBGenerateUUID
+function oxtSBGenerateUUID
    _internal call "generate_uuid"
    return the result
-end revSBGenerateUUID
+end oxtSBGenerateUUID
 
 private function __readlink pPath
    if the platform is "Win32" then
@@ -868,7 +871,7 @@ private function __readlink pPath
 end __readlink
 
 // Resolve symbolic links
-private function revSBReadLink pPath
+private function oxtSBReadLink pPath
    repeat forever
       local tLink
       put __readlink(pPath) into tLink
@@ -879,38 +882,38 @@ private function revSBReadLink pPath
       
       if the first char of tLink is not slash then
          set the itemdel to slash
-         put revSBCalculateAbsolutePath(item 1 to -2 of pPath, tLink) into tLink
+         put oxtSBCalculateAbsolutePath(item 1 to -2 of pPath, tLink) into tLink
       end if
       
       put tLink into pPath
    end repeat
-end revSBReadLink
+end oxtSBReadLink
 
 ----------
 
 local sWarnings
 
-command revStandaloneResetWarnings
+command oxtStandaloneResetWarnings
    put empty into sWarnings
-end revStandaloneResetWarnings
+end oxtStandaloneResetWarnings
 
-function revStandaloneGetWarnings
+function oxtStandaloneGetWarnings
    return sWarnings
-end revStandaloneGetWarnings
+end oxtStandaloneGetWarnings
 
-command revStandaloneAddWarning pWarning
+command oxtStandaloneAddWarning pWarning
    if pWarning is not among the lines of sWarnings then
       put pWarning & return after sWarnings
    end if
-end revStandaloneAddWarning
+end oxtStandaloneAddWarning
 
 ----------
 
-command revStandaloneProgress pMessage
-   if not revSBSuppressDialogs() then
-      send "revUpdateStandaloneProgress pMessage" to stack "revStandaloneSettings"
+command oxtStandaloneProgress pMessage
+   if not oxtSBSuppressDialogs() then
+      send "oxtUpdateStandaloneProgress pMessage" to stack "revStandaloneSettings"
    end if
-end revStandaloneProgress
+end oxtStandaloneProgress
 
 -- OXT-Beyond: a copy's events are handled at most every
 -- kSBProgressEventsMs. A copy calls back for every file it starts and
@@ -923,31 +926,31 @@ constant kSBProgressEventsMs = 100
 local sSBProgressEventsAt
 
 # This is an event handler, not a command.
-on revStandaloneProgressCallback
-   if not revSBSuppressDialogs() then
+on oxtStandaloneProgressCallback
+   if not oxtSBSuppressDialogs() then
       if sSBProgressEventsAt is a number and the milliseconds - sSBProgressEventsAt < kSBProgressEventsMs then
-         exit revStandaloneProgressCallback
+         exit oxtStandaloneProgressCallback
       end if
       wait 0 ticks with messages
       put the milliseconds into sSBProgressEventsAt
    end if
-end revStandaloneProgressCallback
+end oxtStandaloneProgressCallback
 
-command revStandaloneProgressFinished
-   if not revSBSuppressDialogs() then
+command oxtStandaloneProgressFinished
+   if not oxtSBSuppressDialogs() then
       close stack "revStandaloneProgress"
    end if
-end revStandaloneProgressFinished
+end oxtStandaloneProgressFinished
 
 ----------
 
 # AL-2015-01-29: [[ Scriptify revSaveAsStandalone ]] Move some general utility code into revSBLibrary
-function revFolderNameIllegalChars
+function oxtFolderNameIllegalChars
    return "\/:*?<>|" & quote & return
-end revFolderNameIllegalChars
+end oxtFolderNameIllegalChars
 
-function revFolderNameIsIllegal pName
-   repeat for each char tChar in revFolderNameIllegalChars()
+function oxtFolderNameIsIllegal pName
+   repeat for each char tChar in oxtFolderNameIllegalChars()
       if pName contains tChar then
          return true
       end if
@@ -960,33 +963,33 @@ function revFolderNameIsIllegal pName
    end if
    
    return false
-end revFolderNameIsIllegal
+end oxtFolderNameIsIllegal
 
-function revFolderNameMakeLegal pName
+function oxtFolderNameMakeLegal pName
    local tLegalName
    put pName into tLegalName
    
-   repeat for each char tChar in revFolderNameIllegalChars()
+   repeat for each char tChar in oxtFolderNameIllegalChars()
       replace tChar with space in tLegalName
    end repeat
    
    return tLegalName
-end revFolderNameMakeLegal
+end oxtFolderNameMakeLegal
 
 // List of all desktop target platforms + architecture
 -- added MacOSX x64-ARM64, tperry 25-09-2025
 -- added Linux arm64 (64-bit ARM: Raspberry Pi 3/4/5 on a 64-bit OS), OXT-Beyond 2026-10-06
 constant kDesktopTargets = "Windows,Windows x86-64,MacOSX x86-32,MacOSX x86-64,MacOSX x64-ARM64,Linux,Linux x64,Linux armv6-hf,Linux arm64"
-function revSBDesktopTargets
+function oxtSBDesktopTargets
    return kDesktopTargets
-end revSBDesktopTargets
+end oxtSBDesktopTargets
 
 constant kAdditionalTargets = "iOS,Android,Emscripten"
-function revSBAdditionalTargets
+function oxtSBAdditionalTargets
    return kAdditionalTargets
-end revSBAdditionalTargets
+end oxtSBAdditionalTargets
 
-function revSBTargetToPlatform pTarget
+function oxtSBTargetToPlatform pTarget
    if pTarget begins with "MacOSX" then
       return "MacOSX"
    else if pTarget begins with "Linux" then
@@ -996,7 +999,7 @@ function revSBTargetToPlatform pTarget
    else
       return pTarget
    end if
-end revSBTargetToPlatform
+end oxtSBTargetToPlatform
 
 -- item 1 of the architectures should be the default architecture
 constant kWindowsArchitectures = "x86-32,x86-64"
@@ -1006,7 +1009,7 @@ constant kAndroidArchitectures =  "armv7,arm64,x86,x86_64"
 constant kiOSArchitectures =  "armv7,arm64"
 constant kEmscriptenArchitectures =  "js"
 
-function revSBPlatformArchitectures pPlatform
+function oxtSBPlatformArchitectures pPlatform
    switch pPlatform
       case "Windows"
          return kWindowsArchitectures
@@ -1023,7 +1026,7 @@ function revSBPlatformArchitectures pPlatform
       default
          return empty
    end switch
-end revSBPlatformArchitectures
+end oxtSBPlatformArchitectures
 
 private function __ArchitectureSynonyms pArchitecture
    switch pArchitecture
@@ -1038,7 +1041,7 @@ end __ArchitectureSynonyms
 
 private command __ExternalArchitecture pPlatform, @xName, @rArchitecture
    local tArchitectures
-   put revSBPlatformArchitectures(pPlatform) into tArchitectures
+   put oxtSBPlatformArchitectures(pPlatform) into tArchitectures
    
    local tArchitecture,tFoundArchitecture
    repeat for each item tArchitecture in tArchitectures
@@ -1079,10 +1082,10 @@ end __ExternalArchitecture
 
 private function __TargetArchitecture pTarget
    local tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    
    local tArchitectures
-   put revSBPlatformArchitectures(tPlatform) into tArchitectures
+   put oxtSBPlatformArchitectures(tPlatform) into tArchitectures
    
    local tArchitecture
    repeat for each item tArchitecture in tArchitectures
@@ -1114,7 +1117,7 @@ constant kCursors                    = "false"
 // SN-2015-01-21: [[ Bug 14371 ]] 'MacOSX' has been replaced by 'MacOSX x86-32'
 constant kInitialTargets = "Windows,MacOSX x86-64,Linux"
 
-on revSBDefaultStandaloneSettings pStack, @xSettingsA
+on oxtSBDefaultStandaloneSettings pStack, @xSettingsA
    local tPlatform,tName
    -- name
    if xSettingsA["name"] = "" then put pStack into xSettingsA["name"]
@@ -1128,7 +1131,7 @@ on revSBDefaultStandaloneSettings pStack, @xSettingsA
       -- assume no properties set
       if xSettingsA["scriptLibraries"] = "" then put replaceText(kDefaultScriptLibraries,",",cr) into xSettingsA["scriptLibraries"]
       
-      put revEnvironmentRuntimePath() & "/Windows/x86-32/Support/Sample Icons" into tName
+      put oxtEnvironmentRuntimePath() & "/Windows/x86-32/Support/Sample Icons" into tName
       if xSettingsA["Windows,iconFile"] = "" then put tName & "/genericapp.ico" into xSettingsA["Windows,iconFile"]
       if xSettingsA["Windows,documenticonFile"] = "" then put tName & "/genericdoc.ico" into xSettingsA["Windows,documenticonFile"]
    end if
@@ -1161,7 +1164,7 @@ on revSBDefaultStandaloneSettings pStack, @xSettingsA
          if xSettingsA["MacOSX x86-32"] then next repeat
       end if
       if xSettingsA[tTarget] = "" then
-         put revEngineCheck(tTarget) into xSettingsA[tTarget]
+         put oxtEngineCheck(tTarget) into xSettingsA[tTarget]
       end if
    end repeat
    
@@ -1180,26 +1183,26 @@ on revSBDefaultStandaloneSettings pStack, @xSettingsA
    end if
    
    -- Auto-remove stack passwords from community stacks
-   if not revEnvironmentEditionProperty("password_protection") then
+   if not oxtEnvironmentEditionProperty("password_protection") then
       if xSettingsA["password"] is not empty then
          delete variable xSettingsA["password"]
       end if
    end if
-end revSBDefaultStandaloneSettings
+end oxtSBDefaultStandaloneSettings
 
-function revSBRemoveUnlicensedTargetsFromSettings @xSettingsA
+function oxtSBRemoveUnlicensedTargetsFromSettings @xSettingsA
    -- don't build for any platform we are not licensed for
    local tRemoved
    repeat for each item tTarget in kDesktopTargets, kAdditionalTargets
       if xSettingsA[tTarget] then
-         if not revSBLicensedToDeployToTarget(tTarget) then
+         if not oxtSBLicensedToDeployToTarget(tTarget) then
             put false into xSettingsA[tTarget]
             put true into tRemoved[tTarget]
          end if
       end if
    end repeat
    return the keys of tRemoved
-end revSBRemoveUnlicensedTargetsFromSettings
+end oxtSBRemoveUnlicensedTargetsFromSettings
 
 -- OXT-Beyond: there is no 32-bit Mac engine. The Mac engines have no i386
 -- slice, and the runtime's Mac OS X/x86-32 folder (the Intel target needs
@@ -1214,7 +1217,7 @@ end revSBRemoveUnlicensedTargetsFromSettings
 -- in its place, so such a stack builds what the stack set to its other
 -- Mac target, or to 64-bit Intel, builds. Returns true when 64-bit Intel
 -- took its place, false otherwise.
-function revSBRemove32BitMacFromSettings @xSettingsA
+function oxtSBRemove32BitMacFromSettings @xSettingsA
    if xSettingsA["MacOSX x86-32"] is not true then
       return false
    end if
@@ -1224,7 +1227,7 @@ function revSBRemove32BitMacFromSettings @xSettingsA
    end if
    put true into xSettingsA["MacOSX x86-64"]
    return true
-end revSBRemove32BitMacFromSettings
+end oxtSBRemove32BitMacFromSettings
 
 -- OXT-Beyond: pListMissing true (the Standalone Settings' Stacks card) adds
 -- the stack files whose file is not there, after the others, and lists
@@ -1232,13 +1235,13 @@ end revSBRemove32BitMacFromSettings
 -- could not remove them and setting the stackFiles from the Message Box
 -- was the only way (openxtalk.org p=27796, issue #774). Without it the
 -- list is the one the builders use, as before.
-command revSBRelativeStackFilesList pStack, @rStackFiles, pListMissing
+command oxtSBRelativeStackFilesList pStack, @rStackFiles, pListMissing
    local tLine,tChars,tMainStackPath
    
    local tFullStackFiles, tMissing
-   revSBGetStackFilesList pStack, tFullStackFiles
+   oxtSBGetStackFilesList pStack, tFullStackFiles
    if pListMissing is true then
-      put revSBMissingStackFiles(pStack, tFullStackFiles) into tMissing
+      put oxtSBMissingStackFiles(pStack, tFullStackFiles) into tMissing
       repeat for each line tLine in tMissing
          appendToStringList tLine, tFullStackFiles
       end repeat
@@ -1256,23 +1259,23 @@ command revSBRelativeStackFilesList pStack, @rStackFiles, pListMissing
    put tFullStackFiles into rStackFiles["full"]
    put tRelativeStackFiles into rStackFiles["relative"]
    put tMissing into rStackFiles["missing"]
-end revSBRelativeStackFilesList
+end oxtSBRelativeStackFilesList
 
 -- OXT-Beyond: the path of the stack file pPath (item 2 of a line of a
 -- stack's stackFiles) of the stack whose file is pStackFile: a relative
 -- path is relative to the folder of pStackFile.
-function revSBStackFilePath pStackFile, pPath
+function oxtSBStackFilePath pStackFile, pPath
    if pPath begins with "/" or pPath begins with "~" or char 2 of pPath is ":" then
       return pPath
    end if
    set the itemDelimiter to slash
    return item 1 to -2 of pStackFile & slash & pPath
-end revSBStackFilePath
+end oxtSBStackFilePath
 
--- OXT-Beyond: the paths (as revSBStackFilePath gives them) of the stack
+-- OXT-Beyond: the paths (as oxtSBStackFilePath gives them) of the stack
 -- files of pStack, of its substacks and of the stack files in pStackFiles
--- (the list revSBGetStackFilesList gives), whose stack is not there
-function revSBMissingStackFiles pStack, pStackFiles
+-- (the list oxtSBGetStackFilesList gives), whose stack is not there
+function oxtSBMissingStackFiles pStack, pStackFiles
    local tMissing, tFile
    __MissingStackFiles pStack, tMissing
    repeat for each line tFile in line 2 to -1 of pStackFiles
@@ -1281,7 +1284,7 @@ function revSBMissingStackFiles pStack, pStackFiles
       end if
    end repeat
    return tMissing
-end revSBMissingStackFiles
+end oxtSBMissingStackFiles
 
 private command __MissingStackFiles pStack, @xMissing
    local tLines, tRef, tPath, tSubstack
@@ -1295,20 +1298,20 @@ private command __MissingStackFiles pStack, @xMissing
       -- (the file is all after the first comma: a file name may have
       -- commas, as the engine reads the stackFiles)
       if there is a stack (item 2 to -1 of tRef) then next repeat
-      put revSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of tRef) into tPath
+      put oxtSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of tRef) into tPath
       if there is a stack tPath then next repeat
       if tPath is among the lines of xMissing then next repeat
       appendToStringList tPath, xMissing
    end repeat
 end __MissingStackFiles
 
-command revSBGetStackFilesList pStack, @rStackFiles
+command oxtSBGetStackFilesList pStack, @rStackFiles
    local tStackFiles
    put the effective fileName of stack pStack into tStackFiles
    __RecursiveStackFileList pStack, tStackFiles
    
    put tStackFiles into rStackFiles
-end revSBGetStackFilesList
+end oxtSBGetStackFilesList
 
 private command __RecursiveStackFileList pStack, @xStackFiles
    local tFileName
@@ -1337,22 +1340,22 @@ private command __RecursiveStackFileList pStack, @xStackFiles
    end repeat
 end __RecursiveStackFileList
 
-function revDownloadEngine pEngine
-  if revEngineCheck(pEngine) then
+function oxtDownloadEngine pEngine
+  if oxtEngineCheck(pEngine) then
     return true
   else 
     return false
   end if
-end revDownloadEngine
+end oxtDownloadEngine
 
-function revEngineCheck pEngine
+function oxtEngineCheck pEngine
    -- MW-2013-06-13: [[ CloneAndRun ]] Assume appropriate things are there if not installed.
-   if not revEnvironmentIsInstalled() then
+   if not oxtEnvironmentIsInstalled() then
       return true
    end if
    
    -- MW-2013-11-06: [[ LinuxX64 ]] Make sure we check both runtime and user runtime paths
-   if revSBEngineCheckIn(pEngine, revEnvironmentRuntimePath() & return & revEnvironmentUserRuntimePath()) then
+   if oxtSBEngineCheckIn(pEngine, oxtEnvironmentRuntimePath() & return & oxtEnvironmentUserRuntimePath()) then
       return true
    end if
    
@@ -1360,12 +1363,12 @@ function revEngineCheck pEngine
    -- IDE, only where the folders above have no runtime (the check above is
    -- the one this function made before, unchanged, so it answers true
    -- wherever it did)
-   return revSBEngineCheckIn(pEngine, revEnvironmentUserRuntimePackPath())
-end revEngineCheck
+   return oxtSBEngineCheckIn(pEngine, oxtEnvironmentUserRuntimePackPath())
+end oxtEngineCheck
 
--- OXT-Beyond: revEngineCheck's check of the runtime folders in pPaths, one
+-- OXT-Beyond: oxtEngineCheck's check of the runtime folders in pPaths, one
 -- per line, as it was made before runtime packs
-private function revSBEngineCheckIn pEngine, pPaths
+private function oxtSBEngineCheckIn pEngine, pPaths
    local tPaths
    put pPaths into tPaths
    repeat for each line tPath in tPaths
@@ -1423,7 +1426,7 @@ private function revSBEngineCheckIn pEngine, pPaths
       end switch
    end repeat
    return false
-end revSBEngineCheckIn
+end oxtSBEngineCheckIn
 
 # OK-2007-07-09 : Bug 4592, Abstracted this code as it was duplicated in four buttons
 
@@ -1491,7 +1494,7 @@ end utilityMakePathRelative
 
 # AL-2015-02-02: [[ Scriptify IDE ]] As we remove buttons from revLIbrary, we'll need to add to
 # this function to return the 'common' name of each of the libraries.
-function revSBScriptLibraryNameFromStackName pStack
+function oxtSBScriptLibraryNameFromStackName pStack
    # AL-2015-03-05: [[ Bug 14813 ]] Internet and Printing are the only script library naming exceptions
    switch pStack
       case "revLibUrl"
@@ -1517,9 +1520,9 @@ function revSBScriptLibraryNameFromStackName pStack
    end switch
    
    return pStack
-end revSBScriptLibraryNameFromStackName
+end oxtSBScriptLibraryNameFromStackName
 
-function revSBStackNameFromScriptLibraryName pLib
+function oxtSBStackNameFromScriptLibraryName pLib
    # AL-2015-03-05: [[ Bug 14813 ]] Internet and Printing are the only script library naming exceptions
    switch pLib
       case "Internet"
@@ -1536,7 +1539,7 @@ function revSBStackNameFromScriptLibraryName pLib
          
          return "rev" & pLib & "Library"
    end switch
-end revSBStackNameFromScriptLibraryName
+end oxtSBStackNameFromScriptLibraryName
 
 constant kScriptLibraries = "Animation,DataGrid,Geometry,Internet,Printing,Table,XMLRPC"
 private function __ScriptLibraries
@@ -1553,13 +1556,13 @@ private function __ScriptLibraries
    replace comma with return in tLibs
    -- user script libraries
    local tEnvironmentScripts
-   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Script Libraries")) into tEnvironmentScripts
+   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Script Libraries")) into tEnvironmentScripts
    
    local tUserScripts
-   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Script Libraries")) into tUserScripts
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Script Libraries")) into tUserScripts
    
    local tFiles
-   put revCombineFilePaths(tUserScripts,tEnvironmentScripts) into tFiles
+   put oxtCombineFilePaths(tUserScripts,tEnvironmentScripts) into tFiles
    repeat for each line tLine in tFiles
       if there is a stack tLine then 
          put return & the short name of stack tLine after tLibs
@@ -1568,7 +1571,7 @@ private function __ScriptLibraries
    return tLibs
 end __ScriptLibraries
 
-private function revSBPlatformToRuntimeFolderName pPlatform
+private function oxtSBPlatformToRuntimeFolderName pPlatform
    -- Ensure folder casing is correct
    switch pPlatform
       case "MacOSX"
@@ -1586,23 +1589,23 @@ private function revSBPlatformToRuntimeFolderName pPlatform
    end switch
    
    return empty
-end revSBPlatformToRuntimeFolderName
+end oxtSBPlatformToRuntimeFolderName
 
-function revSBExternalsMapping
+function oxtSBExternalsMapping
    return "revbrowser Browser,revdb Database,revspeech Speech,revvideograbber Video Grabber,revxml XML,revzip Revolution Zip"
-end revSBExternalsMapping
+end oxtSBExternalsMapping
 
-function revSBDatabaseDriversMapping
+function oxtSBDatabaseDriversMapping
    return "mysql MySQL,odbc ODBC,postgresql PostgreSQL,sqlite SQLite,oracle Oracle"
-end revSBDatabaseDriversMapping
+end oxtSBDatabaseDriversMapping
 
-function revSBFileIsFontFile pFile
+function oxtSBFileIsFontFile pFile
    return (pFile ends with ".ttf" or pFile ends with ".ttc" or pFile ends with ".otf")
-end revSBFileIsFontFile
+end oxtSBFileIsFontFile
 
 -- MW-2013-06-13: [[ CloneAndRun ]] If we aren't installed, then generate the externals
 --   list by hand.
-private function revSBExternalsBuildList pPlatform
+private function oxtSBExternalsBuildList pPlatform
    -- For now, only allow externals for the current build platform
    local tExpectedPlatform
    switch the platform
@@ -1622,13 +1625,13 @@ private function revSBExternalsBuildList pPlatform
       return empty
    end if
    
-   return revExternalsList()
-end revSBExternalsBuildList
+   return oxtExternalsList()
+end oxtSBExternalsBuildList
 
-private function revSBDesktopExternalsFromFolder pFolder
+private function oxtSBDesktopExternalsFromFolder pFolder
    -- Find all relevant Externals.txt files
    local tFilesList
-   put revSBEnumerateFolder(pFolder) into tFilesList
+   put oxtSBEnumerateFolder(pFolder) into tFilesList
    filter tFilesList with "*/Externals.txt"
    
    local tExternalsInfo, tListA
@@ -1640,34 +1643,34 @@ private function revSBDesktopExternalsFromFolder pFolder
    end repeat
    
    return tListA
-end revSBDesktopExternalsFromFolder
+end oxtSBDesktopExternalsFromFolder
 
-private function revSBDesktopExternalsList pPlatform
+private function oxtSBDesktopExternalsList pPlatform
    local tPlatformFolder
-   put revSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
+   put oxtSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
    
    local tListA
    
    local tTargetFolder
-   put revEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBDesktopExternalsFromFolder(tTargetFolder)
+   put oxtEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBDesktopExternalsFromFolder(tTargetFolder)
    
-   put revEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBDesktopExternalsFromFolder(tTargetFolder)
+   put oxtEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBDesktopExternalsFromFolder(tTargetFolder)
    
    -- OXT-Beyond: and the runtime pack's, when the build takes its runtime
-   -- from the pack (revSBRuntimeRootFor)
-   if revSBRuntimeRootFor(tPlatformFolder) is not revEnvironmentRuntimePath() then
-      put revSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
-      union tListA with revSBDesktopExternalsFromFolder(tTargetFolder)
+   -- from the pack (oxtSBRuntimeRootFor)
+   if oxtSBRuntimeRootFor(tPlatformFolder) is not oxtEnvironmentRuntimePath() then
+      put oxtSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
+      union tListA with oxtSBDesktopExternalsFromFolder(tTargetFolder)
    end if
    
    return the keys of tListA
-end revSBDesktopExternalsList
+end oxtSBDesktopExternalsList
 
-private function revSBMobileExternalsFromFolder pFolder
+private function oxtSBMobileExternalsFromFolder pFolder
    local tFilesList
-   put revSBEnumerateFolder(pFolder) into tFilesList
+   put oxtSBEnumerateFolder(pFolder) into tFilesList
    
    -- Trim down to the actual files
    local tFilesA
@@ -1677,7 +1680,7 @@ private function revSBMobileExternalsFromFolder pFolder
    end repeat
    
    local tFixedExternals
-   put revSBExternalsMapping() into tFixedExternals
+   put oxtSBExternalsMapping() into tFixedExternals
    
    local tListA
    repeat for each item tItem in tFixedExternals
@@ -1687,72 +1690,72 @@ private function revSBMobileExternalsFromFolder pFolder
    end repeat
 
    return tListA
-end revSBMobileExternalsFromFolder
+end oxtSBMobileExternalsFromFolder
 
-private function revSBMobileExternalsList pPlatform
+private function oxtSBMobileExternalsList pPlatform
    -- Since the mobile Runtime folders don't have Externals.txt, 
    -- just check which externals are available from the fixed list
    local tPlatformFolder
-   put revSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
+   put oxtSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
    
    local tListA
    
    local tTargetFolder
-   put revEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBMobileExternalsFromFolder(tTargetFolder)
+   put oxtEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBMobileExternalsFromFolder(tTargetFolder)
    
-   put revEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBMobileExternalsFromFolder(tTargetFolder)
+   put oxtEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBMobileExternalsFromFolder(tTargetFolder)
    
    -- OXT-Beyond: and the runtime pack's, when the build takes its runtime
-   -- from the pack (revSBRuntimeRootFor)
-   if revSBRuntimeRootFor(tPlatformFolder) is not revEnvironmentRuntimePath() then
-      put revSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
-      union tListA with revSBMobileExternalsFromFolder(tTargetFolder)
+   -- from the pack (oxtSBRuntimeRootFor)
+   if oxtSBRuntimeRootFor(tPlatformFolder) is not oxtEnvironmentRuntimePath() then
+      put oxtSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
+      union tListA with oxtSBMobileExternalsFromFolder(tTargetFolder)
    end if
    
    return the keys of tListA
-end revSBMobileExternalsList
+end oxtSBMobileExternalsList
 
 -- OXT-Beyond: the externals that the web engine links into itself, as it
 -- can load no others (engine/src/em-externals.cpp), and the database
 -- driver it links in for revDB
-private function revSBEmscriptenExternalsList
+private function oxtSBEmscriptenExternalsList
    return "XML" & return & "Database" & return & "Revolution Zip" & return & "Speech"
-end revSBEmscriptenExternalsList
+end oxtSBEmscriptenExternalsList
 
-private function revSBEmscriptenDatabaseDriversList
+private function oxtSBEmscriptenDatabaseDriversList
    return "SQLite"
-end revSBEmscriptenDatabaseDriversList
+end oxtSBEmscriptenDatabaseDriversList
 
 -- Check in the IDE and user-defined externals locations for 
 -- Externals.txt files
-function revSBExternalsList pPlatform
+function oxtSBExternalsList pPlatform
    -- OXT-Beyond: the web engine has its externals in itself
    if pPlatform is "Emscripten" then
-      return revSBEmscriptenExternalsList()
+      return oxtSBEmscriptenExternalsList()
    end if
    
-   if not revEnvironmentIsInstalled() then
-      return revSBExternalsBuildList(pPlatform)
+   if not oxtEnvironmentIsInstalled() then
+      return oxtSBExternalsBuildList(pPlatform)
    end if
    
    switch pPlatform
       case "MacOSX"
       case "Linux"
       case "Windows"
-         return revSBDesktopExternalsList(pPlatform)
+         return oxtSBDesktopExternalsList(pPlatform)
       case "iOS"
       case "Android"
-         return revSBMobileExternalsList(pPlatform)
+         return oxtSBMobileExternalsList(pPlatform)
       default 
          return empty
    end switch
-end revSBExternalsList
+end oxtSBExternalsList
 
 -- MW-2013-06-13: [[ CloneAndRun ]] If we aren't installed, then generate the externals
 --   list by hand.
-private function revSBDatabaseDriversBuildList pPlatform
+private function oxtSBDatabaseDriversBuildList pPlatform
    -- For now, only allow externals for the current build platform
    local tExpectedPlatform
    switch the platform
@@ -1772,13 +1775,13 @@ private function revSBDatabaseDriversBuildList pPlatform
       return empty
    end if
    
-   return revDatabaseDriverList()
-end revSBDatabaseDriversBuildList
+   return oxtDatabaseDriverList()
+end oxtSBDatabaseDriversBuildList
 
-private function revSBDesktopDatabaseDriversFromFolder pFolder
+private function oxtSBDesktopDatabaseDriversFromFolder pFolder
    -- Find all relevant Database Drivers.txt files
    local tFilesList
-   put revSBEnumerateFolder(pFolder) into tFilesList
+   put oxtSBEnumerateFolder(pFolder) into tFilesList
    filter tFilesList with "*/Database Drivers.txt"
    
    local tDriversInfo, tListA
@@ -1790,36 +1793,36 @@ private function revSBDesktopDatabaseDriversFromFolder pFolder
    end repeat
    
    return tListA
-end revSBDesktopDatabaseDriversFromFolder
+end oxtSBDesktopDatabaseDriversFromFolder
 
 -- Check in the IDE and user-defined DB driver locations for 
 -- Database Drivers.txt files
-private function revSBDesktopDatabaseDriversList pPlatform
+private function oxtSBDesktopDatabaseDriversList pPlatform
    local tPlatformFolder
-   put revSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
+   put oxtSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
    
    local tListA
    
    local tTargetFolder
-   put revEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBDesktopDatabaseDriversFromFolder(tTargetFolder)
+   put oxtEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBDesktopDatabaseDriversFromFolder(tTargetFolder)
    
-   put revEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBDesktopDatabaseDriversFromFolder(tTargetFolder)
+   put oxtEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBDesktopDatabaseDriversFromFolder(tTargetFolder)
    
    -- OXT-Beyond: and the runtime pack's, when the build takes its runtime
-   -- from the pack (revSBRuntimeRootFor)
-   if revSBRuntimeRootFor(tPlatformFolder) is not revEnvironmentRuntimePath() then
-      put revSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
-      union tListA with revSBDesktopDatabaseDriversFromFolder(tTargetFolder)
+   -- from the pack (oxtSBRuntimeRootFor)
+   if oxtSBRuntimeRootFor(tPlatformFolder) is not oxtEnvironmentRuntimePath() then
+      put oxtSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
+      union tListA with oxtSBDesktopDatabaseDriversFromFolder(tTargetFolder)
    end if
    
    return the keys of tListA
-end revSBDesktopDatabaseDriversList
+end oxtSBDesktopDatabaseDriversList
 
-private function revSBMobileDatabaseDriversFromFolder pFolder
+private function oxtSBMobileDatabaseDriversFromFolder pFolder
    local tFilesList
-   put revSBEnumerateFolder(pFolder) into tFilesList
+   put oxtSBEnumerateFolder(pFolder) into tFilesList
    
    -- Trim down to the actual files
    local tFilesA
@@ -1829,7 +1832,7 @@ private function revSBMobileDatabaseDriversFromFolder pFolder
    end repeat
    
    local tFixedDrivers
-   put revSBDatabaseDriversMapping() into tFixedDrivers
+   put oxtSBDatabaseDriversMapping() into tFixedDrivers
    
    local tListA
    set the itemdelimiter to comma
@@ -1840,63 +1843,63 @@ private function revSBMobileDatabaseDriversFromFolder pFolder
    end repeat
 
    return tListA
-end revSBMobileDatabaseDriversFromFolder
+end oxtSBMobileDatabaseDriversFromFolder
 
-private function revSBMobileDatabaseDriversList pPlatform
+private function oxtSBMobileDatabaseDriversList pPlatform
    -- Since the mobile Runtime folders don't have Externals.txt, 
    -- just check which DB drivers are available from the fixed list
    local tPlatformFolder
-   put revSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
+   put oxtSBPlatformToRuntimeFolderName(pPlatform) into tPlatformFolder
    
    local tListA
    
    local tTargetFolder
-   put revEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBMobileDatabaseDriversFromFolder(tTargetFolder)
+   put oxtEnvironmentRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBMobileDatabaseDriversFromFolder(tTargetFolder)
    
-   put revEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
-   union tListA with revSBMobileDatabaseDriversFromFolder(tTargetFolder)
+   put oxtEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder
+   union tListA with oxtSBMobileDatabaseDriversFromFolder(tTargetFolder)
    
    -- OXT-Beyond: and the runtime pack's, when the build takes its runtime
-   -- from the pack (revSBRuntimeRootFor)
-   if revSBRuntimeRootFor(tPlatformFolder) is not revEnvironmentRuntimePath() then
-      put revSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
-      union tListA with revSBMobileDatabaseDriversFromFolder(tTargetFolder)
+   -- from the pack (oxtSBRuntimeRootFor)
+   if oxtSBRuntimeRootFor(tPlatformFolder) is not oxtEnvironmentRuntimePath() then
+      put oxtSBRuntimeRootFor(tPlatformFolder) & slash & tPlatformFolder into tTargetFolder
+      union tListA with oxtSBMobileDatabaseDriversFromFolder(tTargetFolder)
    end if
    
    return the keys of tListA
-end revSBMobileDatabaseDriversList
+end oxtSBMobileDatabaseDriversList
 
-function revSBDatabaseDriversList pPlatform
+function oxtSBDatabaseDriversList pPlatform
    -- OXT-Beyond: the web engine has its database driver in itself
    if pPlatform is "Emscripten" then
-      return revSBEmscriptenDatabaseDriversList()
+      return oxtSBEmscriptenDatabaseDriversList()
    end if
    
-   if not revEnvironmentIsInstalled() then
-      return revSBDatabaseDriversBuildList(pPlatform)
+   if not oxtEnvironmentIsInstalled() then
+      return oxtSBDatabaseDriversBuildList(pPlatform)
    end if
    
    switch pPlatform
       case "MacOSX"
       case "Linux"
       case "Windows"
-         return revSBDesktopDatabaseDriversList(pPlatform)
+         return oxtSBDesktopDatabaseDriversList(pPlatform)
       case "iOS"
       case "Android"
-         return revSBMobileDatabaseDriversList(pPlatform)
+         return oxtSBMobileDatabaseDriversList(pPlatform)
       default 
          return empty
    end switch
-end revSBDatabaseDriversList
+end oxtSBDatabaseDriversList
 
 -- Inclusions that are or require binary blobs from the 
 -- Runtime folder
-function revSBBuiltinInclusions pPlatform
+function oxtSBBuiltinInclusions pPlatform
    # AL-2105-03-05: [[ Bug 14813 ]] Use array key method to ignore duplicates
    local tPath,tSave,tLibrariesA,tBtn,tExternals
    -- rev externals
-   get revSBExternalsList(pPlatform)
+   get oxtSBExternalsList(pPlatform)
    repeat for each line tLine in it
       put empty into tLibrariesA[tLine]
    end repeat
@@ -1911,9 +1914,9 @@ function revSBBuiltinInclusions pPlatform
    end if
 
    return the keys of tLibrariesA
-end revSBBuiltinInclusions
+end oxtSBBuiltinInclusions
 
-function revSBLcextFileIsZipArchive pFile, @rError
+function oxtSBLcextFileIsZipArchive pFile, @rError
    open file pFile for binary read
    if the result is empty then
       read from file pFile for 4 bytes
@@ -1926,24 +1929,24 @@ function revSBLcextFileIsZipArchive pFile, @rError
    
    return byte 1 of it is "P" and byte 2 of it is "K" and \ 
          byte 3 of it is numToByte(3) and byte 4 of it is numToByte(4)
-end revSBLcextFileIsZipArchive
+end oxtSBLcextFileIsZipArchive
 
-function revSBLcextExternalHasFolder pExternal, pPlatform
+function oxtSBLcextExternalHasFolder pExternal, pPlatform
    local tContents, tFolder
-   put revSBPlatformToRuntimeFolderName(pPlatform) into tFolder
+   put oxtSBPlatformToRuntimeFolderName(pPlatform) into tFolder
    
-   revZipOpenArchive pExternal, "read"
+   oxtZipOpenArchive pExternal, "read"
    if the result is empty then
-      put revZipEnumerateItems(pExternal) into tContents
+      put oxtZipEnumerateItems(pExternal) into tContents
       filter tContents with tFolder & "/*"
    end if
    return tContents is not empty
-end revSBLcextExternalHasFolder
+end oxtSBLcextExternalHasFolder
 
 function revSBLcextFileIsMobileExternal pFile, pPlatform
    local tError
-   return revSBLcextFileIsZipArchive(pFile, tError) and \
-         revSBLcextExternalHasFolder(pFile, pPlatform)
+   return oxtSBLcextFileIsZipArchive(pFile, tError) and \
+         oxtSBLcextExternalHasFolder(pFile, pPlatform)
 end revSBLcextFileIsMobileExternal
 
 private function __FilterExternalsForMobile pList, pPlatform
@@ -2158,7 +2161,7 @@ end revSBAvailableLibraries
 -- LCB Extensions
 private function revSBAvailableExtensions pType
    local tExtensions, tInclusions
-   put revIDEExtensions(pType, "installed") into tExtensions
+   put oxtIDEExtensions(pType, "installed") into tExtensions
    repeat for each key tID in tExtensions
       local tExtension, tOS, tPlatforms
       put tExtensions[tID]["os"] into tOS
@@ -2181,7 +2184,7 @@ private command __InitialiseScriptLibraries
    local tLibraries
    put __ScriptLibraries() into tLibraries
    repeat for each line tLine in tLibraries
-      revSBAddAvailableLibrary revSBStackNameFromScriptLibraryName(tLine), tLine
+      revSBAddAvailableLibrary oxtSBStackNameFromScriptLibraryName(tLine), tLine
    end repeat
 end __InitialiseScriptLibraries
 
@@ -2234,7 +2237,7 @@ end revSBAvailableResources
 
 -- Additional in-IDE external paths can be added here
 private function revSBAdditionalExternalFolders
-   return revEnvironmentExtPath()
+   return oxtEnvironmentExtPath()
 end revSBAdditionalExternalFolders
 
 -- Use the specified getter to fetch all the data about the inclusions
@@ -2273,30 +2276,30 @@ private function revSBAdditionalExternals
 end revSBAdditionalExternals
 
 private function revSBAvailableBuiltinInclusions
-   return revSBAvailablePerPlatformInclusions("revSBBuiltinInclusions", "inclusion")
+   return revSBAvailablePerPlatformInclusions("oxtSBBuiltinInclusions", "inclusion")
 end revSBAvailableBuiltinInclusions
 
 private function revSBAvailableDatabaseDrivers
-   return revSBAvailablePerPlatformInclusions("revSBDatabaseDriversList", "database driver")
+   return revSBAvailablePerPlatformInclusions("oxtSBDatabaseDriversList", "database driver")
 end revSBAvailableDatabaseDrivers
 
 /**
 Summary: Returns an array of inclusions in the order of their titles
 
 pInclusions: A numerically keyed array of inclusions, as
-revSBAvailableInclusions returns.
+oxtSBAvailableInclusions returns.
 
 Returns: The same elements, keyed 1 to N in the alphabetical order of their
 "title" (ignoring case), then of their "type" and "id", so that two runs
 list them in the same order.
 
 Description:
-OXT-Beyond: revSBAvailableInclusions collects the extensions with
+OXT-Beyond: oxtSBAvailableInclusions collects the extensions with
 `repeat for each`, so their order followed the order the extensions were
 loaded in and changed from run to run. The Standalone Settings' Inclusions
 pane shows its rows in this order; what it saves does not depend on it.
 */
-function revSBInclusionsByTitle pInclusions
+function oxtSBInclusionsByTitle pInclusions
    local tLines, tLine, tIndex, tSorted, tCount
    repeat for each key tIndex in pInclusions
       put pInclusions[tIndex]["title"] & tab & pInclusions[tIndex]["type"] \
@@ -2315,7 +2318,7 @@ function revSBInclusionsByTitle pInclusions
       put pInclusions[item -1 of tLine] into tSorted[tCount]
    end repeat
    return tSorted
-end revSBInclusionsByTitle
+end oxtSBInclusionsByTitle
 
 /**
 Summary: Returns an array of available inclusions
@@ -2329,7 +2332,7 @@ Each element is an array with the following keys:
 when including in a standalone. Where the id is the same as the title, it is expected
 that the mapping is resolved later on.
 */
-function revSBAvailableInclusions
+function oxtSBAvailableInclusions
    local tInclusions
    repeat for each element tInclusion in revSBAvailableWidgets()
       addToList tInclusion, tInclusions
@@ -2360,7 +2363,7 @@ function revSBAvailableInclusions
    end repeat
    
    return tInclusions
-end revSBAvailableInclusions
+end oxtSBAvailableInclusions
 
 private command inclusionKeyAndIdentifier pElement, @rKey, @rId
    switch pElement["type"]
@@ -2393,7 +2396,7 @@ private command inclusionKeyAndIdentifier pElement, @rKey, @rId
    end switch
 end inclusionKeyAndIdentifier
 
-command revSBUpdateInclusions pInclusions, pExclusions, pStackName
+command oxtSBUpdateInclusions pInclusions, pExclusions, pStackName
    local tSettingsKey, tIdentifier, tNewSettings
    
    -- first remove all exclusions
@@ -2416,9 +2419,9 @@ command revSBUpdateInclusions pInclusions, pExclusions, pStackName
    repeat for each key tKey in tNewSettings
       set the cRevStandaloneSettings[tKey] of stack pStackName to tNewSettings[tKey]
    end repeat
-end revSBUpdateInclusions
+end oxtSBUpdateInclusions
 
-function revSBInclusionToMobileKey pName, pType, pPlatform
+function oxtSBInclusionToMobileKey pName, pType, pPlatform
    local tToInclude
    switch pName
       case "pdfPrinter"
@@ -2431,13 +2434,13 @@ function revSBInclusionToMobileKey pName, pType, pPlatform
          switch pType
             case "database driver"
                local tDBDriverID, tDBDrivers
-               put revSBDatabaseDriversMapping() into tDBDrivers
+               put oxtSBDatabaseDriversMapping() into tDBDrivers
                put "db" & word 1 of item itemOffset(pName, tDBDrivers) of tDBDrivers into tToInclude
                break
             case "external"
             default
                local tExternals
-               put revSBExternalsMapping() into tExternals
+               put oxtSBExternalsMapping() into tExternals
                put word 1 of item itemOffset(pName, tExternals) of tExternals into tToInclude
                break
          end switch
@@ -2449,10 +2452,10 @@ function revSBInclusionToMobileKey pName, pType, pPlatform
    end if
    
    return empty
-end revSBInclusionToMobileKey
+end oxtSBInclusionToMobileKey
 
 -- Mobile standalone builders need to use this to convert from new inclusion settings
-command revSBConvertSettingsForPlatform @xSettings, pPlatform
+command oxtSBConvertSettingsForPlatform @xSettings, pPlatform
    -- Sanitise the list of externals and route through copy files mechanism
    local tAvailableExternals
    put revSBAdditionalExternalsList(pPlatform) into tAvailableExternals
@@ -2464,24 +2467,24 @@ command revSBConvertSettingsForPlatform @xSettings, pPlatform
    
    -- Convert from desktop specific keys to mobile
    if xSettings["pdfPrinter"] then
-      put "true" into xSettings[revSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]
+      put "true" into xSettings[oxtSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]
    end if
    
    repeat for each line tLine in xSettings["databaseDrivers"]
-      put "true" into xSettings[revSBInclusionToMobileKey(tLine, "database driver", pPlatform)]
+      put "true" into xSettings[oxtSBInclusionToMobileKey(tLine, "database driver", pPlatform)]
    end repeat
    
    repeat for each line tLine in xSettings["scriptLibraries"]
-      put "true" into xSettings[revSBInclusionToMobileKey(tLine, "external", pPlatform)]
+      put "true" into xSettings[oxtSBInclusionToMobileKey(tLine, "external", pPlatform)]
    end repeat
-end revSBConvertSettingsForPlatform
+end oxtSBConvertSettingsForPlatform
 
-function revSBIncludedExternalPath pTarget, pName
+function oxtSBIncludedExternalPath pTarget, pName
    local tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    
    if sExternalsLocationA[tPlatform] is empty then
-      get revSBExternalsList(tPlatform)
+      get oxtSBExternalsList(tPlatform)
    end if
    
    local tArchitecture
@@ -2492,7 +2495,7 @@ function revSBIncludedExternalPath pTarget, pName
    end if
    
    return sExternalsLocationA[tPlatform][pName][tArchitecture]
-end revSBIncludedExternalPath
+end oxtSBIncludedExternalPath
 
 private command __ResolveIncludedExternal pTarget, @xFiles, @rHasResources
    local tHasResources
@@ -2502,7 +2505,7 @@ private command __ResolveIncludedExternal pTarget, @xFiles, @rHasResources
    if xFiles begins with "!" then
       
       local tExtPath
-      put revSBIncludedExternalPath(pTarget, char 2 to -1 of xFiles) into tExtPath
+      put oxtSBIncludedExternalPath(pTarget, char 2 to -1 of xFiles) into tExtPath
       -- if the file prefixed with ! was not a named external, treat normally
       if tExtPath is not empty then
          put tExtPath into xFiles
@@ -2516,7 +2519,7 @@ private command __ResolveIncludedExternal pTarget, @xFiles, @rHasResources
             put __EnumerateFolder(tResources, tResources & slash, false) into tContents
             
             local tPlatform
-            put revSBTargetToPlatform(pTarget) into tPlatform
+            put oxtSBTargetToPlatform(pTarget) into tPlatform
             if tPlatform is not "iOS" then
                -- remove nib files as we don't need them on anything but iOS
                filter tContents without "*.nib"
@@ -2533,7 +2536,7 @@ private command __ResolveIncludedExternal pTarget, @xFiles, @rHasResources
    put tHasResources into rHasResources
 end __ResolveIncludedExternal
 
-command revSBResolveCopyFilesList pBaseFolder, pTarget, pSettings, @rFileData
+command oxtSBResolveCopyFilesList pBaseFolder, pTarget, pSettings, @rFileData
    local tComputedFileData
    put pSettings["files_computed"] into tComputedFileData
    
@@ -2585,7 +2588,7 @@ command revSBResolveCopyFilesList pBaseFolder, pTarget, pSettings, @rFileData
       end repeat
    end repeat
    put tComputedFileData into rFileData
-end revSBResolveCopyFilesList
+end oxtSBResolveCopyFilesList
 
 private command addToStringList pAppend, pValue, @xList
    if pValue is among the lines of xList then
@@ -2609,8 +2612,59 @@ private command prependToStringList pValue, @xList
    addToStringList false, pValue, xList
 end prependToStringList
 
+-- OXT-Beyond: the handlers of the IDE's libraries have names that begin with
+-- "oxt" (oxtCopyFile). They answer to the names they had before too, that
+-- began with "rev", because the library has the line
+--
+--    alias "rev*" for "oxt*"
+--
+-- The engine of a standalone can be an earlier one, that doesn't know this
+-- line and has no externals with the new names: LiveCode Community 9.6.3's,
+-- which Android apps have unless their settings say otherwise, or that of an
+-- earlier runtime for another platform. So a standalone gets the library with
+-- the names from before, as in every earlier version, and it answers to the
+-- new ones as well where the engine knows the line.
+local sStandaloneLibrariesA
+
+-- The file of the library pStackName that goes into a standalone: its own, or
+-- a copy with the names from before
+function oxtSBStandaloneLibraryFile pStackName
+   local tFile, tScript, tCopy
+   put the effective filename of stack pStackName into tFile
+   if not (tFile ends with ".livecodescript") then return tFile
+   put textDecode(url ("binfile:" & tFile), "UTF-8") into tScript
+   replace numToChar(13) & return with return in tScript
+   if __LibraryAlias("rev", "oxt") is not among the lines of tScript then return tFile
+   
+   put sStandaloneLibrariesA[tFile] into tCopy
+   if tCopy is empty then
+      put the tempname into tCopy
+      put tCopy into sStandaloneLibrariesA[tFile]
+   end if
+   put replaceText(tScript, "\boxt(?=[A-Z]|db_)", "rev") into tScript
+   replace __LibraryAlias("rev", "oxt") with __LibraryAlias("oxt", "rev") in tScript
+   put textEncode(tScript, "UTF-8") into url ("binfile:" & tCopy)
+   if the result is not empty then
+      throw "Standalone: could not write a copy of the library" && pStackName & ":" && the result
+   end if
+   return tCopy
+end oxtSBStandaloneLibraryFile
+
+private function __LibraryAlias pOther, pName
+   return "alias" && quote & pOther & "*" & quote && "for" && quote & pName & "*" & quote
+end __LibraryAlias
+
+-- After a build: the copies are of no use any more
+command oxtSBDeleteStandaloneLibraryFiles
+   local tCopy
+   repeat for each element tCopy in sStandaloneLibrariesA
+      if there is a file tCopy then delete file tCopy
+   end repeat
+   put empty into sStandaloneLibrariesA
+end oxtSBDeleteStandaloneLibraryFiles
+
 private command __LoadStackOnStartup pStackName, @xAuxStackFiles, @xStartupScript, @xGeneratedStartupScript
-   appendToStringList the effective filename of stack pStackName, xAuxStackFiles
+   appendToStringList oxtSBStandaloneLibraryFile(pStackName), xAuxStackFiles
    appendToStringList "revInternal__LoadLibrary" && quote & pStackName & quote, xStartupScript
    
    -- allow libraries to generate some additional startup script
@@ -2621,12 +2675,12 @@ private command __LoadStackOnStartup pStackName, @xAuxStackFiles, @xStartupScrip
 end __LoadStackOnStartup
 
 private command __AddModuleSources pExtension, pInstallFolder, pTargetFolder, @xSettingsA
-   if not revEnvironmentEditionProperty("open_source_required") then
+   if not oxtEnvironmentEditionProperty("open_source_required") then
       exit __AddModuleSources
    end if
    -- Include main source file, if present
    local tSourceFileData, tSourceFile
-   put revIDEExtensionProperty(pExtension, "source_file") \
+   put oxtIDEExtensionProperty(pExtension, "source_file") \
          into tSourceFile
    if there is a file tSourceFile then
       put pInstallFolder & slash & tSourceFile into tSourceFileData["resolved"]
@@ -2636,7 +2690,7 @@ private command __AddModuleSources pExtension, pInstallFolder, pTargetFolder, @x
    
    -- Include support source files in standalone, if present
    local tSupportFiles
-   put revIDEExtensionProperty(pExtension, "support_files") \
+   put oxtIDEExtensionProperty(pExtension, "support_files") \
          into tSupportFiles
    repeat for each line tLine in tSupportFiles
       local tSupportFileData
@@ -2646,9 +2700,9 @@ private command __AddModuleSources pExtension, pInstallFolder, pTargetFolder, @x
    end repeat
 end __AddModuleSources
 
-command revSBUpdateSettingsForExtensions pTarget, @xSettingsA
+command oxtSBUpdateSettingsForExtensions pTarget, @xSettingsA
    local tLoadIndex, tDependencyOrder
-   put revIDEExtensionsOrderByDependency(xSettingsA["extensions"]) \
+   put oxtIDEExtensionsOrderByDependency(xSettingsA["extensions"]) \
          into tDependencyOrder
    
    repeat for each line tExtension in tDependencyOrder
@@ -2661,14 +2715,14 @@ command revSBUpdateSettingsForExtensions pTarget, @xSettingsA
       put tExtension into tExtensionData["id"]
       
       local tInstallFolder
-      put revIDEExtensionProperty(tExtension, "install_path") \
+      put oxtIDEExtensionProperty(tExtension, "install_path") \
             into tInstallFolder
       
       __AddModuleSources tExtension, tInstallFolder, tTargetResourceFolder, \
             xSettingsA
       
       local tResourcesFolder
-      put revIDEExtensionProperty(tExtension, "install_path") & \
+      put oxtIDEExtensionProperty(tExtension, "install_path") & \
             slash & "resources" into tResourcesFolder
       if there is a folder tResourcesFolder then
          local tContents
@@ -2688,33 +2742,33 @@ command revSBUpdateSettingsForExtensions pTarget, @xSettingsA
          
          # Add resource mappings to the deploy params
          local tPlatform
-         put revSBTargetToPlatform(pTarget) into tPlatform
+         put oxtSBTargetToPlatform(pTarget) into tPlatform
          
-         revSBAddLibraryMapping tPlatform, tExtension & slash & "resources", \
+         oxtSBAddLibraryMapping tPlatform, tExtension & slash & "resources", \
                tTargetResourceFolder, xSettingsA
       end if
       put tExtensionData into xSettingsA["extensions_computed"][tLoadIndex]
    end repeat
-end revSBUpdateSettingsForExtensions
+end oxtSBUpdateSettingsForExtensions
 
 constant kMappingSeparator = ":"
-command revSBAddLibraryMapping pPlatform, pName, pLocation, @xSettingsA
+command oxtSBAddLibraryMapping pPlatform, pName, pLocation, @xSettingsA
    local tMapping
    put pName & kMappingSeparator & "./" & pLocation into tMapping
    appendToStringList tMapping, xSettingsA[pPlatform & ",library"]
-end revSBAddLibraryMapping
+end oxtSBAddLibraryMapping
 
-command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployParams
+command oxtSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployParams
    local tModules, tAuxiliaryStackfiles, tStartupScript
    local tGeneratedStartupScript, tExternals, tLibraryMapping
    
    # AL-2015-02-04: [[ Standalone Resources ]] Add (universal) external names to the deploy parameters
    put pStandaloneSettings["externals"] into tExternals
    
-   revSBAddInclusion "Common", "scriptLibraries", pStandaloneSettings
+   oxtSBAddInclusion "Common", "scriptLibraries", pStandaloneSettings
    
    if pStandaloneSettings["includeProfiles"] is not empty then 
-      revSBAddInclusion "Profiles", "scriptLibraries", pStandaloneSettings
+      oxtSBAddInclusion "Profiles", "scriptLibraries", pStandaloneSettings
    end if
    
    -- auxiliary_stackfiles key might not be empty
@@ -2733,19 +2787,19 @@ command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployPa
    local tValidExtensionsA
    repeat for each element tExtensionDataA in pStandaloneSettings["extensions_computed"]
       local tExtensionFileDataA
-      put revIDEExtensionFileData(tExtensionDataA["id"]) into tExtensionFileDataA
+      put oxtIDEExtensionFileData(tExtensionDataA["id"]) into tExtensionFileDataA
       if tExtensionFileDataA["type"] is "lcb" then
          appendToStringList tExtensionFileDataA["file"], tModules
       else if tExtensionFileDataA["type"] is "lcs" then
          __LoadStackOnStartup tExtensionDataA["id"], tAuxiliaryStackFiles, tStartupScript, tGeneratedStartupScript
       else
-         revStandaloneAddWarning "Extension" && tExtensionDataA["id"] && "not found"
+         oxtStandaloneAddWarning "Extension" && tExtensionDataA["id"] && "not found"
       end if
    end repeat
    
    # Add resource mappings to the deploy params
    local tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    put pStandaloneSettings[tPlatform & ",library"] into tLibraryMapping
    
    local tLibraryStack, tIncludeDataGrid
@@ -2761,7 +2815,7 @@ command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployPa
          next repeat
       end if
       # AL-2015-03-05: [[ Bug 14813 ]] Transform script library display name to stack name at deploy time
-      put revSBStackNameFromScriptLibraryName(tLibrary) into tLibraryStack
+      put oxtSBStackNameFromScriptLibraryName(tLibrary) into tLibraryStack
       if there is a stack tLibraryStack then
          __LoadStackOnStartup tLibraryStack, tAuxiliaryStackFiles, tStartupScript, tGeneratedStartupScript
       end if
@@ -2774,7 +2828,7 @@ command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployPa
    repeat for each line tLibrary in pStandaloneSettings["externals"]
       -- check if there are any supporting libraries for the external and add
       local tExtPath
-      put revSBIncludedExternalPath(pTarget, tLibrary) into tExtPath
+      put oxtSBIncludedExternalPath(pTarget, tLibrary) into tExtPath
       if tExtPath is not empty then
          set the itemDelimiter to slash
          delete the last item of tExtPath
@@ -2805,7 +2859,7 @@ command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployPa
    else
       -- If the datagrid is used, then include the library as an aux stack
       if tIncludeDataGrid or "data grid templates" is in the subStacks of stack pStack and there is a stack "revDataGridLibrary" then
-         revSBAddDataGridToAuxiliaryStackFiles tAuxiliaryStackFiles
+         oxtSBAddDataGridToAuxiliaryStackFiles tAuxiliaryStackFiles
       end if
    end if
    
@@ -2814,10 +2868,10 @@ command revSBUpdateDeployParams pStack, pTarget, pStandaloneSettings, @xDeployPa
    put tModules into xDeployParams["modules"]
    put tExternals into xDeployParams["externals"]
    put tLibraryMapping into xDeployParams["library"]
-end revSBUpdateDeployParams
+end oxtSBUpdateDeployParams
 
-command revSBAddDataGridToAuxiliaryStackFiles @xAuxiliaryStackFiles
-   if the cDisableDataGrid of stack "revPreferences" is true then exit revSBAddDataGridToAuxiliaryStackFiles
+command oxtSBAddDataGridToAuxiliaryStackFiles @xAuxiliaryStackFiles
+   if the cDisableDataGrid of stack "revPreferences" is true then exit oxtSBAddDataGridToAuxiliaryStackFiles
    local tStackFiles
    put the stackFiles of stack "revDataGridLibrary" into tStackFiles
    split tStackFiles by return and comma
@@ -2825,22 +2879,22 @@ command revSBAddDataGridToAuxiliaryStackFiles @xAuxiliaryStackFiles
       appendToStringList the effective filename of stack tStack, xAuxiliaryStackFiles
    end repeat
    appendToStringList the effective filename of stack "revDataGridLibrary", xAuxiliaryStackFiles
-end revSBAddDataGridToAuxiliaryStackFiles
+end oxtSBAddDataGridToAuxiliaryStackFiles
 
 local sBuiltInInclusions
 
 private command __InitialiseBuiltInInclusions
-   revSBAddBuiltInInclusion "ios", "scriptLibraries", "Internet"
-   revSBAddBuiltInInclusion "android", "scriptLibraries", "Internet"
+   oxtSBAddBuiltInInclusion "ios", "scriptLibraries", "Internet"
+   oxtSBAddBuiltInInclusion "android", "scriptLibraries", "Internet"
 end __InitialiseBuiltInInclusions
 
-command revSBAddBuiltInInclusion pPlatform, pInclusionType, pInclusion
+command oxtSBAddBuiltInInclusion pPlatform, pInclusionType, pInclusion
    put true into sBuiltInInclusions[pPlatform][pInclusionType][pInclusion]
-end revSBAddBuiltInInclusion
+end oxtSBAddBuiltInInclusion
 
-command revSBOverrideBuiltInInclusion pPlatform, pInclusionType, pInclusion
+command oxtSBOverrideBuiltInInclusion pPlatform, pInclusionType, pInclusion
    delete variable  sBuiltInInclusions[pPlatform][pInclusionType][pInclusion]
-end revSBOverrideBuiltInInclusion
+end oxtSBOverrideBuiltInInclusion
 
 -- OXT-Beyond: whether a build may ask if a library that the platform has
 -- built in is wanted all the same. Only the IDE's own "Save as Standalone
@@ -2849,11 +2903,11 @@ end revSBOverrideBuiltInInclusion
 -- stopped by it, and is not now
 local sMayAskAboutInclusions
 
-command revSBAskAboutInclusions pMayAsk
+command oxtSBAskAboutInclusions pMayAsk
    put pMayAsk is true into sMayAskAboutInclusions
-end revSBAskAboutInclusions
+end oxtSBAskAboutInclusions
 
-command revSBRemoveInclusions pStack, pPlatform, pConfirm, @xSettings
+command oxtSBRemoveInclusions pStack, pPlatform, pConfirm, @xSettings
    local tName, tKey
    repeat for each key tKey in sBuiltInInclusions[pPlatform]
       repeat for each key tName in sBuiltInInclusions[pPlatform][tKey]
@@ -2866,14 +2920,14 @@ command revSBRemoveInclusions pStack, pPlatform, pConfirm, @xSettings
                sMayAskAboutInclusions is true and lineOffset(tName, xSettings[tKey]) is not 0 then
             local tSilenceWarning
             put empty into tSilenceWarning
-            dispatch "revConfirmInclusion" to stack "revStandaloneSettings" with tName, tInclude, tSilenceWarning
+            dispatch "oxtConfirmInclusion" to stack "revStandaloneSettings" with tName, tInclude, tSilenceWarning
             
             if tSilenceWarning then
                local tOverride
                put xSettings["overrideInclusions"] into tOverride
                put tInclude into tOverride[tName]
                set the cRevStandaloneSettings["overrideInclusions"] of stack pStack to tOverride
-               revIDESetEdited pStack
+               oxtIDESetEdited pStack
             end if
          end if
          
@@ -2886,9 +2940,9 @@ command revSBRemoveInclusions pStack, pPlatform, pConfirm, @xSettings
          end if
       end repeat
    end repeat
-end revSBRemoveInclusions
+end oxtSBRemoveInclusions
 
-private command revSBListWidgetsOfStack pStack, @xWidgetKindsA
+private command oxtSBListWidgetsOfStack pStack, @xWidgetKindsA
    local tNumCards, tNumWidgets, tKind
    put the number of cards of pStack into tNumCards
    repeat with tCard = 1 to tNumCards
@@ -2898,29 +2952,29 @@ private command revSBListWidgetsOfStack pStack, @xWidgetKindsA
          put "" into xWidgetKindsA[tKind]
       end repeat
    end repeat
-end revSBListWidgetsOfStack
+end oxtSBListWidgetsOfStack
 
-function revSBListWidgetsInUse pStack
+function oxtSBListWidgetsInUse pStack
    local tStackFilesList, tStacksList, tWidgetKindsA
-   revSBGetStackFilesList pStack, tStackFilesList
+   oxtSBGetStackFilesList pStack, tStackFilesList
    repeat for each line tStackFile in tStackFilesList
       put the short name of stack tStackFile & return \ 
             & the substacks of stack tStackFile into tStacksList
       repeat for each line tStack in tStacksList
-         revSBListWidgetsOfStack the long id of stack tStack, tWidgetKindsA
+         oxtSBListWidgetsOfStack the long id of stack tStack, tWidgetKindsA
       end repeat
    end repeat
    return the keys of tWidgetKindsA
-end revSBListWidgetsInUse
+end oxtSBListWidgetsInUse
 
-function revSBSuppressDialogs
+function oxtSBSuppressDialogs
    if the environment is "development" then
-      return revTestEnvironment()
+      return oxtTestEnvironment()
    end if
    return true
-end revSBSuppressDialogs
+end oxtSBSuppressDialogs
 
-function revSBStandaloneOutputDirectory pName, pCount, pFolder, pPlatform, pMultiple
+function oxtSBStandaloneOutputDirectory pName, pCount, pFolder, pPlatform, pMultiple
    # OK-2010-02-17: Bug 8608 - Deploying stack with trailing whitespace in name fails on Windows
    # because the folder created doesn't match the name passed to create folder command.
    local tFolderName
@@ -2936,31 +2990,31 @@ function revSBStandaloneOutputDirectory pName, pCount, pFolder, pPlatform, pMult
       put pFolder & tFolderName & "/" into tDirectory
    end if
    return tDirectory
-end revSBStandaloneOutputDirectory
+end oxtSBStandaloneOutputDirectory
 
-command revSBAddInclusion pInclusion, pKey, @xSettings
+command oxtSBAddInclusion pInclusion, pKey, @xSettings
    if pInclusion is among the lines of xSettings[pKey]  then
-      exit revSBAddInclusion
+      exit oxtSBAddInclusion
    end if
    
    if xSettings[pKey] is not empty then put return after xSettings[pKey]
    put pInclusion after xSettings[pKey]
-end revSBAddInclusion
+end oxtSBAddInclusion
 
 local sDependencies
 private command __InitialiseInclusionDependencies
    // CEF requires revbrowser
-   revSBAddDependencyForInclusion "scriptLibraries", "Browser (CEF)", "scriptLibraries", "Browser"
+   oxtSBAddDependencyForInclusion "scriptLibraries", "Browser (CEF)", "scriptLibraries", "Browser"
    
    // Database drivers require revdb
    local tDBName
-   repeat for each item tDatabaseDriver in revSBDatabaseDriversMapping()
+   repeat for each item tDatabaseDriver in oxtSBDatabaseDriversMapping()
       put word 2 to -1 of tDatabaseDriver into tDBName
-      revSBAddDependencyForInclusion "databaseDrivers", tDBName, "scriptLibraries", "Database"
+      oxtSBAddDependencyForInclusion "databaseDrivers", tDBName, "scriptLibraries", "Database"
    end repeat
    
    // XMLRPC requires revxml
-   revSBAddDependencyForInclusion "scriptLibraries", "XMLRPC", "scriptLibraries", "XML"
+   oxtSBAddDependencyForInclusion "scriptLibraries", "XMLRPC", "scriptLibraries", "XML"
    
    -- OXT-Beyond: the Remote Client library writes its calls with the JSON
    -- Codec library and sends them with "post", to an https address as a
@@ -2968,27 +3022,27 @@ private command __InitialiseInclusionDependencies
    -- standalone (neville, openxtalk.org, 2026-12-28). On a phone and in a
    -- browser the engine itself posts, so libURL and revsecurity are for the
    -- desktop
-   revSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "extensions", "com.livecode.library.jsoncodec"
+   oxtSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "extensions", "com.livecode.library.jsoncodec"
    local tDesktops
    put kMacPlatform & comma & kWindowsPlatform & comma & kLinuxPlatform into tDesktops
-   revSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "scriptLibraries", "Internet", tDesktops
-   revSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "scriptLibraries", "SSL & Encryption", tDesktops
+   oxtSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "scriptLibraries", "Internet", tDesktops
+   oxtSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, "scriptLibraries", "SSL & Encryption", tDesktops
 end __InitialiseInclusionDependencies
 
-command revSBAddDependencyForInclusion pInclusionType, pInclusion, pDependencyType, pDependency, pPlatforms
+command oxtSBAddDependencyForInclusion pInclusionType, pInclusion, pDependencyType, pDependency, pPlatforms
    if pPlatforms is empty then
       put revSBAllPlatforms() into pPlatforms
    end if
    repeat for each item tPlatform in pPlatforms
       put true into sDependencies[pInclusionType][pInclusion][pDependencyType][pDependency][tPlatform]
    end repeat
-end revSBAddDependencyForInclusion
+end oxtSBAddDependencyForInclusion
 
-command revSBRemoveDependencyForInclusion pInclusionType, pInclusion, pDependencyType, pDependency
+command oxtSBRemoveDependencyForInclusion pInclusionType, pInclusion, pDependencyType, pDependency
    delete variable sDependencies[pInclusionType][pInclusion][pDependencyType][pDependency]
-end revSBRemoveDependencyForInclusion
+end oxtSBRemoveDependencyForInclusion
 
-command revSBUpdateForDependencies pPlatform, pArchs, pSDK, @xSettings
+command oxtSBUpdateForDependencies pPlatform, pArchs, pSDK, @xSettings
    local tDependencies
    repeat for each key tDependentKey in sDependencies
       repeat for each key tDependent in sDependencies[tDependentKey]
@@ -2997,7 +3051,7 @@ command revSBUpdateForDependencies pPlatform, pArchs, pSDK, @xSettings
             repeat for each key tRequiredKey in tDependencies
                repeat for each key tRequired in tDependencies[tRequiredKey]
                   if tDependencies[tRequiredKey][tRequired][pPlatform] then
-                     revSBAddInclusion tRequired, tRequiredKey, xSettings
+                     oxtSBAddInclusion tRequired, tRequiredKey, xSettings
                   end if
                end repeat
             end repeat
@@ -3007,15 +3061,15 @@ command revSBUpdateForDependencies pPlatform, pArchs, pSDK, @xSettings
    
    -- Update the settings with any additional extension dependencies.
    -- OXT-Beyond: and for the extensions the chosen ones require, which go
-   -- into the standalone with them (revSBUpdateSettingsForExtensions), so
+   -- into the standalone with them (oxtSBUpdateSettingsForExtensions), so
    -- that their native code and Android settings go with them too:
    -- tsNetCompat ticked alone brought the curlxt module into a standalone
    -- without its curlxt library, and every call into it failed there
    -- (neville, openxtalk.org, 2026-12-08). The chosen ones come first, in
-   -- their order, as before (revSBExtensionsWithRequired)
-   repeat for each line tExtension in revSBExtensionsWithRequired(xSettings["extensions"])
+   -- their order, as before (oxtSBExtensionsWithRequired)
+   repeat for each line tExtension in oxtSBExtensionsWithRequired(xSettings["extensions"])
       local tAndroidMetadataA
-      put revIDEExtensionProperty(tExtension, "android") into tAndroidMetadataA
+      put oxtIDEExtensionProperty(tExtension, "android") into tAndroidMetadataA
       repeat for each item tPermission in tAndroidMetadataA["permissions"]
          put true into xSettings["android,application permissions"][tPermission]
       end repeat
@@ -3033,33 +3087,33 @@ command revSBUpdateForDependencies pPlatform, pArchs, pSDK, @xSettings
          appendToStringList tPlayDep & "-" & tPlayVersion, xSettings["android,play dependencies"]
       end repeat
       
-      revSBUpdateExtensionCodeInclusions tExtension, pPlatform, pArchs, pSDK, xSettings
-      revSBUpdatePerExtensionSettings tExtension, pPlatform, xSettings
+      oxtSBUpdateExtensionCodeInclusions tExtension, pPlatform, pArchs, pSDK, xSettings
+      oxtSBUpdatePerExtensionSettings tExtension, pPlatform, xSettings
    end repeat
-end revSBUpdateForDependencies
+end oxtSBUpdateForDependencies
 
 -- OXT-Beyond: pExtensions (one a line, in their order), then each
 -- extension they require that is not among them, directly or through
--- another (revIDEExtensionsOrderByDependency, which leaves the engine's
+-- another (oxtIDEExtensionsOrderByDependency, which leaves the engine's
 -- built-in modules out), each once
-function revSBExtensionsWithRequired pExtensions
+function oxtSBExtensionsWithRequired pExtensions
    local tList, tSeenA
    repeat for each line tExtension in pExtensions
       if tExtension is empty or tSeenA[tExtension] then next repeat
       put true into tSeenA[tExtension]
       put tExtension & return after tList
    end repeat
-   repeat for each line tExtension in revIDEExtensionsOrderByDependency(pExtensions)
+   repeat for each line tExtension in oxtIDEExtensionsOrderByDependency(pExtensions)
       if tExtension is empty or tSeenA[tExtension] then next repeat
       put true into tSeenA[tExtension]
       put tExtension & return after tList
    end repeat
    delete the last char of tList
    return tList
-end revSBExtensionsWithRequired
+end oxtSBExtensionsWithRequired
 
 -- Merge any settings under cRevStandaloneSettings[<ext id>]
-command revSBUpdatePerExtensionSettings pExtension, pPlatform, @xSettings
+command oxtSBUpdatePerExtensionSettings pExtension, pPlatform, @xSettings
    repeat for each key tKey in xSettings[pExtension]
       if xSettings[tKey] is not empty then
          put return & xSettings[pExtension][tKey] after xSettings[tKey]
@@ -3067,13 +3121,13 @@ command revSBUpdatePerExtensionSettings pExtension, pPlatform, @xSettings
          put xSettings[pExtension][tKey] into xSettings[tKey]
       end if
    end repeat
-end revSBUpdatePerExtensionSettings
+end oxtSBUpdatePerExtensionSettings
 
-command revSBEnsurePerExtensionSettings pPlatform, pSettings
+command oxtSBEnsurePerExtensionSettings pPlatform, pSettings
    local tMissingA
    repeat for each line tExtension in pSettings["extensions"]
       local tInfoA, tRequiredForPlatform
-      put revIDEExtensionStandaloneSettingsInfo(tExtension) into tInfoA
+      put oxtIDEExtensionStandaloneSettingsInfo(tExtension) into tInfoA
       repeat for each key tKey in tInfoA
          set the itemdelimiter to ","
          put (pPlatform is among the items of tInfoA[tKey]["required"]) \
@@ -3105,11 +3159,11 @@ command revSBEnsurePerExtensionSettings pPlatform, pSettings
       appendToStringList "Please set on standalone inclusions pane", tMissing
    end if
    return tMissing
-end revSBEnsurePerExtensionSettings
+end oxtSBEnsurePerExtensionSettings
 
-command revSBUpdateExtensionCodeInclusions pExtension, pPlatform, pArchs, pSDK, @xSettings
+command oxtSBUpdateExtensionCodeInclusions pExtension, pPlatform, pArchs, pSDK, @xSettings
    local tExtCodeFolder, tCodeFolders
-   put revIDEExtensionProperty(pExtension, "install_path") & \
+   put oxtIDEExtensionProperty(pExtension, "install_path") & \
          slash & "code" into tExtCodeFolder
    
    put folders(tExtCodeFolder) into tCodeFolders
@@ -3119,8 +3173,8 @@ command revSBUpdateExtensionCodeInclusions pExtension, pPlatform, pArchs, pSDK, 
       __UpdateSettingsFromCodeFolder tExtCodeFolder, tCodeFolder, pPlatform, pArchs, pSDK, xSettings
    end repeat
    
-   if not revEnvironmentIsInstalled() and \
-         tExtCodeFolder begins with revEnvironmentExtensionsPath() then
+   if not oxtEnvironmentIsInstalled() and \
+         tExtCodeFolder begins with oxtEnvironmentExtensionsPath() then
       -- include builds for other platforms
       local tPlatforms
       if pPlatform is "android" then
@@ -3133,7 +3187,7 @@ command revSBUpdateExtensionCodeInclusions pExtension, pPlatform, pArchs, pSDK, 
       
       repeat for each line tPlatform in tPlatforms
          local tNonNativeExtCodeFolder
-         put revEnvironmentNonNativeBinariesPath(tPlatform, pSDK) & \
+         put oxtEnvironmentNonNativeBinariesPath(tPlatform, pSDK) & \
                "/packaged_extensions/" & pExtension & "/code" into tNonNativeExtCodeFolder
          if tNonNativeExtCodeFolder is not tExtCodeFolder and \
                there is a folder tNonNativeExtCodeFolder then
@@ -3146,7 +3200,7 @@ command revSBUpdateExtensionCodeInclusions pExtension, pPlatform, pArchs, pSDK, 
          end if
       end repeat
    end if
-end revSBUpdateExtensionCodeInclusions
+end oxtSBUpdateExtensionCodeInclusions
 
 private command __UpdateSettingsFromCodeFolder pPath, pCodeFolderName, pPlatform, pArchs, pSDK, @xSettings
    local tFiles, tFolderPath
@@ -3237,11 +3291,11 @@ private command __UpdateSettingsFromCodeFolder pPath, pCodeFolderName, pPlatform
    end switch
 end __UpdateSettingsFromCodeFolder
 
-command revSBSanitiseExternalsList pTarget, @xExternals
+command oxtSBSanitiseExternalsList pTarget, @xExternals
    local tAvailableExternals, tFixedExternals, tValidExternals, tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    put revSBAdditionalExternalsList(tPlatform) into tAvailableExternals
-   put revSBExternalsMapping() into tFixedExternals
+   put oxtSBExternalsMapping() into tFixedExternals
    split tFixedExternals by comma and space
    put the keys of tFixedExternals into tFixedExternals
    
@@ -3265,7 +3319,7 @@ command revSBSanitiseExternalsList pTarget, @xExternals
       end if
    end repeat
    put tValidExternals into xExternals
-end revSBSanitiseExternalsList
+end oxtSBSanitiseExternalsList
 
 ------------------- SMART CHECKING --------------------
 
@@ -3332,7 +3386,7 @@ on initialiseSearchForInclusions
    put "revZip" into sPatternsA["Revolution Zip"]["Script"]
    put "scriptLibraries" into sPatternsA["Revolution Zip"]["Key"]
    
-   repeat for each item tDBDriver in revSBDatabaseDriversMapping()
+   repeat for each item tDBDriver in oxtSBDatabaseDriversMapping()
       local tDBName, tDB
       put word 1 of tDBDriver into tDB
       put word 2 to -1 of tDBDriver into tDBName
@@ -3341,23 +3395,35 @@ on initialiseSearchForInclusions
       put "databaseDrivers" into sPatternsA[tDBName]["Key"]
    end repeat
    
+   # The handlers answer to a name that begins with oxt too
+   local tLib, tKind, tPattern
+   repeat for each line tLib in the keys of sPatternsA
+      repeat for each item tKind in "Root,Script,Regex"
+         repeat for each item tPattern in sPatternsA[tLib][tKind]
+            if tPattern begins with "rev" then
+               put comma & "oxt" & char 4 to -1 of tPattern after sPatternsA[tLib][tKind]
+            end if
+         end repeat
+      end repeat
+   end repeat
+   
    put true into sSearchInitialised
 end initialiseSearchForInclusions
 
-command revSBSearchForInclusions pStack, @xSettings
+command oxtSBSearchForInclusions pStack, @xSettings
    -- Ensure all properties and patterns are initialised
    initialiseSearchForInclusions
    local tStackFilesList
-   revSBGetStackFilesList pStack, tStackFilesList
+   oxtSBGetStackFilesList pStack, tStackFilesList
    
-   revSmartChecking tStackFilesList, xSettings
-end revSBSearchForInclusions
+   oxtSmartChecking tStackFilesList, xSettings
+end oxtSBSearchForInclusions
 
 -- OXT-Beyond: the installed widgets, and the handlers of the libraries
 -- whose finding is kept, for one search for inclusions
--- (revSmartChecking). For every object with a script, revCheckObject
+-- (oxtSmartChecking). For every object with a script, oxtCheckObject
 -- asked the IDE for the list of installed widgets and of installed
--- libraries (revIDEExtensions, which walks every extension the IDE knows
+-- libraries (oxtIDEExtensions, which walks every extension the IDE knows
 -- each time) and for each library's handlers, and looked for each
 -- handler in the script with lineOffset. OXT-Beyond has many more of
 -- them than LiveCode had (some 1,600 handlers in its 48 libraries, most
@@ -3365,7 +3431,7 @@ end revSBSearchForInclusions
 -- its build in "Auto detecting library inclusions..." (openxtalk.org,
 -- Richmond, 2026-11-29: a build for Mac Intel, Windows and Linux 64 at
 -- once takes a very long time): about 6 ms an object here. Yet a library
--- found there goes into xSettings["extensions"], which revSmartChecking
+-- found there goes into xSettings["extensions"], which oxtSmartChecking
 -- writes over at its end, so only the libraries of
 -- kSBLibrariesKeptWhenFound were ever included by it; the others' search
 -- changed nothing, and is left out. The lists are asked for once a
@@ -3379,14 +3445,14 @@ local sSBSearchRemoteClient = false
 
 private command __SBCacheSearchExtensions
    local tLibrary, tHandler, tHandlers
-   put the keys of revIDEExtensions("widget","installed", false) into sSBSearchWidgets
+   put the keys of oxtIDEExtensions("widget","installed", false) into sSBSearchWidgets
    put empty into sSBSearchLibrariesA
    put false into sSBSearchRemoteClient
-   repeat for each key tLibrary in revIDEExtensions("library","installed", false)
+   repeat for each key tLibrary in oxtIDEExtensions("library","installed", false)
       if tLibrary is kSBRemoteClientLibrary then put true into sSBSearchRemoteClient
       if tLibrary is not among the items of kSBLibrariesKeptWhenFound then next repeat
       put empty into tHandlers
-      repeat for each line tHandler in revIDEExtensionLibraryHandlers(tLibrary)
+      repeat for each line tHandler in oxtIDEExtensionLibraryHandlers(tLibrary)
          if tHandler is not empty then put tHandler & return after tHandlers
       end repeat
       put tHandlers into sSBSearchLibrariesA[tLibrary]
@@ -3394,7 +3460,7 @@ private command __SBCacheSearchExtensions
    put true into sSBSearchCached
 end __SBCacheSearchExtensions
 
-private command revSmartChecking pStackFilesList, @xSettings
+private command oxtSmartChecking pStackFilesList, @xSettings
    local tNewSettings
    put xSettings into tNewSettings
    local tPath,tLine,tStack,tList,tHandler,tUserLibs,tStackFile,tCard,tControl,tSave,tStacksList,tDB,tProps,tCardNum,tControlNum,tBg,tEnvironmentIcons, tUserIcons
@@ -3404,7 +3470,7 @@ private command revSmartChecking pStackFilesList, @xSettings
    
    if tNewSettings["inclusions"] is "search" then
       
-      revStandaloneProgress "Auto detecting library inclusions..."
+      oxtStandaloneProgress "Auto detecting library inclusions..."
       
       put empty into tNewSettings["scriptLibraries"]
       put true into tNewSettings["cursors"]
@@ -3420,8 +3486,8 @@ private command revSmartChecking pStackFilesList, @xSettings
       put empty into tNewSettings["databaseDrivers"]
       put empty into tNewSettings["externals"]
       
-      put revAbsoluteFolderListing(revEnvironmentResourcesPath("Script Libraries")) into tEnvironmentIcons
-      put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Script Libraries")) into tUserIcons
+      put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Script Libraries")) into tEnvironmentIcons
+      put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Script Libraries")) into tUserIcons
       
    end if
    
@@ -3441,23 +3507,23 @@ private command revSmartChecking pStackFilesList, @xSettings
          if tNewSettings["inclusions"] is "search" then
             # OK-2009-09-07 : Value of password and passkey properties changed, the above test no longer works
             if __ScriptIsLocked(tStack) then
-               revStandaloneAddWarning "Could not auto-detect inclusions or security categories because stack is password protected"
+               oxtStandaloneAddWarning "Could not auto-detect inclusions or security categories because stack is password protected"
                put false into sSBSearchCached
-               exit revSmartChecking
+               exit oxtSmartChecking
             end if
          end if
          
-         revCheckObject the long name of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
+         oxtCheckObject the long name of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
          put the number of cards of stack tStack into tCardNum
          repeat with tCard=1 to tCardNum
-            revCheckObject the long id of cd tCard of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
+            oxtCheckObject the long id of cd tCard of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
             put the number of controls of cd tCard of stack tStack into tControlNum
             repeat with tControl = 1 to tControlNum
-               revCheckObject the long id of control tControl of cd tCard of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
+               oxtCheckObject the long id of control tControl of cd tCard of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
             end repeat
          end repeat
          repeat for each line tBg in the backgroundIDs of stack tStack
-            revCheckObject the long id of bg id tBg of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
+            oxtCheckObject the long id of bg id tBg of stack tStack, tUserLibs, tNewSettings, tExtensionIDs
          end repeat
       end repeat
    end repeat
@@ -3470,7 +3536,7 @@ private command revSmartChecking pStackFilesList, @xSettings
    -- Update the output settings
    put tNewSettings into xSettings
    unlock messages
-end revSmartChecking
+end oxtSmartChecking
 
 private function __ScriptIsLocked pStack
    try
@@ -3481,7 +3547,7 @@ private function __ScriptIsLocked pStack
    return false
 end __ScriptIsLocked
 
-private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
+private command oxtCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
    
    if word 1 of pObject is "widget" then
       put true into xWidgetKinds[the kind of pObject]
@@ -3492,7 +3558,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
    end if
    
    -- Keep the progress indicator updated
-   revStandaloneProgress "Auto detecting library inclusions..."
+   oxtStandaloneProgress "Auto detecting library inclusions..."
    
    # AL-2015-01-29: [[ Scriptify revSaveAsStandalone ]] Use script locals to check for library inclusions
    local tProps, tLib, tProperty
@@ -3508,7 +3574,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
       
       repeat for each item tProperty in sPatternsA[tLib]["Property"]
          if lineOffset(tProperty, tProps) is not 0 then
-            revSBAddInclusion tLib, tSettingsKey, xSettings
+            oxtSBAddInclusion tLib, tSettingsKey, xSettings
             # AL-2015-01-29: If we are including this lib then go on to the next one
             exit repeat
          end if
@@ -3531,7 +3597,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
          local tHandler
          repeat for each item tHandler in sPatternsA[tLib]["Script"]
             if lineOffset(tHandler,tScript) is not 0 then
-               revSBAddInclusion tLib, tSettingsKey, xSettings
+               oxtSBAddInclusion tLib, tSettingsKey, xSettings
                # AL-2015-01-29: If we are including this lib then go on to the next one
                exit repeat
             end if
@@ -3545,7 +3611,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
          local tRoot
          repeat for each item tRoot in sPatternsA[tLib]["Root"]
             if lineOffset(tRoot,tScript) is not 0 then
-               revSBAddInclusion tLib, tSettingsKey, xSettings
+               oxtSBAddInclusion tLib, tSettingsKey, xSettings
                # AL-2015-01-29: If we are including this lib then go on to the next one
                exit repeat
             end if
@@ -3555,7 +3621,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
          local tRegex
          repeat for each item tRegex in sPatternsA[tLib]["Regex"]
             if matchText(tScript,"(?i)"&tRegex) then
-               revSBAddInclusion tLib, tSettingsKey, xSettings
+               oxtSBAddInclusion tLib, tSettingsKey, xSettings
                # AL-2015-01-29: If we are including this lib then go on to the next one
                exit repeat
             end if
@@ -3591,7 +3657,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
       -- Detect use of library extensions
       local tHandlers
       -- OXT-Beyond: a library found here was added to
-      -- xSettings["extensions"], which revSmartChecking then writes over
+      -- xSettings["extensions"], which oxtSmartChecking then writes over
       -- with the set it keeps in xWidgetKinds, so no library found by its
       -- handlers was ever included. The libraries of
       -- kSBLibrariesKeptWhenFound (the Mobile Web library) now go into
@@ -3606,7 +3672,7 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
          put sSBSearchLibrariesA[tLibrary] into tHandlers
          repeat for each line tHandler in tHandlers
             if tScript contains tHandler then
-               revSBAddInclusion tLibrary, "extensions", xSettings
+               oxtSBAddInclusion tLibrary, "extensions", xSettings
                if tLibrary is among the items of kSBLibrariesKeptWhenFound then
                   put true into xWidgetKinds[tLibrary]
                end if
@@ -3631,27 +3697,27 @@ private command revCheckObject pObject,pUserLibraries, @xSettings, @xWidgetKinds
    if offset("systemPrintSelector", tScript) is not 0 then
       put true into xSettings["revolutionPrintDialogs"]
    end if
-end revCheckObject
+end oxtCheckObject
 
 
 -- OXT-Beyond: runtime packs. The Components window installs the runtimes
 -- of build targets a download left out into the user's own folders,
--- revEnvironmentUserRuntimePackPath(), "<user Runtime folder>/<version>",
+-- oxtEnvironmentUserRuntimePackPath(), "<user Runtime folder>/<version>",
 -- laid out as the program's Runtime folder is. pRelPath is a file or a
 -- folder under a Runtime folder ("Windows/x86-64", "Linux/x86-64/Standalone").
 -- The answer is the program's Runtime folder when it has the target's
 -- runtime, as the builder always used; else the pack folder when that has
 -- it; else, by the same order, the first that has pRelPath at all; else
 -- the program's Runtime folder again, so that a build with no runtime
--- names the same missing file as before (revSBChooseRuntimeRoot)
-function revSBRuntimeRootFor pRelPath
+-- names the same missing file as before (oxtSBChooseRuntimeRoot)
+function oxtSBRuntimeRootFor pRelPath
    local tRoots
-   put revEnvironmentRuntimePath() & return & revEnvironmentUserRuntimePackPath() into tRoots
-   return revSBChooseRuntimeRoot(pRelPath, tRoots)
-end revSBRuntimeRootFor
+   put oxtEnvironmentRuntimePath() & return & oxtEnvironmentUserRuntimePackPath() into tRoots
+   return oxtSBChooseRuntimeRoot(pRelPath, tRoots)
+end oxtSBRuntimeRootFor
 
 -- The first folder of pRoots (one per line, empty lines skipped) whose
--- target folder has a runtime in it (revSBRuntimeIn); else the first that
+-- target folder has a runtime in it (oxtSBRuntimeIn); else the first that
 -- has pRelPath as a file or a folder; else line 1 of pRoots. The target
 -- folder is the first two parts of pRelPath ("Windows/x86-32" of
 -- "Windows/x86-32/Standalone", "Windows" of "Windows"). A Runtime folder
@@ -3659,7 +3725,7 @@ end revSBRuntimeRootFor
 -- the Windows sample icons in Runtime/Windows/<arch>/Support, and a Core
 -- download keeps them without the Windows runtimes, so the folder alone
 -- would always answer the program's and never the pack's
-function revSBChooseRuntimeRoot pRelPath, pRoots
+function oxtSBChooseRuntimeRoot pRelPath, pRoots
    local tPath, tTarget, tRoot
    if pRelPath is empty then
       return line 1 of pRoots
@@ -3670,7 +3736,7 @@ function revSBChooseRuntimeRoot pRelPath, pRoots
       if tRoot is empty then
          next repeat
       end if
-      if revSBRuntimeIn(tRoot & slash & tTarget) then
+      if oxtSBRuntimeIn(tRoot & slash & tTarget) then
          return tRoot
       end if
    end repeat
@@ -3684,39 +3750,39 @@ function revSBChooseRuntimeRoot pRelPath, pRoots
       end if
    end repeat
    return line 1 of pRoots
-end revSBChooseRuntimeRoot
+end oxtSBChooseRuntimeRoot
 
 -- Whether the folder pFolder, or a folder directly in it, has a runtime
 -- in it: a file or a folder whose name begins with "Standalone"
 -- (Standalone, Standalone.app, Standalone-blank.app, and the web engine's
 -- standalone-community-<version>.js)
-private function revSBRuntimeIn pFolder
+private function oxtSBRuntimeIn pFolder
    local tSub
    if there is not a folder pFolder then
       return false
    end if
-   if revSBNamesHaveRuntime(files(pFolder) & return & folders(pFolder)) then
+   if oxtSBNamesHaveRuntime(files(pFolder) & return & folders(pFolder)) then
       return true
    end if
    repeat for each line tSub in folders(pFolder)
       if tSub is "." or tSub is ".." then
          next repeat
       end if
-      if revSBNamesHaveRuntime(files(pFolder & slash & tSub) & return & folders(pFolder & slash & tSub)) then
+      if oxtSBNamesHaveRuntime(files(pFolder & slash & tSub) & return & folders(pFolder & slash & tSub)) then
          return true
       end if
    end repeat
    return false
-end revSBRuntimeIn
+end oxtSBRuntimeIn
 
-private function revSBNamesHaveRuntime pNames
+private function oxtSBNamesHaveRuntime pNames
    filter pNames with "Standalone*"
    return pNames is not empty
-end revSBNamesHaveRuntime
+end oxtSBNamesHaveRuntime
 
--- The folder under a Runtime folder that holds the runtime revSBEnginePath
+-- The folder under a Runtime folder that holds the runtime oxtSBEnginePath
 -- answers for pPlatform (empty for a target it does not know)
-private function revSBEngineRuntimeFolder pPlatform
+private function oxtSBEngineRuntimeFolder pPlatform
    switch pPlatform
       case "MacOSX"
       case "MacOSX PowerPC-32"
@@ -3739,9 +3805,9 @@ private function revSBEngineRuntimeFolder pPlatform
          return "Linux/arm64"
    end switch
    return empty
-end revSBEngineRuntimeFolder
+end oxtSBEngineRuntimeFolder
 
-function revSBEnginePath pPlatform
+function oxtSBEnginePath pPlatform
    local tEdition
    put the editionType into tEdition
    // SN-2015-07-09: [[ StandaloneDeployment ]] Gypified Standalone-<edition>.app building does not
@@ -3751,17 +3817,17 @@ function revSBEnginePath pPlatform
    end if
    
    -- MW-2013-06-13: [[ CloneAndRun ]] If not installed, then fetch the engine locally.
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       # MW-2009-06-24: For Mac OS X, engine source is two lines, first is PPC (if any), second
       #   is x86 (if any). Both implies universal build.
       -- MM-2014-03-21: [[ PPC Support Dropped ]] We now only support intel Mac builds. Assume all mac builds to be intel.
       local tRuntimePath
-      put revEnvironmentRuntimePath() into tRuntimePath
+      put oxtEnvironmentRuntimePath() into tRuntimePath
       -- OXT-Beyond: or the runtime pack installed for this version of the
       -- IDE, when the program's Runtime folder has no runtime for the
-      -- target (revSBRuntimeRootFor; the folder it names is the one each
+      -- target (oxtSBRuntimeRootFor; the folder it names is the one each
       -- case below adds to tRuntimePath)
-      put revSBRuntimeRootFor(revSBEngineRuntimeFolder(pPlatform)) into tRuntimePath
+      put oxtSBRuntimeRootFor(oxtSBEngineRuntimeFolder(pPlatform)) into tRuntimePath
       switch pPlatform
          case "MacOSX"
          case "MacOSX PowerPC-32"
@@ -3809,9 +3875,9 @@ function revSBEnginePath pPlatform
       if pPlatform contains "MacOSX" and the platform is not "macos" or \
             pPlatform contains "Linux" and the platform is not "linux" or \
             pPlatform is "Windows" and the platform is not "win32" then
-         put revEnvironmentNonNativeBinariesPath(pPlatform) into tBinariesPath
+         put oxtEnvironmentNonNativeBinariesPath(pPlatform) into tBinariesPath
       else
-         put revEnvironmentBinariesPath() into tBinariesPath
+         put oxtEnvironmentBinariesPath() into tBinariesPath
       end if
       
       switch word 1 of pPlatform
@@ -3830,9 +3896,9 @@ function revSBEnginePath pPlatform
             break
       end switch
    end if
-end revSBEnginePath
+end oxtSBEnginePath
 
-function revSBLicensedToDeployToTarget pTarget
+function oxtSBLicensedToDeployToTarget pTarget
    -- We can only check the license parameters in development mode,
    -- and they are only set in UI mode. So just return true unless
    -- the mode is development.
@@ -3845,7 +3911,7 @@ function revSBLicensedToDeployToTarget pTarget
    put line 5 of revLicenseInfo into tLicensedTargets
    
    local tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    
    local tLicensePlatform
    switch tPlatform
@@ -3861,9 +3927,9 @@ function revSBLicensedToDeployToTarget pTarget
    end switch
    
    return tLicensePlatform is among the items of tLicensedTargets
-end revSBLicensedToDeployToTarget
+end oxtSBLicensedToDeployToTarget
 
-function revSBNoPlatforms pSettings
+function oxtSBNoPlatforms pSettings
    repeat for each item tTarget in kDesktopTargets, kAdditionalTargets
       if pSettings[tTarget] then
          return false
@@ -3871,32 +3937,32 @@ function revSBNoPlatforms pSettings
    end repeat
    
    return true
-end revSBNoPlatforms
+end oxtSBNoPlatforms
 
 local sDeployInclusions
 
-command revSBAddDeployInclusion pInclusion, pKey
+command oxtSBAddDeployInclusion pInclusion, pKey
    put empty into sDeployInclusions[pKey][pInclusion]
-end revSBAddDeployInclusion
+end oxtSBAddDeployInclusion
 
-command revSBRemoveDeployInclusion pInclusion, pKey
+command oxtSBRemoveDeployInclusion pInclusion, pKey
    delete variable sDeployInclusions[pKey][pInclusion]
-end revSBRemoveDeployInclusion
+end oxtSBRemoveDeployInclusion
 
 -- Standalone settings are always set on the mainstack
-function revSBGetSettings pStack, pDeploy
+function oxtSBGetSettings pStack, pDeploy
    local tSettingsA
    put the customProperties["cRevStandaloneSettings"] of stack \
          (the mainstack of stack pStack) into tSettingsA
    
    # Set empty values to defaults
-   revSBDefaultStandaloneSettings pStack, tSettingsA
+   oxtSBDefaultStandaloneSettings pStack, tSettingsA
    
    if pDeploy then
       local tKey, tInclusion
       repeat for each key tKey in sDeployInclusions
          repeat for each key tInclusion in sDeployInclusions[tKey]
-            revSBAddInclusion tInclusion, tKey, tSettingsA
+            oxtSBAddInclusion tInclusion, tKey, tSettingsA
          end repeat
       end repeat
    end if
@@ -3912,9 +3978,9 @@ function revSBGetSettings pStack, pDeploy
    end repeat
    
    return tSettingsA
-end revSBGetSettings
+end oxtSBGetSettings
 
-command revSBSetSettings pStack, pSettings
+command oxtSBSetSettings pStack, pSettings
    set the customProperties["cRevStandaloneSettings"] of stack \
          (the mainstack of stack pStack) to pSettings
-end revSBSetSettings
+end oxtSBSetSettings

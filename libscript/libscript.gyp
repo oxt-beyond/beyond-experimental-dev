@@ -34,6 +34,7 @@
 			'src/script-package.cpp',
 			'src/script-execute.cpp',
 			'src/script-execute-objc.mm',
+			'src/script-foreign-objc.cpp',
 			'src/script-error.cpp',
 		],
 	},
@@ -84,6 +85,7 @@
 						'sources!':
 						[
 							'src/script-execute-objc.mm',
+							'src/script-foreign-objc.cpp',
 						],
 					},
 				],

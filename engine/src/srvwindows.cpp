@@ -34,6 +34,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object.h"
 #include "stack.h"
 #include "osspec.h"
+#include "scriptflow.h"
+#include "engine-stop.h"
+#include "srvdebug.h"
+#include "srvmain.h"
 
 #include "globals.h"
 
@@ -41,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <iphlpapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <signal.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <io.h>
@@ -160,4 +165,57 @@ bool OXTSystemFileIsLinked(OXTSystemFileHandle *p_file)
 // folder it is made in (the sessionSavePath).
 void OXTSystemMakeFilePrivate(OXTSystemFileHandle *p_file)
 {
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// What ends the server, or asks it for something, comes as a signal
+
+static void handle_signal(int p_signal)
+{
+	switch(p_signal)
+	{
+		case SIGTERM:
+			fprintf(stderr, "livecode-server exited by request\n");
+			OXTEngineQuit();
+			OXTExitToTop::SetAsked(true);
+			break;
+		case SIGILL:
+		case SIGSEGV:
+		case SIGABRT:
+			fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
+			exit(-1);
+			break;
+		case SIGINT:
+			// We received an interrupt so let the debugger (if present) handle it.
+			OXTServerDebugInterrupt();
+			break;
+		case SIGFPE:
+			errno = EDOM;
+			break;
+		default:
+			break;
+	}
+}
+
+void OXTServerCatchSignals(void)
+{
+	signal(SIGTERM, handle_signal);
+	signal(SIGILL, handle_signal);
+	signal(SIGSEGV, handle_signal);
+	signal(SIGINT, handle_signal);
+	signal(SIGABRT, handle_signal);
+	signal(SIGFPE, handle_signal);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// (Windows has no such function)
+char *strndup(const char *s, size_t n)
+{
+	char *r;
+	r = (char *)malloc(n + 1);
+	strncpy(r, s, n);
+	r[n] = '\0';
+	return r;
 }

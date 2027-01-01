@@ -34,9 +34,9 @@ on preOpenStack
     put the cREVScriptTextHeight of stack "revPreferences" into tFont
     set the textHeight of field i to tFont
   end repeat
-  revUpdatePalette
+  oxtUpdatePalette
   
-  revInternal__ConstrainStack the short name of the owner of me
+  oxtInternal__ConstrainStack the short name of the owner of me
 end preOpenStack
 
 on saveControlRects
@@ -48,7 +48,7 @@ on saveControlRects
 end saveControlRects
 
 on suspendStack
-  revSEShowPalettes
+  oxtSEShowPalettes
 end suspendStack
 
 on moveStack
@@ -66,7 +66,10 @@ command log pMessage
   put pMessage & return after msg
 end log
 
-on revUpdatePalette pPass
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdatePalette pPass
   global gREVShowStacks
   local tItemDel, tLineDel, tSameContext, tKeep, tTempName, i, tName, tObject, tTargetObject, tLine
   
@@ -83,7 +86,7 @@ on revUpdatePalette pPass
   if the mode of this stack is 0 then
     set the itemDel to tItemDel
     set the lineDel to tLineDel
-    exit revUpdatePalette
+    exit oxtUpdatePalette
   end if
   lock screen
   put empty into field "Watched"
@@ -255,7 +258,7 @@ on revUpdatePalette pPass
     end if
     put empty into line (the number of lines in field "Names") of field "Watched"
     put item 2 of the debugContext into field "handler"
-    put revScriptEditor(item 1 of the debugContext) into tObject
+    put oxtScriptEditor(item 1 of the debugContext) into tObject
     set the debugContext to empty
     if tObject is not empty then 
       put the cTargetObject of cd 1 of stack tObject into tTargetObject
@@ -274,7 +277,7 @@ on revUpdatePalette pPass
   set the itemDel to tItemDel
   set the lineDel to tLineDel
   unlock screen
-end revUpdatePalette
+end oxtUpdatePalette
 
 on selectVar theLineNum
   --BB-2005-05-23: Added in code for array tracing in the variable watcher

@@ -151,7 +151,7 @@ a dark frame, scrollbar and popup background) whatever the systemAppearance.
 For a host that knows its window is dark when the engine does not: on Linux
 the systemAppearance is light unless the IDE follows the desktop, while a
 dark GTK theme draws the card dark (the Inspector's SVG icon chooser sets it
-from revIDEAppearanceIsDark). False, the default, leaves the decision to the
+from oxtIDEAppearanceIsDark). False, the default, leaves the decision to the
 engine, as before. It is not saved with the stack.
 
 Syntax:

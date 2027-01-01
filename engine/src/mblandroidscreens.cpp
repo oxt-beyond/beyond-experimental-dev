@@ -188,26 +188,6 @@ bool OXTScreenDC::platform_displayinfocacheable(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTScreenDC::platform_getwindowgeometry(Window w, OXTRectangle &r_rect)
-{
-	OXTRectangle t_rect;
-	if (!device_getwindowgeometry(w, t_rect))
-		return false;
-	
-	// IM-2014-01-31: [[ HiDPI ]] Convert screen to logical coords
-	r_rect = screentologicalrect(t_rect);
-	
-	return true;
-}
-
-bool OXTScreenDC::device_getwindowgeometry(Window w, OXTRectangle &drect)
-{
-	drect = OXTAndroidWindowGetBounds();
-	return true;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
 void OXTScreenDC::do_fit_window(void)
 {
 	if (m_current_window == nil)

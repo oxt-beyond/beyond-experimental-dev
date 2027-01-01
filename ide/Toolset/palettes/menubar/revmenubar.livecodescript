@@ -13,6 +13,9 @@ local sMbAppearanceMsg, sMbAppearanceTries
 -- OXT-Beyond: what Help > Dictionary Online opens (mbOpenOnlineDict)
 constant kOnlineDictionaryURL = "https://sethmorrowsoftware.github.io/OpenXTalk-Beyond/dictionary/"
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on preOpenStack
    if the cREVLaunching of stack "Home" is true then set the blendlevel of this stack to 99  --tp 24-1
    set the cantModify of me to false
@@ -26,12 +29,12 @@ on preOpenStack
    setDefaultText
    setMenuProperties
    generateMenu
-   revMenubarBuildMenus
+   oxtMenubarBuildMenus
    updateMenubarPreference
    layoutMenu
    
    -----palette positioning
-   revIDEPositionPalette the short name of me
+   oxtIDEPositionPalette the short name of me
    set the decorations of stack "revMenubar" to empty
    if the cMakeRevMenuBarDraggable of stack "revPreferences" is true then send "mbMakeDragHandle" to this stack in 1 millisecond
    set the topleft of cd btn "Dictionary" of card 1 of wd "revMenuBar" to the left of cd btn "errors" of cd 1 of wd "revMenuBar" + 80, the top of cd btn "errors" of cd 1 of wd "revMenuBar"
@@ -49,7 +52,7 @@ on preOpenStack
       end if
    end if
    -- OXT-Beyond: in the web IDE the menu bar spans the top of the page
-   if revEnvironmentIsWeb() then send "revWebIDEFitMenubar" to this stack in 2 ticks
+   if oxtEnvironmentIsWeb() then send "oxtWebIDEFitMenubar" to this stack in 2 ticks
    -----end palette positioning
    
    send "mbApplyGridSetting" to this stack in 1 millisecond  --tp 23-12, set grid
@@ -72,11 +75,11 @@ on menubarFollowAppearance
    -- (mbRefreshLook, below layoutMenu). The web IDE's toolbar has its own
    -- pictures, which are drawn for the dark appearance (mbDrawImages);
    -- revWebIDELibrary colours the rest of it
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       mbDrawImages
       exit menubarFollowAppearance
    end if
-   if revMenubarIsModern() then
+   if oxtMenubarIsModern() then
       mbDrawImages
       mbApplyColors
       exit menubarFollowAppearance
@@ -96,7 +99,7 @@ on ideSystemAppearanceChanged
    set the cantModify of me to false
    menubarFollowAppearance
    set the cantModify of me to tCantModify
-   if the platform is "MacOS" and revMenubarIsModern() then
+   if the platform is "MacOS" and oxtMenubarIsModern() then
       if sMbAppearanceMsg is not empty then cancel sMbAppearanceMsg
       put 10 into sMbAppearanceTries
       send "mbRecheckAppearance" to me in 300 milliseconds
@@ -105,27 +108,27 @@ on ideSystemAppearanceChanged
 end ideSystemAppearanceChanged
 
 on closeStackRequest
-   revIDEQuit
+   oxtIDEQuit
 end closeStackRequest
 
 on subscribeMessages
-   revIDESubscribe "ideSelectedObjectChanged"
-   revIDESubscribe "idePreferenceChanged:cToolbarIcons"
-   revIDESubscribe "idePreferenceChanged:cToolbarText"
-   revIDESubscribe "ideToolChanged"
+   oxtIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "idePreferenceChanged:cToolbarIcons"
+   oxtIDESubscribe "idePreferenceChanged:cToolbarText"
+   oxtIDESubscribe "ideToolChanged"
    
-   revIDESubscribe "ideToggleChanged:suppressMessages"
-   revIDESubscribe "ideToggleChanged:suppressErrors"
-   revIDESubscribe "ideToggleChanged:selectGrouped"
+   oxtIDESubscribe "ideToggleChanged:suppressMessages"
+   oxtIDESubscribe "ideToggleChanged:suppressErrors"
+   oxtIDESubscribe "ideToggleChanged:selectGrouped"
    
-   revIDESubscribe "idePluginsChanged"
-   revIDESubscribe "ideWindowsChanged"
+   oxtIDESubscribe "idePluginsChanged"
+   oxtIDESubscribe "ideWindowsChanged"
    
-   revIDESubscribe "ideTutorialProgressChanged"
-   revIDESubscribe "ideActiveStacksChanged"
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideTutorialProgressChanged"
+   oxtIDESubscribe "ideActiveStacksChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
    -- OXT-Beyond: View > Modern Toolbar
-   revIDESubscribe "idePreferenceChanged:revMenubar_look"
+   oxtIDESubscribe "idePreferenceChanged:revMenubar_look"
 end subscribeMessages
 
 local sTextMenuDisabledText, sTextMenuText, sPluginMenuText  --script locals
@@ -135,7 +138,7 @@ end setDefaultText
 
 private on setupDevelopmentMenu
    local tPlugins, tPluginMenuText
-   put the keys of revIDEPlugins() into tPlugins
+   put the keys of oxtIDEPlugins() into tPlugins
    sort tPlugins 
    repeat for each line tPlugin in tPlugins
       if tPluginMenuText is empty then
@@ -235,7 +238,7 @@ on setupTextMenu
    put tDisabledText into sTextMenuDisabledText  --cache text menu text in disabled state
 end setupTextMenu
 
-private function revMenubarEscapeStackNameForMenu pName  --ok 10-2, escape special chars in stack names
+private function oxtMenubarEscapeStackNameForMenu pName  --ok 10-2, escape special chars in stack names
    replace "!" with "\!" in pName
    replace "&" with "\&" in pName
    if the platform is "MacOS" then
@@ -245,12 +248,12 @@ private function revMenubarEscapeStackNameForMenu pName  --ok 10-2, escape speci
       replace "/" with "//" in pName
    end if
    return pName
-end revMenubarEscapeStackNameForMenu
+end oxtMenubarEscapeStackNameForMenu
 
 local sWindowMenuWindows  --script local
 private on setupWindowMenu  --list of open windows: script editors, dictionary, resource center, user stacks
    local tWindows
-   put revIDEWindowList() into tWindows
+   put oxtIDEWindowList() into tWindows
    if tWindows is empty then
       put empty into sWindowMenuWindows
       exit setupWindowMenu
@@ -259,8 +262,8 @@ private on setupWindowMenu  --list of open windows: script editors, dictionary, 
    repeat for each line tStack in tWindows
       if there is not a stack tStack then next repeat
       put the short name of tStack into tStackName
-      if revIDEStackIsIDEWindow(tStackName) then put the title of tStack into tStackName
-      put "!n" & revMenubarEscapeStackNameForMenu(tStackName) & "/|" & tStack into tMenuLine
+      if oxtIDEStackIsIDEWindow(tStackName) then put the title of tStack into tStackName
+      put "!n" & oxtMenubarEscapeStackNameForMenu(tStackName) & "/|" & tStack into tMenuLine
       if tMenu is empty then put tMenuLine into tMenu
       else put return & tMenuLine after tMenu
    end repeat
@@ -269,15 +272,15 @@ private on setupWindowMenu  --list of open windows: script editors, dictionary, 
 end setupWindowMenu
 
 constant kClearRecentFiles = "ClearTheRecentFileList"
-function revMenuBarRecentFiles  --menu for recent files
+function oxtMenuBarRecentFiles  --menu for recent files
    local tRecentFiles, tMenu
    if the cRecentstacksAsGallery of stack "revPreferences" is false then
-      put revIDERecentStacks() into tRecentFiles  --recent file data
+      put oxtIDERecentStacks() into tRecentFiles  --recent file data
       repeat with x = 1 to the number of elements of tRecentFiles
          if tMenu is empty then
-            put tab & revMenubarEscapeStackNameForMenu(tRecentFiles[x]["label"]) & "/|" & tRecentFiles[x]["filename"] into tMenu
+            put tab & oxtMenubarEscapeStackNameForMenu(tRecentFiles[x]["label"]) & "/|" & tRecentFiles[x]["filename"] into tMenu
          else
-            put return & tab & revMenubarEscapeStackNameForMenu(tRecentFiles[x]["label"]) & "/|" & tRecentFiles[x]["filename"] after tMenu
+            put return & tab & oxtMenubarEscapeStackNameForMenu(tRecentFiles[x]["label"]) & "/|" & tRecentFiles[x]["filename"] after tMenu
          end if
       end repeat
       if tMenu is not empty then
@@ -289,7 +292,7 @@ function revMenuBarRecentFiles  --menu for recent files
       put "" into tMenu
    end if
    return tMenu
-end revMenuBarRecentFiles
+end oxtMenuBarRecentFiles
 
 on moveStack
    if not (the pendingmessages contains "mbRecordOffsets") then send "mbRecordOffsets" to this card in 400 milliseconds
@@ -301,7 +304,7 @@ end moveStack
 
 on mbCheckMacUp
    if the mouse is up then
-      if the platform contains "mac" then send "revMenubarBuildMenus" to this stack in 20 milliseconds  --tp 25-9, speed update
+      if the platform contains "mac" then send "oxtMenubarBuildMenus" to this stack in 20 milliseconds  --tp 25-9, speed update
       unIconifyStack
       -- OXT-Beyond: no more "set the bottomLeft of this stack to tOldBL"
       -- (and the rect put before it). tOldBL is set nowhere, so it reads as
@@ -321,14 +324,14 @@ on setMenuProperties
    -- OXT-Beyond: product name (mbIDEGetBuildVersion below adds the version)
    put "OXT-Beyond" into tTitle
    set the title of me to tTitle
-   put revIDEStackScreenRect(the short name of this stack, true) into tScreenRect
+   put oxtIDEStackScreenRect(the short name of this stack, true) into tScreenRect
    if the platform is not "MacOS" then
       if item 3 of the screenRect is "800" then
          set the topLeft of me to item 1 to 2 of tScreenRect
       else  --screen rect > 800 x 600
-         if revIDEGetPreference("cREVMenuBarTopLeft") is empty then
-            set the loc of me to item 1 of revIDEStackScreenLoc(the short name of this stack), 54
-         else set the topLeft of me to revIDEGetPreference("cREVMenuBarTopLeft")
+         if oxtIDEGetPreference("cREVMenuBarTopLeft") is empty then
+            set the loc of me to item 1 of oxtIDEStackScreenLoc(the short name of this stack), 54
+         else set the topLeft of me to oxtIDEGetPreference("cREVMenuBarTopLeft")
       end if
    end if
    if the platform is "MacOS" then
@@ -339,7 +342,7 @@ on setMenuProperties
 end setMenuProperties
 
 on ideSelectedObjectChanged
-   if the platform contains "mac" then send "revMenubarBuildMenus" to this stack in 1 millisecond --tp 25-9, speed update
+   if the platform contains "mac" then send "oxtMenubarBuildMenus" to this stack in 1 millisecond --tp 25-9, speed update
    updateButtonState
 end ideSelectedObjectChanged
 
@@ -350,7 +353,7 @@ end ideActiveStacksChanged
 on ideTutorialProgressChanged
    highlightObject empty
    layoutMenu
-   revMenubarBuildMenus
+   oxtMenubarBuildMenus
 end ideTutorialProgressChanged
 
 on idePreferenceChanged pPreference
@@ -433,24 +436,24 @@ on generateMenubarUI
    
    local tDividerCount
    put "1" into tDividerCount
-   repeat for each item tItem in revMenubarItems()
+   repeat for each item tItem in oxtMenubarItems()
       if tItem is "Divide" then
          local tName
          put tItem & tDividerCount into tName
          create image tName in group "toolbar" of me
-         set the id of it to revIDENewIconID()
-         set the filename of image tName of group "toolbar" of me to revMenubarButtonNameToIconPath(tItem)
+         set the id of it to oxtIDENewIconID()
+         set the filename of image tName of group "toolbar" of me to oxtMenubarButtonNameToIconPath(tItem)
          add 1 to tDividerCount
       else
          create invisible image tItem in group "icons" of me
-         set the id of it to revIDENewIconID()
-         set the filename of image tItem of me to revMenubarButtonNameToIconPath(tItem)
+         set the id of it to oxtIDENewIconID()
+         set the filename of image tItem of me to oxtMenubarButtonNameToIconPath(tItem)
          local tFilename
          repeat for each item tStyle in "hilited,disabled,depressed,hilited-depressed"
-            put revMenubarButtonNameToIconPath(tItem, tStyle) into tFilename
+            put oxtMenubarButtonNameToIconPath(tItem, tStyle) into tFilename
             if there is a file tFilename then
                create invisible image (tItem & "-" & tStyle) in group "icons" of me
-               set the id of it to revIDENewIconID()
+               set the id of it to oxtIDENewIconID()
                set the filename of image (tItem & "-" & tStyle) of me to tFilename
                if tStyle is "hilited" then
                   set the cHighlightedIcon of the templatebutton to the id of image (tItem & "-" & tStyle) of group "icons" of me
@@ -477,7 +480,7 @@ on generateMenubarUI
          create button tItem in group "toolbar" of me
          set the cIcon of it to the id of image tItem of group "icons" of me
          set the icon of it to the cIcon of it
-         set the label of it to revIDELocalizeMenuItem(tItem)
+         set the label of it to oxtIDELocalizeMenuItem(tItem)
       end if
    end repeat
    
@@ -554,7 +557,7 @@ on generateMenuGroup
    set the height of the templatebutton to "22"
    set the showborder of the templatebutton to false  --enable pulldown to receive keyboard shortcuts
    local tButtonScript, tGroupScript, tLeft
-   put "on menuPick pWhich; revMenubarMenuPick pWhich; end menuPick" into tButtonScript
+   put "on menuPick pWhich; oxtMenubarMenuPick pWhich; end menuPick" into tButtonScript
    set the script of the templatebutton to tButtonScript
    -- OXT-Beyond: a mouseDown sent to the group itself builds the menus
    -- at once, as LiveCode's built them for every mouseDown. The engine
@@ -569,16 +572,16 @@ on generateMenuGroup
    -- since OpenXTalk Lite 1.10
    put "on mouseDown" & return &¬
    "if the long id of the target is the long id of me then" & return &¬
-   "revMenubarBuildMenus true" & return &¬
+   "oxtMenubarBuildMenus true" & return &¬
    "else" & return &¬
-   "send " & QUOTE & "revMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &¬
+   "send " & QUOTE & "oxtMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &¬
    "end if" & return &¬
    "set the cursor to busy" & return &¬
    "pass mousedown" & return &¬
    "end mouseDown" & return &¬
    "on mouseEnter" & return &¬
    "if not (the platform contains " & QUOTE & "mac" & QUOTE & ") then" & return &¬
-   "send " & QUOTE & "revMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &¬
+   "send " & QUOTE & "oxtMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &¬
    "end if" & return &¬
    "end mouseEnter" into tGroupScript  --tp 24-6, modify tGroupScript
    --
@@ -588,7 +591,7 @@ on generateMenuGroup
    set the lockloc of group "revMenuBar" of me to true
    --
    put 1 into tLeft
-   repeat for each item tItem in revMenubarMenus()
+   repeat for each item tItem in oxtMenubarMenus()
       create button tItem in group "revMenuBar" of me
       set the width of it to the formattedwidth of it
       set the left of it to tLeft
@@ -634,7 +637,7 @@ end generateContextMenu
 -- menu touched no button, so it did not happen there (forum, bwmilby,
 -- beyond-experimental #144, Linux and macOS). The showIcon is kept, as
 -- setButtonDepressed and updateButtonHilite keep it.
-function revMenubarToolsButtonScript
+function oxtMenubarToolsButtonScript
    return "on mouseEnter" & return &¬
          "if the pRestoreIcon of me is empty then set the pRestoreIcon of me to the cIcon of me" & return &¬
          "end mouseEnter" & return &¬
@@ -653,13 +656,13 @@ function revMenubarToolsButtonScript
          "on mouseup" & return &¬
          "send " & QUOTE & "mbRestoreButton" & QUOTE & " to me" & return &¬
          "set the hilite of me to false" & return &¬
-         "revIDETogglePalette " & QUOTE & "tools" & QUOTE & return &¬
+         "oxtIDETogglePalette " & QUOTE & "tools" & QUOTE & return &¬
          "end mouseup"
-end revMenubarToolsButtonScript
+end oxtMenubarToolsButtonScript
 
 private command generateToolsBtn
    if there is a btn "Tools" of this stack then
-      set the script of btn "Tools" of this stack to revMenubarToolsButtonScript()
+      set the script of btn "Tools" of this stack to oxtMenubarToolsButtonScript()
    end if
 end generateToolsBtn
 --
@@ -680,7 +683,7 @@ on layoutMenu
    if the platform is "macos" then put kMenuBarTop into tTop
    else put kMenuBarTop + kMenuBarHeight into tTop 
    put the topleft of me into tTopLeft 
-   repeat for each item tItem in revMenubarItems()
+   repeat for each item tItem in oxtMenubarItems()
       if tItem is "Divide" then
          local tName
          put tItem & tDividerCount into tName
@@ -692,7 +695,7 @@ on layoutMenu
       else
          local tWidth, tHeight
          set the textStyle["bold"] of button tItem of group "toolbar" of me to false
-         put revMenubarButtonFormattedWidth(tItem) into tWidth
+         put oxtMenubarButtonFormattedWidth(tItem) into tWidth
          set the width of button tItem of group "toolbar" of me to tWidth
          set the topleft of button tItem of group "toolbar" of me to tLeft,tTop
          add tWidth to tLeft
@@ -700,7 +703,7 @@ on layoutMenu
    end repeat
    --
    local tTutorial, tLabelWidth
-   put revIDETutorialInProgress() into tTutorial
+   put oxtIDETutorialInProgress() into tTutorial
    if tTutorial is not empty then
       hide group "upgrade" of me
       add kPadding/2 to tLeft
@@ -716,7 +719,7 @@ on layoutMenu
       set the backcolor of graphic "Trough" of group "progress" of me to "white"
       set the backcolor of graphic "Bar" of group "progress" of me to "black"
       set the rect of graphic "Trough" of group "progress" of me to 0, 0, tLabelWidth, kPadding / 2
-      set the rect of graphic "Bar" of group "progress" of me to 0, 0, revIDETutorialDonePercentage() * tLabelWidth / 100, kPadding / 2
+      set the rect of graphic "Bar" of group "progress" of me to 0, 0, oxtIDETutorialDonePercentage() * tLabelWidth / 100, kPadding / 2
       set the rect of group "progress" of me to the formattedRect of group "progress" of me
       set the loc of group "progress" of me to the loc of field "label" of me
       set the top of group "progress" of me to the bottom of field "label" of group "tutorial" of me + kPadding / 5
@@ -759,21 +762,21 @@ on layoutMenu
    unlock messages
    updateButtonState
    -- OXT-Beyond: in the web IDE the menu bar spans the top of the page
-   if revEnvironmentIsWeb() then revWebIDEFitMenubar
+   if oxtEnvironmentIsWeb() then oxtWebIDEFitMenubar
    unlock screen
 end layoutMenu
 
-function revMenubarItems
+function oxtMenubarItems
    return "Inspector,Code,Tools,Message Box,Divide,Group,Edit Group,Select Grouped,Divide,Messages,Errors,Divide,Sample Stacks,Tutorials,Resources,Dictionary,Divide,Test,Divide"
-end revMenubarItems
+end oxtMenubarItems
 
 on updateMenubarPreference
    lock screen
    lock messages
    local tShowIcons, tShowText, tTopLeft, tButtonRef
-   put revIDEGetPreference("cToolbarIcons") is not false into tShowIcons
-   put revIDEGetPreference("cToolbarText") is not false into tShowText
-   set the textSize of this stack to revIDEGetPreference("cToolBarFontSize")
+   put oxtIDEGetPreference("cToolbarIcons") is not false into tShowIcons
+   put oxtIDEGetPreference("cToolbarText") is not false into tShowText
+   set the textSize of this stack to oxtIDEGetPreference("cToolBarFontSize")
    put the topleft of me into tTopLeft
    repeat for each line tButton in the childControlNames of group "toolbar" of me
       if tButton is "Divide" then next repeat
@@ -880,10 +883,10 @@ end updateMenubarPreference
 constant kMbIconBox = 28
 local sMbDark
 
-function revMenubarIsModern
-   if revEnvironmentIsWeb() then return false
-   return revIDEGetPreference("revMenubar_look") is not "classic"
-end revMenubarIsModern
+function oxtMenubarIsModern
+   if oxtEnvironmentIsWeb() then return false
+   return oxtIDEGetPreference("revMenubar_look") is not "classic"
+end oxtMenubarIsModern
 
 -- Dark or light as the Tools palette decides it: the systemAppearance, or
 -- on Linux (where it is always light) how dark the theme's window is
@@ -1042,7 +1045,7 @@ private function mbIconPaths pItem, pHilited
    return empty
 end mbIconPaths
 
--- The whole <svg> of a button's picture in a state (revMenubarButtonNameToIconPath's
+-- The whole <svg> of a button's picture in a state (oxtMenubarButtonNameToIconPath's
 -- styles: empty, "hilited", "disabled", "depressed", "hilited-depressed"):
 -- the icon 20 points square in the middle of the classic pictures' 28, on
 -- a square with round corners when the button is pressed or on. Group's
@@ -1085,7 +1088,7 @@ private function mbDividerSvg
 end mbDividerSvg
 
 -- Draws an image of the toolbar in the modern look (pModern), or gives it
--- back its picture; pItem and pStyle as revMenubarButtonNameToIconPath
+-- back its picture; pItem and pStyle as oxtMenubarButtonNameToIconPath
 -- takes them ("Divide" for a divider). The image keeps its name, ID and
 -- place; only what it shows changes
 private command mbDrawImage pImage, pItem, pStyle, pModern
@@ -1115,7 +1118,7 @@ private command mbDrawImage pImage, pItem, pStyle, pModern
       put the loc of pImage into tLoc
       set the text of pImage to empty
       set the lockLoc of pImage to false
-      set the filename of pImage to revMenubarButtonNameToIconPath(pItem, pStyle)
+      set the filename of pImage to oxtMenubarButtonNameToIconPath(pItem, pStyle)
       if pItem is "Divide" then set the rect of pImage to 0, 0, kDividerWidth, kDividerHeight
       set the loc of pImage to tLoc
    end if
@@ -1126,14 +1129,14 @@ end mbDrawImage
 -- and the dividers in group "toolbar"
 command mbDrawImages
    local tModern, tID, tName, tItem, tStyle, tOffset
-   put revMenubarIsModern() into tModern
+   put oxtMenubarIsModern() into tModern
    if tModern then mbReadAppearance
    -- OXT-Beyond: the web IDE's pictures (images-web) are drawn in dark
    -- ink for its light header, which a dark browser makes dark too
    -- (revWebIDELibrary's styleMenubar): there the toolbar's pictures are
    -- the modern look's, in its dark colours, and in light the web's own
    -- again, as before
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       mbReadAppearance
       put sMbDark is true into tModern
    end if
@@ -1173,7 +1176,7 @@ end mbDrawImages
 -- window's own colour, light or dark, as the engine draws it)
 command mbApplyColors
    local tModern, tTop, tBack, tLocked, tCantModify
-   put revMenubarIsModern() into tModern
+   put oxtMenubarIsModern() into tModern
    -- (the stack can be locked while it opens, by whatever ran before:
    -- a locked stack refuses create and delete)
    put the cantModify of me into tCantModify
@@ -1259,7 +1262,7 @@ end mbRefreshLook
 on mbRecheckAppearance
    local tWasDark
    put empty into sMbAppearanceMsg
-   if not revMenubarIsModern() then exit mbRecheckAppearance
+   if not oxtMenubarIsModern() then exit mbRecheckAppearance
    subtract 1 from sMbAppearanceTries
    put sMbDark into tWasDark
    mbReadAppearance
@@ -1305,7 +1308,7 @@ on updateButtonHilite pTargetName, pValue
    if pTargetname contains "Code" then
       set the label of btn "Code" of stack "revMenubar" to "Script"  --tp 24-7, change 'code' to 'script'
    else
-      set the label of tTargetLongID to revMenubarButtonText(pTargetName, pValue)
+      set the label of tTargetLongID to oxtMenubarButtonText(pTargetName, pValue)
    end if
    if pValue then set the icon of tTargetLongID to the cHighlightedIcon of tTargetLongID
    else set the icon of tTargetLongID to the cIcon of tTargetLongID
@@ -1325,12 +1328,12 @@ on updateButtonState
    lock messages
    enableToolbar
    local tSelObj, tControlSelected, tUserStack, tGroupHilite, tEditGroupHilite
-   put revIDESelectedObjects() into tSelObj
-   --determine if selection is a control (revIDETypeOfObject: the type of
+   put oxtIDESelectedObjects() into tSelObj
+   --determine if selection is a control (oxtIDETypeOfObject: the type of
    --card button 1 of an imported HyperCard stack is button, not card):
-   put tSelObj is not empty and revIDETypeOfObject(tSelObj) is not among the items of "card,stack" into tControlSelected
+   put tSelObj is not empty and oxtIDETypeOfObject(tSelObj) is not among the items of "card,stack" into tControlSelected
    --determine if user editable stack or not:
-   put not revIDEStackIsIDEStack(the topstack) into tUserStack
+   put not oxtIDEStackIsIDEStack(the topstack) into tUserStack
    --determine if selection is single group:
    put word 1 of tSelObj is "group" and the number of lines in tSelobj is 1 into tGroupHilite
    updateButtonHilite "Group", tGroupHilite
@@ -1365,8 +1368,8 @@ on updateButtonState
    setToolbarButtonState "Inspector", tCanInspect
    
    --deal with enabled/disabled of test
-   setToolbarButtonState "Test", revIDEGetPreference("cDeployPlatforms") is not empty
-   if revIDETutorialInProgress() is not empty then
+   setToolbarButtonState "Test", oxtIDEGetPreference("cDeployPlatforms") is not empty
+   if oxtIDETutorialInProgress() is not empty then
       disableToolbar
       if sToolbarHighlight is not empty then
          enable button sToolbarHighlight of group "toolbar" of me
@@ -1380,30 +1383,30 @@ on updateButtonState
 end updateButtonState
 
 --toggles for the 'Toolbar' text/icon style
-on revTextbar
-   revIDESetPreference "cToolbarText", true
-   revIDESetPreference "cToolbarIcons", false
-end revTextbar
+on oxtTextbar
+   oxtIDESetPreference "cToolbarText", true
+   oxtIDESetPreference "cToolbarIcons", false
+end oxtTextbar
 
-on revIconsBar
-   revIDESetPreference "cToolbarText", false
-   revIDESetPreference "cToolbarIcons", true
-end revIconsBar
+on oxtIconsBar
+   oxtIDESetPreference "cToolbarText", false
+   oxtIDESetPreference "cToolbarIcons", true
+end oxtIconsBar
 
-on revFullBar
-   revIDESetPreference "cToolbarText", true
-   revIDESetPreference "cToolbarIcons", true
-end revFullBar
+on oxtFullBar
+   oxtIDESetPreference "cToolbarText", true
+   oxtIDESetPreference "cToolbarIcons", true
+end oxtFullBar
 
 --pull in graphics for toolbar buttons
-function revMenubarButtonNameToIconPath pName, pStyle
+function oxtMenubarButtonNameToIconPath pName, pStyle
    local tPath, tIcon
    -- OXT-Beyond: the web IDE's toolbar has its own flat icons, in every
    -- state (images-web; its README says how they are made)
-   if revEnvironmentIsWeb() then
-      put revIDEPaletteResourcePath("images-web/") into tPath
+   if oxtEnvironmentIsWeb() then
+      put oxtIDEPaletteResourcePath("images-web/") into tPath
    else
-      put revIDEPaletteResourcePath("images/") into tPath
+      put oxtIDEPaletteResourcePath("images/") into tPath
    end if
    replace " " with "-" in pName
    put tPath & toLower(pName) into tIcon
@@ -1411,9 +1414,9 @@ function revMenubarButtonNameToIconPath pName, pStyle
       put "-" & pStyle after tIcon
    end if
    return tIcon & ".png"
-end revMenubarButtonNameToIconPath
+end oxtMenubarButtonNameToIconPath
 
-function revMenubarButtonText pName, pHilited
+function oxtMenubarButtonText pName, pHilited
    if pHIlited is false then return pName
    switch pName
       case "Group"
@@ -1423,7 +1426,7 @@ function revMenubarButtonText pName, pHilited
       default
          return pName
    end switch
-end revMenubarButtonText
+end oxtMenubarButtonText
 
 -- OXT-Beyond: each label is measured plain and bold. setButtonHilite
 -- draws a lit button's label bold (a toggle that is on, such as Select
@@ -1438,7 +1441,7 @@ function __buttonMaxFormattedWidth pName
    put the label of button pName of group "toolbar" of me into tOldLabel
    put the textStyle of button pName of group "toolbar" of me into tOldStyle
    repeat for each item tHilite in "true,false"
-      set the label of button pName of group "toolbar" of me to revMenubarButtonText(pName, tHilite)
+      set the label of button pName of group "toolbar" of me to oxtMenubarButtonText(pName, tHilite)
       repeat for each item tStyle in "plain,bold"
          set the textStyle of button pName of group "toolbar" of me to tStyle
          put max(tWidth, the formattedwidth of button pName of group "toolbar" of me) into tWidth
@@ -1452,13 +1455,13 @@ function __buttonMaxFormattedWidth pName
 end __buttonMaxFormattedWidth
 
 constant kMinimumMenuButtonWidth = "64"
-function revMenubarButtonFormattedWidth pName
+function oxtMenubarButtonFormattedWidth pName
    return max(__buttonMaxFormattedWidth(pName), kMinimumMenuButtonWidth)
-end revMenubarButtonFormattedWidth
+end oxtMenubarButtonFormattedWidth
 
-function revIDELocalizeMenuItem pItem
+function oxtIDELocalizeMenuItem pItem
    return pItem
-end revIDELocalizeMenuItem
+end oxtIDELocalizeMenuItem
 
 private on setButtonDepressed pTarget
    lock screen
@@ -1481,7 +1484,7 @@ end setButtonReleased
 on mouseDown
    local tLastClicked
    if the short name of the owner of the target is "revMenuBar" then
-      revMenubarBuildMenus
+      oxtMenubarBuildMenus
    else if the short name of the owner of the target is "toolbar" and the target begins with "button" then
       setButtonDepressed the long id of the target
       put the short name of the long id of the target into tLastClicked
@@ -1506,19 +1509,19 @@ on mouseUp
       if tTarget is "stop" then
          answer "Are you sure you want to exit this tutorial?" with "OK" or "Cancel" titled "Exit Tutorial"
          if it is "OK" then
-            revIDEStopTutorial
+            oxtIDEStopTutorial
          end if
       else if tTarget is "skip" then
-         revIDETutorialSkipToNextSkipPoint
+         oxtIDETutorialSkipToNextSkipPoint
       end if
    else if the short name of the owner of the target is "upgrade" then
       local tStartCenterClassic
-      put revIDEGetPreference("StartCenter") into tStartCenterClassic
-      revIDESetPreference "StartCenter", true
+      put oxtIDEGetPreference("StartCenter") into tStartCenterClassic
+      oxtIDESetPreference "StartCenter", true
       ideShowUpgradeOptions
-      revIDESetPreference "StartCenter", tStartCenterClassic
+      oxtIDESetPreference "StartCenter", tStartCenterClassic
    else if the short name of the owner of the target is "toolbar" and the target begins with "button" then
-      revMenubarMenuButtonClicked the short name of the target
+      oxtMenubarMenuButtonClicked the short name of the target
       setButtonReleased the long id of the target
    end if
    unlock screen
@@ -1583,7 +1586,7 @@ function absoluteRectOfObject pObject
          put the rect of group "tutorial" of me into tRect
       end if
    end if
-   put revIDERelativeRectToAbsolute(tRect, me) into tRect
+   put oxtIDERelativeRectToAbsolute(tRect, me) into tRect
    return tRect
 end absoluteRectOfObject
 
@@ -1591,7 +1594,7 @@ local sMenuHighlight  --script local
 on highlightObject pObject
    if pObject is empty or pObject is an array then
       put pObject into sMenuHighlight
-      revMenubarBuildMenus
+      oxtMenubarBuildMenus
    else if there is a button pObject of me then
       put pObject into sToolbarHighlight  --existing script local
    else if pObject is "tutorial" then
@@ -1601,34 +1604,34 @@ on highlightObject pObject
 end highlightObject
 
 --toolBar button actions and toggles
-on revMenubarMenuButtonClicked pWhich
+on oxtMenubarMenuButtonClicked pWhich
    switch pWhich
       case "Inspector"
-         if (the selectedObject) is empty then revIDEActionInspectStack
-         else revIDEActionInspectObjects
+         if (the selectedObject) is empty then oxtIDEActionInspectStack
+         else oxtIDEActionInspectObjects
          break
       case "Code"
-         if (the selectedObject) is empty then revIDEActionEditScriptOfStack
-         else revIDEActionEditScriptOfObjects
+         if (the selectedObject) is empty then oxtIDEActionEditScriptOfStack
+         else oxtIDEActionEditScriptOfObjects
          break
       case "Message Box"
-         revIDETogglePalette "message box"
+         oxtIDETogglePalette "message box"
          break
       case "Group"
-         if the number of lines in (the selObj) > 1 or word 1 of (the selObj) is not "group" then revIDEActionGroupObjects
-         else revIDEActionUngroup
+         if the number of lines in (the selObj) > 1 or word 1 of (the selObj) is not "group" then oxtIDEActionGroupObjects
+         else oxtIDEActionUngroup
          break
       case "Edit Group"
-         revIDEActionEditGroup
+         oxtIDEActionEditGroup
          break
       case "Select Grouped"
-         revIDEToggle "Select Grouped Controls"
+         oxtIDEToggle "Select Grouped Controls"
          break
       case "Messages"
-         revIDEToggle "Suppress Messages"
+         oxtIDEToggle "Suppress Messages"
          break
       case "Errors"
-         revIDEToggle "Suppress Errors"
+         oxtIDEToggle "Suppress Errors"
          break
       case "Sample Stacks"
          -- OXT-Beyond: Home's examples (it opened the lessons before Home)
@@ -1637,27 +1640,27 @@ on revMenubarMenuButtonClicked pWhich
       case "Tutorials"
          -- OXT-Beyond: Home's Academy (it asked for a stack in
          -- Resources/Examples before Home); with Home missing, as before
-         if not revMenubarOpenHub("academy") then
-            revIDELaunchResource pWhich
+         if not oxtMenubarOpenHub("academy") then
+            oxtIDELaunchResource pWhich
          end if
          break
       case "Resources"
-         revIDEOpenPalette "Resource Center"
+         oxtIDEOpenPalette "Resource Center"
          break
       case "Dictionary"
-         if the shiftkey is down then revIDEDocumentationLoad "API", "Script"  --tp 24-2, original dictionary
+         if the shiftkey is down then oxtIDEDocumentationLoad "API", "Script"  --tp 24-2, original dictionary
          else mbNewDictionaryDisplay
          break
       case "Test"
-         revIDEDeployAction
+         oxtIDEDeployAction
          break
    end switch
-end revMenubarMenuButtonClicked
+end oxtMenubarMenuButtonClicked
 
 -----main IDE menus list
-function revMenubarMenus
+function oxtMenubarMenus
    return "File,Edit,Tools,Object,Text,Development,View,Window,Help"
-end revMenubarMenus
+end oxtMenubarMenus
 
 on highlightMenuItem pMenu, pSubMenus
    local tMenuText, tSubMenuNum, tLineNum, tTabNesting
@@ -1678,8 +1681,8 @@ end highlightMenuItem
 -- OXT-Beyond: pNow true builds them though a build is waiting to be
 -- sent (an accelerator or a macOS menu, which use them at once: the menu
 -- bar group's mouseDown); the build that was waiting is still sent
-command revMenubarBuildMenus pNow
-   if pNow is not true and the pendingmessages contains "revMenubarBuildMenus" then exit revMenubarBuildMenus  --tp 24-11
+command oxtMenubarBuildMenus pNow
+   if pNow is not true and the pendingmessages contains "oxtMenubarBuildMenus" then exit oxtMenubarBuildMenus  --tp 24-11
    if the platform contains "linux" then set the acceleratedRendering of this stack to true  --tp 24-11
    local tContext
    put buildMenuContext() into tContext
@@ -1687,53 +1690,53 @@ command revMenubarBuildMenus pNow
    lock screen
    lock messages
    lock menus
-   repeat for each item tMenu in revMenubarMenus()
-      set the text of button tMenu of group "revMenuBar" of this stack to revMenubarBuildMenu(tMenu, tContext)
+   repeat for each item tMenu in oxtMenubarMenus()
+      set the text of button tMenu of group "revMenuBar" of this stack to oxtMenubarBuildMenu(tMenu, tContext)
       enable button tMenu of group "revMenuBar"
    end repeat
    unlock menus
    unlock messages
    unlock screen
-end revMenubarBuildMenus
+end oxtMenubarBuildMenus
 
-function revMenubarBuildMenu pMenu, pContext
+function oxtMenubarBuildMenu pMenu, pContext
    if pMenu is "File" then
-      return revMenubarFileMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarFileMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Edit" then
-      return revMenubarEditMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarEditMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Tools" then
-      return revMenubarToolsMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarToolsMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Object" then
-      return revMenubarObjectMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarObjectMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Text" then
-      return revMenubarTextMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarTextMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Development" then
-      return revMenubarDevelopmentMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarDevelopmentMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "View" then
-      return revMenubarViewMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarViewMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Window" then
-      return revMenubarWindowMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarWindowMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
    if pMenu is "Help" then
-      return revMenubarHelpMenu(pContext)
-      exit revMenubarBuildMenu
+      return oxtMenubarHelpMenu(pContext)
+      exit oxtMenubarBuildMenu
    end if
-end revMenubarBuildMenu
+end oxtMenubarBuildMenu
 
 function buildMenuContext  --returns array to build menus
    local tContext, tEnableText, tTextMenuSelection, tObjectsSelected
@@ -1749,8 +1752,8 @@ function buildMenuContext  --returns array to build menus
    if the selectedField is not empty then
       local tSelField, tTargetStack
       put the long id of the selectedField into tSelField 
-      put revTargetStack(tSelField) into tTargetStack
-      if revFilterStacksList(tTargetStack) is tTargetStack then
+      put oxtTargetStack(tSelField) into tTargetStack
+      if oxtFilterStacksList(tTargetStack) is tTargetStack then
          put true into tEnableText
          put "text" into tTextMenuSelection
       else
@@ -1814,7 +1817,7 @@ function buildMenuContext  --returns array to build menus
    -- image's right-click menu does (Convert to Graphics), from the menu bar
    -- too (OpenXTalkPaul, openxtalk.org p=25900): enabled when the selection
    -- is one image made from an SVG
-   put the number of lines of tSelectedObject is 1 and revIDEImageIsDrawing(line 1 of tSelectedObject) \
+   put the number of lines of tSelectedObject is 1 and oxtIDEImageIsDrawing(line 1 of tSelectedObject) \
          into tContext["oneDrawing"]
    
    --build array used to build appropriate menus for the current selection(s)
@@ -1842,19 +1845,19 @@ end mbIsThisAGif
 
 -- OXT-Beyond: three quarters of the main screen's width and height, as
 -- "WxH", for File > New Stack's preset sizes
-private function revMenubarThreeQuartersOfTheScreen
+private function oxtMenubarThreeQuartersOfTheScreen
    local tRect
    put the screenRect into tRect
    return round((item 3 of tRect - item 1 of tRect) * 3 / 4) & "x" & \
          round((item 4 of tRect - item 2 of tRect) * 3 / 4)
-end revMenubarThreeQuartersOfTheScreen
+end oxtMenubarThreeQuartersOfTheScreen
 
-private function revMenubarFileMenu pContext, tFile
+private function oxtMenubarFileMenu pContext, tFile
    local tIsUserTarget, tIsScriptOnly, tCanSaveStack
    put the mode of the topStack is 1 into tIsUserTarget
    put the scriptOnly of the topStack into tIsScriptOnly
    put false into tCanSaveStack
-   if not revIDEStackIsIDEStack(the topStack) or the mode of the topStack is 1 then put true into tCanSaveStack
+   if not oxtIDEStackIsIDEStack(the topStack) or the mode of the topStack is 1 then put true into tCanSaveStack
    put "&New Stack" & return after tFile
    put tab & "Default Size/cmd shift N" & return after tFile
    if the cShowPresetSizes of stack "revPreferences" is true then 
@@ -1870,7 +1873,7 @@ private function revMenubarFileMenu pContext, tFile
       put tab & "Letter paper-landscape (792x612)" & return after tFile
       -- OXT-Beyond: SVGA, and three quarters of the main screen's width
       -- and height (richmond62, openxtalk.org p=25902); the size is read
-      -- from the label's "(WxH)" (revIDEActionNewMainstack)
+      -- from the label's "(WxH)" (oxtIDEActionNewMainstack)
       put tab & "SVGA (800x600)" & return after tFile
       put tab & "Legal paper-landscape (1008x612)" & return after tFile
       put tab & "WSVGA (1024x600)" & return after tFile
@@ -1879,7 +1882,7 @@ private function revMenubarFileMenu pContext, tFile
       put tab & "WXGA HDTV 16:9 (1280x720)" & return after tFile
       put tab & "SXGA 5:4 (1280x1024)" & return after tFile
       put tab & "WXGA HD 16:9 (1366x768)" & return after tFile
-      put tab & "Three Quarters of the Screen (" & revMenubarThreeQuartersOfTheScreen() & ")" & return after tFile
+      put tab & "Three Quarters of the Screen (" & oxtMenubarThreeQuartersOfTheScreen() & ")" & return after tFile
    end if
    put tab & "-" & return after tFile
    put tab & "Script Only Stack" & return after tFile
@@ -1889,9 +1892,9 @@ private function revMenubarFileMenu pContext, tFile
    else put "(&New Substack" & return after tFile
    put "&Open Stack.../O" & return after tFile
    if the cRecentstacksAsGallery of stack "revPreferences" is false then
-      if revMenuBarRecentFiles() is not empty then
+      if oxtMenuBarRecentFiles() is not empty then
          put "Open Recent File" & return after tFile
-         put revMenuBarRecentFiles() & return after tFile
+         put oxtMenuBarRecentFiles() & return after tFile
       else put "(Open Recent File" & return after tFile
    else
       -- we are using gallery mode
@@ -1901,15 +1904,15 @@ private function revMenubarFileMenu pContext, tFile
    put tab & "HyperCard Stack.../|hypercard" & return after tFile
    -- OXT-Beyond: whether the import rewrites HyperTalk that does not compile
    -- here (revHyperCardScriptLibrary); on unless turned off
-   put tab & toggleMenuItem("Make HyperTalk Scripts Compile/|hypercardscripts", revIDEGetPreference("cHyperCardFixScripts") is not false) & return after tFile
-   -- and whether it gives the stack HyperCard's look (revHyperCardClassicLook),
+   put tab & toggleMenuItem("Make HyperTalk Scripts Compile/|hypercardscripts", oxtIDEGetPreference("cHyperCardFixScripts") is not false) & return after tFile
+   -- and whether it gives the stack HyperCard's look (oxtHyperCardClassicLook),
    -- and shows a summary of what came in and what is missing
    -- and whether it gets HyperCard's message order (hyperTalkCompatible)
-   put tab & toggleMenuItem("HyperCard Message Order/|hypercardorder", revIDEGetPreference("cHyperCardMessageOrder") is not false) & return after tFile
-   put tab & toggleMenuItem("Classic HyperCard Look/|hypercardlook", revIDEGetPreference("cHyperCardClassicLook") is not false) & return after tFile
-   -- and whether it shows the Mac fonts in look-alikes (revHyperCardMacFonts)
-   put tab & toggleMenuItem("Mac Font Look-alikes/|hypercardfonts", revIDEGetPreference("cHyperCardMacFonts") is not false) & return after tFile
-   put tab & toggleMenuItem("Show Import Summary/|hypercardsummary", revIDEGetPreference("cHyperCardImportSummary") is not false) & return after tFile
+   put tab & toggleMenuItem("HyperCard Message Order/|hypercardorder", oxtIDEGetPreference("cHyperCardMessageOrder") is not false) & return after tFile
+   put tab & toggleMenuItem("Classic HyperCard Look/|hypercardlook", oxtIDEGetPreference("cHyperCardClassicLook") is not false) & return after tFile
+   -- and whether it shows the Mac fonts in look-alikes (oxtHyperCardMacFonts)
+   put tab & toggleMenuItem("Mac Font Look-alikes/|hypercardfonts", oxtIDEGetPreference("cHyperCardMacFonts") is not false) & return after tFile
+   put tab & toggleMenuItem("Show Import Summary/|hypercardsummary", oxtIDEGetPreference("cHyperCardImportSummary") is not false) & return after tFile
    put enableMenuItem("&Close/W", the mode of the topStack <= 3 and the short name of the topstack is not "revMenubar") & return after tFile
    put enableMenuItem("Close and Remove From Memor&y", tCanSaveStack) & return after tFile
    put "-" & return after tFile
@@ -1946,32 +1949,32 @@ private function revMenubarFileMenu pContext, tFile
    put enableMenuItem("Standalone Application Settings...", tIsUserTarget) & return after tFile
    put enableMenuItem("Save as Standalone Application...", tIsUserTarget) & return after tFile
    -- OXT-Beyond Experimental: Beyond Remote's window that puts the back
-   -- end of an application on a web server (revMenubarDeployToServer);
-   -- not in the web IDE (revWebIDEMenu)
+   -- end of an application on a web server (oxtMenubarDeployToServer);
+   -- not in the web IDE (oxtWebIDEMenu)
    put "Deploy to Server (Experimental)..." & return after tFile
    -- OXT-Beyond: packs the stack for the OXT Community Stacks
-   -- (revIDEActionShareStack); not in the web IDE (revWebIDEMenu)
+   -- (oxtIDEActionShareStack); not in the web IDE (oxtWebIDEMenu)
    put enableMenuItem("Share Stack...", tIsUserTarget) & return after tFile
    -- OXT-Beyond: the gallery of stacks that people share
-   -- (revIDEActionCommunityStacks); not in the web IDE (revWebIDEMenu)
+   -- (oxtIDEActionCommunityStacks); not in the web IDE (oxtWebIDEMenu)
    put "Community Stacks..." & return after tFile
    put "-" & return after tFile
    --
    put "P&age Setup..." & return after tFile
    put enableMenuItem("&Print Card.../P", tIsUserTarget) & return after tFile
-   put enableMenuItem("Print Field...", revIDETypeOfObject(the selObj) is "field") & return after tFile
+   put enableMenuItem("Print Field...", oxtIDETypeOfObject(the selObj) is "field") & return after tFile
    put "-" & return after tFile
    if the platform is "Linux" then put "&Quit" & return after tFile
    else put "E&xit" & return after tFile
    return modifyMenu("File", tFile)
-end revMenubarFileMenu
+end oxtMenubarFileMenu
 
 ################################################################################
 
-private function revMenubarEditMenu pContext
+private function oxtMenubarEditMenu pContext
    local tEdit, tObjectsLabel, tSelectionLabel, tClipboardLabel
    if pContext["objectsSelected"] then
-      if revIDETypeOfObject(the selObj) is "card" then put "Card" into tObjectsLabel
+      if oxtIDETypeOfObject(the selObj) is "card" then put "Card" into tObjectsLabel
       else if word 1 of the selobj is not "stack" then put "Objects" into tObjectsLabel
       else put empty into tObjectsLabel
    end if
@@ -2019,48 +2022,48 @@ private function revMenubarEditMenu pContext
    put "-" & return after tEdit
    put "Pre&ferences" after tEdit
    return modifyMenu("Edit", tEdit)
-end revMenubarEditMenu
+end oxtMenubarEditMenu
 
 ################################################################################
 
-private function revMenubarToolsMenu pContext
+private function oxtMenubarToolsMenu pContext
    local tTools
    put markMenuItem("&Browse Tool/9", the tool is "browse tool") & return after tTools
    put markMenuItem("&Pointer Tool/0", the tool is "pointer tool") & return after tTools
    put "-" & return after tTools
-   put toggleMenuItem("&Tools Palette/T", revIDEPaletteIsVisible("tools")) & return after tTools
+   put toggleMenuItem("&Tools Palette/T", oxtIDEPaletteIsVisible("tools")) & return after tTools
    -- OXT-Beyond: the modern Tools palette keeps its own sections
-   if revIDEGetPreference("revTools_look") is not "classic" and there is a stack "revTools" then
+   if oxtIDEGetPreference("revTools_look") is not "classic" and there is a stack "revTools" then
       -- (dispatch function puts "handled" in it, and the sections in the result)
       dispatch function "tmShownSections" to stack "revTools"
       put toggleMenuItem("&Paint and Draw Tools", "paint" is among the items of the result) & return after tTools
    else
-      put toggleMenuItem("&Paint and Draw Tools", "paint" is among the items of revIDEGetPreference("revTools_show")) & return after tTools
+      put toggleMenuItem("&Paint and Draw Tools", "paint" is among the items of oxtIDEGetPreference("revTools_show")) & return after tTools
    end if
    -- OXT-Beyond: the Tools palette in the look of Learn (revtools.livecodescript)
-   put toggleMenuItem("Modern Tools Palette", revIDEGetPreference("revTools_look") is not "classic") & return after tTools
+   put toggleMenuItem("Modern Tools Palette", oxtIDEGetPreference("revTools_look") is not "classic") & return after tTools
    put "-" & return after tTools
-   put toggleMenuItem("Project Browser/^@P", revIDEPaletteIsVisible("project browser")) & return after tTools -- tperry, 21-12-23 added shortcut for project browser
+   put toggleMenuItem("Project Browser/^@P", oxtIDEPaletteIsVisible("project browser")) & return after tTools -- tperry, 21-12-23 added shortcut for project browser
    -- OXT-Beyond: the Application Browser (the App Browser plugin) back in
    -- the Tools menu, where LiveCode's IDE had it before it became a plugin
    -- (richmond62, openxtalk.org p=26074); it stays in Development > Plugins
    -- (greyed when the plugin is not in the Plugins folder)
-   put toggleMenuItem(enableMenuItem("Application Browser", "App Browser" is among the keys of revIDEPlugins()), \
-         revMenubarAppBrowserIsOpen()) & return after tTools
-   put toggleMenuItem("&Message Box/M", revIDEPaletteIsVisible("message box")) & return after tTools
-   put toggleMenuItem("Extension Manager", revIDEPaletteIsVisible("extension manager")) & return after tTools
-   put toggleMenuItem("Extension Builder", revIDEPaletteIsVisible("extension builder")) & return after tTools
+   put toggleMenuItem(enableMenuItem("Application Browser", "App Browser" is among the keys of oxtIDEPlugins()), \
+         oxtMenubarAppBrowserIsOpen()) & return after tTools
+   put toggleMenuItem("&Message Box/M", oxtIDEPaletteIsVisible("message box")) & return after tTools
+   put toggleMenuItem("Extension Manager", oxtIDEPaletteIsVisible("extension manager")) & return after tTools
+   put toggleMenuItem("Extension Builder", oxtIDEPaletteIsVisible("extension builder")) & return after tTools
    -- OXT-Beyond Experimental: the runtimes and extensions a Core download
-   -- leaves out (oxtComponents), not in the web IDE (revWebIDEMenu)
+   -- leaves out (oxtComponents), not in the web IDE (oxtWebIDEMenu)
    put "Components..." & return after tTools
    put "-" & return after tTools
-   put toggleMenuItem(enableMenuItem("Menu Builder", the mode of the topStack is 1), revIDEPaletteIsVisible("menu builder")) & return after tTools
+   put toggleMenuItem(enableMenuItem("Menu Builder", the mode of the topStack is 1), oxtIDEPaletteIsVisible("menu builder")) & return after tTools
    return modifyMenu("Tools", tTools)
-end revMenubarToolsMenu
+end oxtMenubarToolsMenu
 
 ################################################################################
 
-private function revMenubarTextMenu pContext
+private function oxtMenubarTextMenu pContext
    local tText,tFont,tSize,tAlign,tStyle,tColor
    if not pContext["enableText"] then
       put sTextMenuDisabledText into tText
@@ -2144,14 +2147,14 @@ private function revMenubarTextMenu pContext
       end if
    end if
    return modifyMenu("Text", tText)
-end revMenubarTextMenu
+end oxtMenubarTextMenu
 
 ################################################################################
 
-private function revMenubarObjectMenu pContext
+private function oxtMenubarObjectMenu pContext
    local tIsObjectTarget, tIsUserTarget, tObject, tGroupLines
    put (the selObj) is not empty and word 1 of (the selObj) is not "stack" into tIsObjectTarget
-   put not revIDEStackIsIDEStack(the topstack) into tIsUserTarget
+   put not oxtIDEStackIsIDEStack(the topstack) into tIsUserTarget
    --initial section
    put enableMenuItem("&Object Inspector", tIsObjectTarget) & return after tObject
    put enableMenuItem("&Card Inspector/J", tIsUserTarget) & return after tObject
@@ -2199,7 +2202,7 @@ private function revMenubarObjectMenu pContext
    local tControlSubmenuH, tRptCount, tMatchedLine
    put the tStoredControlSubmenu of this stack into tControlSubmenuH
    if tControlSubmenuH is "" then
-      put revMenubarNewControlSubmenu() into tControlSubmenuH
+      put oxtMenubarNewControlSubmenu() into tControlSubmenuH
       set the tStoredControlSubmenu of this stack to tControlSubmenuH  --custom prop
    end if
    --tp 24-4, ensure 'data grid' is conditional
@@ -2222,7 +2225,7 @@ private function revMenubarObjectMenu pContext
    local tWidgetsSubmenuH
    put the tStoredWidgetsSubmenu of this stack into tWidgetsSubmenuH
    if tWidgetsSubmenuH is "" then
-      put revMenubarNewWidgetSubmenu() into tWidgetsSubmenuH
+      put oxtMenubarNewWidgetSubmenu() into tWidgetsSubmenuH
       set the tStoredWidgetsSubmenu of this stack to tWidgetsSubmenuH  --custom prop
    end if
    put tWidgetsSubmenuH & return after tObject
@@ -2300,11 +2303,11 @@ private function revMenubarObjectMenu pContext
    put enableMenuItem("Move For&ward/]", pContext["objectsSelected"] and tCanRelayer and tCanMoveForward) & return after tObject
    put enableMenuItem("Bring to &Front", pContext["objectsSelected"] and tCanRelayer and tCanMoveForward) & return after tObject
    return modifyMenu("Object", tObject)
-end revMenubarObjectMenu
+end oxtMenubarObjectMenu
 
-private function revMenubarNewControlSubmenu
+private function oxtMenubarNewControlSubmenu
    local tControlsA, tControlList, tLastType, tType, tControlMenu, tItem
-   put revIDEAvailableControls() into tControlsA
+   put oxtIDEAvailableControls() into tControlsA
    put the keys of tControlsA into tControlList
    sort lines of tControlList  --sort a-z
    sort lines of tControlList by tControlsA[each]["type"]  --sort by type
@@ -2322,11 +2325,11 @@ private function revMenubarNewControlSubmenu
    filter lines of tControlMenu without "*Control Properties*"  --tp 24-4, filter tControlMenu, remove double entries
    replace (tab & "-" & return & tab & "-") with tab & "-" in tControlMenu
    return tControlMenu
-end revMenubarNewControlSubmenu
+end oxtMenubarNewControlSubmenu
 
-private function revMenubarNewWidgetSubmenu
+private function oxtMenubarNewWidgetSubmenu
    local tWidgetsA, tWidgetList, tItem, tWidgetMenu
-   put revIDEAvailableWidgets() into tWidgetsA
+   put oxtIDEAvailableWidgets() into tWidgetsA
    put the keys of tWidgetsA into tWidgetList
    sort lines of tWidgetList  --sort a-z 
    repeat for each line tLine in tWidgetList
@@ -2335,7 +2338,7 @@ private function revMenubarNewWidgetSubmenu
       else put return & tItem after tWidgetMenu
    end repeat
    return tWidgetMenu
-end revMenubarNewWidgetSubmenu
+end oxtMenubarNewWidgetSubmenu
 
 private function buildFlipSubmenu
    return tab & "Horizontal" & return & tab & "Vertical"
@@ -2387,10 +2390,10 @@ end buildGroupSubmenu
 
 ################################################################################
 
-private function revMenubarDevelopmentMenu pContext
+private function oxtMenubarDevelopmentMenu pContext
    global gREVSuppressErrors, gREVSuppressMessages
    local tIsUserTarget, tDevelopment
-   put not revIDEStackIsIDEStack(the topstack) into tIsUserTarget 
+   put not oxtIDEStackIsIDEStack(the topstack) into tIsUserTarget 
    put "Object Library" & return after tDevelopment
    put "Image Library" & return after tDevelopment
    put "Plugins" & return after tDevelopment
@@ -2416,9 +2419,9 @@ private function revMenubarDevelopmentMenu pContext
    put tab & "-" & return after tDevelopment
    put tab & "Plugin Settings" & return after tDevelopment
    put "-" & return after tDevelopment
-   put revMenubarSimulatorSubmenu() after tDevelopment
+   put oxtMenubarSimulatorSubmenu() after tDevelopment
    put "-" & return after tDevelopment
-   if revEnvironmentEditionProperty("script_profiler") then
+   if oxtEnvironmentEditionProperty("script_profiler") then
       local tProfiler
       put the long id of stack "com.livecode.library.scriptprofiler" into tProfiler
       if tProfiler is among the lines of the backScripts then
@@ -2428,7 +2431,7 @@ private function revMenubarDevelopmentMenu pContext
       end if
       put "-" & return after tDevelopment
    end if
-   put toggleMenuItem("Script Debug Mode", revDebuggerEnabled()) & return after tDevelopment
+   put toggleMenuItem("Script Debug Mode", oxtDebuggerEnabled()) & return after tDevelopment
    put"Clear All Breakpoints" & return after tDevelopment
    put "Message Watcher" & return after tDevelopment
    put "-" & return after tDevelopment
@@ -2437,19 +2440,19 @@ private function revMenubarDevelopmentMenu pContext
    put "-" & return after tDevelopment
    put "Suspend Development Tools" & return after tDevelopment
    return modifyMenu("Development", tDevelopment)
-end revMenubarDevelopmentMenu
+end oxtMenubarDevelopmentMenu
 
-private function revMenubarSimulatorSubmenu
+private function oxtMenubarSimulatorSubmenu
    local tSimulators, tCurrentTarget, tMenu, tCanDeploy
-   put revIDETestTargets() into tSimulators
+   put oxtIDETestTargets() into tSimulators
    if tSimulators is not an array then
       return "(Test/|Simulate" & return & "(Test Target" & return & tab & "(No targets configured" & return
    end if
-   put revIDETestTarget() into tCurrentTarget 
+   put oxtIDETestTarget() into tCurrentTarget 
    put enableMenuItem("Test/|Simulate", tCurrentTarget is not empty) & return after tMenu
    put "Test Target/|Simulator Version" & return after tMenu
    repeat for each key tPlatform in tSimulators
-      put revIDETestCanDeployToTarget(tPlatform) into tCanDeploy
+      put oxtIDETestCanDeployToTarget(tPlatform) into tCanDeploy
       repeat for each line tTarget in tSimulators[tPlatform]
          put tab & enableMenuItem(toggleMenuItem(tTarget, tTarget is tCurrentTarget), tCanDeploy) & return after tMenu
       end repeat
@@ -2457,11 +2460,11 @@ private function revMenubarSimulatorSubmenu
    end repeat
    delete char -3 to -1 of tMenu
    return tMenu
-end revMenubarSimulatorSubmenu
+end oxtMenubarSimulatorSubmenu
 
 ################################################################################
 
-private function revMenubarViewMenu pContext
+private function oxtMenubarViewMenu pContext
    global gREVPalettes, gREVShowStacks
    local tView
    put enableMenuItem("Go &First/1", the mode of the topStack is 1) & return after tView
@@ -2475,47 +2478,47 @@ private function revMenubarViewMenu pContext
    put toggleMenuItem("Toolbar Icons/^@I", the cToolbarIcons of stack "revPreferences") & return after tView  --tp 24-1, add shortcut
    put toggleMenuItem("Toolbar Text/^@T", the cToolbarText of stack "revPreferences") & return after tView  --tp 24-1, add shortcut
    -- OXT-Beyond: the toolbar in the look of the Tools palette (mbRefreshLook)
-   if not revEnvironmentIsWeb() then put toggleMenuItem("Modern Toolbar", revMenubarIsModern()) & return after tView
+   if not oxtEnvironmentIsWeb() then put toggleMenuItem("Modern Toolbar", oxtMenubarIsModern()) & return after tView
    put "-" & return after tView
    put toggleMenuItem("Palettes", gREVPalettes is empty) & return after tView
    put "-" & return after tView
    put toggleMenuItem("Rulers", the mode of stack "revRulersH" is not 0) & return after tView
    put toggleMenuItem("Grid", the grid) & return after tView
    put toggleMenuItem("Backdrop/^@B", the backdrop is not "none") & return after tView  --tp 24-1, add shortcut
-   -- The preference, which revIDEToggleShowIDEStacksInLists toggles
+   -- The preference, which oxtIDEToggleShowIDEStacksInLists toggles
    -- (HyperXTalk 084195cbe)
-   put toggleMenuItem("Show IDE Stacks In Lists", revIDEGetPreference("cShowRevolutionStacks") is true) & return after tView
+   put toggleMenuItem("Show IDE Stacks In Lists", oxtIDEGetPreference("cShowRevolutionStacks") is true) & return after tView
    put "-" & return after tView
    put toggleMenuItem("Show &Invisible Objects" , the showInvisibles) & return after tView
    mbApplyGridSetting  --tp 24-1, ensure grid setting is correct in menu, a custom prop
    return modifyMenu("View", tView)
-end revMenubarViewMenu
+end oxtMenubarViewMenu
 
 ################################################################################
 
-private function revMenubarWindowMenu pContext
+private function oxtMenubarWindowMenu pContext
    local tWdListToShow
-   revIDEUpdateWindowList
+   oxtIDEUpdateWindowList
    setupWindowMenu
    local tWindow
    put sWindowMenuWindows into tWdListToShow  --tp 24-4, check visibility of following 3 stacks
-   if revIDEPaletteIsVisible("Message Box") is true then put tWdListToShow & return & "!nMessage Box/|stack " & QUOTE & "Message Box" & QUOTE into tWdListToShow
-   if revIDEPaletteIsVisible("Tools") is true then put tWdListToShow & return & "!nTools/|stack " & QUOTE & "revTools" & QUOTE into tWdListToShow
-   if revIDEPaletteIsVisible("Project Browser") is true then put tWdListToShow & return & "!nProject Browser/|stack " & QUOTE & "revIDEProjectBrowser" & QUOTE into tWdListToShow
+   if oxtIDEPaletteIsVisible("Message Box") is true then put tWdListToShow & return & "!nMessage Box/|stack " & QUOTE & "Message Box" & QUOTE into tWdListToShow
+   if oxtIDEPaletteIsVisible("Tools") is true then put tWdListToShow & return & "!nTools/|stack " & QUOTE & "revTools" & QUOTE into tWdListToShow
+   if oxtIDEPaletteIsVisible("Project Browser") is true then put tWdListToShow & return & "!nProject Browser/|stack " & QUOTE & "revIDEProjectBrowser" & QUOTE into tWdListToShow
    -- OXT-Beyond: then the IDE's other windows that are open
-   put tWdListToShow & return & revMenubarWindowMenuIDEWindows() into tWdListToShow
+   put tWdListToShow & return & oxtMenubarWindowMenuIDEWindows() into tWdListToShow
    filter lines of tWdListToShow without empty
    if tWdListToShow is empty then put "(No Windows Open" into tWindow
    else put tWdListToShow & return & "-" & return & "Send Window to Back/`" into tWindow
    return modifyMenu("Window", tWindow)
-end revMenubarWindowMenu
+end oxtMenubarWindowMenu
 
 -- OXT-Beyond: the IDE's palettes the Window menu does not list above: all
 -- but the Menubar, the Tools palette, the Message Box and the Project
 -- Browser (listed above), the Inspector (a hidden stack that keeps the
 -- Property Inspectors, listed by what they inspect), the About window
--- (its name opens it: revIDEPaletteToStackName), and the Dictionary, the
--- Guide and the Resource Center (windows to revIDEStackIsIDEWindow, so
+-- (its name opens it: oxtIDEPaletteToStackName), and the Dictionary, the
+-- Guide and the Resource Center (windows to oxtIDEStackIsIDEWindow, so
 -- listed with the user's stacks)
 constant kWindowMenuNotPalettes = "Menubar,Tools,Message Box,Project Browser,Inspector,About,Dictionary,Guide,Resource Center"
 -- OXT-Beyond: the IDE's other windows, by their stacks' names: Home, Learn,
@@ -2523,18 +2526,18 @@ constant kWindowMenuNotPalettes = "Menubar,Tools,Message Box,Project Browser,Ins
 -- Community Stacks, Share Stack, Components, the web IDE's Home and the
 -- Card Navigator. OXT-Beyond Experimental: and the windows of Deploy to
 -- Server (Experimental)... (the Deploy, Try Out and Users windows of the
--- Beyond Remote kit), which revStackNameIsIDEStack takes for the IDE's
+-- Beyond Remote kit), which oxtStackNameIsIDEStack takes for the IDE's
 constant kWindowMenuIDEWindows = "revHub,revLearn,revAcademy,revAcademyStage,revReleaseNotes,revAbout,revCommunityStacks,revShareStack,revComponents,revComponentsProgress,revWebHome,Card Navigator,BeyondRemoteDeploy,BeyondRemoteTryOut,BeyondRemoteUsers"
 
 -- OXT-Beyond: the lines of the Window menu for the IDE's windows that are
 -- open and shown and that the lines before them leave out. Those list the
 -- user's stacks, the script editors, the Dictionary and the Resource Center
--- (revIDEStackIsWindow), then the Message Box, the Tools palette and the
+-- (oxtIDEStackIsWindow), then the Message Box, the Tools palette and the
 -- Project Browser, and until 0.2.8-dp.2.1 that was all: a window such as
 -- the Extension Manager or a Property Inspector, once behind another,
 -- could not be brought back from the menu (OpenXTalkPaul, openxtalk.org
 -- p=26643). These lines list:
---   - the palettes the IDE knows by name (revIDEAvailablePalettes, but
+--   - the palettes the IDE knows by name (oxtIDEAvailablePalettes, but
 --     kWindowMenuNotPalettes), by those names, as the Tools menu does: the
 --     Extension Manager, the Extension Builder, the Preferences, ...
 --   - each Property Inspector, by what it inspects (its title)
@@ -2545,53 +2548,53 @@ constant kWindowMenuIDEWindows = "revHub,revLearn,revAcademy,revAcademyStage,rev
 --     its title
 -- in the order of their labels. Each line is as the three lines before
 -- are, "!n<label>/|stack "<name>"", so a pick goes to the window as theirs
--- do (revMenubarWindowMenuPick). A window the lines before list is not
+-- do (oxtMenubarWindowMenuPick). A window the lines before list is not
 -- listed again, nor one that is closed, hidden, or a dialog or a menu
 -- (mode 5 and up)
-private function revMenubarWindowMenuIDEWindows
+private function oxtMenubarWindowMenuIDEWindows
    local tPalette, tStack, tLabelOf, tBrowser, tLabel, tMode, tLines
-   repeat for each item tPalette in revIDEAvailablePalettes()
+   repeat for each item tPalette in oxtIDEAvailablePalettes()
       if tPalette is among the items of kWindowMenuNotPalettes then next repeat
-      put revIDEPaletteToStackName(tPalette) into tStack
+      put oxtIDEPaletteToStackName(tPalette) into tStack
       if tStack is not empty then put tPalette into tLabelOf[tStack]
    end repeat
-   put revIDEAppBrowserStack() into tBrowser
+   put oxtIDEAppBrowserStack() into tBrowser
    repeat for each line tStack in the openStacks
-      if revIDEStackIsWindow(tStack) then next repeat
+      if oxtIDEStackIsWindow(tStack) then next repeat
       put the mode of stack tStack into tMode
       if tMode < 1 or tMode > 4 or not the visible of stack tStack then next repeat
       if tStack is among the keys of tLabelOf then
          put tLabelOf[tStack] into tLabel
       else if tStack begins with "revPropertyInspector " then
-         put "Inspector:" && revMenubarWindowMenuTitle(tStack) into tLabel
+         put "Inspector:" && oxtMenubarWindowMenuTitle(tStack) into tLabel
       else if tStack is among the items of kWindowMenuIDEWindows or tStack is tBrowser \
             or the cOXTWindowMenu of stack tStack is true then
-         put revMenubarWindowMenuTitle(tStack) into tLabel
+         put oxtMenubarWindowMenuTitle(tStack) into tLabel
       else
          next repeat
       end if
-      put "!n" & revMenubarEscapeStackNameForMenu(tLabel) & "/|stack " & quote & tStack & quote & return after tLines
+      put "!n" & oxtMenubarEscapeStackNameForMenu(tLabel) & "/|stack " & quote & tStack & quote & return after tLines
    end repeat
    delete the last char of tLines
    sort lines of tLines
    return tLines
-end revMenubarWindowMenuIDEWindows
+end oxtMenubarWindowMenuIDEWindows
 
 -- OXT-Beyond: a window's title, or its name when it has none
-private function revMenubarWindowMenuTitle pStack
+private function oxtMenubarWindowMenuTitle pStack
    local tTitle
    put the title of stack pStack into tTitle
    if tTitle is empty then put the short name of stack pStack into tTitle
    return tTitle
-end revMenubarWindowMenuTitle
+end oxtMenubarWindowMenuTitle
 
 ################################################################################
 
-private function revMenubarHelpMenu pContext
+private function oxtMenubarHelpMenu pContext
    local tHelp
    -- OXT-Beyond: Home, the IDE's welcome stack (the web IDE adds the same
-   -- item in revWebIDEMenu)
-   if not revEnvironmentIsWeb() then
+   -- item in oxtWebIDEMenu)
+   if not oxtEnvironmentIsWeb() then
       put "Welcome to OXT-Beyond" & return & "-" & return after tHelp
    end if
    put "Dictionary/|Dictionary" & return after tHelp  --main dictionary
@@ -2603,7 +2606,7 @@ private function revMenubarHelpMenu pContext
    -- OXT-Beyond: the places of Home (palettes/home): the Academy, the
    -- how-to lessons (tl's), the guides (tp's 'allguides.oxtstack') and the
    -- examples. ("Lessons" and "Demos", their names before Home, still
-   -- work when a script picks them: revMenubarHelpMenuPick.)
+   -- work when a script picks them: oxtMenubarHelpMenuPick.)
    put "xTalk Academy" & return after tHelp
    put "How-to" & return after tHelp
    put "Guides" & return after tHelp
@@ -2615,11 +2618,11 @@ private function revMenubarHelpMenu pContext
    put "-" & return after tHelp
    put "About" after tHelp
    return modifyMenu("Help", tHelp)
-end revMenubarHelpMenu
+end oxtMenubarHelpMenu
 
 ################################################################################
 
-function revMenubarAdditionalContextMenu pIndent
+function oxtMenubarAdditionalContextMenu pIndent
    local tIndent, tText
    repeat pIndent
       put tab after tIndent
@@ -2627,20 +2630,20 @@ function revMenubarAdditionalContextMenu pIndent
    put return & tIndent & "-" after tText
    put return & tIndent & "Show In Project Browser" after tText  --tp 24-5, removed "Show Documentation" after tText
    return tText
-end revMenubarAdditionalContextMenu
+end oxtMenubarAdditionalContextMenu
 
-function revMenubarSendContextMenu pObject, pIndent
+function oxtMenubarSendContextMenu pObject, pIndent
    local tIndent, tHandlerList, tText
    repeat pIndent
       put tab after tIndent
    end repeat
-   put revListMenuHandlers(pObject, the cSort of stack "revPreferences", pIndent + 1) into tHandlerList
+   put oxtListMenuHandlers(pObject, the cSort of stack "revPreferences", pIndent + 1) into tHandlerList
    put tIndent & enableMenuItem("Send Message", tHandlerList is not tIndent & tab) after tText
    if tHandlerList is not tIndent & tab then put return & tHandlerList after tText
    return tText
-end revMenubarSendContextMenu
+end oxtMenubarSendContextMenu
 
-function revMenubarStackContextMenu pStack, pIndent
+function oxtMenubarStackContextMenu pStack, pIndent
    global gRevLanguageNames
    local tIndent, tText
    repeat pIndent
@@ -2685,19 +2688,19 @@ function revMenubarStackContextMenu pStack, pIndent
       else put tIndent & "Stop Profiling Scripts..." & return after tText
       put tIndent & "-" & return after tText
    end if
-   put revMenubarSendContextMenu(pStack, pIndent) after tText
-   put revMenubarAdditionalContextMenu(pIndent) after tText
+   put oxtMenubarSendContextMenu(pStack, pIndent) after tText
+   put oxtMenubarAdditionalContextMenu(pIndent) after tText
    return tText
-end revMenubarStackContextMenu
+end oxtMenubarStackContextMenu
 
-function revMenuBarCardContextMenu pCard, pIndent
+function oxtMenuBarCardContextMenu pCard, pIndent
    local tIndent
    repeat pIndent
       put tab after tIndent
    end repeat
    local tTargetStack, tText
-   put revIDEStackOfObject(pCard) into tTargetStack
-   put revMenuBarStandardContextMenu(pCard, pIndent) & return into tText
+   put oxtIDEStackOfObject(pCard) into tTargetStack
+   put oxtMenuBarStandardContextMenu(pCard, pIndent) & return into tText
    put tIndent & "-" & return after tText
    put tIndent & enableMenuItem("Paste Objects", the clipboard is "objects" and the mode of stack tTargetStack is 1) & return after tText
    put tIndent & "-" & return after tText
@@ -2705,27 +2708,27 @@ function revMenuBarCardContextMenu pCard, pIndent
    put tIndent & "Clone Card" & return after tText
    put tIndent & "Delete Card" & return after tText
    put tIndent & "-" & return after tText
-   put revMenubarSendContextMenu(pCard, pIndent) after tText
-   put revMenubarAdditionalContextMenu(pIndent) after tText
+   put oxtMenubarSendContextMenu(pCard, pIndent) after tText
+   put oxtMenubarAdditionalContextMenu(pIndent) after tText
    return tText
-end revMenuBarCardContextMenu
+end oxtMenuBarCardContextMenu
 
-function revMenuBarObjectContextMenu pExtraText, pObject, pIndent, pSelectable
+function oxtMenuBarObjectContextMenu pExtraText, pObject, pIndent, pSelectable
    local tIndent, tText
    repeat pIndent
       put tab after tIndent
    end repeat
-   put revMenuBarStandardContextMenu(pObject, pIndent, pSelectable) & return into tText
+   put oxtMenuBarStandardContextMenu(pObject, pIndent, pSelectable) & return into tText
    repeat for each line tLine in pExtraText
       put tIndent & tLine & return after tText
    end repeat
    put tIndent & "-" & return after tText
-   put revMenubarSendContextMenu(pObject, pIndent) after tText
-   put revMenubarAdditionalContextMenu(pIndent) after tText
+   put oxtMenubarSendContextMenu(pObject, pIndent) after tText
+   put oxtMenubarAdditionalContextMenu(pIndent) after tText
    return tText
-end revMenuBarObjectContextMenu
+end oxtMenuBarObjectContextMenu
 
-function revMenuBarStandardContextMenu pObject, pIndent, pSelectable
+function oxtMenuBarStandardContextMenu pObject, pIndent, pSelectable
    local tIndent, tText
    repeat pIndent
       put tab after tIndent
@@ -2737,40 +2740,40 @@ function revMenuBarStandardContextMenu pObject, pIndent, pSelectable
    put tIndent & enableMenuItem("Cut", pSelectable) & return after tText
    put tIndent & enableMenuItem("Copy", pSelectable) after tText
    return tText
-end revMenuBarStandardContextMenu
+end oxtMenuBarStandardContextMenu
 
-function revBuildContextSensitiveMenu pExtraText, pTarget, pType, pSelectable
+function oxtBuildContextSensitiveMenu pExtraText, pTarget, pType, pSelectable
    local tText, tTargetStack
    # The type of the target is the word after card or bkgnd in a stack whose
    # hcAddressing is true: card button id 3 of card id 1002 is a button's
-   # (revIDETypeOfObject)
+   # (oxtIDETypeOfObject)
    if word 1 of pTarget is "stack" then
-      put revMenuBarStackContextMenu(pTarget, 0) into tText
+      put oxtMenubarStackContextMenu(pTarget, 0) into tText
       return tText
    end if
-   put revIDEStackOfObject(pTarget) into tTargetStack
-   if revIDETypeOfObject(pTarget) is "card" then
-      put revMenuBarCardContextMenu(pTarget,0) into tText
+   put oxtIDEStackOfObject(pTarget) into tTargetStack
+   if oxtIDETypeOfObject(pTarget) is "card" then
+      put oxtMenuBarCardContextMenu(pTarget,0) into tText
       put return & "-" after tText
       put return & "Stack" after tText
-      put return & revMenuBarStackContextMenu(tTargetStack, 1) after tText
+      put return & oxtMenubarStackContextMenu(tTargetStack, 1) after tText
       return tText
    end if
-   put revMenuBarObjectContextMenu(pExtraText, pTarget,0, pSelectable) into tText
+   put oxtMenuBarObjectContextMenu(pExtraText, pTarget,0, pSelectable) into tText
    put return & "-" after tText
    put return & enableMenuItem("Clear", pSelectable) after tText
    put return & "-" after tText
    put return & "Card" after tText
-   put return & revMenuBarCardContextMenu(the long id of this card of tTargetStack, 1) after tText
+   put return & oxtMenuBarCardContextMenu(the long id of this card of tTargetStack, 1) after tText
    put return & "-" after tText
    put return & "Stack" after tText
-   put return & revMenuBarStackContextMenu(tTargetStack, 1) after tText
+   put return & oxtMenubarStackContextMenu(tTargetStack, 1) after tText
    return tText
-end revBuildContextSensitiveMenu
+end oxtBuildContextSensitiveMenu
 
-function revMenubarContextMenu pType, pTarget
+function oxtMenubarContextMenu pType, pTarget
    local tSelectable, tText
-   put revIDEObjectsAreSelectable(sMenuTarget) into tSelectable 
+   put oxtIDEObjectsAreSelectable(sMenuTarget) into tSelectable 
    switch pType
       case "group"
          put enableMenuItem("Paste into Group", tSelectable and the clipboard is "objects") & return after tText
@@ -2789,8 +2792,8 @@ function revMenubarContextMenu pType, pTarget
          put enableMenuItem("Make Original Size", the formattedWidth of pTarget is not the width of pTarget \
                or the formattedHeight of pTarget is not the height of pTarget) & return after tText
          -- an image made from an SVG can become graphics (revidelibrary's
-         -- revIDEConvertDrawingToGraphics); the item is only there for one
-         if revIDEImageIsDrawing(pTarget) then
+         -- oxtIDEConvertDrawingToGraphics); the item is only there for one
+         if oxtIDEImageIsDrawing(pTarget) then
             put "-" & return after tText
             put enableMenuItem("Convert to Graphics", tSelectable) & return after tText
          end if
@@ -2829,41 +2832,41 @@ function revMenubarContextMenu pType, pTarget
          put enableMenuItem("TopLevel Panel Stack", the menuName of pTarget is not empty) & return after tText
          break
    end switch
-   put revBuildContextSensitiveMenu(tText, pTarget, , tSelectable) into tText
+   put oxtBuildContextSensitiveMenu(tText, pTarget, , tSelectable) into tText
    return modifyMenu(pType, tText)
-end revMenubarContextMenu
+end oxtMenubarContextMenu
 
-on revMenubarSetContextMenu pType, pTarget
-   set the text of button "context" of me to revMenubarContextMenu(pType, pTarget)
-   set the script of button "context" of me to "on menuPick pWhich; revMenubarContextMenuPick pWhich; end menuPick"
-end revMenubarSetContextMenu
+on oxtMenubarSetContextMenu pType, pTarget
+   set the text of button "context" of me to oxtMenubarContextMenu(pType, pTarget)
+   set the script of button "context" of me to "on menuPick pWhich; oxtMenubarContextMenuPick pWhich; end menuPick"
+end oxtMenubarSetContextMenu
 
-on revMenubarPopupContextualMenu pTargets
+on oxtMenubarPopupContextualMenu pTargets
    local tTarget, tTargetStack
    if pTargets is not empty then put the long id of (line 1 of pTargets) into tTarget
    else put the long id of the target into tTarget 
-   put revTargetStack(tTarget) into tTargetStack
+   put oxtTargetStack(tTarget) into tTargetStack
    put empty into sMenuTarget
    repeat for each line tLine in pTargets
       if sMenuTarget is empty then put tLine into sMenuTarget
       else put return & tLine after sMenuTarget
    end repeat
    if the number of lines in sMenuTarget > 1 then
-      revMenubarSetContextMenu "multiple", tTarget
+      oxtMenubarSetContextMenu "multiple", tTarget
    else
-      # (revIDETypeOfObject: in a stack whose hcAddressing is true, as an
+      # (oxtIDETypeOfObject: in a stack whose hcAddressing is true, as an
       # imported HyperCard stack's is, a control's name begins with card or
       # bkgnd, card button "OK", and the type is the word after it)
       local tType
-      put revIDETypeOfObject(the name of tTarget) into tType
+      put oxtIDETypeOfObject(the name of tTarget) into tType
       switch tType
          case "button"
-            if the menuName of tTarget is not empty then revMenubarSetContextMenu "menu", tTarget
-            else revMenubarSetContextMenu "button", tTarget
+            if the menuName of tTarget is not empty then oxtMenubarSetContextMenu "menu", tTarget
+            else oxtMenubarSetContextMenu "button", tTarget
             break
          case "graphic"
-            if the style of tTarget is "polygon" then revMenubarSetContextMenu "polygon", tTarget
-            else revMenubarSetContextMenu "standard", tTarget
+            if the style of tTarget is "polygon" then oxtMenubarSetContextMenu "polygon", tTarget
+            else oxtMenubarSetContextMenu "standard", tTarget
             break
          case "card"
          case "group"
@@ -2871,15 +2874,15 @@ on revMenubarPopupContextualMenu pTargets
          case "field"
          case "player"
          case "widget"
-            revMenubarSetContextMenu tType, tTarget
+            oxtMenubarSetContextMenu tType, tTarget
             break
          default
-            revMenubarSetContextMenu "standard", tTarget
+            oxtMenubarSetContextMenu "standard", tTarget
             break
       end switch
    end if
    popup button "context" of me
-end revMenubarPopupContextualMenu
+end oxtMenubarPopupContextualMenu
 
 ################################################################################
 
@@ -2887,7 +2890,7 @@ private function modifyMenu pMenuName, pMenu
    if the last char of pMenu is not return then put return after pMenu
    -- OXT-Beyond: the web IDE leaves out what a browser cannot do
    -- (revWebIDELibrary)
-   if revEnvironmentIsWeb() then return revWebIDEMenu(pMenuName, pMenu)
+   if oxtEnvironmentIsWeb() then return oxtWebIDEMenu(pMenuName, pMenu)
    return pMenu
 end modifyMenu
 
@@ -2909,7 +2912,7 @@ end markMenuItem
 ################################################################################
 
 --ok 07-3, returns formatted list of handler names for context menu
-function revListMenuHandlers pObject, pSort, pIndentationLevel
+function oxtListMenuHandlers pObject, pSort, pIndentationLevel
    local tRawHandlers, tIndent, tFormattedHandlers
    put the revAvailableHandlers of pObject into tRawHandlers
    if pIndentationLevel is an integer then
@@ -2942,7 +2945,7 @@ function revListMenuHandlers pObject, pSort, pIndentationLevel
    if pSort then sort lines of tFormattedHandlers  --sort a-z
    if tFormattedHandlers is empty then put tIndent into tFormattedHandlers
    return tFormattedHandlers
-end revListMenuHandlers
+end oxtListMenuHandlers
 
 on unIconifyStack
    global gREVBackDropRestore, gREVRestore
@@ -2955,7 +2958,7 @@ on unIconifyStack
    repeat with i = tNoLines down to 1
       put line i of tOpenStacksList into tLine
       if tLine is "revMenuBar" then next repeat
-      if revMetaDataGet(the name of stack tLine, "general", "AlreadyHidden") then next repeat  --prevent hidden stack reappearing
+      if oxtMetadataGet(the name of stack tLine, "general", "AlreadyHidden") then next repeat  --prevent hidden stack reappearing
       if there is a stack tLine and not the visible of stack tLine then show stack tLine
    end repeat
    set the cREVMaxList of stack "revMenuBar" to empty
@@ -2989,7 +2992,7 @@ on iconifyStack
    put the openStacks into tOpenStackslist
    repeat for each line l in tOpenStacksList
       if l is "revMenuBar" then next repeat
-      revMetaDataSet the name of stack l, "general", "AlreadyHidden", not the visible of stack l  --prevent hidden stack reappearing
+      oxtMetadataSet the name of stack l, "general", "AlreadyHidden", not the visible of stack l  --prevent hidden stack reappearing
       put l & cr after tMaxlist
       hide stack l
    end repeat
@@ -3028,7 +3031,7 @@ end mbHideWhileIconic
 
 ################################################################################
 
-on revMenubarMenuPick pWhich
+on oxtMenubarMenuPick pWhich
    -- OXT-Beyond: a menu item chosen while the IDE is minimized brings the
    -- IDE back first, as the Mac's Hide does. On a Mac the menu bar stays at
    -- the top of the screen while the IDE is minimized, and its items (and
@@ -3039,68 +3042,68 @@ on revMenubarMenuPick pWhich
    if the iconic of stack "revMenuBar" then unIconifyStack
    switch the short name of the target
       case "File"
-         revMenubarFileMenuPick pWhich
+         oxtMenubarFileMenuPick pWhich
          break
       case "Edit"
-         revMenubarEditMenuPick pWhich
+         oxtMenubarEditMenuPick pWhich
          break
       case "Tools"
-         revMenubarToolsMenuPick pWhich
+         oxtMenubarToolsMenuPick pWhich
          break
       case "Object"
-         revMenubarObjectMenuPick pWhich
+         oxtMenubarObjectMenuPick pWhich
          break
       case "Text"
-         revMenubarTextMenuPick pWhich
+         oxtMenubarTextMenuPick pWhich
          break
       case "Development"
-         revMenubarDevelopmentMenuPick pWhich
+         oxtMenubarDevelopmentMenuPick pWhich
          break
       case "View"
-         revMenubarViewMenuPick pWhich
+         oxtMenubarViewMenuPick pWhich
          break
       case "Window"
-         revMenubarWindowMenuPick pWhich
+         oxtMenubarWindowMenuPick pWhich
          break
       case "Help"
-         revMenubarHelpMenuPick pWhich
+         oxtMenubarHelpMenuPick pWhich
          break
    end switch
-end revMenubarMenuPick
+end oxtMenubarMenuPick
 
-on revMenubarContextMenuPick pWhich
-   revMenubarContextMenuPickTarget pWhich, sMenuTarget
-end revMenubarContextMenuPick
+on oxtMenubarContextMenuPick pWhich
+   oxtMenubarContextMenuPickTarget pWhich, sMenuTarget
+end oxtMenubarContextMenuPick
 
-on revMenubarContextMenuPickTarget pWhich, pTarget
+on oxtMenubarContextMenuPickTarget pWhich, pTarget
    local tTargetStack
-   put revIDEStackOfObject(line 1 of pTarget) into tTargetStack
+   put oxtIDEStackOfObject(line 1 of pTarget) into tTargetStack
    set the itemdelimiter to "|"
    switch item 1 of pWhich
       ######## OBJECTS #########
       case "Edit Script"
-         revIDEEditScriptOfObjects pTarget
+         oxtIDEEditScriptOfObjects pTarget
          break
       case "Edit Behavior Script"
-         revIDEEditScriptOfObjects the behavior of pTarget
+         oxtIDEEditScriptOfObjects the behavior of pTarget
          break
       case "Property Inspector"
-         revIDEOpenInspectorForObjects pTarget
+         oxtIDEOpenInspectorForObjects pTarget
          break
       case "Cut"
-         revIDECutObjects pTarget
+         oxtIDECutObjects pTarget
          break
       case "Copy"
-         revIDECopyObjects pTarget
+         oxtIDECopyObjects pTarget
          break
       case "Lock Location"
-         revIDEToggleLockLocationOfObjects pTarget
+         oxtIDEToggleLockLocationOfObjects pTarget
          break
       case "Show Documentation"
-         revIDEGoToObjectAPI pTarget
+         oxtIDEGoToObjectAPI pTarget
          break
       case "Show In Project Browser"
-         revIDEShowInProjectBrowser pTarget
+         oxtIDEShowInProjectBrowser pTarget
          break
          ######## GRAPHIC SPECIFIC #########
       case "Reshape Graphic"
@@ -3109,37 +3112,37 @@ on revMenubarContextMenuPickTarget pWhich, pTarget
          else set the editMode of pTarget to "polygon"
          break
       case "Copy as SVG Path"
-         revOXTIDEGraphicPointsToSVGPath pTarget
+         oxtOXTIDEGraphicPointsToSVGPath pTarget
          break
          ######## GROUP SPECIFIC #########
       case "Edit Group"
-         revIDEEditGroup pTarget
+         oxtIDEEditGroup pTarget
          break
       case "Ungroup"
-         revIDEUngroup pTarget
+         oxtIDEUngroup pTarget
          break
       case "Paste into Group"
-         revIDEPasteIntoGroup pTarget
+         oxtIDEPasteIntoGroup pTarget
          break
       case "Clear"
-         revIDEActionClearObjects pTarget
+         oxtIDEActionClearObjects pTarget
          break
          ######## IMAGE SPECIFIC #########
       case "Paint Tools"
-         revIDETogglePaintAndDrawTools
+         oxtIDETogglePaintAndDrawTools
          break
       case "Launch Editor"
-         revIDEEditImage pTarget
+         oxtIDEEditImage pTarget
          break
       case "Magnify"
-         revIDEToggleMagnifyOfImage pTarget
+         oxtIDEToggleMagnifyOfImage pTarget
          break
       case "Make Original Size"
-         revIDEMakeImageOriginalSize pTarget
+         oxtIDEMakeImageOriginalSize pTarget
          break
       case "Convert to Graphics"
          local tGraphics
-         put revIDEConvertDrawingToGraphics(pTarget) into tGraphics
+         put oxtIDEConvertDrawingToGraphics(pTarget) into tGraphics
          if the result is not empty then
             answer error "Could not convert the image to graphics:" && the result
          else if tGraphics is not empty then
@@ -3148,20 +3151,20 @@ on revMenubarContextMenuPickTarget pWhich, pTarget
          break
          ######## FIELD SPECIFIC #########
       case "Paste Text"
-         revIDEActionPasteTextIntoField pTarget
+         oxtIDEActionPasteTextIntoField pTarget
          break
       case "Lock Text"
-         revIDEToggleLockTextOfField pTarget
+         oxtIDEToggleLockTextOfField pTarget
          break
       case "Can Receive Keyboard Focus"
-         revIDEToggleTraversalOnOfField pTarget
+         oxtIDEToggleTraversalOnOfField pTarget
          break
          ######## PLAYER SPECIFIC #########
       case "Play"
-         revIDEStartPlayingPlayer pTarget
+         oxtIDEStartPlayingPlayer pTarget
          break
       case "Stop"
-         revIDEStopPlayingPlayer pTarget
+         oxtIDEStopPlayingPlayer pTarget
          break
       case "Pause"
          revIDETogglePauseOfPlayer
@@ -3172,38 +3175,38 @@ on revMenubarContextMenuPickTarget pWhich, pTarget
          break
          ######## STACK SPECIFIC ########
       case "New Card"
-         revIDEActionNewCard
+         oxtIDEActionNewCard
          break
       case "Clone Card"
-         revIDEDuplicateCard
+         oxtIDEDuplicateCard
          break
       case "Delete Card"
-         if word 1 of pTarget is "stack" then revIDEActionDeleteCard
-         else revIDEDeleteCard pTarget
+         if word 1 of pTarget is "stack" then oxtIDEActionDeleteCard
+         else oxtIDEDeleteCard pTarget
          break
       case "Save"
-         revIDESaveStack tTargetStack
+         oxtIDESaveStack tTargetStack
          break
       case "Paste Objects"
-         revIDEPasteOntoStack tTargetStack
+         oxtIDEPasteOntoStack tTargetStack
          break
       case "Stack Mode"
-         revIDESetModeOfStack tTargetStack, item 2 of pWhich
+         oxtIDESetModeOfStack tTargetStack, item 2 of pWhich
          break
       case "New Substack"
-         revIDENewSubstackOfStack the short name of tTargetStack
+         oxtIDENewSubstackOfStack the short name of tTargetStack
          break
       case "Close And Remove From Memory"
-         revIDECloseStack tTargetStack, true
+         oxtIDECloseStack tTargetStack, true
          break
       case "Delete Substack"
-         revIDEDeleteSubstack tTargetStack
+         oxtIDEDeleteSubstack tTargetStack
          break
       case "Standalone Application Settings..."
-         revIDEStandaloneSettingsForStack tTargetStack
+         oxtIDEStandaloneSettingsForStack tTargetStack
          break
       case "Save As Standalone Application..."
-         revIDESaveAsStandalone tTargetStack
+         oxtIDESaveAsStandalone tTargetStack
          break
       case "Start Profiling Scripts"
          scriptprofilerStartProfiler the short name of tTargetStack
@@ -3213,93 +3216,93 @@ on revMenubarContextMenuPickTarget pWhich, pTarget
          break
          ######## MULTI OBJECT SPECIFIC #########
       case "Align"
-         revIDEAlignControls pTarget, item 2 of pWhich
+         oxtIDEAlignControls pTarget, item 2 of pWhich
          break
       case "Send Message"
-         revIDESendMessageToObject item 2 of pWhich, pTarget
+         oxtIDESendMessageToObject item 2 of pWhich, pTarget
          break
       case "Group"
-         revIDEGroupObjects pTarget
+         oxtIDEGroupObjects pTarget
          if the result is empty and exists(it) then select it
          else beep
          break
          ######### SUBMENUS ########
       case "Card"
-         revMenubarContextMenuPickTarget item 2 to 3 of pWhich, the long id of this card of tTargetStack
+         oxtMenubarContextMenuPickTarget item 2 to 3 of pWhich, the long id of this card of tTargetStack
          break
       case "Stack"
-         revMenubarContextMenuPickTarget item 2 to 3 of pWhich, tTargetStack
+         oxtMenubarContextMenuPickTarget item 2 to 3 of pWhich, tTargetStack
          break
       default
          break
    end switch
-end revMenubarContextMenuPickTarget
+end oxtMenubarContextMenuPickTarget
 
 ######## FILE MENU ##########
-on revMenubarFileMenuPick pWhich
+on oxtMenubarFileMenuPick pWhich
    switch pWhich
       case "New Substack"
-         revIDENewSubstack the long id of the topStack
+         oxtIDENewSubstack the long id of the topStack
          break
       case "Open Stack..."
-         revIDEActionOpenStack
+         oxtIDEActionOpenStack
          send "generateThumbOfStack" to stack "revIDElibrary"
          break
       case "Close"
-         revIDECloseStack the long id of the topStack, false
+         oxtIDECloseStack the long id of the topStack, false
          break
       case "Close and Remove From Memory"
-         revIDECloseStack the long id of the topStack, true
+         oxtIDECloseStack the long id of the topStack, true
          break
       case "Save"
-         revIDESaveStack the long id of the topStack
+         oxtIDESaveStack the long id of the topStack
          break
       case "Save As..."
-         revIDEActionSaveStackAs the long id of the topStack
+         oxtIDEActionSaveStackAs the long id of the topStack
          break
-      -- OXT-Beyond: in the web IDE only (revWebIDEMenu)
+      -- OXT-Beyond: in the web IDE only (oxtWebIDEMenu)
       case "Download Stack"
-         revWebIDEDownloadStack the long id of the topStack
+         oxtWebIDEDownloadStack the long id of the topStack
          break
       case "Download Stack To..."
-         revWebIDEDownloadStackTo the long id of the topStack
+         oxtWebIDEDownloadStackTo the long id of the topStack
          break
       case "Save As Standalone Application..."
-         revIDESaveAsStandalone the long id of the topStack
+         oxtIDESaveAsStandalone the long id of the topStack
          break
       case "Standalone Application Settings..."
-         revIDEStandaloneSettingsForStack the long id of the topStack
+         oxtIDEStandaloneSettingsForStack the long id of the topStack
          break
       -- OXT-Beyond Experimental: Beyond Remote's Deploy to Server
       case "Deploy to Server (Experimental)..."
-         revMenubarDeployToServer
+         oxtMenubarDeployToServer
          break
       -- OXT-Beyond: packs the stack for the OXT Community Stacks
       case "Share Stack..."
-         revIDEActionShareStack the long id of the topStack
+         oxtIDEActionShareStack the long id of the topStack
          break
       -- OXT-Beyond: the gallery of stacks that people share
       case "Community Stacks..."
-         revIDEActionCommunityStacks
+         oxtIDEActionCommunityStacks
          break
       case "Move Substack to File..."
-         revIDEMoveSubstackToFile the long id of the topStack
+         oxtIDEMoveSubstackToFile the long id of the topStack
          break
       case "Revert To Saved..."
-         revIDERevertToSavedStack the long id of the topStack
+         oxtIDERevertToSavedStack the long id of the topStack
          break
       case "Page Setup..."
-         revIDEPrintPageSetup
+         oxtIDEPrintPageSetup
          break
       case "Print Card..."
-         revIDEPrintCurrentCard
+         oxtIDEPrintCurrentCard
          break
       case "Print Field..."
-         revIDEPrintField the long ID of the selectedobject
+         oxtIDEPrintField the long ID of the selectedobject
          break
       case "Quit"
       case "Exit"
-         revIDEQuit
+         oxtIDEQuit
          break
       default
          set the itemDel to "|"
@@ -3308,39 +3311,39 @@ on revMenubarFileMenuPick pWhich
             case "New Stack"
                local tStackType
                put item 2 of pWhich into tStackType
-               if tStackType is "Script Only Stack" then revIDEActionNewScriptOnlyStack
+               if tStackType is "Script Only Stack" then oxtIDEActionNewScriptOnlyStack
                else if tStackType is "Default Size" then
-                  revIDEActionNewMainstack "Default Size"  --pm 21-9, need method to set default stack size in preferences
-               else revIDEActionNewMainstack tStackType
+                  oxtIDEActionNewMainstack "Default Size"  --pm 21-9, need method to set default stack size in preferences
+               else oxtIDEActionNewMainstack tStackType
                break
             case "Open Recent File"
                local tRecentStack
                put item 2 of pWhich into tRecentStack
                if tRecentStack is kClearRecentFiles then
-                  revIDESetPreference "cRecentStackPaths", empty
+                  oxtIDESetPreference "cRecentStackPaths", empty
                   ideMessageSend "ideRecentFilesChanged"
-               else revIDEOpenStack tRecentStack
+               else oxtIDEOpenStack tRecentStack
                break
-            -- OXT-Beyond: in the web IDE only (revWebIDEMenu)
+            -- OXT-Beyond: in the web IDE only (oxtWebIDEMenu)
             case "Download File"
-               revWebIDEDownloadFile item 2 of pWhich
+               oxtWebIDEDownloadFile item 2 of pWhich
                break
             case "Import Stack"
-               if item 2 of pWhich is "hypercard" then revIDEActionImportHyperCardStack
+               if item 2 of pWhich is "hypercard" then oxtIDEActionImportHyperCardStack
                if item 2 of pWhich is "hypercardscripts" then
-                  revIDESetPreference "cHyperCardFixScripts", (revIDEGetPreference("cHyperCardFixScripts") is false)
+                  oxtIDESetPreference "cHyperCardFixScripts", (oxtIDEGetPreference("cHyperCardFixScripts") is false)
                end if
                if item 2 of pWhich is "hypercardorder" then
-                  revIDESetPreference "cHyperCardMessageOrder", (revIDEGetPreference("cHyperCardMessageOrder") is false)
+                  oxtIDESetPreference "cHyperCardMessageOrder", (oxtIDEGetPreference("cHyperCardMessageOrder") is false)
                end if
                if item 2 of pWhich is "hypercardlook" then
-                  revIDESetPreference "cHyperCardClassicLook", (revIDEGetPreference("cHyperCardClassicLook") is false)
+                  oxtIDESetPreference "cHyperCardClassicLook", (oxtIDEGetPreference("cHyperCardClassicLook") is false)
                end if
                if item 2 of pWhich is "hypercardfonts" then
-                  revIDESetPreference "cHyperCardMacFonts", (revIDEGetPreference("cHyperCardMacFonts") is false)
+                  oxtIDESetPreference "cHyperCardMacFonts", (oxtIDEGetPreference("cHyperCardMacFonts") is false)
                end if
                if item 2 of pWhich is "hypercardsummary" then
-                  revIDESetPreference "cHyperCardImportSummary", (revIDEGetPreference("cHyperCardImportSummary") is false)
+                  oxtIDESetPreference "cHyperCardImportSummary", (oxtIDEGetPreference("cHyperCardImportSummary") is false)
                end if
                break
             case "Browse Recent Files..."
@@ -3357,19 +3360,19 @@ on revMenubarFileMenuPick pWhich
                   case "video"
                   case "text"
                   case "graph"
-                     revIDEActionImportControl tType
+                     oxtIDEActionImportControl tType
                      break
                   case "Snapshot of Screen"
-                     revIDEImportSnapshot "screen"
+                     oxtIDEImportSnapshot "screen"
                      break
                   case "Snapshot of Selected Object"
-                     revIDEImportSnapshot "object", the selobj
+                     oxtIDEImportSnapshot "object", the selobj
                      break
                   case "image folder"
                   case "audio folder"
                   case "video folder"
                   case "text folder"
-                     revIDEActionImportControlFromFolder word 1 of tType
+                     oxtIDEActionImportControlFromFolder word 1 of tType
                      break
                end switch
                break
@@ -3378,16 +3381,16 @@ on revMenubarFileMenuPick pWhich
                switch tType
                   case "image"
                   case "video"
-                     revIDEActionImportControl tType, true
+                     oxtIDEActionImportControl tType, true
                      break
                   case "image folder"
                   case "video folder"
-                     revIDEActionImportControlFromFolder word 1 of tType, true
+                     oxtIDEActionImportControlFromFolder word 1 of tType, true
                      break
                end switch
          end switch
    end switch
-end revMenubarFileMenuPick
+end oxtMenubarFileMenuPick
 
 -- OXT-Beyond Experimental: File > Deploy to Server (Experimental)...
 -- opens Beyond Remote's Deploy window (tools/remote/ide/
@@ -3398,26 +3401,26 @@ end revMenubarFileMenuPick
 -- in its ide folder, and the window then fills in the kit it sits in; in
 -- a checkout it is the window of tools/remote/ide, and the user chooses a
 -- kit. Modeless, so that its buttons work whatever tool is chosen.
-private command revMenubarDeployToServer
+private command oxtMenubarDeployToServer
    local tFile, tError
-   put revMenubarDeployToServerFile() into tFile
+   put oxtMenubarDeployToServerFile() into tFile
    if tFile is empty then
       answer error "Deploy to Server is missing from this copy of OXT-Beyond." with "OK"
-      exit revMenubarDeployToServer
+      exit oxtMenubarDeployToServer
    end if
    try
       modeless stack tFile
    catch tError
       answer error "The Deploy to Server window could not open." with "OK"
    end try
-end revMenubarDeployToServer
+end oxtMenubarDeployToServer
 
 -- OXT-Beyond Experimental: the Deploy window's file: in the package's
 -- kit, else in the checkout the IDE runs from (ide/Toolset is two
 -- folders below the checkout's top), else empty
-function revMenubarDeployToServerFile
+function oxtMenubarDeployToServerFile
    local tToolset, tFile
-   put revIDESpecialFolderPath("Toolset") into tToolset
+   put oxtIDESpecialFolderPath("Toolset") into tToolset
    replace "\" with "/" in tToolset
    put tToolset & "/remote-kit/ide/remote-deploy.livecodescript" into tFile
    if there is a file tFile then return tFile
@@ -3427,12 +3430,12 @@ function revMenubarDeployToServerFile
       if there is a file tFile then return tFile
    end if
    return empty
-end revMenubarDeployToServerFile
+end oxtMenubarDeployToServerFile
 
-on revMenubarEditMenuPick pWhich
+on oxtMenubarEditMenuPick pWhich
    switch pWhich
       case "Undo"
-         revIDEUndo
+         oxtIDEUndo
          break
       case "Cut Object(s)"
       case "Cut Objects"
@@ -3440,7 +3443,7 @@ on revMenubarEditMenuPick pWhich
       case "Cut"
       case "Cut Text"
       case "Cut Image Selection"
-         revIDECut
+         oxtIDECut
          break
       case "Copy Objects"
       case "Copy Object(s)"
@@ -3448,83 +3451,83 @@ on revMenubarEditMenuPick pWhich
       case "Copy"
       case "Copy Text"
       case "Copy Image Selection"
-         revIDECopy
+         oxtIDECopy
          break
       case "Paste"
       case "Paste Object(s)"
       case "Paste Objects"
       case "Paste Text"
       case "Paste Image"
-         revIDEPaste
+         oxtIDEPaste
          break
       case "Paste Unformatted"
-         revIDEActionPasteUnformatted
+         oxtIDEActionPasteUnformatted
          break
       case "Clear Objects"
       case "Clear Card"
       case "Clear"
       case "Clear Text"
       case "Clear Image Selection"
-         revIDEActionClear
+         oxtIDEActionClear
          break
       case "Deselect All"
-         revIDEDeselectAll
+         oxtIDEDeselectAll
          break
       case "Select All"
-         revIDESelectAll
+         oxtIDESelectAll
          break
       case "Invert Selection"
-         revIDEInvertObjectSelection
+         oxtIDEInvertObjectSelection
          break
       case "Duplicate"
       case "Duplicate Objects"
-         revIDEActionDuplicate
+         oxtIDEActionDuplicate
          break
       case "Replicate..."
          mbOpenReplicate
          break
       case "Duplicate Card"
-         revIDEDuplicateCard
+         oxtIDEDuplicateCard
          break
       case "Select Grouped Controls"
       case "Intersected Selections"
-         revIDEToggle pWhich
+         oxtIDEToggle pWhich
          break
       case "Preferences"
-         revIDEOpenPalette "preferences"
+         oxtIDEOpenPalette "preferences"
          break
       case "Find and Replace..."
-         revIDEOpenPalette "search"
+         oxtIDEOpenPalette "search"
          break
    end switch
-end revMenubarEditMenuPick
+end oxtMenubarEditMenuPick
 
-on revMenubarToolsMenuPick pWhich
+on oxtMenubarToolsMenuPick pWhich
    switch pWhich
       case "Tools Palette"
-         revIDETogglePalette "tools"
+         oxtIDETogglePalette "tools"
          break
       case "Browse Tool"
-         revIDEChooseBrowseTool
+         oxtIDEChooseBrowseTool
          break
       case "Pointer Tool"
-         revIDEChoosePointerTool
+         oxtIDEChoosePointerTool
          break
       case "paint and draw tools"
          -- OXT-Beyond: the modern Tools palette keeps its own sections
-         if revIDEGetPreference("revTools_look") is not "classic" and there is a stack "revTools" then
+         if oxtIDEGetPreference("revTools_look") is not "classic" and there is a stack "revTools" then
             dispatch "tmToggleSection" to stack "revTools" with "paint"
          else
-            revIDETogglePaintAndDrawTools
+            oxtIDETogglePaintAndDrawTools
          end if
          break
       case "Modern Tools Palette"
          -- the palette follows the preference (idePreferenceChanged); the
          -- modern look is the default, with the preference still empty
-         if revIDEGetPreference("revTools_look") is not "classic" then
-            revIDESetPreference "revTools_look", "classic"
+         if oxtIDEGetPreference("revTools_look") is not "classic" then
+            oxtIDESetPreference "revTools_look", "classic"
          else
-            revIDESetPreference "revTools_look", "modern"
+            oxtIDESetPreference "revTools_look", "modern"
          end if
          break
       case "Menu Builder"
@@ -3532,7 +3535,7 @@ on revMenubarToolsMenuPick pWhich
       case "Project Browser"
       case "Extension Manager"
       case "Extension Builder"
-         revIDETogglePalette pWhich
+         oxtIDETogglePalette pWhich
          break
       case "Components..."
          -- OXT-Beyond Experimental: the window of the components a Core
@@ -3544,45 +3547,45 @@ on revMenubarToolsMenuPick pWhich
       case "Application Browser"
          -- shown, it closes, as the other palettes of this menu do; else it
          -- opens as Development > Plugins opens it
-         if revMenubarAppBrowserIsOpen() then
+         if oxtMenubarAppBrowserIsOpen() then
             -- (close stack sends no closeStackRequest, where the plugin
             -- keeps the stacks the user opened in its tree for next time
-            -- (revAppBrowserFinalise), so it is run here, as its window's
+            -- (oxtAppBrowserFinalise), so it is run here, as its window's
             -- close box runs it)
             local tBrowser
-            put revIDEAppBrowserStack() into tBrowser
+            put oxtIDEAppBrowserStack() into tBrowser
             try
                dispatch "revAppBrowserFinalise" to stack tBrowser
             end try
             close stack tBrowser
-         else if "App Browser" is among the keys of revIDEPlugins() then
-            revIDEOpenPlugin "App Browser"
+         else if "App Browser" is among the keys of oxtIDEPlugins() then
+            oxtIDEOpenPlugin "App Browser"
          end if
          break
    end switch
-end revMenubarToolsMenuPick
+end oxtMenubarToolsMenuPick
 
 -- OXT-Beyond: whether the Application Browser is open and shown, for the
 -- check beside Tools > Application Browser
-function revMenubarAppBrowserIsOpen
+function oxtMenubarAppBrowserIsOpen
    local tBrowser
-   put revIDEAppBrowserStack() into tBrowser
+   put oxtIDEAppBrowserStack() into tBrowser
    if tBrowser is empty then return false
    return the visible of stack tBrowser and the mode of stack tBrowser is not 0
-end revMenubarAppBrowserIsOpen
+end oxtMenubarAppBrowserIsOpen
 
-on revMenubarObjectMenuPick pWhich
+on oxtMenubarObjectMenuPick pWhich
    set the itemdelimiter to "|"
    switch item 1 of pWhich
       case "Copy Graphics as SVG Paths"
-         revOXTIDEGraphicPointsToSVGPath the selobjs
+         oxtOXTIDEGraphicPointsToSVGPath the selobjs
          break
       case "Convert SVG Image to Graphics"
-         -- as the image's right-click menu does (revMenubarContextMenuPick)
+         -- as the image's right-click menu does (oxtMenubarContextMenuPick)
          local tDrawingImage, tConverted
          put line 1 of the selobj into tDrawingImage
-         if not revIDEImageIsDrawing(tDrawingImage) then break
-         put revIDEConvertDrawingToGraphics(tDrawingImage) into tConverted
+         if not oxtIDEImageIsDrawing(tDrawingImage) then break
+         put oxtIDEConvertDrawingToGraphics(tDrawingImage) into tConverted
          if the result is not empty then
             answer error "Could not convert the image to graphics:" && the result
          else if tConverted is not empty then
@@ -3590,186 +3593,186 @@ on revMenubarObjectMenuPick pWhich
          end if
          break
       case "Reshape Graphic"
-         revIDEToggleReshapeGraphic
+         oxtIDEToggleReshapeGraphic
          break
       case "New Card"
-         revIDEActionNewCard
+         oxtIDEActionNewCard
          break
       case "Clone Card"
-         revIDEDuplicateCard
+         oxtIDEDuplicateCard
          break
       case "Delete Card"
-         revIDEActionDeleteCard
+         oxtIDEActionDeleteCard
          break
       case "Object Inspector"
-         revIDEActionInspectObjects
+         oxtIDEActionInspectObjects
          break
       case "Card Inspector"
-         revIDEActionInspectCard
+         oxtIDEActionInspectCard
          break
       case "Stack Inspector"
-         revIDEActionInspectStack
+         oxtIDEActionInspectStack
          break
       case "Object Script"
-         revIDEActionEditScriptOfObjects
+         oxtIDEActionEditScriptOfObjects
          break
       case "Card Script"
-         revIDEActionEditScriptOfCard
+         oxtIDEActionEditScriptOfCard
          break
       case "Stack Script"
-         revIDEEditScriptOfObjects the long ID of the topstack
+         oxtIDEEditScriptOfObjects the long ID of the topstack
          break
       case "New Control"
       case "New Widget"
-         revIDEActionCreateObject item 2 of pWhich
+         oxtIDEActionCreateObject item 2 of pWhich
          break
       case "Place Group On Card"
-         revIDEPlaceGroupOnCard item 2 of pWhich
+         oxtIDEPlaceGroupOnCard item 2 of pWhich
          break
       case "Remove Group From Card"
-         revIDEActionRemoveGroupFromCard
+         oxtIDEActionRemoveGroupFromCard
          break
       case "Send to Back"
-         revIDEActionSendToBack
+         oxtIDEActionSendToBack
          break
       case "Move Backward"
-         revIDEActionMoveBackward
+         oxtIDEActionMoveBackward
          break
       case "Move Forward"
-         revIDEActionMoveForward
+         oxtIDEActionMoveForward
          break
       case "Bring to Front"
-         revIDEActionBringToFront
+         oxtIDEActionBringToFront
          break
       case "Group Selected"
-         revIDEActionGroupObjects
+         oxtIDEActionGroupObjects
          break
       case "Edit Group"
-         revIDEActionEditGroup
+         oxtIDEActionEditGroup
          break
       case "Stop Editing Group"
-         revIDEStopEditingGroup
+         oxtIDEStopEditingGroup
          break
       case "Ungroup Selected"
-         revIDEActionUngroup
+         oxtIDEActionUngroup
          break
       case "Unlock and Remove Effects"
-         revIDEActionUnlock
+         oxtIDEActionUnlock
          break
       case "Flip Image"
-         revIDEActionFlipImage item 2 of pWhich
+         oxtIDEActionFlipImage item 2 of pWhich
          break
       case "Flip Graphic"
-         revIDEActionFlipGraphic item 2 of pWhich
+         oxtIDEActionFlipGraphic item 2 of pWhich
          break
       case "Rotate Image"
-         if item 2 of pWhich is "By" then revIDEActionRotateImageBy
-         else revIDEActionRotateImage item 2 of pWhich
+         if item 2 of pWhich is "By" then oxtIDEActionRotateImageBy
+         else oxtIDEActionRotateImage item 2 of pWhich
          break
       case "Rotate Graphic"
-         if item 2 of pWhich is "By" then revIDEActionRotateGraphicBy
-         else revIDEActionRotateGraphic item 2 of pWhich
+         if item 2 of pWhich is "By" then oxtIDEActionRotateGraphicBy
+         else oxtIDEActionRotateGraphic item 2 of pWhich
          break
       case "Align Selected Controls"
          if item 2 of pWhich begins with "Distribute Objects" then
-            revIDEActionDistributeControls item 2 of pWhich is "Distribute Objects Horizontally...", item 3 of pWhich
-         else revIDEActionAlign item 2 of pWhich
+            oxtIDEActionDistributeControls item 2 of pWhich is "Distribute Objects Horizontally...", item 3 of pWhich
+         else oxtIDEActionAlign item 2 of pWhich
          break
    end switch
-end revMenubarObjectMenuPick
+end oxtMenubarObjectMenuPick
 
-on revMenubarTextMenuPick pWhich
+on oxtMenubarTextMenuPick pWhich
    local tPickedItem, tPickedParams  --tPickedItem could have params
    set the itemdel to "|"
    if the number of items of pWhich > 1 then
       put toLower(item 2 to -1 of pWhich) into tPickedParams
       put toLower(item 1 of pWhich) into tPickedItem
    else put pWhich into tPickedItem
-   if tPickedItem is "font" then  --tp 24-11, recent fonts list, pt2 in stack "revidelibrary" (revIDESetTextFont)
+   if tPickedItem is "font" then  --tp 24-11, recent fonts list, pt2 in stack "revidelibrary" (oxtIDESetTextFont)
       if tPickedParams is "Rebuild Font Menu" then
          set cursor to busy
          setupTextMenu  --force updating font menu
-         exit revMenubarTextMenuPick  --don't go further along message path
+         exit oxtMenubarTextMenuPick  --don't go further along message path
       end if
       if tPickedParams is "Clear Recent Fonts List" then
          set cursor to busy
          set the cFreqFonts of this stack to empty
          set the cRecentFontsList of stack "revPreferences" to empty  --clear it from prefs
          setupTextMenu  --force updating font menu
-         exit revMenubarTextMenuPick  --don't go further along message path
+         exit oxtMenubarTextMenuPick  --don't go further along message path
       end if
    end if
    switch tPickedItem
       case "plain"
-         revIDEStyleTextPlain
+         oxtIDEStyleTextPlain
          break
       case "bold"
-         revIDEStyleTextBold
+         oxtIDEStyleTextBold
          break
       case "italic"
-         revIDEStyleTextItalic
+         oxtIDEStyleTextItalic
          break
       case "underline"
-         revIDEStyleTextUnderline
+         oxtIDEStyleTextUnderline
          break
       case "strikeout"
-         revIDEStyleTextStrikeout
+         oxtIDEStyleTextStrikeOut
          break
       case "box"
-         revIDEStyleTextBox
+         oxtIDEStyleTextBox
          break
       case "link"
-         revIDEStyleTextLink
+         oxtIDEStyleTextLink
          break
       case "3d box"
-         revIDEStyleText3DBox
+         oxtIDEStyleText3DBox
          break
       case "subscript"
-         revIDEStyleTextSubscript
+         oxtIDEStyleTextSubscript
          break
       case "superscript"
-         revIDEStyleTextSuperscript
+         oxtIDEStyleTextSuperscript
          break
       case "font"
-         revIDESetTextFont tPickedParams
+         oxtIDESetTextFont tPickedParams
          break
       case "size"
-         revIDESetTextSize tPickedParams
+         oxtIDESetTextSize tPickedParams
          break
       case "color"
-         revIDESetTextColor tPickedParams
+         oxtIDESetTextColor tPickedParams
          break
       case "align"
-         revIDESetTextAlign tPickedParams
+         oxtIDESetTextAlign tPickedParams
          break
    end switch
-end revMenubarTextMenuPick
+end oxtMenubarTextMenuPick
 
 local lRestore  --script local
-on revMenubarDevelopmentMenuPick pWhich
+on oxtMenubarDevelopmentMenuPick pWhich
    local tWhich
    set the itemDelimiter to "|"
    put item 1 of pWhich into tWhich
    switch tWhich
       case "Message Watcher"
-         revIDEOpenPalette "message watcher"
+         oxtIDEOpenPalette "message watcher"
          break
       case "Clear All Breakpoints"
-         revIDEActionClearAllBreakpoints
+         oxtIDEActionClearAllBreakpoints
          break
       case "Script Debug Mode"
       case "Suppress Messages"
       case "Suppress Errors"
-         revIDEToggle tWhich
+         oxtIDEToggle tWhich
          break
       case "Suspend Development Tools"
-         revIDESuspendDevelopmentTools
+         oxtIDESuspendDevelopmentTools
          break
       case "Simulate"
-         revIDEActionTest
+         oxtIDEActionTest
          break
       case "Simulator Version"
-         revIDESetTestTarget item 2 of pWhich
+         oxtIDESetTestTarget item 2 of pWhich
          break
       case "Object Library"
          go cd 1 of stack "revImageLibrary" as modeless
@@ -3799,28 +3802,28 @@ on revMenubarDevelopmentMenuPick pWhich
          put item 2 of pWhich into tPicked
          switch tPicked
             case "Plugin Settings"
-               revIDEOpenPalette "plugin preferences"
+               oxtIDEOpenPalette "plugin preferences"
                break
             case "xTalk Assistant"
-               -- OXT-Beyond: see revMenubarDevelopmentMenu
+               -- OXT-Beyond: see oxtMenubarDevelopmentMenu
                if there is a stack "org.openxtalk.plugin.xtalkassistant" then
                   dispatch "xtalkAssistantMenuPick" to stack "org.openxtalk.plugin.xtalkassistant"
                end if
                break
             case "xTalk MCP Bridge"
-               -- OXT-Beyond: see revMenubarDevelopmentMenu
+               -- OXT-Beyond: see oxtMenubarDevelopmentMenu
                if there is a stack "org.openxtalk.plugin.mcpbridge" then
                   dispatch "mcpBridgeMenuPick" to stack "org.openxtalk.plugin.mcpbridge"
                end if
                break
             case "xTalk Chat"
-               -- OXT-Beyond: see revMenubarDevelopmentMenu
+               -- OXT-Beyond: see oxtMenubarDevelopmentMenu
                if there is a stack "org.openxtalk.plugin.xtalkchat" then
                   dispatch "xtalkChatMenuPick" to stack "org.openxtalk.plugin.xtalkchat"
                end if
                break
             default  --plugin selected
-               revIDEOpenPlugin tPicked
+               oxtIDEOpenPlugin tPicked
                break
          end switch
          break
@@ -3831,9 +3834,9 @@ on revMenubarDevelopmentMenuPick pWhich
          scriptprofilerStopProfiler
          break
    end switch
-end revMenubarDevelopmentMenuPick
+end oxtMenubarDevelopmentMenuPick
 
-on revMenubarViewMenuPick pWhich
+on oxtMenubarViewMenuPick pWhich
    switch pWhich
       case "Show IDE Stacks In Lists"
       case "Show Invisible Objects"
@@ -3841,22 +3844,22 @@ on revMenubarViewMenuPick pWhich
       case "Layout Guides"
       case "Backdrop"
       case "Grid"
-         revIDEToggle pWhich
+         oxtIDEToggle pWhich
          break
       case "Go First"
-         revIDEGoCard "first"
+         oxtIDEGoCard "first"
          break
       case "Go Prev"
-         revIDEGoCard "prev"
+         oxtIDEGoCard "prev"
          break
       case "Go Next"
-         revIDEGoCard "next"
+         oxtIDEGoCard "next"
          break
       case "Go Last"
-         revIDEGoCard "last"
+         oxtIDEGoCard "last"
          break
       case "Go Recent"
-         revIDEGoCard "recent"
+         oxtIDEGoCard "recent"
          break
       case "Card Navigator"
          dispatch "mbNavigatorPick" to this stack  --custom prop
@@ -3871,14 +3874,14 @@ on revMenubarViewMenuPick pWhich
       case "Modern Toolbar"
          -- the toolbar follows the preference (idePreferenceChanged); the
          -- modern look is the default, with the preference still empty
-         if revMenubarIsModern() then
-            revIDESetPreference "revMenubar_look", "classic"
+         if oxtMenubarIsModern() then
+            oxtIDESetPreference "revMenubar_look", "classic"
          else
-            revIDESetPreference "revMenubar_look", "modern"
+            oxtIDESetPreference "revMenubar_look", "modern"
          end if
          break
       case "Palettes"
-         revIDETogglePaletteView
+         oxtIDETogglePaletteView
          break
       case "Appearance|Default"
          mbSetThemeDefault
@@ -3896,35 +3899,35 @@ on revMenubarViewMenuPick pWhich
          mbIgnoreThemingInThisStack
          break
    end switch
-end revMenubarViewMenuPick
+end oxtMenubarViewMenuPick
 
 command mbSetIconsAndText pWhich
    lock screen  --tp 24-11, hide toolbar redraw
-   revIDEToggleToolbar pWhich
+   oxtIDEToggleToolbar pWhich
    mbAdjustWindowSize
    unlock screen
 end mbSetIconsAndText
 
-on revMenubarWindowMenuPick pWhich
-   if pWhich is "Send Window To Back" then revIDESendCurrentWindowToBack
-   else revIDESendWindowToFront pWhich
-end revMenubarWindowMenuPick
+on oxtMenubarWindowMenuPick pWhich
+   if pWhich is "Send Window To Back" then oxtIDESendCurrentWindowToBack
+   else oxtIDESendWindowToFront pWhich
+end oxtMenubarWindowMenuPick
 
-on revMenubarHelpMenuPick pWhich
+on oxtMenubarHelpMenuPick pWhich
    set the itemDel to "|"
    local tPick
    put item 1 of pWhich into tPick
    switch tPick
       -- OXT-Beyond: Home, the IDE's welcome stack
       case "Welcome to OXT-Beyond"
-         if revEnvironmentIsWeb() then
-            revWebIDEShowHome
+         if oxtEnvironmentIsWeb() then
+            oxtWebIDEShowHome
          else
             send "mbOpenHome" to this stack
          end if
          break
       case "Dictionary"
-         if the shiftkey is down then revIDEDocumentationLoad "API", "Script"
+         if the shiftkey is down then oxtIDEDocumentationLoad "API", "Script"
          else if the shiftkey is up then send "mbNewDictionaryDisplay" to this stack 
          break
       case "Dictionary Online"
@@ -3934,26 +3937,26 @@ on revMenubarHelpMenuPick pWhich
          send "mbOpenAbout" to this stack
          break
       case "User Guide PDF"
-         revIDELaunchResource "User Guide"
+         oxtIDELaunchResource "User Guide"
          break
       case "Examples"
       case "Demos"
          send "mbOpenDemos" to this stack
          break
       case "Forums"
-         revIDELaunchResource tPick
+         oxtIDELaunchResource tPick
          break
       case "Guides"
          send "mbOpenAllGuides" to this stack
          break
       case "Update"
-         revIDECheckForUpdates
+         oxtIDECheckForUpdates
          break
       case "User Guide PDF"
-         revIDELaunchResource "User Guide"
+         oxtIDELaunchResource "User Guide"
          break
       case "Data Grid Guide PDF"
-         revIDELaunchResource "Data Grid Guide"
+         oxtIDELaunchResource "Data Grid Guide"
          break
       case "How-to"
       case "Lessons"
@@ -3969,21 +3972,21 @@ on revMenubarHelpMenuPick pWhich
          mbCheckForUpdatesPreference
          break
    end switch
-end revMenubarHelpMenuPick
+end oxtMenubarHelpMenuPick
 
 on mbCheckForUpdatesPreference
    -- OXT-Beyond: check this project's GitHub Releases (oxtBeyondUpdater
    -- library) instead of opening OpenXTalk Lite's updater stack.
-   revMenubarCallUpdater "oxtBeyondCheckForUpdates", true
+   oxtMenubarCallUpdater "oxtBeyondCheckForUpdates", true
 end mbCheckForUpdatesPreference
 
 -- OXT-Beyond: the automatic update check, sent by mbIDEGetBuildVersion once the
 -- IDE has loaded. The library does nothing unless the preference is on.
-on revMenubarAutoCheckForUpdates
-   revMenubarCallUpdater "oxtBeyondAutoCheckForUpdates"
-end revMenubarAutoCheckForUpdates
+on oxtMenubarAutoCheckForUpdates
+   oxtMenubarCallUpdater "oxtBeyondAutoCheckForUpdates"
+end oxtMenubarAutoCheckForUpdates
 
-private command revMenubarCallUpdater pHandler, pParam
+private command oxtMenubarCallUpdater pHandler, pParam
    try
       if pParam is empty then
          dispatch pHandler to stack "oxtBeyondUpdater"
@@ -3995,7 +3998,7 @@ private command revMenubarCallUpdater pHandler, pParam
          answer warning "The update check is not available (" & tError & ")."
       end if
    end try
-end revMenubarCallUpdater
+end oxtMenubarCallUpdater
 
 ################################################################################
 --tp 24-2, additions & fixes
@@ -4006,7 +4009,7 @@ end mbCheckUbuntuWindowBug
 
 on mbNewDictionaryDisplay
    if the cDictionaryDisplayMethod of stack "revPreferences" is false then
-      revIDEDocumentationLoad "API", "Script"  --old method using browser
+      oxtIDEDocumentationLoad "API", "Script"  --old method using browser
    else  --new method to display dictionary
       local tnopeFolder, tQuickDict, tNewDict
       put specialFolderPath("engine") into tnopeFolder
@@ -4114,7 +4117,7 @@ on mbAdjustWindowSize
    put the right of cd btn "Sample Stacks" of cd 1 of wd "revMenuBar" +10 +(the left of wd "revMenuBar") into tRight 
    set the rect of wd "revMenuBar" to the left of wd "revMenubar",the top of wd "revMenuBar",tRight,the bottom of wd "revMenubar"
    -- OXT-Beyond: in the web IDE the menu bar spans the top of the page
-   if revEnvironmentIsWeb() then revWebIDEFitMenubar
+   if oxtEnvironmentIsWeb() then oxtWebIDEFitMenubar
 end mbAdjustWindowSize
 
 on mbApplyGridSetting  --tp 23-12, if grid true then set gridSize
@@ -4183,8 +4186,8 @@ end mbConditionalDataGrid
 
 on mbOpenNewGuides  --tp 24-12, open user submitted guides
    local tFilePath
-   -- OXT-Beyond: the lessons open in Learn (see revMenubarOpenLearn)
-   if revMenubarOpenLearn("lessons") then
+   -- OXT-Beyond: the lessons open in Learn (see oxtMenubarOpenLearn)
+   if oxtMenubarOpenLearn("lessons") then
       exit mbOpenNewGuides
    end if
    set the itemdelimiter to slash
@@ -4194,8 +4197,8 @@ end mbOpenNewGuides
 
 on mbOpenAllGuides  --tp 24-12, open 'All Guides' stack
    local tFilePath
-   -- OXT-Beyond: the guides open in Learn (see revMenubarOpenLearn)
-   if revMenubarOpenLearn("guides") then
+   -- OXT-Beyond: the guides open in Learn (see oxtMenubarOpenLearn)
+   if oxtMenubarOpenLearn("guides") then
       exit mbOpenAllGuides
    end if
    set the itemdelimiter to slash
@@ -4228,7 +4231,7 @@ end mbNavigatorPick
 on mbOpenHome
    local tPath
    -- (OXT-Beyond Home, the one window of Home, the Academy and Learn)
-   if revMenubarOpenHub("home") then
+   if oxtMenubarOpenHub("home") then
       exit mbOpenHome
    end if
    if "revWebHome" is among the lines of the openStacks then
@@ -4239,7 +4242,7 @@ on mbOpenHome
       modeless stack "revWebHome"
       exit mbOpenHome
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/web home/revwebhome.livecodescript" into tPath
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/web home/revwebhome.livecodescript" into tPath
    if there is a file tPath then
       modeless stack tPath
    end if
@@ -4250,7 +4253,7 @@ on mbOpenAbout  --tp 24-1, open 'About' stack
    -- OXT-Beyond: the About window in the look of Home and Learn
    -- (palettes/about); with the Option (Alt) key down, or when it is
    -- missing or fails, the classic window opens as it always did
-   if revMenubarOpenAbout() then
+   if oxtMenubarOpenAbout() then
       exit mbOpenAbout
    end if
    set the itemdelimiter to slash
@@ -4259,7 +4262,7 @@ on mbOpenAbout  --tp 24-1, open 'About' stack
    open stack tFilePath
 end mbOpenAbout
 
-private function revMenubarOpenAbout
+private function oxtMenubarOpenAbout
    local tPath, tError
    if the optionKey is down then
       return false
@@ -4271,23 +4274,23 @@ private function revMenubarOpenAbout
       return false
    end if
    try
-      dispatch "revAboutShow" to stack tPath
+      dispatch "oxtAboutShow" to stack tPath
    catch tError
       return false
    end try
    return it is "handled"
-end revMenubarOpenAbout
+end oxtMenubarOpenAbout
 
 on mbOpenOnlineDict  --tp 24-1, open online dictionary in default browser
-   -- revGoURL "https://openxtalk-org.github.io/OpenXTalk_Syntax_Dictionary/" -- relocated to not use github.io
+   -- oxtGoURL "https://openxtalk-org.github.io/OpenXTalk_Syntax_Dictionary/" -- relocated to not use github.io
    -- (.io domains are commonly blocked as nuisance domains by various ISPs)
-   -- revGoURL "https://www.openxtalk.net/oxt/classic-dictionary/api.html"
+   -- oxtGoURL "https://www.openxtalk.net/oxt/classic-dictionary/api.html"
    -- OXT-Beyond: this IDE's own Dictionary, xTalk Script and xTalk Builder,
    -- on the project's web pages beside the web IDE (tools/pages/
    -- build_dictionary.py makes it from each release's web IDE), instead of
    -- the classic one, which calls itself the LiveCode Dictionary
    -- (richmond62; seth's choice 12A of 2026-10-31)
-   revGoURL kOnlineDictionaryURL
+   oxtGoURL kOnlineDictionaryURL
 end mbOpenOnlineDict
 
 on mbOpenUnlock  --tp 07-06-2026, 'Unlock and Remove FX'
@@ -4296,17 +4299,17 @@ end mbOpenUnlock
 
 on mbOpenDemos  --tp 26-1, open 'Demos' stack
    local tFilePath
-   -- OXT-Beyond: the examples open in Home (see revMenubarOpenLearn).
+   -- OXT-Beyond: the examples open in Home (see oxtMenubarOpenLearn).
    -- The classic 'Demos' stack is no longer installed: when it is there,
    -- Option (Alt) opens it as before.
-   if revMenubarOpenLearn("examples") then
+   if oxtMenubarOpenLearn("examples") then
       exit mbOpenDemos
    end if
    set the itemdelimiter to slash
    put item 1 to -5 of the filename of stack "revMenubar" & slash & "Resources" & slash & "Examples" & slash & "demos.oxtstack" into tFilePath
    set the itemdelimiter to ","
    if there is no file tFilePath then
-      get revMenubarOpenHub("examples")
+      get oxtMenubarOpenHub("examples")
       exit mbOpenDemos
    end if
    open stack tFilePath
@@ -4317,7 +4320,7 @@ end mbOpenDemos
 -- checks each challenge
 on mbOpenAcademy
    local tPath
-   if revMenubarOpenHub("academy") then
+   if oxtMenubarOpenHub("academy") then
       exit mbOpenAcademy
    end if
    set the itemDelimiter to slash
@@ -4326,21 +4329,21 @@ on mbOpenAcademy
    if there is no file tPath then
       exit mbOpenAcademy
    end if
-   dispatch "revAcademyShow" to stack tPath
+   dispatch "oxtAcademyShow" to stack tPath
 end mbOpenAcademy
 
 -- OXT-Beyond: Learn (palettes/learn) shows the lessons, the guides and the
 -- examples, in the look of the web tour, and reads the classic stacks
--- without changing them; it does so in Home (revMenubarOpenHub). It opens
+-- without changing them; it does so in Home (oxtMenubarOpenHub). It opens
 -- at pSection ("lessons", "guides" or "examples") and returns true; with
 -- the Option (Alt) key down, or when Learn is missing or fails, it
 -- returns false and the classic stack opens as it always did.
-private function revMenubarOpenLearn pSection
+private function oxtMenubarOpenLearn pSection
    local tPath, tError
    if the optionKey is down then
       return false
    end if
-   if revMenubarOpenHub(pSection) then
+   if oxtMenubarOpenHub(pSection) then
       return true
    end if
    set the itemDelimiter to slash
@@ -4349,19 +4352,19 @@ private function revMenubarOpenLearn pSection
       return false
    end if
    try
-      dispatch "revLearnShow" to stack tPath with pSection
+      dispatch "oxtLearnShow" to stack tPath with pSection
    catch tError
       return false
    end try
    return it is "handled"
-end revMenubarOpenLearn
+end oxtMenubarOpenLearn
 
 -- OXT-Beyond Home (palettes/home/revhub.livecodescript): one window for
 -- Home's welcome and tour, the xTalk Academy, the how-to lessons, the
 -- guides and the examples. Opens it at pPlace (a place, or a name Help
--- used for one: revHubPlace) and pPage, and returns true; false when the
+-- used for one: oxtHubPlace) and pPage, and returns true; false when the
 -- IDE has no Home, or it failed, and the caller opens what it did before.
-function revMenubarOpenHub pPlace, pPage
+function oxtMenubarOpenHub pPlace, pPage
    local tPath, tError
    set the itemDelimiter to slash
    put item 1 to -3 of the filename of stack "revMenubar" & "/home/revhub.livecodescript" into tPath
@@ -4370,12 +4373,12 @@ function revMenubarOpenHub pPlace, pPage
       return false
    end if
    try
-      dispatch "revHubShow" to stack tPath with pPlace, pPage
+      dispatch "oxtHubShow" to stack tPath with pPlace, pPage
    catch tError
       return false
    end try
    return it is "handled"
-end revMenubarOpenHub
+end oxtMenubarOpenHub
 
 on mbWindowDecorations  --tp 24-1, show revmenubar as standard window
    local tOldTop, tOldLeft, tCorrectMacOS
@@ -4423,7 +4426,7 @@ on mbWindowDecorations  --tp 24-1, show revmenubar as standard window
       -- stayed 69 down and mbRecordOffsets kept that as the Y adjustment,
       -- for every start after (forum, bwmilby, 0.2.9)
       if not (the decorations of stack "revMenubar" is "") then
-         put revMenubarTopWithoutTitleBar(tOldTop, item 2 of the effective rect of this stack) into tOldTop
+         put oxtMenubarTopWithoutTitleBar(tOldTop, item 2 of the effective rect of this stack) into tOldTop
          set the decorations of stack "revMenubar" to ""
       end if
       if tOldTop < "60" then put "0" into tOldTop  -- dock to top of screen if within 60 px
@@ -4467,7 +4470,7 @@ on mbWindowDecorations  --tp 24-1, show revmenubar as standard window
    -- the working screenRect's left and right are the screen's and the
    -- bar stays where it was
    if the platform contains "mac" then
-      put revMenubarClearOfDock(tOldLeft, the width of this stack, \
+      put oxtMenubarClearOfDock(tOldLeft, the width of this stack, \
             line (the screen of this stack) of the working screenRects) into tOldLeft
    end if
    set the top of this stack to tOldTop
@@ -4484,10 +4487,10 @@ on mbWindowDecorations  --tp 24-1, show revmenubar as standard window
    -- Linux moves the bar below its title bar only then. (With messages: the
    -- palette lays itself out when its size changes)
    if the cMakeRevMenuBarStandard of stack "revPreferences" is true then
-      revIDEKeepToolsBelowMenubar tOldRect
+      oxtIDEKeepToolsBelowMenubar tOldRect
       send "mbKeepToolsBelow" && quote & tOldRect & quote to me in 500 milliseconds
    else
-      revIDEGiveToolsTheirPlaceBack
+      oxtIDEGiveToolsTheirPlaceBack
    end if
    unlock screen
 end mbWindowDecorations
@@ -4495,7 +4498,7 @@ end mbWindowDecorations
 -- OXT-Beyond: the Tools palette kept below the bar, whose rect was pOldRect
 -- before mbWindowDecorations changed it
 on mbKeepToolsBelow pOldRect
-   if the cMakeRevMenuBarStandard of stack "revPreferences" is true then revIDEKeepToolsBelowMenubar pOldRect
+   if the cMakeRevMenuBarStandard of stack "revPreferences" is true then oxtIDEKeepToolsBelowMenubar pOldRect
 end mbKeepToolsBelow
 
 -- OXT-Beyond: the top of a menu bar whose window's title bar goes away.
@@ -4504,11 +4507,11 @@ end mbKeepToolsBelow
 -- pFrameTop. A pFrameTop that is not a number, below pTop, or 100 or more
 -- above it (no title bar is that tall: it is not this window's frame)
 -- leaves pTop as it was.
-function revMenubarTopWithoutTitleBar pTop, pFrameTop
+function oxtMenubarTopWithoutTitleBar pTop, pFrameTop
    if pTop is not an integer or pFrameTop is not an integer then return pTop
    if pFrameTop > pTop or pTop - pFrameTop >= 100 then return pTop
    return pFrameTop
-end revMenubarTopWithoutTitleBar
+end oxtMenubarTopWithoutTitleBar
 
 -- OXT-Beyond: the left of a menu bar pLeft and pWidth wide, moved out
 -- from under the Mac's Dock. pWorkingRect is the working screenRect of the
@@ -4519,7 +4522,7 @@ end revMenubarTopWithoutTitleBar
 -- place the user chose on another screen, or off the screen), and when
 -- pWorkingRect is not a rect, pLeft comes back as it was
 constant kMenubarDockStripMax = 400
-function revMenubarClearOfDock pLeft, pWidth, pWorkingRect
+function oxtMenubarClearOfDock pLeft, pWidth, pWorkingRect
    local tWorkingLeft, tWorkingRight, tLeft
    if pLeft is not a number or pWidth is not a number then return pLeft
    if the number of items of pWorkingRect is not 4 then return pLeft
@@ -4536,7 +4539,7 @@ function revMenubarClearOfDock pLeft, pWidth, pWorkingRect
       put max(tWorkingLeft, tWorkingRight - pWidth) into tLeft
    end if
    return tLeft
-end revMenubarClearOfDock
+end oxtMenubarClearOfDock
 
 on mbOpenThemePrefs  --tp 24-1, appearance theme preferences from view menu
    open stack "revPreferencesGUI"
@@ -4642,8 +4645,8 @@ on mbIDEGetBuildVersion  --tp 23-11, dynamically change title & build version
    put tBuildNumber into line 2 of fld "tPrefFootnote" of cd "Automatic Updates" of stack "revPreferencesGUI"  --display build number in prefs
    -- OXT-Beyond: the automatic update check now goes to the oxtBeyondUpdater
    -- library (off unless enabled in Preferences > Automatic Updates).
-   if not (the pendingmessages contains "revMenubarAutoCheckForUpdates") then  --check for updates
-      send "revMenubarAutoCheckForUpdates" to me in 10 seconds  --time to load everything else
+   if not (the pendingmessages contains "oxtMenubarAutoCheckForUpdates") then  --check for updates
+      send "oxtMenubarAutoCheckForUpdates" to me in 10 seconds  --time to load everything else
    end if
 end mbIDEGetBuildVersion
 
@@ -4694,14 +4697,14 @@ on mbSwitchedAway
       put line 2 of tResult into tSwitchedTo
       replace QUOTE with "" in tSwitchedTo
       put word 1 of tSwitchedTo into tSwitchedTo
-      revIDEUpdateWindowList  --tp 24-11, add to wd hide show list, compentating for the linux engine
+      oxtIDEUpdateWindowList  --tp 24-11, add to wd hide show list, compentating for the linux engine
       put the cWindowList of stack "revmenubar" into tWindowList
       put "" into tByWDOne
       repeat for each line wdIter in tWindowList
          put word 1 of wdIter into line (the number of lines in tByWDOne +1) of tByWDOne
       end repeat 
       replace return with "," in tByWDOne
-      put revLoadedStacks("all") into tAdditList  --tp 24-11, gather all names of active IDE windows
+      put oxtLoadedStacks("all") into tAdditList  --tp 24-11, gather all names of active IDE windows
       put "" into tByWDTwo
       repeat for each line wdIter in tAdditList
          if there is a stack wdIter then put word 1 of the title of stack wdIter into line (the number of lines in tByWDTwo +1) of tByWDTwo
@@ -4745,7 +4748,7 @@ on mbFixUpRestoreState pStack  --tp 24-11, ensure these stacks restore properly
    mbNoticeRaiseCircle pStack
    local tStack
    repeat for each item tStack in kMbRestoredStacks
-      if there is a stack tStack and revIDERaisedWindowTakesKeyboard() then
+      if there is a stack tStack and oxtIDERaisedWindowTakesKeyboard() then
          if the visible of stack tStack then next repeat
       end if
       mbMakeStackVisible tStack
@@ -4764,7 +4767,7 @@ end mbFixUpRestoreState
 -- busy with that for ever and answered no click.
 --
 -- So in a session of Xfce a window that shows is left where it is
--- (revIDERaisedWindowTakesKeyboard). In case another window manager is like
+-- (oxtIDERaisedWindowTakesKeyboard). In case another window manager is like
 -- Xfce's, or a session does not say that it is Xfce, this notices it: when
 -- these windows alone get the keyboard eight times in a row, each time
 -- within half a second of being raised here, no hand did that.
@@ -4775,7 +4778,7 @@ private command mbNoticeRaiseCircle pStack
       exit mbNoticeRaiseCircle
    end if
    add 1 to sMbRaisedInARow
-   if sMbRaisedInARow is 8 then revIDESetRaisedWindowTakesKeyboard true
+   if sMbRaisedInARow is 8 then oxtIDESetRaisedWindowTakesKeyboard true
 end mbNoticeRaiseCircle
 
 command mbMakeStackVisible pStack
@@ -4932,7 +4935,7 @@ on fixthemebtn pTarget
 end fixthemebtn
 
 on mouseenter
-   send "revMenubarBuildMenus" to stack "revmenubar" in 2 milliseconds -- workaround for unresponsive menu redraw
+   send "oxtMenubarBuildMenus" to stack "revmenubar" in 2 milliseconds -- workaround for unresponsive menu redraw
 end mouseenter
 
 ################################################################################

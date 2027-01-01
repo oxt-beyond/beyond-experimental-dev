@@ -27,4 +27,7 @@ class OXTServerScript;
 // the main loop begins.
 OXTServerScript *OXTServerGetScript(void);
 
+// What the server does when the system sends it a signal (srvposix.cpp, srvwindows.cpp)
+void OXTServerCatchSignals(void);
+
 #endif

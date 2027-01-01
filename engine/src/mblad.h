@@ -110,14 +110,12 @@ private:
 void OXTAdInitialize(void);
 void OXTAdFinalize(void);
 
-OXTStringRef OXTAdGetInneractiveKey(void);
 bool OXTAdInneractiveKeyIsNil(void);
 bool OXTAdSetInneractiveKey(OXTStringRef p_new_key);
 
 OXTAd* OXTAdGetStaticAdsPtr();
 void OXTAdSetStaticAdsPtr(OXTAd* p_ads_ptr);
 
-void OXTAdPostMessage(OXTAd *, OXTAdEventType);
 OXTAdType OXTAdTypeFromString(OXTStringRef p_string);
 
 #endif //__OXT_MOBILE_AD__

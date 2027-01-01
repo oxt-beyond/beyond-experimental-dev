@@ -126,6 +126,11 @@ bool OXTAsyncCoreInitialize(OXTAsyncWakeCallback p_wake, void *p_context,
 
 bool OXTAsyncCoreIsInitialized(void);
 
+/* Start a thread for something else than a job, which needs no core that is
+ * started: nothing waits for it, and it ends when its entry returns. False
+ * if there is none to be had. */
+bool OXTAsyncThreadStart(void (*p_entry)(void *), void *p_argument);
+
 /* Wait until every write job has ended (its Done event is queued), for up
  * to p_wait_ms. True if none is left running or waiting. For the engine as
  * it quits: what a script handed over to be written is nowhere but in

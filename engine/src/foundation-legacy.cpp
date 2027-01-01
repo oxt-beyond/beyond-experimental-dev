@@ -527,25 +527,6 @@ void OXTListPushFront(void*& x_list, void *p_element)
 	x_list = t_element;
 }
 
-void OXTListRemove(void*& x_list, void *p_element)
-{
-	OXTList *t_list, *t_element;
-	t_list = static_cast<OXTList *>(x_list);
-	t_element = static_cast<OXTList *>(p_element);
-
-	if (t_list == t_element)
-	{
-		x_list = t_element -> next;
-		return;
-	}
-
-	OXTList *t_previous;
-	for(t_previous = t_list; t_previous != nil && t_previous -> next != t_element; t_previous = t_previous -> next)
-		;
-	if (t_previous != nil)
-		t_previous -> next = t_element -> next;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTValueConvertToStringForSave(OXTValueRef self, OXTStringRef& r_string)
@@ -910,7 +891,8 @@ bool OXTArrayIsNumericSequence(OXTArrayRef self, int32_t &r_start_index)
     ctxt . maximum = INDEX_MIN;
     
     if (OXTArrayApply(self, get_array_extent, &ctxt) &&
-            (uindex_t)(ctxt . maximum - ctxt . minimum + 1) == OXTArrayGetCount(self))
+            // (Without a sign: from the smallest index to the largest is further than an index_t goes)
+            (uindex_t)ctxt . maximum - (uindex_t)ctxt . minimum + 1 == OXTArrayGetCount(self))
     {
         r_start_index = ctxt . minimum;
         return true;

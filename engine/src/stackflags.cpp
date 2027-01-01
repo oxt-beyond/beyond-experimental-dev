@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "inputstate.h"
 #include "interface-settings.h"
 #include "stack.h"
+#include "stack-window.h"
 #include "uidc.h"
 #include "util.h"
 
@@ -96,6 +97,26 @@ Boolean OXTStack::isediting()
 	return editing != NULL;
 }
 
+bool OXTStack::haswindow(void) const
+{
+	return m_window->Exists();
+}
+
+Window OXTStack::getwindowalways(void)
+{
+	return m_window->GetHandle();
+}
+
+OXTWindowShape *OXTStack::getwindowshape(void) const
+{
+	return m_window->GetShape();
+}
+
+void OXTStack::enablewindow(bool p_enable)
+{
+	m_window->SetEnabled(p_enable);
+}
+
 Window OXTStack::getwindow()
 {
 #if defined(_MACOSX) || defined(_LINUX)
@@ -106,7 +127,7 @@ Window OXTStack::getwindow()
 
 		return NULL;
 	else
-		return window;
+		return m_window->GetHandle();
 }
 
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
@@ -116,9 +137,9 @@ Window OXTStack::getwindow()
 // get nil instead of a crash.
 OXTSysWindowHandle OXTStack::getrealwindow(void)
 {
-	if (window == nil)
+	if (!haswindow())
 		return nil;
-	return window->handle.window;
+	return m_window->GetHandle()->handle.window;
 }
 #endif
 
@@ -209,7 +230,7 @@ void OXTU_unwatchcursor(OXTStack *sptr, Boolean force)
 
 void OXTStack::raise()
 {
-	OXTscreen->raisewindow(window);
+	m_window->Raise();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -232,7 +253,7 @@ bool OXTStack::attach(void *p_context, OXTStackAttachmentCallback p_callback)
     m_attachments = t_attachment;
     
     // If we are already realized, then notify.
-    if (window != nil)
+    if (haswindow())
         p_callback(p_context, this, kOXTStackAttachmentEventRealizing);
     
     return true;

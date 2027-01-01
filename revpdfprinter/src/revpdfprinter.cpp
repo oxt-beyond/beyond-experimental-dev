@@ -1244,17 +1244,6 @@ bool custom_printer_blend_to_cairo_operator(OXTCustomPrinterBlendMode p_blend, c
 	return false;
 }
 
-cairo_status_t image_buffer_stream_read(void *p_image, unsigned char *p_data, unsigned int p_length)
-{
-	image_stream_data *t_image_data = (image_stream_data*)p_image;
-	if (t_image_data->m_offset + p_length > t_image_data->m_image->data_size)
-		return CAIRO_STATUS_READ_ERROR;
-
-	OXTMemoryCopy(p_data, (uint8_t*)t_image_data->m_image->data + t_image_data->m_offset, p_length);
-	t_image_data->m_offset += p_length;
-	return CAIRO_STATUS_SUCCESS;
-}
-
 bool OXTPDFPrintingDevice::create_surface_from_image(const OXTCustomPrinterImage &p_image, cairo_surface_t* &r_surface)
 {
 	bool t_success = true;

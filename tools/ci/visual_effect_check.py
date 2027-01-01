@@ -20,7 +20,7 @@ on 0.2.7 with macOS 15 (2026-11-19) that visual effect transitions did not
 play, the card just changed. On macOS 11 and later the engine asked AppKit
 for each frame's draw and cleared the callback that draws the frame before
 the draw came, so every frame was drawn as the card already was
-(engine/src/desktop-stack.cpp, view_platform_updatewindowwithcallback).
+(engine/src/desktop-stack.cpp, OXTMacStackWindow::DrawWith).
 
   python3 tools/ci/visual_effect_check.py --app OXT-Beyond.app --out DIR
       [--effects "dissolve|wipe right"] [--rate 4000] [--report-only]

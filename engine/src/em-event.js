@@ -2245,8 +2245,8 @@ mergeInto(LibraryManager.library, {
 		LiveCodeEvents.setTextInput(!!active);
 	},
 
-	// OXT-Beyond: a window opened or closed (OXTScreenDC::openwindow() and
-	// closewindow(), em-dc.cpp)
+	// OXT-Beyond: a window opened or closed (OXTWebStackWindow::DoOpen() and
+	// DoClose(), em-stack.cpp)
 	OXTEmscriptenPassKeyboard__deps: ['$LiveCodeEvents'],
 	OXTEmscriptenPassKeyboard: function(from, to) {
 		LiveCodeEvents.passKeyboard(from, to);

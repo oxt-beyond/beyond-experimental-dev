@@ -784,7 +784,7 @@ public:
 				t_success = OXTMemoryNewArray(t_arg_count, t_arg_strings);
 			}
 
-			for (uint32_t i = 0; i < t_arg_count; i++)
+			for (uint32_t i = 0; t_success && i < t_arg_count; i++)
 				t_success = OXTCefStringToUtf8String(t_args->GetString(i + 1), t_arg_strings[i]);
 
 			bool t_cancel;
@@ -1449,7 +1449,7 @@ char *OXTCefBrowserBase::GetSelectedText(void)
 	t_return_value_str = nil;
 
 	if (t_success)
-		t_success = OXTCefStringToUtf8String(t_return_value, t_return_value_str);
+		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
 
 	return t_return_value_str;
 }
@@ -1529,7 +1529,7 @@ char *OXTCefBrowserBase::GetSource(void)
 	t_src_str = nil;
 
 	if (t_success)
-		t_success = OXTCefStringToUtf8String(t_src, t_src_str);
+		/* UNCHECKED */ OXTCefStringToUtf8String(t_src, t_src_str);
 
 	return t_src_str;
 }
@@ -1609,7 +1609,7 @@ void OXTCefBrowserBase::SetOverflowHidden(bool p_hidden)
 	CefString t_return_value;
 	
 	if (t_success)
-		t_success = EvalJavaScript(t_overflow_script, t_return_value);
+		/* UNCHECKED */ EvalJavaScript(t_overflow_script, t_return_value);
 	
 	OXTCStringFree(t_overflow_script);
 }
@@ -1672,7 +1672,7 @@ void OXTCefBrowserBase::SetVScroll(int p_vscroll_pixels)
 	CefString t_return_value;
 
 	if (t_success)
-		t_success = EvalJavaScript(t_scroll_script, t_return_value);
+		/* UNCHECKED */ EvalJavaScript(t_scroll_script, t_return_value);
 
 	OXTCStringFree(t_scroll_script);
 }
@@ -1703,7 +1703,7 @@ void OXTCefBrowserBase::SetHScroll(int p_hscroll_pixels)
 	CefString t_return_value;
 
 	if (t_success)
-		t_success = EvalJavaScript(t_scroll_script, t_return_value);
+		/* UNCHECKED */ EvalJavaScript(t_scroll_script, t_return_value);
 
 	OXTCStringFree(t_scroll_script);
 }
@@ -1771,7 +1771,7 @@ char *OXTCefBrowserBase::GetTitle(void)
 	t_return_value_str = nil;
 
 	if (t_success)
-		t_success = OXTCefStringToUtf8String(t_return_value, t_return_value_str);
+		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
 
 	return t_return_value_str;
 }
@@ -1836,7 +1836,7 @@ char *OXTCefBrowserBase::ExecuteScript(const char *p_javascript_string)
 	t_return_value_str = nil;
 
 	if (t_success)
-		t_success = OXTCefStringToUtf8String(t_return_value, t_return_value_str);
+		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
 
 	return t_return_value_str;
 }
@@ -1886,7 +1886,7 @@ char *OXTCefBrowserBase::CallScript(const char *p_function_name, char **p_argume
 	t_return_value_str = nil;
 
 	if (t_success)
-		t_success = OXTCefStringToUtf8String(t_return_value, t_return_value_str);
+		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
 
 	return t_return_value_str;
 }

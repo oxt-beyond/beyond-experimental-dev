@@ -347,12 +347,3 @@ extern "C" void com_livecode_char_Finalize(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-
-#ifdef _TEST
-extern void log(const char *module, const char *test, bool result);
-#define log_result(test, result) log("CHAR MODULE", test, result)
-void OXTCharRunTests()
-{
-    // Need handler context object to test
-}
-#endif

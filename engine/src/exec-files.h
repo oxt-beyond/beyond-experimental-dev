@@ -54,7 +54,6 @@ void OXTFilesEvalGetResource(OXTExecContext& ctxt, OXTStringRef p_source, OXTStr
 void OXTFilesEvalGetResourcesWithType(OXTExecContext& ctxt, OXTStringRef p_source, OXTStringRef p_type, OXTStringRef& r_string);
 void OXTFilesEvalGetResources(OXTExecContext& ctxt, OXTStringRef p_source, OXTStringRef& r_string);
 void OXTFilesEvalSetResource(OXTExecContext& ctxt, OXTStringRef p_source, OXTStringRef p_type, OXTStringRef p_id, OXTStringRef p_name, OXTStringRef p_flags, OXTStringRef p_value, OXTStringRef& r_result);
-void OXTFilesEvalMacSetIcon(OXTExecContext& ctxt, OXTStringRef p_icon_path, OXTStringRef p_file_path, OXTStringRef& r_result);
 void OXTFilesEvalAliasReference(OXTExecContext& ctxt, OXTStringRef p_path, OXTStringRef& r_reference);
 
 void OXTFilesEvalThereIsAFile(OXTExecContext& ctxt, OXTStringRef p_path, bool& r_result);

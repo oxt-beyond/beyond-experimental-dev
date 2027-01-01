@@ -5,13 +5,13 @@ script "stack_revImageLibrary_button_id_1125"
 -- the script that runs, so change it there, not here.
 
 on mouseup
-   if revIDEStackIsIDEStack(the topStack) then
+   if oxtIDEStackIsIDEStack(the topStack) then
       answer warning "Please open a stack first"
       exit mouseUp
    end if
    local tWhich, tStackname, tImageID
    put the label of btn "library chooser" into tWhich
-   put revLibraryStackName(tWhich) into tStackName
+   put oxtLibraryStackName(tWhich) into tStackName
    put word -1 of fld "image id" into tImageID
    set the defaultStack to tStackName
    repeat with c = 1 to the number of cds

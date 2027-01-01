@@ -190,6 +190,18 @@ PLATFORMS = (
     ('linux-gtk3', 'linux-gtk3.yml', ('OXT-Beyond-linux-x86_64-gtk3', 'OXT-Beyond-linux-arm64-gtk3')),
 )
 ARTIFACTS = tuple(a for _, _, names in PLATFORMS for a in names)
+# What a nightly says of its two Linux downloads, by the GTK of the one to take
+# first (release_assets.LINUX_GTK)
+LINUX_DOWNLOADS = {
+    2: ('There are two downloads for Linux. Take the one without `gtk3` in its name first; the files '
+        'with `-gtk3` are the same program with an engine that uses GTK 3 in place of GTK 2, for a '
+        'system that has no GTK 2 any more, and to try. An old external that uses GTK 2 itself does '
+        'not work in it.'),
+    3: ('There are two downloads for Linux. Take the one without `gtk2` in its name first: its engine '
+        'uses GTK 3. The files with `-gtk2` are the same program with an engine that uses GTK 2 in '
+        'place of GTK 3, for a stack with an old external that uses GTK 2 itself, which does not work '
+        'in the other.'),
+}
 TITLES = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'linux-gtk3': 'Linux with GTK 3'}
 # A build that has no paths-ignore list of its own leaves out what this
 # other one does, but for its own workflow: the GTK 3 build is made of the
@@ -758,14 +770,7 @@ def assemble(version, artifacts_dir, out, log=log):
     if os.path.isdir(out) and os.listdir(out):
         problems.add('--out', '%s is not empty' % out)
         return problems
-    os.makedirs(out, exist_ok=True)
-    lines = []
-    for name in sorted(found):
-        artifact, folder, digest = found[name]
-        release_assets.link_or_copy(os.path.join(folder, name), os.path.join(out, name))
-        lines.append('%s  %s' % (digest, name))
-    with open(os.path.join(out, release_assets.SUMS), 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\n'.join(lines) + '\n')
+    lines = release_assets.put_together(found, out)
     log('%d files in %s, and %s' % (len(lines), out, release_assets.SUMS))
     return problems
 
@@ -868,10 +873,7 @@ def notes(commit, when, version, runs, server, repo, generated='', sums='', buil
            + ', '.join('%s: [run %s](%s/actions/runs/%s)' % (TITLES[p], runs[p], url, runs[p])
                        for p, _, _ in PLATFORMS) + '.',
            '',
-           'There are two downloads for Linux. Take the one without `gtk3` in its name first; the files '
-           'with `-gtk3` are the same program with an engine that uses GTK 3 in place of GTK 2, for a '
-           'system that has no GTK 2 any more, and to try. An old external that uses GTK 2 itself does '
-           'not work in it.',
+           LINUX_DOWNLOADS[release_assets.LINUX_GTK],
            '',
            'The components a Core download leaves out (the standalone runtimes for other platforms and '
            'the xTalk Suite extensions) are packed from those packages, as a release packs them. In a '
