@@ -520,10 +520,22 @@ void OXTSocket::acceptone()
 	Boolean t_secure = secure;
 #endif
 
-	OXTAutoStringRef t_name_string;
+	// (The other end can have connections from one port to two listeners here. A name
+	// that an open socket has is followed by a number, as in "127.0.0.1:50000|2". In
+	// LiveCode both had the same name, and what a script said to the second went to
+	// the first.)
+	OXTAutoStringRef t_address_string;
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTStringFormat(&t_name_string, "%s:%d", inet_ntoa(t_address.sin_addr), t_number);
-	/* UNCHECKED */ OXTNameCreate(*t_name_string, &t_name);
+	uindex_t t_taken;
+	/* UNCHECKED */ OXTStringFormat(&t_address_string, "%s:%d", inet_ntoa(t_address.sin_addr), t_number);
+	/* UNCHECKED */ OXTNameCreate(*t_address_string, &t_name);
+	for (uint32_t i = 2; IO_findsocket(*t_name, t_taken); i++)
+	{
+		OXTAutoStringRef t_name_string;
+		t_name . Reset();
+		/* UNCHECKED */ OXTStringFormat(&t_name_string, "%@|%u", *t_address_string, i);
+		/* UNCHECKED */ OXTNameCreate(*t_name_string, &t_name);
+	}
 
 	OXTSocket *t_socket;
 	t_socket = new (nothrow) OXTSocket(*t_name, NULL, object, NULL, False, t_handle, False, False, t_secure);

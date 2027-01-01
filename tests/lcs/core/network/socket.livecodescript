@@ -445,6 +445,62 @@ on TestOpenFromAPort
    TestAssert "is not listed", not _IsOpen(_Client("bad"))
 end TestOpenFromAPort
 
+-- One port of the other end can have connections to two listeners here. Both
+-- accepted ends were named after it and nothing more: what a script said to the
+-- second went to the first.
+on TestTwoConnectionsFromOnePort
+   local tFrom, tFirst, tFirstPeer, tSecond, tSecondPeer
+   _Listen
+   put sPort into tFrom
+   close socket sPort
+   _Pause 50
+
+   _Listen
+   put _Client("first") into tFirst
+   open socket from ("127.0.0.1:" & tFrom) to tFirst with message "skOpened"
+   TestAssert "the first is accepted", _WaitFor("accepted PEER")
+   put sPeer into tFirstPeer
+   _Pause 50
+   put empty into sPeer
+   put empty into sMessages
+
+   _Listen
+   put _Client("second") into tSecond
+   open socket from ("127.0.0.1:" & tFrom) to tSecond with message "skOpened"
+   TestAssert "the second is accepted", _WaitFor("accepted PEER")
+   put sPeer into tSecondPeer
+   _Pause 50
+   TestDiagnostic "the accepted ends:" && tFirstPeer && "and" && tSecondPeer
+   TestAssert "they have two names", tFirstPeer is not empty and tSecondPeer is not tFirstPeer
+   if tSecondPeer is tFirstPeer then
+      -- (the rest would wait for what never comes)
+      exit TestTwoConnectionsFromOnePort
+   end if
+   if the platform is not "Win32" then
+      TestAssertIs "the first is the address and the port", tFirstPeer, "127.0.0.1:" & tFrom
+      TestAssertIs "the second has a number after it", tSecondPeer, tFirstPeer & "|2"
+   end if
+   TestAssert "both are listed", _IsOpen(tFirstPeer) and _IsOpen(tSecondPeer)
+   TestAssertIs "peerAddress of the second", peerAddress(tSecondPeer), "127.0.0.1"
+
+   write "to the second" & return to socket tSecond
+   write "to the first" & return to socket tFirst
+   read from socket tSecondPeer until return
+   TestAssertIs "what was sent to the second is read from it", it, "to the second" & return
+   read from socket tFirstPeer until return
+   TestAssertIs "and to the first", it, "to the first" & return
+   write "from the second" & return to socket tSecondPeer
+   write "from the first" & return to socket tFirstPeer
+   read from socket tSecond until return
+   TestAssertIs "what the second says goes to its own other end", it, "from the second" & return
+   read from socket tFirst until return
+   TestAssertIs "and what the first says", it, "from the first" & return
+
+   close socket tSecondPeer
+   TestAssert "the second can be closed", _WaitUntilGone(tSecond)
+   TestAssert "and the first stays open", _IsOpen(tFirst) and _IsOpen(tFirstPeer)
+end TestTwoConnectionsFromOnePort
+
 on TestOpenFromAnInterface
    _Listen
    set the defaultNetworkInterface to "127.0.0.1"

@@ -1078,6 +1078,7 @@ lcs: core/network/socket: TestOpenAnUnknownHostBlocking  # 9.6.3 has no result w
 lcs: core/network/socket: TestReadWhileAReadWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestReadWhileAReadWaitsForTheEnd  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestReadWhileAWriteWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestTwoConnectionsFromOnePort  # 9.6.3 gives the second of two connections that come from one port the name of the first; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/network/socket: TestWriteOftenWithoutAWait  # 9.6.3 stands still for good after some 65,000 writes to a socket without a wait; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/url-own-server: TestGetUrlFromOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/url-own-server: TestPostToOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)

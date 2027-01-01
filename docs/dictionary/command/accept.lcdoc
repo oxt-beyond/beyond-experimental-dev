@@ -71,11 +71,19 @@ if there is more than one <socket> connected to a particular <port> and
 <host>.) 
 
 The <callbackMessage> is sent to the <object(glossary)> whose <script>
-contains the <accept> <command>. Either one or two
-<parameter|parameters> are sent with this <message>. The first
-<parameter> is the <IP address> of the system or <process> making the
-connection. If a <datagram> is being accepted, the second <parameter> is
-the contents of the <datagram>.
+contains the <accept> <command>. Its first <parameter> is the socket
+identifier of the new <socket>, which begins with the <IP address> of the
+system or <process> making the connection. If a <datagram> is being
+accepted, the second <parameter> is the contents of the <datagram>. The
+last <parameter> is the <port> that the connection or the <datagram> came
+to.
+
+One <port> of the other system can have connections to two
+<port|ports> that you accept connections on. The socket identifier of the
+second then ends in a connectionID, as in "192.0.2.1:50000|2". (On Windows
+the number after the IP address is not the other system's port, and no two
+connections have the same.) Use the whole identifier that the
+<callbackMessage> gives to read from the <socket>, write to it or close it.
 
 - For technical information about sockets, see [RFC
   147](https://tools.ietf.org/html/rfc147)
