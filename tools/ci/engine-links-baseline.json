@@ -1111,9 +1111,9 @@
    [
     "src/exec-interface-dispatch.cpp",
     "src/exec-interface-object.cpp",
-    "src/facecolors.cpp",
     "src/groupcontrols.cpp",
     "src/imagelist.cpp",
+    "src/mac-facecolors.cpp",
     "src/object.cpp",
     "src/stackfile-object.cpp"
    ],
