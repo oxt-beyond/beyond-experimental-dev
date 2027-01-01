@@ -225,6 +225,8 @@ lcs: core/engine/oxt-words: TestOxtLibraryMapping  # 9.6.3 knows only the names 
 lcs: core/engine/oxt-words: TestOxtLicense  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtScriptDescription  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtWordsBesideTheOldOnes  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
+lcs: core/engine/phone-commands: TestATimeoutThatIsNoNumber  # 9.6.3 reads a number that is not there, and the app ends; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestAllowedOrientationsWithoutAParameter  # 9.6.3 reads a text that is not there, and the app ends; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/properties-prop: TestEffectivePropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfCreatedEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)

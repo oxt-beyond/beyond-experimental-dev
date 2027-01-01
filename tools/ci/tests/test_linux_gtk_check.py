@@ -120,6 +120,27 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(lgc.letters_lost('thequickbrown', 'start'), 13)
 
 
+class FilesTest(unittest.TestCase):
+    """What is made of the lines about the files that were chosen"""
+    ALL = ['CHOSEN ' + name for _, name in lgc.FILES] + ['RESULT']
+    ONE = ['CHOSEN ' + lgc.FILES[0][1], 'RESULT']
+
+    def passed(self, lines, exit_code=0):
+        return [ok for ok, _, _ in lgc.files_checks(['READY'] + lines, exit_code)]
+
+    def test_as_it_should_be(self):
+        self.assertEqual(self.passed(self.ALL + ['CLOSED files'] + self.ONE), [True, True, True])
+
+    def test_a_program_that_ended(self):
+        self.assertEqual(self.passed([], 255), [False, False, False])
+
+    def test_a_file_that_is_not_there(self):
+        self.assertEqual(self.passed(self.ALL[1:] + self.ONE), [False, True, True])
+
+    def test_a_choice_that_counts_as_none(self):
+        self.assertEqual(self.passed(self.ALL + ['RESULT cancel']), [True, False, True])
+
+
 class Painter:
     """Makes a picture of the card, control by control."""
 
@@ -396,7 +417,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE'):
+        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE', 'CHOSEN', 'RESULT'):
             self.assertIn('logLine "%s"' % line, script)
 
 
