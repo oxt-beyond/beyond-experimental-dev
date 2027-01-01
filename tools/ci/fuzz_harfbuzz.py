@@ -103,15 +103,21 @@ POOLS = (
 )
 
 
+# What make-fonts.py writes for a test of what fonts are called: a box for every
+# character, so nothing that HarfBuzz reads
+FONTS_OF_A_BOX = 'tests/lcs-input-files/fonts/'
+
+
 def font_files(repo):
-    """Every font file in a checkout, as paths from its root."""
+    """Every font file in a checkout, as paths from its root, but
+    FONTS_OF_A_BOX."""
     fonts = []
     for top, dirs, files in os.walk(repo):
         dirs[:] = [d for d in dirs if d != '.git']
         for name in files:
             if name.lower().endswith(('.ttf', '.otf', '.ttc')):
                 fonts.append(os.path.relpath(os.path.join(top, name), repo).replace(os.sep, '/'))
-    return sorted(fonts)
+    return sorted(font for font in fonts if not font.startswith(FONTS_OF_A_BOX))
 
 
 def text_lines(rng, count=LINES_PER_CASE):

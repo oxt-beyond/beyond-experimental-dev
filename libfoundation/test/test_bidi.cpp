@@ -21,6 +21,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "foundation-bidi.h"
 #include "foundation-unicode.h"
 
+#include "foundation-private.h"
+
 #include <unicode/ubidi.h>
 
 #include <random>
@@ -191,6 +193,44 @@ TEST(bidi, each_way_has_its_level)
 
 	// in a paragraph from right to left, letters and digits of Latin are at level 2
 	EXPECT_EQ(levels({'a', ' ', '1', '.'}, 1), (std::vector<int>{2, 2, 2, 1}));
+}
+
+// Native characters go from left to right, or the way of what is around them: in a text that has no
+// others and goes from left to right, each is at level 0. So it is with a letter of Hebrew behind them.
+TEST(bidi, native_characters_go_from_left_to_right)
+{
+	std::minstd_rand t_random(2);
+	for (int t_try = 0; t_try < 1000; t_try++)
+	{
+		std::vector<unichar_t> t_chars(1 + t_random() % 40);
+		for (unichar_t& t_char : t_chars)
+			t_char = OXTUnicodeCharMapFromNative(char_t(t_random() % 256));
+		const std::vector<int> t_zeros(t_chars.size(), 0);
+		ASSERT_EQ(t_zeros, levels(t_chars, 0)) << "text " << t_try;
+
+		std::vector<unichar_t> t_longer(t_chars);
+		t_longer.push_back('x');
+		t_longer.push_back(0x05D0);
+		std::vector<int> t_levels(levels(t_longer, 0));
+		t_levels.resize(t_zeros.size());
+		ASSERT_EQ(t_zeros, t_levels) << "text " << t_try;
+	}
+	EXPECT_EQ(std::vector<int>(), levels({}, 0));
+
+	// (In a text that starts from right to left they don't)
+	EXPECT_EQ(std::vector<int>({1, 2, 2, 1}), levels({' ', 'a', '1', '.'}, 1));
+}
+
+// An isolate takes no part in what is around it, and what is around it goes on behind it
+TEST(bidi, text_around_an_isolate_is_one)
+{
+	const unichar_t A = 0x05D0, LRI = kOXTBidiLRI, RLI = kOXTBidiRLI, FSI = kOXTBidiFSI, PDI = kOXTBidiPDI;
+	EXPECT_EQ(std::vector<int>({0, 0, 1, 0, 0}), levels({'a', RLI, A, PDI, 'b'}, 0));
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 1, 1}), levels({A, LRI, 'a', PDI, A}, 0));
+	// (a number behind the isolate belongs to the letter before it)
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 1, 2}), levels({A, LRI, 'a', PDI, '1'}, 0));
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 2, 3, 2, 1, 1}), levels({A, LRI, 'a', RLI, A, PDI, PDI, A}, 1));
+	EXPECT_EQ(std::vector<int>({0, 0, 1, 0, 1}), levels({'a', FSI, A, PDI, A}, 0));
 }
 
 // The first letter of a text that is joined to those beside it, or 0

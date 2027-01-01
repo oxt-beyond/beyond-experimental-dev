@@ -206,7 +206,10 @@ TEST_F(undo, a_deleted_control_goes_with_its_record)
 	Thing *t_deleted = new Thing('d', m_log);
 	save(t_deleted, UT_DELETE);
 	OXTUndoForget();
-	EXPECT_EQ(log(), "-d ~d ");
+	// It goes as any other that is deleted, once no message of it can be on its way
+	EXPECT_EQ(log(), "-d ");
+	OXTDeletedObjectsDoDrain();
+	EXPECT_EQ(log(), "~d ");
 }
 
 TEST_F(undo, a_deleted_control_goes_when_there_is_nothing_that_it_could_come_back_on)
@@ -214,7 +217,9 @@ TEST_F(undo, a_deleted_control_goes_when_there_is_nothing_that_it_could_come_bac
 	Thing *t_deleted = new Thing('d', m_log);
 	save(t_deleted, UT_DELETE);
 	EXPECT_TRUE(OXTUndoPerform());
-	EXPECT_EQ(log(), "-d ~d ");
+	EXPECT_EQ(log(), "-d ");
+	OXTDeletedObjectsDoDrain();
+	EXPECT_EQ(log(), "~d ");
 	EXPECT_FALSE(OXTUndoPerform());
 }
 

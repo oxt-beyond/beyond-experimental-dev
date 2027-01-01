@@ -24,6 +24,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	LINE_H
 #define	LINE_H
 
+#include <math.h>
+
 #include "dllst.h"
 #include "field.h"
 
@@ -45,7 +47,7 @@ class OXTLine : public OXTDLlist
     coord_t m_leading;
 
     // Offset at which to start drawing segments (for whole-line alignment)
-    int16_t m_offset;
+    int32_t m_offset;
 
     // OXT-Beyond: whether the line has a word that is wider than the line may be
     bool m_word_too_wide;
@@ -67,20 +69,34 @@ public:
 	OXTBlock *fitblocks(OXTBlock *p_first, OXTBlock *p_sentinal, uint2 maxwidth);
 	void appendall(OXTBlock *bptr, bool p_flow);
     void appendsegments(OXTSegment *first, OXTSegment *last);
-	void draw(OXTDC *dc, int2 x, int2 y, findex_t si, findex_t ei, OXTStringRef p_text, uint2 pstyle, bool p_links);
+	void draw(OXTDC *dc, int32_t x, int32_t y, findex_t si, findex_t ei, OXTStringRef p_text, uint2 pstyle, bool p_links);
 	void setscents(OXTBlock *bptr);
-	uint2 getdirtywidth();
+	int32_t getdirtywidth();
 	void makedirty();
 	void clean();
 	void getindex(uint2 &i, uint2 &l);
-	uint2 getwidth();
-    coord_t GetAscent() const;
-    coord_t GetDescent() const;
-    coord_t GetLeading() const;
-    coord_t GetHeight() const;
+
+	// (The size of each line is asked for when any text of the field changes: these are
+	// here for the compiler to put them where they are asked for.)
+	int32_t getwidth()
+	{
+		// AL-2014-10-21: [[ Bug 13403 ]] Returned line width as integer needs to be rounded up
+		return OXTFieldPlaceFromReal(ceil(width));
+	}
+    coord_t GetAscent() const {return m_ascent;}
+    coord_t GetDescent() const {return m_descent;}
+    coord_t GetLeading() const {return m_leading;}
+    coord_t GetHeight() const {return GetAscent() + GetDescent() + GetLeading();}
+    // OXT-Beyond: how much lower the next line of the paragraph is, in whole pixels: the fixed
+    // height of the field's lines, if it has one (it is 0 else)
+    int32_t GetHeightInParagraph(uint2 p_fixed_height) const
+    {
+        return p_fixed_height != 0 ? p_fixed_height : OXTFieldPlaceFromReal(ceilf(GetHeight()));
+    }
+
 	void clearzeros(OXTBlock*& p_list);
 	// MW-2012-02-10: [[ FixedTable ]] Set the width of the line explicitly.
-	void setwidth(uint2 new_width);
+	void setwidth(int32_t new_width);
 	
 	void getblocks(OXTBlock*& r_first, OXTBlock*& r_last)
 	{
@@ -114,13 +130,13 @@ public:
     // Fits as many blocks/segments into this line as possible using the given
     // width and returns a line containing the parts that would not fit (or NULL
     // if everything could be added).
-    OXTLine *Fit(int16_t linewidth);
+    OXTLine *Fit(int32_t linewidth);
     
     // Sets the correct drawing properties, etc for non-flowed lines
     void NoFlowLayout();
     
     // Utility methods for calculating tab positions and alignments
-    int16_t CalculateTabPosition(uindex_t p_which_tab, int16_t p_from_position);
+    int32_t CalculateTabPosition(uindex_t p_which_tab, int32_t p_from_position);
     intenum_t CalculateTabAlignment(uindex_t p_which_tab);
     
     bool HasWordTooWide() const
@@ -128,7 +144,7 @@ public:
         return m_word_too_wide;
     }
 
-    int16_t GetLineOffset() const
+    int32_t GetLineOffset() const
     {
         return m_offset;
     }
@@ -187,7 +203,7 @@ private:
     ////////// TAB ALIGNMENT SUPPORT
     
     void SegmentLine();
-    OXTLine *DoLayout(bool p_flow, int16_t p_line_width);
+    OXTLine *DoLayout(bool p_flow, int32_t p_line_width);
 };
 
 #endif

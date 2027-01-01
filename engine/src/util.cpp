@@ -1528,9 +1528,9 @@ uint1 OXTU_languagetocharset(OXTNameRef p_language)
 
 /* LEGACY */ uint1 OXTU_languagetocharset(OXTStringRef langname)
 {
-	OXTNewAutoNameRef t_langname;
-	OXTMust(OXTNameCreate(langname, &t_langname));
-	return OXTU_languagetocharset(*t_langname);
+	// (Theirs are all there: what is none yet is none of them)
+	OXTNameRef t_langname = OXTNameLookupCaseless(langname);
+	return t_langname != nil ? OXTU_languagetocharset(t_langname) : 0;
 }
 
 //////////

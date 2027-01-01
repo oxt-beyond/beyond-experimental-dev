@@ -35,8 +35,6 @@ local sPort, sPeer, sEnds, sOpened, sHeard, sCame
 on TestSetup
    -- a browser's page cannot listen on a socket
    TestSkipIf "platform", "HTML5"
-   -- the server engine does not watch its sockets
-   TestSkipIf "environment", "server"
    put empty into sPeer
    put empty into sEnds
    put empty into sOpened

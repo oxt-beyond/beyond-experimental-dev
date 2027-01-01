@@ -684,6 +684,9 @@ public:
 	void checksharedgroups(void);
 	void checksharedgroups_slow(void);
 
+	// Gives the text of fields the whole id of its card: a stack file has 31 bits of it
+	void completetextids(void);
+
 	Window getwindow();
 	Window getparentwindow();
 	Window getwindowalways();
@@ -719,6 +722,7 @@ public:
 
 	void kfocusset(OXTControl *target);
 	OXTStack *clone();
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	void compact();
 	Boolean checkid(uint4 cardid, uint4 controlid);
 	IO_stat saveas(const OXTStringRef, uint32_t p_version = UINT32_MAX);

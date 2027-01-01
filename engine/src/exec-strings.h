@@ -134,12 +134,13 @@ void OXTStringsEvalTextChunk(OXTExecContext& ctxt, OXTMarkedText p_source, OXTSt
 void OXTStringsEvalByteChunk(OXTExecContext& ctxt, OXTMarkedText p_source, OXTDataRef& r_bytes);
 
 // Marks a part of a marked text: "item 2 to 4" and, by a word, "last item". Where p_force is true,
-// delimiters are added for lines and items that are not there
-void OXTStringsMarkTextChunkByRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
+// delimiters are added for lines and items that are not there. (A place is an integer of 64 bits,
+// see kOXTChunkFarthestPlace)
+void OXTStringsMarkTextChunkByRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t p_first, int64_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
 void OXTStringsMarkTextChunkByOrdinal(OXTExecContext& ctxt, Chunk_term p_chunk_type, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
 uinteger_t OXTStringsChooseAnyChunk(OXTExecContext& ctxt, Chunk_term p_chunk_type, OXTMarkedText& x_mark);
 
-void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, OXTMarkedText& x_mark);
+void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark);
 void OXTStringsMarkTextOfChunkForBytes(OXTExecContext& ctxt, OXTMarkedText& x_mark);
 void OXTStringsMarkBytesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, OXTMarkedText& x_mark);
 

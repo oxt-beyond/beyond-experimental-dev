@@ -38,6 +38,7 @@ gShared: changed caf<233>
 message no such message 1,2 : no
 toUTF8 caf<233> : yes: caf<195><169>
 toNative caf<233> : yes: caf
+toNative cafe<769> : yes: caf
 file / : yes: 
 nothing said: true
 getVariable tPlain : yes: text, caf<233>

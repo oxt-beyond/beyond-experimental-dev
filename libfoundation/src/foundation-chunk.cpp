@@ -77,11 +77,8 @@ uinteger_t OXTChunkCountElementChunkCallback(void *context, OXTRange *p_range)
 // Note the returned r_first and r_chunk count *are* allowed to overrun
 // the given range - OXTStringsMarkTextChunkInRange does the work of
 // ensuring the absolute indices are restricted accordingly.
-bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first_index, integer_t p_last_index, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
+bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, int64_t p_first, int64_t p_last, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, int64_t& r_first, int64_t& r_chunk_count)
 {
-    // (OXT-Beyond: in 64 bits, as the difference of two indices needs 33)
-    int64_t p_first = p_first_index;
-    int64_t p_last = p_last_index;
     int64_t t_chunk_count;
 
     /* Helper closure for making sure that the chunk counting callback
@@ -142,8 +139,21 @@ bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool
     if (t_chunk_count < 0)
         t_chunk_count = 0;
     
-    r_chunk_count = (uindex_t)t_chunk_count;
-    r_first = (uindex_t)p_first;
+    r_chunk_count = t_chunk_count;
+    r_first = p_first;
+    return true;
+}
+
+// The same for one of the kinds below, whose numbers are those of a range. (There is no text that
+// has more than UINDEX_MAX of anything)
+static bool __OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first, integer_t p_last, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
+{
+    int64_t t_first, t_chunk_count;
+    if (!OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, p_callback, p_context, p_range, t_first, t_chunk_count))
+        return false;
+    
+    r_first = (uindex_t)OXTMin(t_first, (int64_t)UINDEX_MAX);
+    r_chunk_count = (uindex_t)OXTMin(t_chunk_count, (int64_t)UINDEX_MAX);
     return true;
 }
 
@@ -202,7 +212,7 @@ bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start,
 
 bool OXTChunkGetExtentsOfByteChunkByRangeInRange(OXTDataRef p_data, OXTRange *p_range, integer_t p_first, integer_t p_last, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    return OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountByteChunkCallback, &p_data, p_range, r_first, r_chunk_count);
+    return __OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountByteChunkCallback, &p_data, p_range, r_first, r_chunk_count);
 }
 
 bool OXTChunkGetExtentsOfByteChunkByExpressionInRange(OXTDataRef p_data, OXTRange *p_range, integer_t p_first, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
@@ -212,7 +222,7 @@ bool OXTChunkGetExtentsOfByteChunkByExpressionInRange(OXTDataRef p_data, OXTRang
 
 bool OXTChunkGetExtentsOfCodeunitChunkByRangeInRange(OXTStringRef p_string, OXTRange *p_range, integer_t p_first, integer_t p_last, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    return OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountCodeunitChunkCallback, &p_string, p_range, r_first, r_chunk_count);
+    return __OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountCodeunitChunkCallback, &p_string, p_range, r_first, r_chunk_count);
 }
 
 bool OXTChunkGetExtentsOfCodeunitChunkByExpressionInRange(OXTStringRef p_string, OXTRange *p_range, integer_t p_first, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
@@ -222,7 +232,7 @@ bool OXTChunkGetExtentsOfCodeunitChunkByExpressionInRange(OXTStringRef p_string,
 
 bool OXTChunkGetExtentsOfGraphemeChunkByRangeInRange(OXTStringRef p_string, OXTRange *p_range, integer_t p_first, integer_t p_last, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    return OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountGraphemeChunkCallback, &p_string, p_range, r_first, r_chunk_count);
+    return __OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountGraphemeChunkCallback, &p_string, p_range, r_first, r_chunk_count);
 }
 
 bool OXTChunkGetExtentsOfGraphemeChunkByExpressionInRange(OXTStringRef p_string, OXTRange *p_range, integer_t p_first, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
@@ -232,7 +242,7 @@ bool OXTChunkGetExtentsOfGraphemeChunkByExpressionInRange(OXTStringRef p_string,
 
 bool OXTChunkGetExtentsOfElementChunkByRangeInRange(OXTProperListRef p_list, OXTRange *p_range, integer_t p_first, integer_t p_last, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    return OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountElementChunkCallback, &p_list, p_range, r_first, r_chunk_count);
+    return __OXTChunkGetExtentsByRangeInRange(p_strict, p_boundary_start, p_boundary_end, p_first, p_last, OXTChunkCountElementChunkCallback, &p_list, p_range, r_first, r_chunk_count);
 }
 
 bool OXTChunkGetExtentsOfElementChunkByExpressionInRange(OXTProperListRef p_list, OXTRange *p_range, integer_t p_first, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count)

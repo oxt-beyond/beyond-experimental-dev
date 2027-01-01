@@ -25,7 +25,6 @@ local sRead, sError
 
 on TestSetup
    TestSkipIfNot "platform", "Linux"
-   TestSkipIf "environment", "server"
    if shell("python3 -c 'import ssl; print(1)' 2>/dev/null && openssl version >/dev/null 2>&1 && echo 2") is not (1 & return & 2 & return) then
       TestSkip "encrypted connections", "no python3 with ssl, or no openssl command"
       exit to top

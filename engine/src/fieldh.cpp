@@ -226,6 +226,10 @@ bool OXTField::doexport(OXTFieldExportFlags p_flags, OXTParagraph *p_paragraphs,
 	t_paragraph = t_first_paragraph;
 	for(;;)
 	{
+		// (The callback can make an array for each paragraph, and for each of its runs)
+		if (!OXTMemoryHasRoom())
+			return false;
+
 		t_data . is_last_paragraph = t_last_offset <= t_paragraph -> gettextlength() || t_paragraph -> next() == t_paragraphs;
 
 		// Compute the numbering (if required).
@@ -335,6 +339,9 @@ bool OXTField::doexport(OXTFieldExportFlags p_flags, OXTParagraph *p_paragraphs,
 			t_last_block_on_line = false;
 			for(;;)
 			{
+				if (!OXTMemoryHasRoom())
+					return false;
+
 				// Skip any null blocks (as long as we are not on the last one).
 				while(t_block -> next() != t_blocks && t_block -> GetLength() == 0)
 					t_block = t_block -> next();
@@ -682,10 +689,9 @@ bool OXTField::importblock(OXTParagraph *p_paragraph, const OXTFieldCharacterSty
 // has, and the result is ES_ERROR.
 Exec_stat OXTField::setimportedparagraphs(OXTParagraph *p_paragraphs, uint4 parid, bool p_preserve_zero_length_styles)
 {
-	if (p_paragraphs != nil)
-		setparagraphs(p_paragraphs, parid, p_preserve_zero_length_styles);
+	bool t_is_set = p_paragraphs != nil && setparagraphs(p_paragraphs, parid, p_preserve_zero_length_styles);
 	state &= ~CS_NO_FILE;
-	return p_paragraphs != nil ? ES_NORMAL : ES_ERROR;
+	return t_is_set ? ES_NORMAL : ES_ERROR;
 }
 
 Exec_stat OXTField::sethtml(uint4 parid, OXTValueRef data)
@@ -778,7 +784,11 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
             if (t_unicode_text[t_next] != (uint2)'\n')
                 break;
 
-			converttoparagraphs(t_paragraphs, NULL, NULL);
+			if (!converttoparagraphs(t_paragraphs, NULL, NULL))
+			{
+				OXTFieldFreeParagraphs(t_paragraphs);
+				return nil;
+			}
 
 			t_next += 1;
 		}
@@ -787,7 +797,11 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
         t_unicode_text += t_next;
 	}
 
-	converttoparagraphs(t_paragraphs, NULL, NULL);
+	if (!converttoparagraphs(t_paragraphs, NULL, NULL))
+	{
+		OXTFieldFreeParagraphs(t_paragraphs);
+		return nil;
+	}
 	delete t_paragraphs -> prev();
 
 	return t_paragraphs;
@@ -804,9 +818,12 @@ static OXTColor color_of_converted_text(uint32_t p_color)
 	return t_color;
 }
 
-// Returns false only if there is no memory for the text of the block.
+// Returns false only if there is no memory for the paragraph, or for the block and its text.
 bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_paragraph, const OXTTextBlock *p_block)
 {
+	if (!OXTMemoryHasRoom())
+		return false;
+
 	OXTParagraph *t_paragraphs;
 	t_paragraphs = (OXTParagraph *)p_context;
 

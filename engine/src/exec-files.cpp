@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "uidc.h"
 #include "oxterror.h"
+#include "nomemory.h"
 #include "textwriter.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -167,6 +168,9 @@ OXTFilesEvalFileItemsOfDirectory(OXTExecContext& ctxt,
 	OXTAutoListRef t_list;
 	if (!OXTS_getentries(p_directory, p_files, p_detailed, p_utf8, &t_list))
 	{
+		// (A folder that can't be read has nothing in it. Where there is no memory for the
+		// list, the script has to know)
+		OXTOrTellIfNoMemory(false);
 		r_string = OXTValueRetain(kOXTEmptyString);
 		return;
 	}
@@ -1358,8 +1362,9 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			{
 				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u2ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
-				t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
+                if (t_success)
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
 		break;
@@ -1372,9 +1377,9 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 				// OXT-Beyond: (as it is. Above 2147483647 it came out below zero)
 				t_num_chars = snprintf(buffer, sizeof(buffer), "%u", u4ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
-                    t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
 		break;
@@ -1386,9 +1391,9 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			{
 				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u8ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
-                    t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
         break;
@@ -2404,7 +2409,8 @@ void OXTFilesExecReadFromFileOrDriverUntil(OXTExecContext& ctxt, bool p_driver, 
 	
     OXTValueRef t_output;
     t_output = nil;
-	if (OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
+	// ("until not empty" has no text: OXTFilesExecReadUntil knows that form)
+	if (p_sentinel != nil && OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
 	{
 		OXTAutoDataRef t_data;
         t_stat = IO_read_to_eof(t_stream, &t_data);
@@ -2729,6 +2735,8 @@ void OXTFilesExecWriteToStderr(OXTExecContext& ctxt, OXTStringRef p_data, int p_
 
 void OXTFilesExecWriteToFileOrDriver(OXTExecContext& ctxt, OXTNameRef p_file, OXTStringRef p_data, bool p_is_end, int p_unit_type, int64_t p_at, bool p_has_at)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
 	
 	IO_handle t_stream = NULL;
     OXTFileEncodingType t_encoding;
@@ -2826,6 +2834,9 @@ static intenum_t OXTFilesProcessWriteEncoding(Encoding_type p_encoding)
 
 void OXTFilesExecWriteToProcess(OXTExecContext& ctxt, OXTNameRef p_process, OXTStringRef p_data, int p_unit_type)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
+
 	uindex_t t_index;
 	if (!IO_findprocess(p_process, t_index)  || OXTprocesses[t_index].mode == OM_NEITHER || 
 		OXTprocesses[t_index].mode == OM_READ)
@@ -2971,8 +2982,9 @@ typedef struct
 }
 ST;
 
+// (Of the server engine too: there "kill HUP process" sent a TERM)
 static ST signal_table[] = {
-#if defined(TARGET_PLATFORM_LINUX)
+#if defined(_LINUX)
                                {"abrt", SIGABRT}, {"alrm", SIGALRM}, {"bus", SIGBUS}, {"chld", SIGCHLD},
                                {"cld", SIGCLD}, {"cont", SIGCONT}, {"emt", SIGBOGUS}, {"fpe", SIGFPE},
                                {"hup", SIGHUP}, {"ill", SIGILL}, {"info", SIGBOGUS}, {"int", SIGINT},
@@ -3028,6 +3040,9 @@ void OXTFilesExecKillProcess(OXTExecContext& ctxt, OXTStringRef p_process, OXTSt
 		{
 			while (--t_count)
 			{
+				// (The server engine hears of no process that ends: each "kill process"
+				// took a second there, and the result was "process didn't die")
+				OXTS_checkprocesses();
 				if (OXTprocesses[t_index].pid == 0)
 					break;
 				if (OXTscreen->wait(SHELL_INTERVAL, False, False))

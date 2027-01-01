@@ -42,13 +42,14 @@ Description:
 Use the secure socket command to secure an open socket.
 
 If 'with verification' is specified, when connecting to a remote peer,
-the client verifies the peers certificate during the handshake process.
-The <sslCertificates> <property> can be used to specify a list of
-certificates to verify against. In addition you can place system wide
-certificates in System/Library/OpenSSL/certs. If a verificationhostname
-is specified, the socket will be verified against that
-verificationhostname. An example of this is when you want to create a
-secure connection with a host while tunnelling through a proxy.
+the client verifies the peer's certificate during the handshake process.
+It has to come from an authority that is trusted: one whose certificate
+is in the files and folders of the <sslCertificates>, or, while that
+<property> is empty, one that the system trusts.
+
+If a verificationhostname is specified, the socket will be verified
+against that verificationhostname. An example of this is when you want to
+create a secure connection with a host while tunnelling through a proxy.
 Specifying the final host allows OpenXTalk to verify the socket against
 that host, rather than the proxy server.
 
@@ -59,6 +60,10 @@ in "*.example.com"), an IP address, or its common name. If none is, a
 <socketError> message is sent with the error "application verification
 failure". A certificate that names no host at all is accepted only if it
 is itself one of the <sslCertificates>.
+
+>*Note:* On Android it is the system that checks the certificate. It goes
+> by the authorities that it trusts itself, whatever the
+> <sslCertificates> are, and only the DNS names in the certificate count.
 
 If 'without verification' is specified then peers credentials are not
 authenticated, and any connection is accepted.
