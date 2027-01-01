@@ -348,6 +348,14 @@ void OXTImage::closeshown(bool p_opened_again)
 	OXTControl::close();
 }
 
+void OXTImage::closeicon()
+{
+	if (isediting() && static_cast<OXTMutableImageRep *>(m_rep)->isbusy())
+		closeshown(false);
+	else
+		close();
+}
+
 Boolean OXTImage::mfocus(int2 x, int2 y)
 {
 	if (!(flags & F_VISIBLE || showinvisible())

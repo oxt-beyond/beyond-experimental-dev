@@ -558,7 +558,7 @@ void OXTButton::DoSetIcon(OXTExecContext& ctxt, Current_icon which, const OXTInt
 			flags &= ~(F_SHOW_ICON | F_HAS_ICONS);
 			if (icons->curicon != NULL)
 			{
-				icons->curicon->closeshown(false);
+				icons->curicon->closeicon();
 			}
 			delete icons;
 			icons = NULL;

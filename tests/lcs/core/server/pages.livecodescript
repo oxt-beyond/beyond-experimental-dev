@@ -605,6 +605,49 @@ on TestServerPageWithError
    TestAssert "a page can catch an error", tAnswer["body"] begins with "caught" and tAnswer["body"] ends with "finally;"
 end TestServerPageWithError
 
+-- An error is said to be where it is in the page, wherever in its line the script starts
+on TestServerPageOfErrorPlaces
+   local tPages, tPage, tLine, tRow, tNumber, tEnd, tAnswer, tPlace
+   put "<?lc put foo of bar of 3 ?>" & return & \
+         "<p><?lc put foo of bar of 3 ?>" & return & \
+         "one|<?lc put foo of bar of 3 ?>" & return & \
+         "one|two <b><?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?> and <?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?><?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?>|<?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1   ?>||<i><?livecode put foo of bar of 3 ?>" & return & \
+         "<b><?rev put foo of bar of 3 ?>" & return & \
+         "<!-- one|two --><?lc put foo of bar of 3 ?>" & return & \
+         "one <?lc|put foo of bar of 3 ?>" into tPages
+   set the itemDelimiter to "|"
+   repeat for each item tEnd in "lf|crlf|cr"
+      put 0 into tNumber
+      repeat for each line tPage in tPages
+         add 1 to tNumber
+         put 0 into tRow
+         repeat for each item tLine in tPage
+            add 1 to tRow
+            if "foo" is in tLine then exit repeat
+         end repeat
+         put "row" && tRow & ", col" && offset("foo", tLine) & ":" into tPlace
+         switch tEnd
+            case "crlf"
+               replace "|" with numToChar(13) & numToChar(10) in tPage
+               break
+            case "cr"
+               replace "|" with numToChar(13) in tPage
+               break
+         end switch
+         WritePage "places.lc", tPage
+         put AnswerOf("places.lc") into tAnswer
+         TestAssert "the place of the error in page" && tNumber && tEnd, tPlace is in tAnswer["body"]
+         if tPlace is not in tAnswer["body"] then
+            TestDiagnostic tPage & ":" && tPlace && "and not" && line 1 to 4 of tAnswer["body"]
+         end if
+      end repeat
+   end repeat
+end TestServerPageOfErrorPlaces
+
 on TestServerPageStatements
    local tAnswer
    WritePage "statements.lc", "<html>|<?lc|" & \

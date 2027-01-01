@@ -992,6 +992,41 @@ on TestImageEditingShownInAFieldOfAnotherCard
    TestAssertIs "   and given other image data", _Map("Paper"), kWhite
 end TestImageEditingShownInAFieldOfAnotherCard
 
+-- A button that lets go of its icon ends what was done to it, which is compressed
+-- then. What is being painted or is selected goes on
+on TestImageEditingShownInAButton
+   local tWas, tID
+   _Prepare
+   _Draw "Paper"
+   put the id of image "Paper" into tID
+   create button "Shows"
+   set the icon of button "Shows" to tID
+   put the paintCompression into tWas
+   set the paintCompression to "png"
+
+   flip image "Paper" vertical
+   set the icon of button "Shows" to the id of image "Other"
+   TestAssertIs "a picture that is flipped is compressed when a button shows another icon", the paintCompression of image "Paper", "png"
+   TestAssertIs "   and is right", _Map("Paper"), "........../........../........../........../........../........../........../..FF....../........../.........."
+
+   set the icon of button "Shows" to tID
+   flip image "Paper" vertical
+   delete button "Shows"
+   TestAssertIs "   and when the button is deleted", the paintCompression of image "Paper", "png"
+   TestAssertIs "   and is right", _Map("Paper"), kDrawn
+
+   create button "Shows"
+   set the icon of button "Shows" to tID
+   choose select tool
+   drag from 10,10 to 60,60
+   set the icon of button "Shows" to empty
+   TestAssertIs "a part that is selected stays so when a button lets go of the picture", the short name of the selectedImage, "Paper"
+   type numToChar(8)
+   TestAssertIs "   and can be deleted", char 1 to 28 of _Map("Paper"), "........../.-----..../.-----"
+   choose browse tool
+   set the paintCompression to tWas
+end TestImageEditingShownInAButton
+
 ----------------------------------------------------------------
 -- An image without a size, which is what the image tool makes of a drag to the
 -- left or up. (The engine stood still when it was given alphaData)

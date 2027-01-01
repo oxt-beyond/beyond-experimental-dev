@@ -39,14 +39,19 @@ not inside a block of code between "```" or "~~~" lines, where an empty
 line is an empty line of the field). It reads:
 * headings, "# Heading" to "###### Heading", or text underlined with
   "===" or "---": bold, at the sizes the <HTMLText> gives h1 to h6
-* "**bold**", "*italic*" and "***bold italic***" (or the same with "_")
+* "**bold**", "*italic*" and "***bold italic***" (or the same with "_"),
+  also one in the other, as CommonMark (https://commonmark.org) says it:
+  the "_" in "my_file_name" and the star in "2 * 3" are text. But
+  "**Note:**this" is bold here, where CommonMark shows its stars
 * "`code`", and code between "```" or "~~~" lines or indented four
   spaces: in Courier, with no Markdown read inside it
-* "[text](address)": the text, with its <linkText> set to the address
+* "[text](address)": the text, with its <linkText> set to the address.
+  The text can have styles, and a title after the address is left out. A
+  picture, "![text](address)", is a "!" and a link to it
 * "- item", "* item" and "+ item": a bulleted list, and "1. item": a
   numbered list
 * "> text": a quote, indented
-* "\*" and the like: the character after the backslash, as it is
+* "\*" and the like: the sign after the backslash, as it is
 
 A rule ("---" alone) is left out. Anything else, tables and HTML among
 them, is shown as the text it is.
@@ -62,8 +67,17 @@ between "```" lines, with any empty lines among them kept; one such line
 on its own is written between backticks. Characters
 that Markdown would read as markup are written with a backslash before
 them, so a field's plain text comes back as the same text when the
-<markdownText> is set to what it gave. Lines that start with four spaces
-or a tab are the one exception: Markdown reads them as code.
+<markdownText> is set to what it gave. A plain line that starts with four
+spaces or a tab is the one exception: Markdown reads it as code, so it is
+written as it is.
+
+Bold and italic text is written so that other programs read it too. A
+space at its start or end is outside of its stars, and a link that has
+more than one style is one link, with its stars inside. Markdown has no
+way to say two things. A bold or italic part of a word that starts or
+ends with a sign, such as "(", has its stars, but other programs show them
+(a field reads them as they are meant). And code with a letter right
+beside it has the styles of that letter only.
 
 Before the field's <markdownText> is got or set, a <getProp> or
 <setProp> markdownText handler is sent to it, as for a custom property,

@@ -393,3 +393,308 @@ on TestCustomPropertyRemovedGivesMarkdown
    set the customKeys of field "md" to empty
    TestAssert "without it: the Markdown", the markdownText of field "md" is "x" & return
 end TestCustomPropertyRemovedGivesMarkdown
+
+--------------------------------------------------------------------------------
+-- How a line is read: as CommonMark says (https://spec.commonmark.org/0.31.2),
+-- and what older engines wrote as they meant it
+
+-- The htmlText of the field with this Markdown, without its "<p>"s, and with
+-- "<c>" for Courier
+private function __Read pMarkdown
+   set the markdownText of field "md" to pMarkdown
+   return __Short(the htmlText of field "md")
+end __Read
+
+private function __Short pHtml
+   replace "<font face=" & quote & "Courier" & quote & ">" with "<c>" in pHtml
+   replace "</font>" with "</c>" in pHtml
+   replace "<p>" with empty in pHtml
+   replace "</p>" with empty in pHtml
+   return pHtml
+end __Short
+
+-- The Markdown of a line of the field that has this htmlText
+private function __Write pHtml
+   replace "<c>" with "<font face=" & quote & "Courier" & quote & ">" in pHtml
+   replace "</c>" with "</font>" in pHtml
+   set the htmlText of field "md" to "<p>" & pHtml & "</p>"
+   return line 1 of the markdownText of field "md"
+end __Write
+
+-- Whether the field has the same styles again with its own Markdown
+private function __ComesBack
+   local tHtml
+   put the htmlText of field "md" into tHtml
+   set the markdownText of field "md" to the markdownText of field "md"
+   return the htmlText of field "md" is tHtml
+end __ComesBack
+
+on TestNamesKeepTheirUnderscores
+   -- (an underscore was a marker wherever it was: "my_file_name" lost both)
+   TestAssert "in a name", __Read("open my_file_name.txt") is "open my_file_name.txt"
+   TestAssert "in several", __Read("a_b and c_d, snake_case_") is "a_b and c_d, snake_case_"
+   TestAssert "around a word", __Read("_it's_ and __this__") is "<i>it's</i> and <b>this</b>"
+   TestAssert "beside a sign", __Read("(_x_) _y_.") is "(<i>x</i>) <i>y</i>."
+   TestAssert "around a name", __Read("_my_file_ z") is "<i>my_file</i> z"
+end TestNamesKeepTheirUnderscores
+
+on TestStarsThatAreSigns
+   TestAssert "stars with spaces on both sides", __Read("2 * 3 * 4") is "2 * 3 * 4"
+   TestAssert "one alone", __Read("a * b") is "a * b"
+   TestAssert "a star beside an opening one", __Read("3 * 4 *five*") is "3 * 4 <i>five</i>"
+   TestAssert "stars in a word are markers", __Read("a*b*c") is "a<i>b</i>c"
+   TestAssert "stars that nothing ends", __Read("*a and **b") is "*a and **b"
+   TestAssert "and that end nothing", __Read("a* and b**") is "a* and b**"
+end TestStarsThatAreSigns
+
+on TestEmphasisInEmphasis
+   TestAssert "italic in bold", __Read("**a *b* c**") is "<b>a <i>b</i> c</b>"
+   TestAssert "bold in italic", __Read("*a **b** c*") is "<i>a <b>b</b> c</i>"
+   TestAssert "the same start", __Read("***a** b*") is "<i><b>a</b> b</i>"
+   TestAssert "the same start, the other way round", __Read("***a* b**") is "<i><b>a</b></i><b> b</b>"
+   TestAssert "the same end", __Read("**a *b***") is "<b>a <i>b</i></b>"
+   TestAssert "the same end, the other way round", __Read("*a **b***") is "<i>a <b>b</b></i>"
+   TestAssert "underscores in stars", __Read("**a _b_ c**") is "<b>a <i>b</i> c</b>"
+   -- (CommonMark's "rule of 3")
+   TestAssert "two stars in italic text", __Read("*foo**bar* _x_") is "<i>foo**bar</i> <i>x</i>"
+   TestAssert "one star too many", __Read("**a*** (b)") is "<b>a</b>* (b)"
+end TestEmphasisInEmphasis
+
+on TestEmphasisBesideSigns
+   -- emphasis starts at the side of a letter: a star between a letter and a
+   -- sign starts none (the parentheses say that no engine wrote these)
+   local tEuro
+   put numToCodepoint(8364) into tEuro
+   TestAssert "a quotation mark", __Read("a*" & quote & "b" & quote & "* (c)") is "a*" & quote & "b" & quote & "* (c)"
+   TestAssert "the euro is a sign too", __Read("5*" & tEuro & "* (c)") is "5*&euro;* (c)"
+   TestAssert "but not a letter of another script", __Read("5*" & numToCodepoint(26085) & "* (c)") is "5<i>&#26085;</i> (c)"
+   TestAssert "after a space it starts", __Read("a *" & quote & "b" & quote & "* (c)") is "a <i>" & quote & "b" & quote & "</i> (c)"
+end TestEmphasisBesideSigns
+on TestTwoStarsBesideSigns
+   -- Two stars are markers beside a sign too, where CommonMark shows them
+   local tNote, tStop
+   TestAssert "a sign at the end", __Read("**Note:**this (c)") is "<b>Note:</b>this (c)"
+   TestAssert "at both", __Read("5**" & numToCodepoint(8364) & "**x (c)") is "5<b>&euro;</b>x (c)"
+   TestAssert "with italic text", __Read("***Note:***this (c)") is "<i><b>Note:</b></i>this (c)"
+   -- Chinese: "Note: please save the file first", without any spaces
+   put numToCodepoint(27880) & numToCodepoint(24847) into tNote
+   put numToCodepoint(65306) into tStop
+   TestAssert "two of them in a text without spaces", \
+         __Read("**" & tNote & tStop & "**x**y**z (c)") is \
+         "<b>&#27880;&#24847;&#65306;</b>x<b>y</b>z (c)"
+   TestAssert "with spaces on both sides they are signs", __Read("2 ** 3 ** 4 (c)") is "2 ** 3 ** 4 (c)"
+   TestAssert "and beside one that starts", __Read("f(**a, **b)") is "f(**a, **b)"
+end TestTwoStarsBesideSigns
+
+on TestWhatOlderEnginesWrote
+   -- They wrote each run of a style on its own, with the spaces at its ends
+   -- inside of its stars, and stars between a letter and a sign. All of that
+   -- is read as they meant it
+   TestAssert "a space at its end", __Read("**Only **text") is "<b>Only </b>text"
+   TestAssert "a space at its start", __Read("text** only**") is "text<b> only</b>"
+   TestAssert "and one more beside it", __Read("*a * b") is "<i>a </i> b"
+   TestAssert "one before it", __Read("a * b* c") is "a <i> b</i> c"
+   TestAssert "one style beside another", __Read("**a*****b***") is "<b>a<i>b</i></b>"
+   TestAssert "a style with others beside it", __Read("**a *****b***** c** d") is "<b>a <i>b</i> c</b> d"
+   TestAssert "a sign at its ends", __Read("say**" & quote & "x" & quote & "**now") is "say<b>" & quote & "x" & quote & "</b>now"
+end TestWhatOlderEnginesWrote
+
+on TestLinksAreReadWhole
+   local tText
+   TestAssert "brackets in its text", __Read("[a [b] c](x)") is "<a name=" & quote & "x" & quote & ">a [b] c</a>"
+   TestAssert "parentheses in its address", __Read("[a](b(c)d) e") is "<a name=" & quote & "b(c)d" & quote & ">a</a> e"
+   TestAssert "one with a backslash", __Read("[a](b\)c) d") is "<a name=" & quote & "b)c" & quote & ">a</a> d"
+   TestAssert "an address in angle brackets", __Read("[a](<b c>)") is "<a name=" & quote & "b c" & quote & ">a</a>"
+   TestAssert "a title is left out", __Read("[a](http://b.c " & quote & "d (e)" & quote & ") f") is "<a name=" & quote & "http://b.c" & quote & ">a</a> f"
+   TestAssert "one in single quotation marks", __Read("[a](b.html 'd') f") is "<a name=" & quote & "b.html" & quote & ">a</a> f"
+   TestAssert "styles in it", __Read("[a **b** `c]d`](x)") is "<a name=" & quote & "x" & quote & ">a <b>b</b> <c>c]d</c></a>"
+   TestAssert "emphasis around it", __Read("**a [b](x) c**") is "<b>a <a name=" & quote & "x" & quote & ">b</a></b><b> c</b>"
+   TestAssert "no emphasis from within it to after it", __Read("[*a](x) b*") is "<a name=" & quote & "x" & quote & ">*a</a> b*"
+   TestAssert "a picture", __Read("![a](b.png)") is "!<a name=" & quote & "b.png" & quote & ">a</a>"
+   TestAssert "a picture in a link", __Read("[![a](b.png)](c.html) d") is "<a name=" & quote & "c.html" & quote & ">!a</a> d"
+   put "[a] (b) [c] [ ] d [e][f]" into tText
+   TestAssert "brackets that are no link", __Read(tText) is tText
+   put "[a](b" into tText
+   TestAssert "a link without an end", __Read(tText) is tText
+end TestLinksAreReadWhole
+
+on TestAnyTextIsAnAddress
+   -- a linkText can be any text, and older engines wrote it as it is
+   TestAssert "with a space", __Read("[a](page two)") is "<a name=" & quote & "page two" & quote & ">a</a>"
+   TestAssert "with quotation marks", __Read("[a](card " & quote & "Main" & quote & ")") is "<a name=" & quote & "card &quot;Main&quot;" & quote & ">a</a>"
+   TestAssert "with two words of a script", __Read("[a](say it (now)) b") is "<a name=" & quote & "say it (now)" & quote & ">a</a> b"
+end TestAnyTextIsAnAddress
+
+on TestEveryEscape
+   -- each of these is itself after a backslash, and nothing else is
+   local tSigns, tText
+   put "!" & quote & "#$%&'()*+,-./:;<=>?@[\]^_`{|}~" into tSigns
+   repeat for each char tChar in tSigns
+      put "\" & tChar after tText
+   end repeat
+   set the markdownText of field "md" to "x" & tText
+   TestAssert "every sign", field "md" is "x" & tSigns
+   set the markdownText of field "md" to "\a \1 \ \" & numToCodepoint(233)
+   TestAssert "a letter, a digit and a space", field "md" is "\a \1 \ \" & numToCodepoint(233)
+end TestEveryEscape
+
+on TestCodeOfSpaces
+   TestAssert "code that is only spaces keeps them", __Read("a `   ` b") is "a <c>   </c> b"
+   TestAssert "other code has one less at each end", __Read("a `  b  ` c") is "a <c> b </c> c"
+end TestCodeOfSpaces
+
+on TestLongLinesOfMarksAreReadInNoTime
+   -- (each link without an end was read to the end of the line, and 80,000 of
+   -- them took eight seconds)
+   local tText, tNumber, tStart
+   put 0 into tNumber
+   repeat for each item tPiece in "[a](<b> " & quote & ",[a](b,[a](b(c),*a _b ,`a``b "
+      add 1 to tNumber
+      put empty into tText
+      repeat 80000
+         put tPiece after tText
+      end repeat
+      put the milliseconds into tStart
+      set the markdownText of field "md" to tText
+      TestAssert "line" && tNumber, the milliseconds - tStart < 3000
+   end repeat
+end TestLongLinesOfMarksAreReadInNoTime
+
+--------------------------------------------------------------------------------
+-- How a line is written: so that other programs read it as this one does
+
+on TestSpacesAreOutsideOfStars
+   -- ("**Only **text" is bold nowhere else)
+   TestAssert "a space at the end", __Write("<b>Only </b>text") is "**Only** text"
+   TestAssert "at the start", __Write("text<b> only</b>") is "text **only**"
+   TestAssert "at both", __Write("a<i> b </i>c") is "a *b* c"
+   TestAssert "nothing but spaces", __Write("a<b> </b>b") is "a b"
+   TestAssert "between two styles", __Write("<b>a </b><i>b</i>") is "**a** *b*"
+   TestAssert "in a link", __Write("<a name=" & quote & "x" & quote & "><b>a </b></a>b") is "[**a** ](x)b"
+end TestSpacesAreOutsideOfStars
+
+on TestStarsAreWrittenInPairs
+   TestAssert "italic in bold", __Write("<b>a <i>b</i> c</b>") is "**a *b* c**" and __ComesBack()
+   TestAssert "bold in italic", __Write("<i>a <b>b</b> c</i>") is "*a **b** c*" and __ComesBack()
+   TestAssert "the same start", __Write("<b><i>a</i> b</b>") is "***a* b**"
+   TestAssert "the same end", __Write("<b>a <i>b</i></b>") is "**a *b***" and __ComesBack()
+   TestAssert "one that goes on when the other ends", __Write("<b>a <i>b</i></b> <i>c</i>") is "**a *b*** *c*" and __ComesBack()
+   TestAssert "one that ends where the other starts", __Write("<b>a</b><i>b</i>") is "**a***b*" and __ComesBack()
+   -- (between letters, one star in text that two started after an italic
+   -- letter would end it, so all stars end there)
+   TestAssert "three styles in a word", __Write("<i>a</i><b>b<i>c</i></b>") is "*a***b*****c***" and __ComesBack()
+   TestAssert "a color makes no new stars", __Write("<b>a<font color=" & quote & "#FF0000" & quote & ">b</font>c</b>") is "**abc**"
+end TestStarsAreWrittenInPairs
+
+on TestHeadingsSayThatTheyAreBold
+   local tHtml
+   set the markdownText of field "md" to "# A `b` and *c*"
+   TestAssert "code and italic text in a heading", line 1 of the markdownText of field "md" is "# A `b` and *c*"
+   set the markdownText of field "md" to "##### A `b`"
+   TestAssert "the fifth level is italic too", line 1 of the markdownText of field "md" is "##### A `b`"
+   TestAssert "a hash sign at its end", __Write("<b><font size=" & quote & "34" & quote & ">The language C #</font></b>") is "# The language C \#"
+   TestAssert "which is read back", __ComesBack()
+   -- a heading is one from its first letter to its last
+   put "<b><font size=" & quote & "34" & quote & ">A</font></b>" into tHtml
+   TestAssert "a large letter at the start of a line", __Write(tHtml & "nd so on") is "**A**nd so on"
+   TestAssert "one in the middle", __Write("See " & tHtml) is "See **A**"
+   TestAssert "one alone", __Write(tHtml) is "# A"
+end TestHeadingsSayThatTheyAreBold
+
+on TestLinksAreWrittenWhole
+   local tLink
+   put "<a name=" & quote & "x" & quote & ">" into tLink
+   TestAssert "one link for all of its styles", __Write(tLink & "a <b>b</b> c</a>") is "[a **b** c](x)" and __ComesBack()
+   TestAssert "the stars around it", __Write("<b>a " & tLink & "b</a> c</b>") is "**a [b](x) c**" and __ComesBack()
+   TestAssert "the stars in it", __Write("a " & tLink & "<b>b</b></a> c") is "a [**b**](x) c" and __ComesBack()
+   TestAssert "code in it", __Write("a " & tLink & "<c>b</c></a> c") is "a [`b`](x) c" and __ComesBack()
+   TestAssert "two beside each other", __Write(tLink & "a</a><a name=" & quote & "y" & quote & ">b</a>") is "[a](x)[b](y)" and __ComesBack()
+end TestLinksAreWrittenWhole
+
+on TestAddressesComeBack
+   local tAddresses, tNumber
+   put "page two" into tAddresses[1]
+   put "card " & quote & "Main" & quote into tAddresses[2]
+   put "a)b" into tAddresses[3]
+   put "a(b" into tAddresses[4]
+   put "<a>" into tAddresses[5]
+   put "a\)b" into tAddresses[6]
+   put "C:\dir\x" into tAddresses[7]
+   put "two" & return & "lines" into tAddresses[8]
+   put "http://a.b/c_(d)?e=f&amp;g=*h*" into tAddresses[9]
+   put "a>" & quote & "b'" into tAddresses[10]
+   repeat with tNumber = 1 to 10
+      put "see this now" into field "md"
+      set the textStyle of word 2 of field "md" to "link"
+      set the linkText of word 2 of field "md" to tAddresses[tNumber]
+      set the markdownText of field "md" to the markdownText of field "md"
+      TestAssert "address" && tNumber, the linkText of word 2 of field "md" is tAddresses[tNumber] and field "md" is "see this now"
+   end repeat
+   put "see this now" into field "md"
+   set the linkText of word 2 of field "md" to "page two"
+   TestAssert "with angle brackets, as others need them", line 1 of the markdownText of field "md" is "see [this](<page two>) now"
+   set the linkText of word 2 of field "md" to "http://a.b/c_(d)"
+   TestAssert "and without where it goes without them", line 1 of the markdownText of field "md" is "see [this](http://a.b/c_(d)) now"
+end TestAddressesComeBack
+
+on TestStylesOfCode
+   TestAssert "bold code", __Write("a <b><c>b</c></b> c") is "a **`b`** c" and __ComesBack()
+   TestAssert "code in bold text", __Write("<b>a <c>b</c> c</b>") is "**a `b` c**" and __ComesBack()
+   TestAssert "code in two colors is one", __Write("<c>a<font color=" & quote & "#FF0000" & quote & ">b</font></c>") is "`ab`"
+   -- no stars can be between a letter and a backtick
+   TestAssert "bold code beside a letter", __Write("a<b><c>b</c></b>c") is "a`b`c"
+   TestAssert "code at the end of a bold word", __Write("<b>a<c>b</c></b> c") is "**a`b`** c" and __ComesBack()
+   TestAssert "code between a bold letter and a plain one", __Write("<b>a<c>b</c></b>c") is "**a**`b`c"
+end TestStylesOfCode
+
+on TestLinesThatStartWithSpaces
+   -- Four spaces, or a tab, make code of a line for every program: plain text
+   -- is written as it is, as code shows a backslash. Anything else has some of
+   -- them where they make no code
+   local tCode
+   TestAssert "plain text", __Write("    my_file * 2") is "    my_file * 2"
+   set the markdownText of field "md" to "    my_file * 2"
+   TestAssert "which is code then", field "md" is "my_file * 2" and the textFont of char 1 of field "md" is "Courier"
+   TestAssert "after a tab", __Write("&#9;my_file") is tab & "my_file"
+   TestAssert "three spaces are nothing special", __Write("   my_file") is "   my\_file"
+   TestAssert "bold text", __Write("<b>    a</b>") is "**    a**" and __ComesBack()
+   TestAssert "with plain spaces before it", __Write("    <b>a</b>") is "   ** a**"
+   TestAssert "italic text", __Write("<i>    a</i>") is " *   a*"
+   set the markdownText of field "md" to " *   a*"
+   TestAssert "which is italic, and no item of a list", __Short(the htmlText of field "md") is " <i>   a</i>"
+   TestAssert "code", __Write("<c>    a</c>") is "`    a`" and __ComesBack()
+   TestAssert "a link", __Write("    <a name=" & quote & "x" & quote & ">a</a>") is "   [ a](x)"
+   -- the item of a list is not at the start of a line
+   set the markdownText of field "md" to "- a"
+   put "    b_c" into field "md"
+   set the listStyle of line 1 of field "md" to "disc"
+   TestAssert "the item of a list", line 1 of the markdownText of field "md" is "-     b\_c"
+end TestLinesThatStartWithSpaces
+
+on TestMarksAlone
+   -- a mark with nothing after it is an empty heading or an empty item
+   local tNumber
+   put 0 into tNumber
+   repeat for each item tMark in "#,##,-,+,1.,0."
+      add 1 to tNumber
+      put tMark into field "md"
+      TestAssert "escaped, mark" && tNumber, line 1 of the markdownText of field "md" is not tMark
+      TestAssert "and back, mark" && tNumber, __ComesBack() and field "md" is tMark
+   end repeat
+   put "-" & tab & "a" into field "md"
+   TestAssert "a mark before a tab", line 1 of the markdownText of field "md" is "\-" & tab & "a"
+   put "-a" & return & "#a" & return & "1.5" & return & "####### a" into field "md"
+   TestAssert "what is no mark", the markdownText of field "md" is "-a" & return & return & "#a" & return & return & "1.5" & return & return & "####### a" & return
+end TestMarksAlone
+
+on TestWhatTheFieldCannotShowGoesBack
+   -- a list in a list, a heading in a quote, and a picture are shown as text,
+   -- and are again what they were in the field's Markdown
+   local tNumber
+   put 0 into tNumber
+   repeat for each line tLine in "  - one in a list" & return & "> # in a quote" & return & "> - in a quote" & return & "- # in a list" & return & "See ![a picture](b.png) here"
+      add 1 to tNumber
+      set the markdownText of field "md" to tLine
+      TestAssert "the same, line" && tNumber, line 1 of the markdownText of field "md" is tLine
+   end repeat
+end TestWhatTheFieldCannotShowGoesBack
