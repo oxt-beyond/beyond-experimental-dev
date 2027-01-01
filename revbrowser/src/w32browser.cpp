@@ -149,6 +149,7 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 	zoom=3;
 	instID=0;
 	webui = NULL;
+	browserevents = NULL;
 	contextmenuenabled = FALSE;
 	scrollbarsenabled = TRUE;
 	scaleenabled = TRUE;
@@ -171,10 +172,7 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 	if (SUCCEEDED(hr)) 
 		iunknown->QueryInterface(IID_IWebBrowser2,(void**)&iwebbrowser2); 
 	if (!iwebbrowser2) return;
-	browserevents = new (nothrow) CWebEvents(this); 
-	browserevents->AddRef();
-	webui = new (nothrow) CWebUI(this);
-	webui->AddRef();
+	if (!CreateEventsAndUI()) return;
 	browserwindow.SetExternalUIHandler(webui);
 	AtlAdvise(iwebbrowser2, browserevents, DIID_DWebBrowserEvents2,
 		&browserevents2_cookie);
@@ -198,6 +196,20 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 
 	next = s_browsers;
 	s_browsers = this;
+}
+
+// Makes the two that hear what the control tells and asks. Without memory for them there is
+// no browser, as when the control can't be made
+bool CWebBrowser::CreateEventsAndUI(void)
+{
+	browserevents2_cookie = 0;
+	browserevents = new (nothrow) CWebEvents(this);
+	if (browserevents != NULL)
+		browserevents->AddRef();
+	webui = new (nothrow) CWebUI(this);
+	if (webui != NULL)
+		webui->AddRef();
+	return browserevents != NULL && webui != NULL;
 }
 
 CWebBrowser::~CWebBrowser()
@@ -1584,10 +1596,8 @@ void CWebBrowser::swapBrowser()
 	if (SUCCEEDED(hr)) 
 		iunknown->QueryInterface(IID_IWebBrowser2,(void**)&iwebbrowser2); 
 	if (!iwebbrowser2) return;
-	browserevents = new (nothrow) CWebEvents(this); 
-	browserevents->AddRef();
+	if (!CreateEventsAndUI()) return;
 	iwebbrowser2->put_Silent(VARIANT_TRUE);
-	webui = new (nothrow) CWebUI(this); webui->AddRef();
 	browserwindow.SetExternalUIHandler(webui);
 	AtlAdvise(iwebbrowser2, browserevents, DIID_DWebBrowserEvents2,
 		&browserevents2_cookie);
@@ -2040,7 +2050,7 @@ void CWebEvents::DocumentComplete(IDispatch *p_browser_dispatch, const BSTR p_ur
 CWebBrowserBase *InstantiateBrowser(int p_window_id)
 {
 	AtlAxWinInit();
-	return new CWebBrowser((HWND)(intptr_t)p_window_id, FALSE);
+	return new (nothrow) CWebBrowser((HWND)(intptr_t)p_window_id, FALSE);
 }
 
 class CWebBrowserModule: public CAtlDllModuleT<CWebBrowserModule>

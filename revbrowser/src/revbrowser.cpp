@@ -100,7 +100,7 @@ public:
 	BrowserInstances(void);
 	~BrowserInstances(void);
 
-	void Add(CWebBrowserBase *p_browser, bool p_is_xbrowser);
+	bool Add(CWebBrowserBase *p_browser, bool p_is_xbrowser);
 	void Delete(CWebBrowserBase *p_browser);
 
 	int GetActiveInstanceId(void);
@@ -177,10 +177,13 @@ bool BrowserInstances::FindInstanceById(int p_id, BrowserInstance *&r_instance)
 	return false;
 }
 
-void BrowserInstances::Add(CWebBrowserBase *p_browser, bool p_is_xbrowser)
+bool BrowserInstances::Add(CWebBrowserBase *p_browser, bool p_is_xbrowser)
 {
 	BrowserInstance *t_instance;
 	t_instance = new (nothrow) BrowserInstance;
+	if (t_instance == NULL)
+		return false;
+
 	t_instance -> next = m_instances;
 	t_instance -> instance_id = ++m_last_instance_id;
 	t_instance -> stack_id = NULL;
@@ -190,6 +193,7 @@ void BrowserInstances::Add(CWebBrowserBase *p_browser, bool p_is_xbrowser)
 	m_instances = t_instance;
 	m_active_instance = t_instance;
 	p_browser -> SetInst(t_instance -> instance_id);
+	return true;
 }
 
 void BrowserInstances::Delete(CWebBrowserBase *p_browser)
@@ -751,10 +755,14 @@ void commonBrowserOpen(bool p_is_xbrowser, bool p_is_cef_browser, char *args[], 
 		else
 			t_browser = InstantiateBrowser(atoi(args[0]));
 
+		if (t_browser != NULL && !s_browsers . Add(t_browser, p_is_xbrowser))
+		{
+			delete t_browser;
+			t_browser = NULL;
+		}
 
 		if (t_browser != NULL)
 		{
-			s_browsers . Add(t_browser, p_is_xbrowser);
 			snprintf(inID, sizeof(inID), "%i", s_browsers . GetActiveInstanceId());
 			result = istrdup(inID);
 			CB_CreateInstance(s_browsers . GetActiveInstanceId());
@@ -820,6 +828,15 @@ void XBrowserInit(char *args[], int nargs, char **retstring, Bool *pass, Bool *e
 void revBrowserNavigate(CWebBrowserBase *p_instance, char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
 	char *result = NULL;
+
+	// OXT-Beyond: (without a URL the engine ended)
+	if (nargs < 1)
+	{
+		*retstring = strdup("wrong number of parameters");
+		*error = True;
+		*pass = False;
+		return;
+	}
 
 	CWebBrowserBase *t_browser;
 	t_browser = p_instance;
@@ -1334,6 +1351,14 @@ void revBrowserGetProp(CWebBrowserBase *p_instance, char *args[], int nargs, cha
     *error = False;
     *pass = False;
 
+	// OXT-Beyond: (without the name of a property the engine ended)
+	if (nargs < 1)
+	{
+		*retstring = strdup("wrong number of parameters");
+		*error = True;
+		return;
+	}
+
 	BrowserProperty whichprop = BROWSERPROP_UNDEFINED;
 
 	for (size_t i = 0; i < sizeof(browserProperties) / sizeof(BrowserProp); i++)
@@ -1709,11 +1734,15 @@ void XBrowserSetProp(char *args[], int nargs, char **retstring, Bool *pass, Bool
 		return;
 	}
 
-	if (strcasecmp(args[1], "instance") == 0)
+	// OXT-Beyond: (it looked for the word in the value, and so this was an unknown property)
+	if (strcasecmp(args[0], "instance") == 0)
 	{
-		s_browsers . SetActiveInstanceId(atoi(args[1]));
-		*retstring = strdup("");
-		*error = False;
+		bool t_is_there;
+		t_is_there = s_browsers . GetInstance(atoi(args[1])) != NULL;
+		if (t_is_there)
+			s_browsers . SetActiveInstanceId(atoi(args[1]));
+		*retstring = strdup(t_is_there ? "" : "unknown browser id");
+		*error = !t_is_there;
 		*pass = False;
 		return;
 	}
