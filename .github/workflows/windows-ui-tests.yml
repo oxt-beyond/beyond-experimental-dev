@@ -1,7 +1,7 @@
 # For this branch only, not for main: the engine tests that need windows, run
 # with windows on Windows, which the builds do with Xvfb on Linux alone. By the
-# engine of the second joint state and by the last test version's (4): those that
-# failed, and where the mouse of the computer is meanwhile.
+# engine of the second joint state and by the last test version's (5): a probe of
+# what Windows tells of a mouse that rests.
 name: Windows, tests with windows
 
 on:
@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        mouse: ['', '100 100']
+        mouse: ['', '100 100', '0 0']
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -34,10 +34,9 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
       PART: '0'
-      WATCH: '1'
       MOUSE: ${{ matrix.mouse }}
       PARTS: '1'
-      ONLY: 'menu-messages|pointer-tool-handlers'
+      ONLY: 'zz-mouse-probe'
     steps:
       - uses: actions/checkout@v7
       - name: The engines
@@ -55,4 +54,4 @@ jobs:
           Get-ChildItem $old | Select-Object -First 60 Name | Format-Wide -Column 4 | Out-String | Write-Host
           "old=$old" >> $env:GITHUB_ENV
       - name: Tests with windows
-        run: python tools/ci/hidden-desktop/ui_tests.py "new=$env:new"
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$env:new" "old=$env:old"
