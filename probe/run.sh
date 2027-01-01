@@ -18,6 +18,7 @@ E=$(find /tmp/released -name Standalone-Community -type f | head -1); N=$PWD/_bu
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 for p in keys types rest; do for e in old new; do [ $e = old ] && x=$E || x=$N; lim 900 python3 probe/keys.py "$x" $p > $W/$e-$p.txt 2>&1; done
 echo "=== $p"; cut -c1-500 $W/old-$p.txt; echo "=== $p, and what is other with the new engine"; diff <(sed -E 's/ +\([0-9.]+ s\)$//' $W/old-$p.txt) <(sed -E 's/ +\([0-9.]+ s\)$//' $W/new-$p.txt) | cut -c1-500; done
+for i in 1 2 3 4 5 6; do for e in old new; do [ $e = old ] && x=$E || x=$N; lim 120 python3 probe/keys.py "$x" range > $W/r.txt 2>&1; for l in 1 2; do echo "range $e, panel $l of run $i: $(sed -n ${l}p $W/r.txt | grep -q "for both" && echo "with the links" || echo "without them") $(sed -n ${l}p $W/r.txt | cut -c1-400 | md5)"; done; done; done
 for e in old new old new; do [ $e = old ] && x=$E || x=$N; echo "=== the check, $e"; lim 900 python3 tools/ci/mac_panels_check.py --engine "$x" 2>&1 | cut -c1-500; done
 echo "=== tests"; $W/tests 2>&1 | grep -v "^\[ RUN\|^\[       OK" | tail -60
 echo "=== end"
