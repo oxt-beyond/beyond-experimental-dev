@@ -243,6 +243,11 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
+Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
+`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
+(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
+have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they
