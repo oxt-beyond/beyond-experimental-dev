@@ -231,8 +231,8 @@ public:
 	CDBConnection();
 	virtual ~CDBConnection();
 
-	// (For the databases that are no files, whose version is 2)
-	Bool connectToFile(const char *, char **args, int numargs) { return connect(args, numargs); }
+	// (For the drivers that take native text only, whose version is 2)
+	Bool connectUTF8(char **, char **args, int numargs) { return connect(args, numargs); }
 
 	DBList *getCursorList();
 	int getConnectionType();

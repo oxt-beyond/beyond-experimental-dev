@@ -901,11 +901,10 @@ void REVDB_Connect(char *utf8_args[], int nargs, char **retstring, Bool *pass, B
 			if (newconnection != NULL)
 			{
 				// (A driver of an older version has no number for its version, as isLegacy knows)
-				bool t_is_file = nargs >= 2 &&
-					!static_cast<CDBConnection *>(newconnection)->isLegacy() &&
+				bool t_takes_utf8 = !static_cast<CDBConnection *>(newconnection)->isLegacy() &&
 					static_cast<DBConnection2 *>(newconnection)->getVersion() >= 3;
-				if (t_is_file ?
-					static_cast<DBConnection3 *>(newconnection)->connectToFile(utf8_args[1], &args[1], nargs - 1) :
+				if (t_takes_utf8 ?
+					static_cast<DBConnection3 *>(newconnection)->connectUTF8(&utf8_args[1], &args[1], nargs - 1) :
 					newconnection->connect(&args[1],nargs-1))
 				{
 					connectionlist.add(newconnection);

@@ -101,10 +101,10 @@ static char *CopyFileFromUTF8(const char *p_file, bool p_is_uri)
 
 Bool DBConnection_SQLITE::connect(char **args, int numargs)
 {
-	return connectToFile(NULL, args, numargs);
+	return connectUTF8(NULL, args, numargs);
 }
 
-Bool DBConnection_SQLITE::connectToFile(const char *p_utf8_file, char **args, int numargs)
+Bool DBConnection_SQLITE::connectUTF8(char **utf8_args, char **args, int numargs)
 {
 	Bool ret = False;
 
@@ -150,9 +150,9 @@ Bool DBConnection_SQLITE::connectToFile(const char *p_utf8_file, char **args, in
 		//   then native encoded strings.
 		bool t_is_uri = t_use_uri && strncmp(args[0], "file:", 5) == 0;
 		ExternalOwned<char> fname(CopyFileFromNative(args[0], t_is_uri)), t_utf8_file;
-		if (fname && p_utf8_file != NULL) // (A revDB of an older version has none)
-			t_utf8_file.reset(CopyFileFromUTF8(p_utf8_file, t_is_uri));
-		if (!fname || (p_utf8_file != NULL && !t_utf8_file))
+		if (fname && utf8_args != NULL) // (A revDB of an older version has none)
+			t_utf8_file.reset(CopyFileFromUTF8(utf8_args[0], t_is_uri));
+		if (!fname || (utf8_args != NULL && !t_utf8_file))
 		{
 			setNoMemory();
 			return False;
