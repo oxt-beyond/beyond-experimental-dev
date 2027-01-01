@@ -207,6 +207,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 			t_themed_menu = true;
             //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
             setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
+			setmenuhiliteink(dc);
 		}
 		else if (menucontrol != MENUCONTROL_NONE && OXTThemeGetCurrent() != NULL &&
 				OXTThemeGetCurrent() -> drawmenuitembackground(dc, dirty, this))
@@ -215,6 +216,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 			indicator = False;
             //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
             setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
+			setmenuhiliteink(dc);
         }
 		else
 #if defined(_MACOSX) /* OXT-TOM: macOS */
@@ -396,7 +398,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 						setforeground(dc, DI_BACK, False, False);
 						dc->fillrect(shadowrect);
 
-                        if (state & CS_ARMED)
+                        if (state & CS_ARMED && !fillmenuhilite(dc, shadowrect))
                         {
                             OXTWidgetInfo winfo;
                             winfo.type = WTHEME_TYPE_MENUITEMHIGHLIGHT;
@@ -481,6 +483,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 					dc->setforeground(t_armed_ink);
 					dc->setfillstyle(FillSolid, nil, 0, 0);
 				}
+				setmenuhiliteink(dc);
 			}
 			else
 			{
@@ -1181,7 +1184,10 @@ void OXTButton::drawcheck(OXTDC *dc, OXTRectangle &srect, Boolean white)
 
 			//-- tperry 21st January 2026: Make checkmark dark mode aware
 #endif /* OXT-TOM */
-			if (white && state & CS_ARMED)
+			OXTColor t_hilite, t_hilite_ink;
+			if (state & CS_ARMED && getmenuhilite(t_hilite, t_hilite_ink))
+				dc->setforeground(t_hilite_ink);
+			else if (white && state & CS_ARMED)
 				dc->setforeground(dc->getwhite());
 #if defined(_MACOSX) /* OXT-TOM: macOS */
 			else
@@ -1399,7 +1405,10 @@ void OXTButton::drawradio(OXTDC *dc, OXTRectangle &srect, Boolean white)
 					setforeground(dc, DI_BOTTOM, False);
 				else
 				{
-					if (white && state & CS_ARMED)
+					OXTColor t_hilite, t_hilite_ink;
+					if (state & CS_ARMED && getmenuhilite(t_hilite, t_hilite_ink))
+						dc->setforeground(t_hilite_ink);
+					else if (white && state & CS_ARMED)
 						dc->setforeground(dc->getwhite());
 #if defined(TARGET_PLATFORM_LINUX)
 					// OXT-Beyond: a menu item's dot, which has no circle
@@ -1489,10 +1498,13 @@ void OXTButton::drawpulldown(OXTDC *dc, OXTRectangle &srect)
 		setforeground(dc, DI_BACK, False, False);
 		dc->fillrect(srect);
 
-		OXTWidgetInfo winfo;
-		winfo.type = WTHEME_TYPE_MENUITEMHIGHLIGHT;
-		getwidgetthemeinfo(winfo);
-		OXTThemeGetCurrent()->drawwidget(dc, winfo, srect);
+		if (!fillmenuhilite(dc, srect))
+		{
+			OXTWidgetInfo winfo;
+			winfo.type = WTHEME_TYPE_MENUITEMHIGHLIGHT;
+			getwidgetthemeinfo(winfo);
+			OXTThemeGetCurrent()->drawwidget(dc, winfo, srect);
+		}
 	}
 	else
 #endif
@@ -1632,6 +1644,7 @@ void OXTButton::drawcascade(OXTDC *dc, OXTRectangle &srect)
 			dc->setforeground(dc->getwhite());
 		else
 			dc->setforeground(dc->getblack());
+		setmenuhiliteink(dc);
 		
 #endif /* OXT-TOM */
 		dc->fillpolygon(arrow, 3);
@@ -1700,6 +1713,90 @@ void OXTButton::drawcombo(OXTDC *dc, OXTRectangle &srect)
 		draw3d(dc, srect, ETCH_SUNKEN, borderwidth);
 		break;
 	}
+}
+
+/* OXT-Beyond: the colour of its own that a menu is hilited in. A theme draws
+ * the menus on Windows and on Linux (GTK): the name of a menu in the menu bar
+ * that the pointer is on or whose menu is open, and the item that the pointer
+ * or the keyboard has come to, have the system's hilite behind them, and no
+ * hiliteColor changed that. A menu bar can be given another: the hiliteColor
+ * of the group that is its window's menu bar (the stack's menubar), or of one
+ * menu's button in it, is for that menu's name, for its items and for those of
+ * its submenus. A pop-up menu's is its button's own. Only those: a card, a
+ * stack or any other group has its hiliteColor for the lists and the texts in
+ * it, and their menus stay as they were.
+ *
+ * The words on it are black or white, whichever can be read there (Rec. 601
+ * luma, as OXTButtonMenuItemTextInkOnOwnColour). False for every other menu,
+ * which is drawn as it was. Only the drawing changes. */
+bool OXTButton::getmenuhilite(OXTColor &r_hilite, OXTColor &r_ink)
+{
+	// From an item to the button whose menu it is in: a menu is a stack that
+	// belongs to that button, and a submenu's is an item itself (makemenu)
+	OXTObject *t_menu = this;
+	while (static_cast<OXTButton *>(t_menu) -> menucontrol != MENUCONTROL_NONE)
+	{
+		OXTStack *t_panel = t_menu -> getstack();
+		t_menu = t_panel != nil ? t_panel -> getparent() : nil;
+		if (t_menu == nil || t_menu -> gettype() != CT_BUTTON)
+			return false;
+	}
+
+	// (a menu bar can hold a line or a picture as well)
+	OXTButton *t_button = static_cast<OXTButton *>(t_menu);
+	if (getstyleint(t_button -> flags) != F_MENU)
+		return false;
+
+	OXTObject *t_bar = t_menu -> getparent();
+	if (t_bar == nil || t_bar -> gettype() != CT_GROUP || !t_menu -> getstack() -> hasmenubar() ||
+	    !t_bar -> hasname(t_menu -> getstack() -> getmenubar()))
+	{
+		if (t_button -> menumode != WM_POPUP)
+			return false;
+		t_bar = nil;
+	}
+
+	uint2 t_index;
+	OXTObject *t_from = t_menu;
+	if (!t_from -> getcindex(DI_HILITE, t_index))
+		t_from = t_bar;
+	if (t_from == nil || !t_from -> getcindex(DI_HILITE, t_index))
+		return false;
+
+	OXTPatternRef t_pattern = nil;
+	int2 t_x, t_y;
+	if (!t_from -> getforecolor(DI_HILITE, False, False, r_hilite, t_pattern, t_x, t_y, CONTEXT_TYPE_SCREEN, t_from))
+		return false;
+
+	// Rec. 601 luma, out of 65535
+	uint32_t t_luma;
+	t_luma = (299 * uint32_t(r_hilite . red) + 587 * uint32_t(r_hilite . green) + 114 * uint32_t(r_hilite . blue)) / 1000;
+	r_ink = t_luma < 32768 ? OXTscreen -> getwhite() : OXTscreen -> getblack();
+	return true;
+}
+
+// Fills p_rect with that colour. False, with nothing drawn, without one
+bool OXTButton::fillmenuhilite(OXTDC *dc, const OXTRectangle &p_rect)
+{
+	OXTColor t_hilite, t_ink;
+	if (!getmenuhilite(t_hilite, t_ink))
+		return false;
+	dc -> setforeground(t_hilite);
+	dc -> setfillstyle(FillSolid, nil, 0, 0);
+	dc -> fillrect(p_rect);
+	return true;
+}
+
+// The colour of the words of a menu that is hilited so, and of its marks
+void OXTButton::setmenuhiliteink(OXTDC *dc)
+{
+	if (!(state & CS_ARMED) && !(menucontrol == MENUCONTROL_NONE && ishovering))
+		return;
+	OXTColor t_hilite, t_ink;
+	if (!getmenuhilite(t_hilite, t_ink))
+		return;
+	dc -> setforeground(t_ink);
+	dc -> setfillstyle(FillSolid, nil, 0, 0);
 }
 
 /* OXT-Beyond: the words of a menu item that is hilited (armed, by the mouse

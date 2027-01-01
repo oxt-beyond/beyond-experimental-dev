@@ -28,6 +28,10 @@ set the hiliteColor of button ID 3 to "#336633"
 Example:
 set the hiliteColor to 255,255,0
 
+Example:
+-- the menus of this stack's menu bar
+set the hiliteColor of group (the menubar of this stack) to "#0F766E"
+
 Value:
 The <hiliteColor> of an <object(glossary)> is a <color reference>.
 The <colorName> is any standard color name.
@@ -63,10 +67,26 @@ depending on the <object type>:
 * The <hiliteColor> of a <button(keyword)> is used for the background of
   the <button(keyword)> when it is <highlight|highlighted>. If the
   <button(keyword)> is a <menu>, the <hiliteColor> is used to
-  <highlight> the <button(keyword)>, but not the active menu choice. The
+  <highlight> the <button(keyword)>, but not the active menu choice
+  (except in a menu bar and a pop-up menu; see below). The
   <hiliteColor> has no effect if the <button(keyword)> is a 
   <tabbed button>. The <hiliteColor> has no effect until the button is
   <highlight|highlighted>. 
+
+
+* On Windows and Linux, the <hiliteColor> of the <group> that is a
+  stack's <menubar> is used behind the name of the menu that the pointer
+  is on or that is open, and behind the active choice of its menus and
+  their submenus. A menu's <button(keyword)> in that <group> can have
+  another one. In the same way, the <hiliteColor> of a
+  <button(keyword)> whose <menuMode> is "popup" is used behind the active
+  choice of its menu. The words on it are black or white, whichever can
+  be read on it. Only a <hiliteColor> that the <group> or the
+  <button(keyword)> has itself is used: with none, and in every other
+  menu, the active choice has the system's color, whatever the
+  <hiliteColor> of the <card> and the <stack>. The menu bar at the top of
+  the screen on Mac OS is always in the system's color. On the web, a
+  menu bar and a pop-up menu also use a <hiliteColor> that they inherit.
 
 
 >*Cross-platform note:*  If the <lookAndFeel> is set to
@@ -118,6 +138,10 @@ owner was introduced in version 1.1. In previous versions, if an
 object's hiliteColor was empty, the setting of the global hiliteColor
 property was used instead.
 
+In OXT-Beyond up to version 0.2.10, menus always had the system's color
+behind the active choice, also in a menu bar and in a pop-up menu that
+have a hiliteColor.
+
 References: global (command), group (command), object (glossary),
 selection (glossary), property (glossary), select (glossary), 
 tabbed button (glossary), highlight (glossary), object type (glossary), 
@@ -129,7 +153,7 @@ player (keyword), scrollbar (keyword), graphic (keyword), image (keyword),
 button (object), image (object), field (object), stack (object),
 graphic (object), hiliteFill (property), topColor (property),
 armFill (property), markerLineSize (property), 
-backgroundPattern (property), menuMode (property), 
+backgroundPattern (property), menuMode (property), menubar (property),
 backgroundColor (property), style (property), lookAndFeel (property),
 markerDrawn (property)
 

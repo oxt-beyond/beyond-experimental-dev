@@ -137,10 +137,14 @@ bool OXTNativeTheme::drawmenubarbackground(OXTDC *dc, const OXTRectangle& dirty,
 	return true;
 }
 
-// Fills the rect of a menu, or of an item, that the mouse is on or that is open
+// Fills the rect of a menu, or of an item, that the mouse is on or that is open:
+// with the menu bar's own colour for it (OXTButton::getmenuhilite), or the system's
 static void OXTWin32ThemeFillHilite(OXTContext *p_context, OXTButton *p_button)
 {
-	p_context -> setforeground(OXTInterfaceSystemColorSettings() . hilite_color);
+	OXTColor t_hilite, t_ink;
+	if (!p_button -> getmenuhilite(t_hilite, t_ink))
+		t_hilite = OXTInterfaceSystemColorSettings() . hilite_color;
+	p_context -> setforeground(t_hilite);
 	p_context -> setfillstyle(FillSolid, nil, 0, 0);
 	p_context -> fillrect(p_button -> getrect());
 }
@@ -203,7 +207,10 @@ bool OXTNativeTheme::drawmenuitembackground(OXTContext *p_context, const OXTRect
 	t_has_submenu = p_button -> getmenumode() == WM_CASCADE;
 	if (t_is_checked || t_has_submenu)
 	{
-		p_context -> setforeground(OXTWin32ThemeIsDark() ? p_context -> getwhite() : p_context -> getblack());
+		OXTColor t_hilite, t_ink;
+		if (!p_button -> getstate(CS_ARMED) || !p_button -> getmenuhilite(t_hilite, t_ink))
+			t_ink = OXTWin32ThemeIsDark() ? p_context -> getwhite() : p_context -> getblack();
+		p_context -> setforeground(t_ink);
 		p_context -> setfillstyle(FillSolid, nil, 0, 0);
 		if (t_is_checked)
 			OXTWin32ThemeDrawMenuCheckmark(p_context, t_rect);
