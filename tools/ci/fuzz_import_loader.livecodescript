@@ -27,7 +27,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- as HTML, which is what draws them. KIND "oxtstack": PATH, a stack file
 -- of the engine's own, is opened as a script opens one (its messages
 -- locked: none of its scripts runs), then read in the same way, with its
--- own and its first cards' custom properties. KIND "image": PATH is put
+-- own and its first cards' custom properties; a copy of it is shown, saved
+-- in one of four formats and read again. KIND "image": PATH is put
 -- into an image, and its size, pixels, text and mask are read. What it does is
 -- written to stdout; an error is one more line (a damaged file may be
 -- refused). Only a crash or a hang is a finding, so it ends with quit 0
@@ -84,7 +85,30 @@ private function _OxtStack pPath
          get the customProperties[tSet] of card tCard of stack tStack
       end repeat
    end repeat
-   return tOut & ", properties read"
+   put ", properties read" after tOut
+
+   -- a copy is opened with its card's controls, as a window's are. What the
+   -- damage made can also be found when it is written: the format is one of
+   -- the four that differ, by the file's length, so that a case is the same
+   -- each time
+   local tCopy, tFile, tFormat
+   put item (1 + the number of bytes of url ("binfile:" & pPath) mod 4) of "8.1,7.0,5.5,2.7" into tFormat
+   put pPath & ".saved" into tFile
+   try
+      clone stack tStack
+      put it into tCopy
+      put return & _Read(the short name of tCopy) after tOut
+      save tCopy as tFile with format tFormat
+      put ", saved in the format" && tFormat && the result after tOut
+      delete tCopy
+      put return & _Read(the short name of stack tFile) after tOut
+   catch tError
+      put return & "error" && line 1 of tError after tOut
+   end try
+   if there is a file tFile then
+      delete file tFile
+   end if
+   return tOut
 end _OxtStack
 
 -- Every card's controls counted, every picture's pixels and the first

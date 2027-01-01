@@ -530,3 +530,61 @@ on TestListInACustomPropertyIsSaved
    end if
    delete file tFile
 end TestListInACustomPropertyIsSaved
+
+-- What the card of the next test was told, in order
+local sTold
+
+on TestSameGroupTwiceIsToldOnce
+   -- a card that has the same background group twice, and not its second one:
+   -- the messages that open and close the backgrounds went to the group again
+   -- and again
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tName, tFirst, tSecond, tThird, tScript, tWhat, tError
+   put the tempName into tFile
+   repeat for each item tWhat in "preOpenBackground,openBackground,closeBackground"
+      put "on" && tWhat && "pId" & return & \
+            "send" && quote & "_Told" && tWhat & "," & quote && "& pId to stack" && quote & the short name of me & quote & return & \
+            "end" && tWhat & return after tScript
+   end repeat
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      create invisible stack "Damaged"
+      repeat for each item tWhat in "First,Second,Third"
+         create field (tWhat && "field") in card 1 of stack "Damaged"
+         group field (tWhat && "field") of card 1 of stack "Damaged"
+         set the name of it to tWhat
+         set the backgroundBehavior of group tWhat of card 1 of stack "Damaged" to true
+      end repeat
+      put the id of group "First" of stack "Damaged" into tFirst
+      put the id of group "Second" of stack "Damaged" into tSecond
+      put the id of group "Third" of stack "Damaged" into tThird
+      put _Saved(tFile, tFormat) into tBytes
+
+      -- what is on a card is a list of 7 and the id, for each
+      put byteOffset(numToByte(7) & binaryEncode("N", tSecond), tBytes) into tAt
+      TestAssert "the second group is on the card in the format" && tFormat, tAt > 0
+      if tAt > 0 then
+         put binaryEncode("N", tFirst) into byte tAt + 1 to tAt + 4 of tBytes
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssertIs "a card with the same group twice: the stack opens", tName, "Damaged"
+         if tName is "Damaged" then
+            set the script of card 1 of stack tName to tScript
+            put empty into sTold
+            go invisible stack tName
+            close stack tName
+            TestAssertIs "each group is told once", sTold, \
+                  "preOpenBackground," & tFirst & return & "preOpenBackground," & tThird & return & \
+                  "openBackground," & tFirst & return & "openBackground," & tThird & return & \
+                  "closeBackground," & tFirst & return & "closeBackground," & tThird & return
+            if there is a stack tName then
+               delete stack tName
+            end if
+         end if
+      end if
+   end repeat
+   delete file tFile
+end TestSameGroupTwiceIsToldOnce
+
+on _Told pWhat, pId
+   put pWhat & comma & pId & return after sTold
+end _Told
