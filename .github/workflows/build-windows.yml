@@ -878,6 +878,36 @@ jobs:
           ./tools/ci/package-windows.ps1 @packageArgs *>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) { throw "package-windows.ps1 failed with exit code $LASTEXITCODE" }
 
+      # For this branch only: what people install is uploaded before the checks,
+      # and each check runs whatever the one before it said
+      - name: Upload the portable zip at once
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/OXT-Beyond-${{ steps.product.outputs.version }}-win-x86_64-portable.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build installer
+        id: installer
+        timeout-minutes: 60
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'build-logs\build-installer.log'
+          $global:LASTEXITCODE = 0
+          ./tools/ci/build-installer.ps1 -Stage "dist/stage/OXT-Beyond-$env:VERSION" -OutDir dist *>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { throw "build-installer.ps1 failed with exit code $LASTEXITCODE" }
+
+      - name: Upload the installer at once
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/OXT-Beyond-${{ steps.product.outputs.version }}-win-x86_64-setup.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
       # Whether there is anything to save, found by listing the folders,
       # which reads no file. The save steps asked hashFiles() in their if:,
       # which reads every file it matches, and the runner gives hashFiles()
@@ -924,6 +954,7 @@ jobs:
       # a PC without the missing DLL (for example the Visual C++
       # redistributable, which CI runners always have).
       - name: Check extension DLL imports
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: check_imports
         env:
           VERSION: ${{ steps.product.outputs.version }}
@@ -934,6 +965,7 @@ jobs:
       # the driver in Externals\Database Drivers), revXML and revZip, and
       # every bundled xTalk Suite extension (loaded and called).
       - name: Smoke test (portable zip, headless)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: smoke
         timeout-minutes: 15
         env:
@@ -950,6 +982,7 @@ jobs:
       # (tools/oxt/package_server.py), a release file in SHA256SUMS
       # (build-installer.ps1 writes SHA256SUMS again over all of dist)
       - name: Server zip
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: server
         timeout-minutes: 10
         run: |
@@ -962,6 +995,7 @@ jobs:
       # headers, include and require, sessions, revDB with SQLite, revXML,
       # revZip and the errorMode
       - name: Server check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: server_check
         timeout-minutes: 10
         env:
@@ -1006,6 +1040,7 @@ jobs:
       # checked as ELF files. tools/ci/standalone_check.py extracts the zip
       # to a neutral folder and checks each runtime folder's binaries first.
       - name: Standalone check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: standalone
         timeout-minutes: 15
         env:
@@ -1020,6 +1055,7 @@ jobs:
       # feature is added when they are not; if it cannot be, the check
       # reports the MP4 files as known not to play, and says why.
       - name: Media Foundation for the player check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         continue-on-error: true
         run: |
           $missing = @('mfplay.dll', 'mfplat.dll', 'msmpeg2vdec.dll') | Where-Object { -not (Test-Path "$env:SystemRoot\System32\$_") }
@@ -1037,6 +1073,7 @@ jobs:
       # the AVI and the MP4 files play, pause and end
       # (tools/ci/media_check.py)
       - name: Browser and player check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: media_check
         timeout-minutes: 10
         env:
@@ -1050,6 +1087,7 @@ jobs:
       # (tools/ci/browser_calls_check.py, which gives this Windows user a
       # proxy of its own for that time)
       - name: Browser calls check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: browser_calls_check
         timeout-minutes: 10
         env:
@@ -1062,6 +1100,7 @@ jobs:
       # clicks are needed: a click that cannot be made fails the step (until
       # 10 November 2026 none was ever made, and the step passed)
       - name: Window frame check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: window_frame_check
         timeout-minutes: 5
         env:
@@ -1071,6 +1110,7 @@ jobs:
       # Compile every IDE script of the staged installed layout with its
       # engine; fails on compile errors that are not in the baseline.
       - name: IDE compile check
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: compile_check
         timeout-minutes: 20
         env:
@@ -1080,6 +1120,7 @@ jobs:
       # Where every binary of the package came from, as a CI artifact
       # only (tools/ci/release_inventory.py; never a release asset)
       - name: Release inventory
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         env:
           VERSION: ${{ steps.product.outputs.version }}
           COMMIT: ${{ github.sha }}
@@ -1088,6 +1129,7 @@ jobs:
           python tools/ci/release_inventory.py "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --commit $env:COMMIT --out "$env:RUNNER_TEMP\inventory\release-inventory-win-x86_64.json"
 
       - name: Upload the release inventory
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: release-inventory-win-x86_64
@@ -1096,6 +1138,7 @@ jobs:
           retention-days: 30
 
       - name: Editor theme preferences and downgrade compatibility
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
         run: |
           python -c "import subprocess, sys; sys.exit(subprocess.call(['win-x86_64-bin/LiveCode-Community.exe', '-ui', 'tools/ci/editor-theme-check.livecodescript']))"
@@ -1122,6 +1165,7 @@ jobs:
       # way (a message to one of them), and those of the windows of stacks
       # and of Windows' script languages need windows to say anything.
       - name: Engine tests
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: engine_tests
         timeout-minutes: 45
         run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
@@ -1135,20 +1179,10 @@ jobs:
         timeout-minutes: 10
         run: python tools/ci/backdrop_show_check.py --engine win-x86_64-bin/standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\backdrop-show-check.log"
 
-      - name: Build installer
-        id: installer
-        timeout-minutes: 60
-        env:
-          VERSION: ${{ steps.product.outputs.version }}
-        run: |
-          $log = Join-Path $env:RUNNER_TEMP 'build-logs\build-installer.log'
-          $global:LASTEXITCODE = 0
-          ./tools/ci/build-installer.ps1 -Stage "dist/stage/OXT-Beyond-$env:VERSION" -OutDir dist *>&1 | Tee-Object -FilePath $log
-          if ($LASTEXITCODE -ne 0) { throw "build-installer.ps1 failed with exit code $LASTEXITCODE" }
-
       # Install per user into a temporary folder, check the files, run the
       # smoke test on the installed OXT-Beyond.exe and uninstall again.
       - name: Test installer
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: test_installer
         timeout-minutes: 30
         env:
@@ -1170,6 +1204,7 @@ jobs:
       # package that left out the external assets or the xTalk extensions
       # (a pull request's choice) is no full one to make it from.
       - name: Core package
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: core
         timeout-minutes: 60
         env:
@@ -1210,7 +1245,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "test-installer.ps1 (Core) failed with exit code $LASTEXITCODE" }
 
       - name: Upload packages
-        id: upload
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
+        id: upload_all
         uses: actions/upload-artifact@v7
         with:
           name: OXT-Beyond-win-x86_64
@@ -1231,6 +1267,7 @@ jobs:
       # false the artifact is the file itself, named after it. Releases take
       # the set above only, by its name.
       - name: Upload the installer alone
+        if: false
         id: upload_setup
         uses: actions/upload-artifact@v7
         with:
@@ -1245,6 +1282,7 @@ jobs:
       # tools/ci/engine-links-baseline.json lists. Seconds. After the uploads,
       # so that a failure leaves the build to look at.
       - name: What the engine's files need of each other
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: engine_links
         # (for this branch only: the rest runs all the same, and the log has the list as it is now)
         continue-on-error: true
@@ -1257,6 +1295,7 @@ jobs:
 
       # Seconds. What to do about a new warning is at the top of the script.
       - name: No new compiler warnings
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         continue-on-error: true
         run: python tools/ci/compiler_warnings.py check --system windows --log build-win-x86_64/msbuild.log
 
@@ -1267,6 +1306,7 @@ jobs:
       # leaves the build to look at. msbuild writes msbuild.log anew, so the
       # build's own is kept first.
       - name: C++ unit tests
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: cpp_tests
         timeout-minutes: 45
         env:
@@ -1291,6 +1331,7 @@ jobs:
       # release. After the uploads, so that a failure leaves the build to
       # look at.
       - name: Check what the runtimes asset takes from this build
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         id: runtimes_check
         env:
           VERSION: ${{ steps.product.outputs.version }}

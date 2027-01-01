@@ -1196,7 +1196,7 @@ jobs:
   package:
     name: Package mac-universal
     needs: [gate, build, docs, web]
-    if: ${{ (!cancelled() && needs.build.result == 'success') && needs.gate.outputs.build != 'false' }}
+    if: ${{ (!cancelled() && needs.web.result == 'success' && needs.docs.result == 'success') && needs.gate.outputs.build != 'false' }}
     runs-on: macos-15
     timeout-minutes: 90
     env:
@@ -1576,7 +1576,7 @@ jobs:
   # repository mode).
   test:
     name: Test mac-universal (${{ matrix.arch }})
-    if: ${{ needs.gate.outputs.build != 'false' }}
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.gate.outputs.build != 'false' }}
     needs: [gate, package, mac-ide]
     strategy:
       fail-fast: false
@@ -2184,7 +2184,7 @@ jobs:
     name: IDE tour on macOS 26 (arm64)
     # (not for a pull request that changes nothing of the IDE, or of how
     # macOS draws it: the job mac-ide)
-    if: ${{ needs.mac-ide.outputs.screenshots != 'false' && needs.gate.outputs.build != 'false' }}
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.mac-ide.outputs.screenshots != 'false' && needs.gate.outputs.build != 'false' }}
     needs: [gate, package, mac-ide]
     runs-on: macos-26
     timeout-minutes: 30

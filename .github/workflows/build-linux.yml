@@ -319,7 +319,8 @@ concurrency:
   # caller's run id: in the caller's run github.ref is the tag or the
   # branch of a dry run, and pushes to that branch must neither cancel the
   # release build nor wait for it (see build-windows.yml)
-  group: build-linux-${{ inputs.release && format('release-{0}', github.run_id) || github.ref }}
+  # (for this branch only: two builds may run beside each other)
+  group: build-linux-${{ github.run_id }}
   # Newer pushes to a branch or pull request replace older runs. MAIN
   # (2026-11-16) is never cancelled: until this date a merge cancelled
   # main's build that was still running, and that build is where the

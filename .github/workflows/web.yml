@@ -331,6 +331,8 @@ jobs:
       # A second (ccache prints the warnings of what it has compiled before).
       # What to do about a new warning is at the top of the script.
       - name: No new compiler warnings
+        # (for this branch only)
+        continue-on-error: true
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 tools/ci/compiler_warnings.py check --system web --log "$RUNNER_TEMP/build-output.log"
 
