@@ -63,8 +63,9 @@ class TheEngineTestsJob(unittest.TestCase):
         arch = lambda j: sorted((e['arch'], e['runner']) for e in j['strategy']['matrix']['include'])
         self.assertEqual(arch(job), arch(self.jobs['build']))
         run = self.step('engine-tests', 'Engine tests')
+        # (--on-screen: with the tests that need windows)
         self.assertEqual(run['run'], 'python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 '
-                                     '--log engine-tests.log')
+                                     '--on-screen --log engine-tests.log')
         got = self.step('engine-tests', 'Download the build products')['with']['name']
         upload = self.step('build', 'Upload the build products')['with']['name']
         self.assertEqual(got, upload)
