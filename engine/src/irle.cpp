@@ -196,6 +196,8 @@ bool rle_plane_encode(const uint8_t *sptr, uindex_t p_stride, uindex_t p_height,
 
 //////////
 
+// OXT-Beyond: where the data of a picture ends too early there is nothing in the rest of it.
+//   (What the memory for it had been used for before was seen there)
 bool rle_true_decode(const uint8_t *sptr, uindex_t ssize, uint32_t *dptr, uindex_t dsize)
 {
 	const uint1 *eptr = sptr + ssize;
@@ -231,9 +233,11 @@ bool rle_true_decode(const uint8_t *sptr, uindex_t ssize, uint32_t *dptr, uindex
 		sptr += t_consumed;
 	}
 
+	OXTMemoryClear(dptr, dsize);
 	return true;
 }
 
+// OXT-Beyond: (the same here)
 bool rle_run_decode(const uint8_t *sptr, uindex_t ssize, uint8_t *dptr, uindex_t dsize)
 {
 	const uint1 *eptr = sptr + ssize;
@@ -256,7 +260,8 @@ bool rle_run_decode(const uint8_t *sptr, uindex_t ssize, uint8_t *dptr, uindex_t
 		dsize -= count;
 	}
 
-	return true; //dsize == 0;
+	OXTMemoryClear(dptr, dsize);
+	return true;
 }
 
 bool rle_plane_decode(uint1 *sptr, uint4 ssize, uindex_t p_stride, uindex_t p_height, uint8_t *p_dptr, uindex_t p_dsize)
@@ -683,8 +688,10 @@ bool OXTImageDecompressRLE(OXTImageCompressedBitmap *p_compressed, OXTImageBitma
 			uindex_t t_stride = (((p_compressed->width + 7) / 8) + 3) & ~0x3;
 			uindex_t t_plane_size = t_stride * p_compressed->height;
 
-			// (All clear, as the data can end before the last row)
-			t_success = OXTMemoryNewArray(t_plane_size, t_plane);
+			// (A point can be in none of the planes, as the data of one can end too early)
+			OXTImageBitmapClear(t_bitmap);
+
+			t_success = OXTMemoryAllocate(t_plane_size, t_plane);
 			for (uindex_t i = 0; t_success && i < p_compressed->color_count; i++)
 			{
 				t_success = rle_plane_decode(p_compressed->planes[i], p_compressed->plane_sizes[i], t_stride, p_compressed->height, t_plane, t_plane_size);
@@ -764,8 +771,7 @@ bool OXTImageDecompressRLE(OXTImageCompressedBitmap *p_compressed, OXTImageBitma
 		uindex_t t_mask_stride = (((p_compressed->width + 7) / 8) + 3) & ~0x3;
 		uindex_t t_mask_size = t_mask_stride * p_compressed->height;
 
-		// (All clear, as above)
-		t_success = OXTMemoryNewArray(t_mask_size, t_mask);
+		t_success = OXTMemoryAllocate(t_mask_size, t_mask);
 		if (t_success)
 			t_success = rle_plane_decode(p_compressed->mask, p_compressed->mask_size, t_mask_stride, p_compressed->height, t_mask, t_mask_size);
 		if (t_success)
