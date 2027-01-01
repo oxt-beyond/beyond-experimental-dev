@@ -113,15 +113,16 @@ struct CefV8Value: public Value
 {
 	using Value::Value;
 	bool IsBool() { return kind == kBool; }
-	bool IsInt() { return kind == kNumber && number == (int32_t)number; }
-	bool IsUInt() { return kind == kNumber && number == (uint32_t)number; }
+	// (the numbers from 2147483648 to 4294967295 are ints as well)
+	bool IsInt() { return kind == kNumber && number >= INT32_MIN && number <= UINT32_MAX && number == (double)(int64_t)number; }
+	bool IsUInt() { return IsInt(); }
 	bool IsDouble() { return kind == kNumber; }
 	bool IsString() { return kind == kString; }
 	bool IsArray() { return kind == kArray; }
 	bool IsObject() { return kind == kObject || kind == kArray; }
 	bool GetBoolValue() { return number != 0; }
-	int32_t GetIntValue() { return (int32_t)number; }
-	uint32_t GetUIntValue() { return (uint32_t)number; }
+	int32_t GetIntValue() { return (int32_t)(int64_t)number; }
+	uint32_t GetUIntValue() { return (uint32_t)(int64_t)number; }
 	double GetDoubleValue() { return number; }
 	CefString GetStringValue() { return text; }
 	int GetArrayLength() { return (int)items.size(); }
@@ -248,8 +249,11 @@ int main()
 	V t_object = of_kind(Value::kObject);
 	add(t_object, "a", number(1)); add(t_object, "b", t_list); add(t_object, "c", t_true);
 	expect("nothing", given({}), "[]");
-	expect("values of each kind", given({number(-7), number(4000000000.0), number(1.5), t_true, text("x"), of_kind(Value::kUndefined), t_list, t_object}),
-		"[-7,-294967296,1.500000,true,'x','undefined',[3,'b','null'],{a:1,b:[3,'b','null'],c:true}]");
+	expect("values of each kind", given({number(-7), number(1.5), t_true, text("x"), of_kind(Value::kUndefined), t_list, t_object}),
+		"[-7,1.500000,true,'x','undefined',[3,'b','null'],{a:1,b:[3,'b','null'],c:true}]");
+	// (Those that an int can't hold came as negative ones)
+	expect("whole numbers", given({number(0), number(2147483647.0), number(-2147483648.0), number(2147483648.0), number(4294967295.0), number(4294967296.0), number(-2147483649.0)}),
+		"[0,2147483647,-2147483648,2147483648.000000,4294967295.000000,4294967296.000000,-2147483649.000000]");
 	expect("a list and an object with nothing in them", given({of_kind(Value::kArray), of_kind(Value::kObject)}), "[[],{}]");
 
 	expect("198 lists, one in the other", given({nested(Value::kArray, 198, number(1))}), "[" + repeated("[", 198) + "1" + repeated("]", 198) + "]");

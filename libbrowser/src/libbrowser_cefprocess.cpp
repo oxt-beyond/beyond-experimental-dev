@@ -203,10 +203,9 @@ static bool OXTCefV8ValueToItem(CefRefPtr<CefV8Context> p_context, CefRefPtr<Cef
 	
 	if (p_value->IsBool())
 		return p_container->SetBool(p_key, p_value->GetBoolValue());
-	if (p_value->IsInt())
+	// (CEF says of the numbers from 2147483648 to 4294967295 that they are ints as well, and what it gives is a negative one)
+	if (p_value->IsInt() && p_value->GetIntValue() == p_value->GetDoubleValue())
 		return p_container->SetInt(p_key, p_value->GetIntValue());
-	if (p_value->IsUInt())
-		return p_container->SetInt(p_key, p_value->GetUIntValue());
 	if (p_value->IsDouble())
 		return p_container->SetDouble(p_key, p_value->GetDoubleValue());
 	if (p_value->IsString())
