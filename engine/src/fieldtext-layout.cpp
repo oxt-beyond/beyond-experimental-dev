@@ -494,6 +494,25 @@ uindex_t OXTParagraph::countlines()
     return t_count;
 }
 
+// Whether a text has a zero width space or an Ethiopic wordspace. Few texts have,
+// and it is quicker to look once than for each line
+static bool OXTParagraphTextHasMarksInWords(OXTStringRef p_text)
+{
+	// (neither is in MacRoman, Latin 1 or Windows-1252)
+	if (OXTStringIsNative(p_text))
+		return false;
+
+	const unichar_t *t_chars;
+	t_chars = OXTStringGetCharPtr(p_text);
+	uindex_t t_length;
+	t_length = OXTStringGetLength(p_text);
+	for(uindex_t i = 0; i < t_length; i++)
+		if (t_chars[i] == 0x200B || t_chars[i] == 0x1361)
+			return true;
+
+	return false;
+}
+
 //reflow paragraph with wrapping
 void OXTParagraph::flow(void)
 {
@@ -508,6 +527,7 @@ void OXTParagraph::flow(void)
     computelayoutwidths(pwidth, twidth);
 
     has_word_too_wide = false;
+    has_marks_in_words = OXTParagraphTextHasMarksInWords(*m_text);
 
     // SN-2015-01-21: [[ Bug 14229 ]] We want to keep the former lines, to be able
     //  to update the dirtywidth of a newly empty line with the former line length.
@@ -1557,7 +1577,7 @@ bool OXTBlock::fit(coord_t x, coord_t maxwidth, findex_t& r_break_index, bool& r
     return t_whole_block;
 }
 
-bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_index)
+bool OXTBlock::fitinword(coord_t p_max_width, findex_t p_end, bool p_at_end, findex_t& r_break_index)
 {
 	if ((flags & F_HAS_IMAGE) && atts -> image != NULL)
 		return false;
@@ -1568,7 +1588,7 @@ bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_i
 	findex_t t_index, t_end;
 	t_index = m_index;
 	t_end = m_index + m_size;
-	while(t_index < t_end)
+	while(t_index < t_end && t_index < p_end)
 	{
 		codepoint_t t_char;
 		t_char = parent -> GetCodepointAtIndex(t_index);
@@ -1586,6 +1606,51 @@ bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_i
 	}
 
 	return t_found;
+}
+
+OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_index, bool& x_found)
+{
+	if ((flags & F_HAS_IMAGE) && atts -> image != NULL)
+		return kWordEnded;
+
+	// Spaces that begin a block can end a line, even where a word goes on behind
+	// them: fit has them as a place to break if it finds no other in the block
+	if (m_size != 0 && parent -> TextIsWordBreak(parent -> GetCodepointAtIndex(m_index)))
+		return kWordEnded;
+
+	findex_t t_index, t_end;
+	t_index = m_index;
+	t_end = m_index + m_size;
+	while(t_index < t_end)
+	{
+		codepoint_t t_char;
+		t_char = parent -> GetCodepointAtIndex(t_index);
+		t_index = parent -> IncrementIndex(t_index);
+		if (t_char == 0x200B || t_char == 0x1361)
+		{
+			coord_t t_width;
+			t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, t_index), parent -> getparent() -> getstack() -> getdevicetransform());
+			if (t_width > p_max_width)
+				return kWordTooWide;
+
+			x_break_index = t_index;
+			x_found = true;
+		}
+
+		// As fit has it: what stands behind the last character of the block is
+		// the first one of the next, if there is one
+		if (t_index >= t_end)
+		{
+			OXTBlock *t_next;
+			t_next = next();
+			if (t_next == parent -> getblocks() || t_next -> GetLength() == 0)
+				return kWordEnded;
+		}
+		if (OXTUnicodeCanBreakBetween(t_char, parent -> GetCodepointAtIndex(t_index < t_end ? t_index : next() -> m_index)))
+			return kWordEnded;
+	}
+
+	return kWordGoesOn;
 }
 
 static int32_t OXTBlockGetJoining(codepoint_t p_codepoint)

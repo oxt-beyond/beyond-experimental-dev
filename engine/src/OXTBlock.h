@@ -120,8 +120,23 @@ public:
 	// OXT-Beyond: where a word that is too wide for a line can go on in the
 	// next one (OXTSegment::FindBreakInWord): behind the last zero width space or
 	// Ethiopic wordspace up to which the block's text is no wider than width.
-	// One that ends the block counts only if at_end. False if there is none
-	bool fitinword(coord_t width, bool at_end, findex_t& r_break_index);
+	// Nothing behind end is looked at. One that ends the block counts only if
+	// at_end. False if there is none
+	bool fitinword(coord_t width, findex_t end, bool at_end, findex_t& r_break_index);
+
+	// OXT-Beyond: goes along the word that the block begins with, up to the first
+	// of those marks that no longer fits in width (OXTSegment::FindBreakAtMark).
+	// Any that fits on the way is put in x_break_index, and x_found is set
+	enum WordEnd
+	{
+		// The word goes on in the next block
+		kWordGoesOn,
+		// It ended in this one, or the block is an image or begins with a space
+		kWordEnded,
+		// It goes on behind a mark that does not fit
+		kWordTooWide
+	};
+	WordEnd followword(coord_t width, findex_t& x_break_index, bool& x_found);
 	void split(findex_t p_index);
     // SN-2014-08-13: [[ Bug 13016 ]] Added a parameter for the left of the cell
 	void drawstring(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex_t start, findex_t length, Boolean image, uint32_t style);

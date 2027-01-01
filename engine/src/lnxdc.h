@@ -391,6 +391,9 @@ public:
 
 private:
 
+	// When takechangedfonts last looked at the font folders (clocktime)
+	real8 m_fonts_looked_at = 0.0;
+
     // A picture of the screen, for which the user can be asked if r_outcome is not nil, and
     // the area that they draw for one (lnx-snapshot.cpp)
     OXTImageBitmap *Snapshot(OXTRectangle& x_area, uint32_t p_window, OXTStringRef p_display_name, const OXTPoint *p_size, OXTSnapshotOutcome *r_outcome);

@@ -88,6 +88,7 @@ OXTParagraph::OXTParagraph()
 	// MP-2013-09-02: [[ FasterField ]] Paragraphs start off needing layout.
 	needs_layout = true;
 	had_several_segments = false;
+	has_marks_in_words = false;
 	has_word_too_wide = false;
 	keeps_focus = false;
 
@@ -132,6 +133,7 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 	// MP-2013-09-02: [[ FasterField ]] Paragraphs start off needing layout.
 	needs_layout = true;
 	had_several_segments = false;
+	has_marks_in_words = false;
 	has_word_too_wide = false;
 	keeps_focus = false;
     base_direction = pref.base_direction;
