@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image.h"
 
 #include "imageloader.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -137,6 +138,10 @@ bool OXTEncodedImageRep::LoadHeader(uindex_t &r_width, uindex_t &r_height, uint3
 		t_success = m_loader->GetMetadata(m_metadata);
 		ClearImageLoader();
     }
+	// (A loader that failed once does so from then on. But there can be memory for the picture
+	// another time)
+	else if (OXTNoMemoryIsWhy())
+		ClearImageLoader();
 	
 	return t_success;
 }
