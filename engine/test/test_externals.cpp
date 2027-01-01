@@ -705,12 +705,34 @@ TEST_F(externals, text_has_no_elements)
 	OXTExternalVariableIteratorRef t_iterator = &t_count;
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_count_keys(t_variable, &t_count));
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_variable, kOXTExternalValueOptionAsCString, &t_key, true, &t_element));
+	EXPECT_EQ(nullptr, t_element);
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_remove_key(t_variable, kOXTExternalValueOptionAsCString, &t_key));
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_iterate_keys(t_variable, &t_iterator, kOXTExternalValueOptionAsCString, &t_key, &t_element));
 	EXPECT_EQ(nullptr, t_iterator);
 	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_iterate_keys(t_empty, &t_iterator, kOXTExternalValueOptionAsCString, &t_key, &t_element));
 	EXPECT_EQ(nullptr, t_iterator);
 	EXPECT_EQ(kOXTExternalErrorNoIterator, engine.variable_iterate_keys(t_empty, nil, kOXTExternalValueOptionAsCString, &t_key, &t_element));
+}
+
+TEST_F(externals, what_is_no_element_is_not_there_to_be_released)
+{
+	// An external made with lcidlc looks up one key after the other in the same place, which has
+	// the script's variable at first. When that fails it releases what is there
+	Variable t_variable("text");
+	const char *t_key = "pear";
+	OXTExternalVariableRef t_place = t_variable;
+	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	EXPECT_EQ(nullptr, t_place);
+	EXPECT_EQ("text", t_variable.text());
+
+	Variable t_array;
+	t_place = t_array;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	OXTExternalVariableRef t_element = t_place;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.variable_store(t_element, kOXTExternalValueOptionAsVariable, (OXTExternalVariableRef)t_variable));
+	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	EXPECT_EQ(t_element, t_place);
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_place));
 }
 
 TEST_F(externals, nothing_is_no_variable)
