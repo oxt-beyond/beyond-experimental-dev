@@ -1,5 +1,5 @@
 # For this branch only, not for main: what the engine leaves behind of its
-# windows on Windows, at once, with an engine that a run has uploaded (4).
+# windows on Windows, at once, with an engine that a run has uploaded (5).
 name: Windows engine, early
 
 on:
@@ -45,14 +45,5 @@ jobs:
           # (it has no .exe there)
           $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
           Copy-Item $old old.exe
-      - name: The symbols
-        run: |
-          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
-          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-symbols --dir dl-sym
-          & $seven x -y (Get-ChildItem dl-sym -Recurse -Filter '*.zip').FullName | Select-Object -Last 3
-      - name: Where the memory goes
-        env:
-          _NT_SYMBOL_PATH: srv*C:\symbols*https://msdl.microsoft.com/download/symbols
-        run: |
-          $env:_NT_SYMBOL_PATH = "$env:GITHUB_WORKSPACE\win-x86-bin;" + $env:_NT_SYMBOL_PATH
-          python tools/ci/hidden-desktop/where_memory_goes.py win-x86-bin/standalone-community.exe 50 Typed TypedKept
+      - name: Does it go on growing
+        run: python tools/ci/hidden-desktop/long_typing.py 40 win-x86-bin/standalone-community.exe old.exe
