@@ -662,9 +662,15 @@ static OXTAutoArray<NSModalSession> s_running_modal_sessions;
 
 void OXTPlatformBringProgramToFront(void)
 {
-	// OXT-Beyond: (-activate, which macOS 14 has for this, leaves another program
-	// in front that the user is at. This one does not)
-	[NSApp activateIgnoringOtherApps: YES];
+	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
+	// OXT-Beyond: (this stays. It brings all of the program's windows, and a program that
+	// has none yet. Of what AppKit has, -activateIgnoringOtherApps: brings the one window
+	// that gets the keys, -activateWithOptions: leaves a program without a window where it
+	// is, and -activate leaves another one in front that the user is at)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	SetFrontProcess(&t_psn);
+#pragma clang diagnostic pop
 }
 
 // OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
