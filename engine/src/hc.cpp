@@ -4351,11 +4351,15 @@ OXTStack *OXTHcstak::build()
 		int16_t *t_clip_samples;
 		uint32_t t_clip_count, t_clip_rate;
 		if (!OXTHcSynthInstrument(t_instrument, t_clip_samples, t_clip_count, t_clip_rate))
+		{
+			OXTNoMemoryTellScript();
 			continue;
+		}
 		OXTAudioClip *t_clip = new (nothrow) OXTAudioClip;
 		if (t_clip != NULL)
 		{
-			t_clip->setmono16(t_clip_samples, t_clip_count, t_clip_rate);
+			// (The clip has no sound without memory for it)
+			OXTOrTellScript(t_clip->setmono16(t_clip_samples, t_clip_count, t_clip_rate));
 			t_clip->setname(*t_clip_name);
 			t_clip->setparent(sptr);
 			t_clip->appendto(sptr->aclips);

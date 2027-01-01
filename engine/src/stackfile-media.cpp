@@ -763,7 +763,7 @@ IO_stat OXTAudioClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(samples, sizeof(int1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*samples, sizeof(int1), size, stream)) != IO_NORMAL)
 		return stat;
 	if ((stat = IO_write_uint2(format, stream)) != IO_NORMAL)
 		return stat;
@@ -791,9 +791,9 @@ IO_stat OXTAudioClip::load(IO_handle stream, uint32_t version)
 	{
 		// (A damaged stack can say more than there is memory for)
 		samples = new (nothrow) int1[size];
-		if (samples == NULL)
+		if (!samples)
 			return checkloadstat(IO_ERROR);
-		if ((stat = IO_read(samples, size, stream)) != IO_NORMAL)
+		if ((stat = IO_read(*samples, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if ((stat = IO_read_uint2(&format, stream)) != IO_NORMAL)
@@ -832,7 +832,7 @@ IO_stat OXTVideoClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(frames, sizeof(uint1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*frames, sizeof(uint1), size, stream)) != IO_NORMAL)
 		return stat;
 	if (flags & F_FRAME_RATE)
 		if ((stat = IO_write_uint2(framerate, stream)) != IO_NORMAL)
@@ -853,8 +853,11 @@ IO_stat OXTVideoClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
+		// (As above)
 		frames = new (nothrow) uint1[size];
-		if ((stat = IO_read(frames, size, stream)) != IO_NORMAL)
+		if (!frames)
+			return checkloadstat(IO_ERROR);
+		if ((stat = IO_read(*frames, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if (flags & F_FRAME_RATE)

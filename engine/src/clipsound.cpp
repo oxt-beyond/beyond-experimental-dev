@@ -24,6 +24,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "aclipimport.h"
 #include "clipsound.h"
+#include "nomemory.h"
 
 double OXTClipSamples::seconds(void) const
 {
@@ -90,7 +91,12 @@ bool OXTClipFile::make(OXTAudioFileContainer p_container, const OXTClipSamples& 
 	m_file = nil;
 	if (!OXTAudioEncodeFile(p_container, p_samples . data, p_samples . size, p_samples . format,
 	                       p_samples . channels, p_samples . width, p_samples . rate, m_file, m_size))
+	{
+		// (The size of a file that there was no memory for: the clip can't be heard)
+		if (m_size != 0)
+			OXTNoMemoryTellScript();
 		return false;
+	}
 
 	if (p_container == kOXTAudioFileWave)
 	{

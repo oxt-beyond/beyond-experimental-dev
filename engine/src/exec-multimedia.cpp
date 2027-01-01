@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "platform.h"
 #include "hcnotes.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -246,7 +247,7 @@ void OXTMultimediaEvalSound(OXTExecContext& ctxt, OXTStringRef& r_sound)
 	}
 	else
 	{
-		/* UNCHECKED */ OXTStringCreateWithCString("done", r_sound);
+		r_sound = OXTValueRetain(OXTSTR("done"));
 		return;
 	}
 #endif
@@ -295,11 +296,9 @@ void OXTMultimediaExecRecord(OXTExecContext& ctxt, OXTStringRef p_filename)
 	if (!ctxt . EnsurePrivacyIsAllowed())
 		return;
 
-	OXTAutoStringRef soundfile;
-    OXTS_resolvepath(p_filename, &soundfile);
-    
+	// (No system has a recorder any more, so what it says needs no whole path)
 	extern void OXTQTRecordSound(OXTStringRef soundfile);
-	OXTQTRecordSound(*soundfile);
+	OXTQTRecordSound(p_filename);
 }
 
 void OXTMultimediaExecRecordPause(OXTExecContext& ctxt)
@@ -381,7 +380,11 @@ void OXTMultimediaExecLoadVideoClip(OXTExecContext& ctxt, OXTStack *p_target, in
 	sptr = p_target != nil ? p_target : OXTDefaultStackGet();
 
 	OXTNewAutoNameRef t_filename;
-	/* UNCHECKED */ OXTNameCreate(p_filename, &t_filename);
+	if (!OXTNameCreate(p_filename, &t_filename))
+	{
+		ctxt . Throw();
+		return;
+	}
 	if ((vcptr = (OXTVideoClip *)(sptr->getAV((Chunk_term)p_chunk_type, p_filename, CT_VIDEO_CLIP))) == NULL &&
 		(vcptr = (OXTVideoClip *)(sptr->getobjname(CT_VIDEO_CLIP, *t_filename))) == NULL)
 	{
@@ -389,11 +392,17 @@ void OXTMultimediaExecLoadVideoClip(OXTExecContext& ctxt, OXTStack *p_target, in
 		bool t_url = true;
 		if (OXTStringGetLength(p_filename) < 4096)
 		{
-			/* UNCHECKED */ OXTStringCopy(p_filename, &t_video_name);
+			if (!OXTStringCopy(p_filename, &t_video_name))
+			{
+				ctxt . Throw();
+				return;
+			}
 			if (!OXTS_exists(p_filename, True))
 			{
 				OXTU_geturl(ctxt, p_filename, &t_file);
-				if (OXTValueIsEmpty(*t_file))
+				if (ctxt . HasError())
+					return;
+				if (!t_file . IsSet() || OXTValueIsEmpty(*t_file))
 				{
 					ctxt . SetTheResultToStaticCString("no data in videoClip");
 					return;
@@ -407,13 +416,13 @@ void OXTMultimediaExecLoadVideoClip(OXTExecContext& ctxt, OXTStack *p_target, in
             }
 		}
 		else
-            /* UNCHECKED */ t_file = p_filename;
+            t_file = p_filename;
 		if (t_url)
 		{
-			/* UNCHECKED */ OXTS_tmpnam(&t_temp);
 			IO_handle t_stream;
 			
-			if ((t_stream = OXTS_open(*t_temp, kOXTOpenFileModeWrite, False, False, 0)) == NULL)
+			if (!OXTS_tmpnam(&t_temp) ||
+			    (t_stream = OXTS_open(*t_temp, kOXTOpenFileModeWrite, False, False, 0)) == NULL)
 			{
 				ctxt . SetTheResultToStaticCString("error opening temp file");
 				return;
@@ -438,8 +447,10 @@ void OXTMultimediaExecLoadVideoClip(OXTExecContext& ctxt, OXTStack *p_target, in
 	}
 	else
 	{
-		/* UNCHECKED */ OXTStringCopy(OXTNameGetString(vcptr->getname()), &t_video_name);
-	    /* UNCHECKED */ vcptr->getfile(&t_temp);
+		t_video_name = OXTNameGetString(vcptr->getname());
+		// (A clip with nothing in it has no file to give, and the player has none to play then.
+		// That is no error.)
+		OXTOrTellIfNoMemory(vcptr->getfile(&t_temp));
 		scale = vcptr->getscale();
 		dontrefresh = vcptr->getflag(F_DONT_REFRESH);
 		tmpfile = True;
@@ -509,7 +520,11 @@ void OXTMultimediaExecPlayAudioClip(OXTExecContext& ctxt, OXTStack *p_target, in
 	}
 	
 	OXTNewAutoNameRef t_clipname;
-	/* UNCHECKED */ OXTNameCreate(p_clip, &t_clipname);
+	if (!OXTNameCreate(p_clip, &t_clipname))
+	{
+		ctxt . Throw();
+		return;
+	}
 	OXTAudioClip *t_clip = nil;
 	if (sptr != nil)
 	{
@@ -529,15 +544,22 @@ void OXTMultimediaExecPlayAudioClip(OXTExecContext& ctxt, OXTStack *p_target, in
 		{
 			OXTAutoValueRef t_url;
 			OXTU_geturl(ctxt, p_clip, &t_url);
-			if (OXTValueIsEmpty(*t_url))
+			if (ctxt . HasError())
+				return;
+			if (!t_url . IsSet() || OXTValueIsEmpty(*t_url))
 			{
 				ctxt . SetTheResultToStaticCString("no data in audioClip");
 				return;
 			}
-            /* UNCHECKED */ ctxt . ConvertToData(*t_url, &t_data);
+			if (!ctxt . ConvertToData(*t_url, &t_data))
+			{
+				ctxt . Throw();
+				return;
+			}
             stream = OXTS_fakeopen(OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data));
 		}
 		t_clip = new (nothrow) OXTAudioClip;
+		OXTMust(t_clip != nil);
 		OXTAudioClip::setplaying(t_clip);
 		t_clip->setdisposable();
 		if (!t_clip->import(p_clip, stream))
@@ -556,27 +578,27 @@ void OXTMultimediaExecPlayAudioClip(OXTExecContext& ctxt, OXTStack *p_target, in
 	if (p_notes != nil && !OXTStringIsEmpty(p_notes))
 	{
 		OXTAutoStringRefAsCString t_notes;
-		int16_t *t_source = nil, *t_melody = nil;
-		uint32_t t_count, t_rate, t_length;
+		OXTAutoArray<int16_t> t_source;
+		OXTAutoPointer<int16_t[]> t_melody;
+		uint32_t t_rate, t_length = 0;
+		OXTAutoPointer<OXTAudioClip> t_notes_clip;
 		if (t_notes . Lock(p_notes) &&
-		    t_clip -> getmono16(t_source, t_count, t_rate) &&
-		    OXTHcRenderNotes(t_source, t_count, t_rate, *t_notes, p_tempo, t_melody, t_length))
+		    t_clip -> getmono16(t_source, t_rate) &&
+		    OXTHcRenderNotes(t_source . Ptr(), t_source . Size(), t_rate, *t_notes, p_tempo, &t_melody, t_length))
+			t_notes_clip = new (nothrow) OXTAudioClip;
+		if (t_notes_clip && t_notes_clip -> setmono16(*t_melody, t_length, t_rate))
 		{
-			OXTAudioClip *t_notes_clip = new (nothrow) OXTAudioClip;
-			if (t_notes_clip != nil)
-			{
-				t_notes_clip -> setmono16(t_melody, t_length, t_rate);
-				t_notes_clip -> setname(t_clip -> getname());
-				t_notes_clip -> setloudness(t_clip -> getloudness());
-				t_notes_clip -> setdisposable();
-				if (t_clip -> isdisposable())
-					delete t_clip;
-				t_clip = t_notes_clip;
-				OXTAudioClip::setplaying(t_clip);
-			}
+			t_notes_clip -> setname(t_clip -> getname());
+			t_notes_clip -> setloudness(t_clip -> getloudness());
+			t_notes_clip -> setdisposable();
+			if (t_clip -> isdisposable())
+				delete t_clip;
+			t_clip = t_notes_clip . Release();
+			OXTAudioClip::setplaying(t_clip);
 		}
-		delete[] t_source;
-		delete[] t_melody;
+		else if (OXTMemoryHasFailed() || (!t_melody && t_length != 0))
+			// (The clip sounds as it is)
+			OXTNoMemoryTellScript();
 	}
 	t_clip->setlooping(p_looping);
 	OXTU_play();
@@ -688,10 +710,14 @@ void OXTMultimediaSetRecordFormat(OXTExecContext& ctxt, const OXTMultimediaRecor
 // Keep the first four characters of a text. OXT-Beyond: a shorter one, which
 // LiveCode 6 refused, is filled up with zeros. Four bytes were copied whatever
 // its length, so what lay behind it in memory became part of it.
-static void set_record_code(OXTStringRef p_value, char (&r_code)[5])
+static void set_record_code(OXTExecContext& ctxt, OXTStringRef p_value, char (&r_code)[5])
 {
     OXTAutoMallocPointer<char> t_value;
-    /* UNCHECKED */ OXTStringConvertToCString(p_value, &t_value);
+    if (!OXTStringConvertToCString(p_value, &t_value))
+    {
+        ctxt . Throw();
+        return;
+    }
     strncpy(r_code, *t_value, 4);
 }
 
@@ -705,7 +731,7 @@ void OXTMultimediaGetRecordCompression(OXTExecContext& ctxt, OXTStringRef& r_val
 
 void OXTMultimediaSetRecordCompression(OXTExecContext& ctxt, OXTStringRef p_value)
 {
-    set_record_code(p_value, s_settings . record_compression);
+    set_record_code(ctxt, p_value, s_settings . record_compression);
 }
 
 void OXTMultimediaGetRecordInput(OXTExecContext& ctxt, OXTStringRef& r_value)
@@ -718,7 +744,7 @@ void OXTMultimediaGetRecordInput(OXTExecContext& ctxt, OXTStringRef& r_value)
 
 void OXTMultimediaSetRecordInput(OXTExecContext& ctxt, OXTStringRef p_value)
 {
-    set_record_code(p_value, s_settings . record_input);
+    set_record_code(ctxt, p_value, s_settings . record_input);
 }
 
 void OXTMultimediaGetRecordSampleSize(OXTExecContext& ctxt, uinteger_t& r_value)
