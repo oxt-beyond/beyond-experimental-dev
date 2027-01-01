@@ -1,0 +1,70 @@
+# For this branch only, not for main: the engine tests that need windows, run
+# with windows on a Mac, which nobody has done yet. By the engine and with the
+# tests of the first joint pull request, whose build is there already (1).
+name: Mac, tests with windows
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/mac-ui-tests.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ENGINE_RUN: '53139127730'
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  tests:
+    name: With windows on ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runs-on: [macos-15]
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: f3f7d23925182d9f99f5bfa4f1204e7c298fd869
+      - name: The newest test program
+        run: |
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD -- tools/ci/run_engine_tests.py tests/lcs/core/field/{field-keys,layout-after-edits}.livecodescript \
+            tests/lcs/core/interface/visual-effect-to-another-stack.livecodescript
+          git diff --cached --stat
+      - name: The engine
+        run: |
+          mkdir dl logs
+          gh run download "$ENGINE_RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir dl
+          find dl -maxdepth 2 | head
+          mkdir -p _build/mac
+          for a in dl/*.tar.xz; do tar -xJf "$a" -C _build/mac; done
+          find _build -maxdepth 4 | head -30
+          ls _build/mac/Release/Standalone-Community.app/Contents/MacOS
+      - name: A desktop that stays as it is
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Tests with windows
+        run: |
+          files=$(grep -rlE 'TestSkipIfNot "(ui|clipboard)"' tests/lcs --include='*.livecodescript' \
+            | sed -E 's#^tests/lcs/##; s#\.livecodescript$##' | grep -v '/_' | sort | paste -sd'|' -)
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --suite lcs --jobs 4 --on-screen \
+            --filter "^lcs: ($files): " --timeout 60 --retries 0 --log logs/ui.log || echo "failed" > logs/failed
+          screencapture -x logs/screen.png || true
+          test ! -f logs/failed
+      - name: What the failed ones said
+        if: ${{ failure() }}
+        run: |
+          python3 - <<'END'
+          import re
+          said = open('logs/ui.log', encoding='utf-8', errors='replace').read()
+          for one in re.split(r'(?m)^(?=### )', said):
+              if re.match(r'### (?!PASS|SKIP|XFAIL)', one):
+                  print(one[:12000])
+          END
