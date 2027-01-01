@@ -24,11 +24,10 @@ for got, back, p in zip(made[::2], made[1::2], paths):
 print('%d of %d paths are others' % (wrong, len(paths)))
 PY
 python3 $W/paths.py
-echo "=== the same, with the function of before"; cp libexternal/src/osxsupport.cpp $W/now.cpp
-sed -e 's/int p_length)$/int p_length, int *r_length)/' -e 's/^	return d;$/	if (r_length != NULL) *r_length = p_length; return d;/' probe/osxsupport-release.cpp > libexternal/src/osxsupport.cpp; python3 tools/ci/tests/test_external_text.py 2>&1 | grep -E "^(FAIL|ERROR|OK|Ran|FAILED)|AddressSanitizer:" | cut -c1-200; python3 $W/paths.py; cp $W/now.cpp libexternal/src/osxsupport.cpp
 echo "=== Return in the colour panel"; A=$W/Colour.app/Contents; mkdir -p $A/MacOS; $C probe/colour.mm -framework Cocoa -o $A/MacOS/Colour
 sed -e 's/Front/Colour/g; s/openxtalk.front/openxtalk.colour/' $W/Front.app/Contents/Info.plist > $A/Info.plist
-for way in 0 1 2 3 4 9; do echo "$way: $(echo "default button,key,both,default button once more,no first responder,,,,,default button of another panel" | cut -d, -f$((way + 1)))"; rm -f $W/colour.txt; $A/MacOS/Colour $way 6 $([ $way = 0 ] && echo tree) > $W/colour.txt 2>&1 & P=$!
-for i in $(seq 1 60); do grep -q ^ready $W/colour.txt && break; sleep 0.25; done; [ $way = 0 ] && screencapture -x $W/shots/colour.png; osascript -e 'tell application "System Events" to key code 36'; wait $P; cut -c1-700 $W/colour.txt | head -150; done
+for field in 0 1; do for way in 0 1 2 3 4 5 6; do echo "$([ $field = 1 ] && echo "after a click into the field, " || echo "at once, ")$way: $(echo "as it is,no first responder at once,OK at first,all at first and it takes keys,no first responder when it gets the keys,all at first,no loop by itself" | cut -d, -f$((way + 1)))"; rm -f $W/colour.txt; $A/MacOS/Colour $way $field 5 > $W/colour.txt 2>&1 & P=$!
+for i in $(seq 1 40); do grep -q ^started $W/colour.txt && break; sleep 0.1; done; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $P) to true" > /dev/null
+for i in $(seq 1 60); do grep -q ^ready $W/colour.txt && break; sleep 0.25; done; [ $way$field = 00 ] && screencapture -x $W/shots/colour.png; osascript -e 'tell application "System Events" to key code 36'; wait $P; grep -v "^started\|^ready\|sandbox_extension" $W/colour.txt | cut -c1-400; done; done
 sips -Z 900 $W/shots/colour.png > /dev/null 2>&1; echo "picture $(base64 < $W/shots/colour.png | tr -d "\n")"
 echo "=== end"
