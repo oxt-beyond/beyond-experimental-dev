@@ -559,6 +559,7 @@ IO_stat OXTEPS::load(IO_handle stream, uint32_t version)
 	if (postscript == nil)
 	{
 		size = 0;
+		OXTErrorThrowOutOfMemory();
 		return checkloadstat(IO_ERROR);
 	}
 	if ((stat = IO_read(postscript, size, stream)) != IO_NORMAL)

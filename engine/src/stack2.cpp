@@ -2336,7 +2336,7 @@ bool OXTStack::setstackfiles(OXTStringRef p_text)
 	t_line_count = OXTStringCountChar(p_text, OXTRangeMake(0, t_length), '\n', kOXTStringOptionCompareExact) + 1;
 	OXTAutoPointer<OXTStackfile[]> t_files = new (nothrow) OXTStackfile[t_line_count];
 	if (*t_files == nil)
-		return false;
+		return OXTErrorThrowOutOfMemory();
 
 	uindex_t t_count = 0;
 	uindex_t t_old_offset = 0;

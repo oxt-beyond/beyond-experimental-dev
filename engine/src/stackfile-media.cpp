@@ -203,7 +203,10 @@ IO_stat OXTImage::extendedload(OXTObjectInputStream& p_stream, uint32_t p_versio
 				s_control_colors = new (nothrow) OXTColor[s_control_color_count];
 				s_control_color_names = new (nothrow) OXTStringRef[s_control_color_count]();
 				if (nil == s_control_colors || nil == s_control_color_names)
+				{
+					OXTErrorThrowOutOfMemory();
 					t_stat = checkloadstat(IO_ERROR);
+				}
 			}
 
 			for (uint32_t i = 0; t_stat == IO_NORMAL && i < s_control_color_count; i++)
@@ -540,7 +543,10 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 						//   they are freed below; this was a realloc of them)
 						OXTColor *t_colors = new (nothrow) OXTColor[ncolors + 1];
 						if (t_colors == nil)
+						{
+							OXTErrorThrowOutOfMemory();
 							stat = IO_ERROR;
+						}
 						else
 						{
 							if (ncolors != 0)

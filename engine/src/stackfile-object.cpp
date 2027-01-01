@@ -174,6 +174,7 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			delete[] colornames;
 			colornames = nil;
 			ncolors = 0;
+			OXTErrorThrowOutOfMemory();
 			return checkloadstat(IO_ERROR);
 		}
 		for (i = 0 ; i < ncolors ; i++)

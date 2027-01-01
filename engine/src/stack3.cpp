@@ -528,7 +528,7 @@ public:
 		m_cards = new (nothrow) OXTCardHandle[t_count];
 		if (*m_cards == nil)
 		{
-			m_is_ready = false;
+			m_is_ready = OXTErrorThrowOutOfMemory();
 			return;
 		}
 		for (; m_count < t_count; m_count++)

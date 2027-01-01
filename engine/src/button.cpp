@@ -2742,6 +2742,11 @@ public:
 	virtual bool End(bool p_has_tags)
 	{
 		parent->menuhasitemtags = p_has_tags;
+		
+		// (Without memory for the lines of its text there are no items, and there is no menu)
+		if (bstack[0].buttons == NULL)
+			return false;
+		
 		while (stackdepth >= 0)
 			closelevel();
 		setmenutagflag(parent, true);
