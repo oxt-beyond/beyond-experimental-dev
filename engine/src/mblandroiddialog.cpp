@@ -66,6 +66,21 @@ static int s_popup_dialog_action = -1;
 static OXTStringRef s_popup_dialog_text = nil;
 static OXTDialogResult s_dialog_result;
 
+// Waits for the end of the dialog that Java was asked for (p_shown: whether it did that). False if there
+// is none, or if the app goes first, and its dialog with it: it is as if the user had canceled it
+static bool wait_for_dialog(bool p_shown, bool p_dispatch)
+{
+	while (s_in_popup_dialog)
+		if (!p_shown || !OXTAndroidWaitForAnswer(p_dispatch))
+		{
+			s_in_popup_dialog = false;
+			s_dialog_result = kOXTDialogResultCanceled;
+			return false;
+		}
+
+	return true;
+}
+
 int32_t OXTScreenDC::popupanswerdialog(OXTStringRef p_buttons[], uint32_t p_button_count, uint32_t p_type, OXTStringRef p_title, OXTStringRef p_message, bool p_blocking)
 {
 	if (s_in_popup_dialog)
@@ -87,10 +102,10 @@ int32_t OXTScreenDC::popupanswerdialog(OXTStringRef p_buttons[], uint32_t p_butt
 
 	s_in_popup_dialog = true;
 	s_popup_dialog_action = -1;
-	OXTAndroidEngineRemoteCall("popupAnswerDialog", "vxxxxx", nil, p_title, p_message, *t_ok_button, *t_cancel_button, *t_other_button);
+	bool t_shown = OXTAndroidEngineRemoteCall("popupAnswerDialog", "vxxxxx", nil, p_title, p_message, *t_ok_button, *t_cancel_button, *t_other_button);
 
-	while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, !p_blocking, True);
+	if (!wait_for_dialog(t_shown, !p_blocking))
+		return -1;
 
 	if (s_popup_dialog_action == 1 && p_button_count >= 3)
 		s_popup_dialog_action = 2;
@@ -118,11 +133,11 @@ bool OXTScreenDC::popupaskdialog(uint32_t p_type, OXTStringRef p_title, OXTStrin
 		return false;
 
 	s_in_popup_dialog = true;
-	OXTAndroidEngineRemoteCall("popupAskDialog", "vbxxxb", nil, p_type == AT_PASSWORD, p_title, p_message, p_initial, p_hint);
+	bool t_shown = OXTAndroidEngineRemoteCall("popupAskDialog", "vbxxxb", nil, p_type == AT_PASSWORD, p_title, p_message, p_initial, p_hint);
 
-	while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, True, True);
-    
+	if (!wait_for_dialog(t_shown, true))
+		return false;
+
 	if (s_popup_dialog_text != nil)
 	{
 		r_result = s_popup_dialog_text;
@@ -189,10 +204,9 @@ bool OXTSystemPickDate(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     s_dialog_result = kOXTDialogResultUnknown;
 	// IM-2012-10-31 [[ BZ 10483 ]] - make sure we have the timezone bias for the date
 	OXTS_getlocaldatetime(s_selected_date);
-    OXTAndroidEngineRemoteCall("showDatePicker", "vbbiii", nil, t_use_min, t_use_max, t_min, t_max, t_current);
+    bool t_shown = OXTAndroidEngineRemoteCall("showDatePicker", "vbbiii", nil, t_use_min, t_use_max, t_min, t_max, t_current);
     
-    while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, True, True);
+    wait_for_dialog(t_shown, true);
 
     if (s_dialog_result == kOXTDialogResultError)
         return false;
@@ -253,11 +267,10 @@ bool OXTSystemPickTime(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     s_dialog_result = kOXTDialogResultUnknown;
 	// IM-2012-10-31 [[ BZ 10483 ]] - make sure we have the timezone bias for the date
 	s_selected_date = t_current;
-    OXTAndroidEngineRemoteCall("showTimePicker", "vii", nil, t_hour, t_minute);
+    bool t_shown = OXTAndroidEngineRemoteCall("showTimePicker", "vii", nil, t_hour, t_minute);
     
-    while (s_in_popup_dialog)
-        OXTscreen->wait(60.0, True, True);
-    
+    wait_for_dialog(t_shown, true);
+
     if (s_dialog_result == kOXTDialogResultError)
         return false;
     
@@ -332,11 +345,10 @@ bool OXTSystemPickOption(OXTPickList *p_pick_lists, uindex_t p_pick_list_count, 
         OXTLog("selected index: %d", t_selected_index);
         s_in_popup_dialog = true;
         s_dialog_result = kOXTDialogResultUnknown;
-        OXTAndroidEngineRemoteCall("showListPicker", "vlsbibbb", nil, t_joptionlist, t_title, t_has_selection, t_selected_index, p_use_hilite, p_use_cancel, p_use_done);
-        
-        while (s_in_popup_dialog)
-            OXTscreen->wait(60.0, True, True);
-        
+        bool t_shown = OXTAndroidEngineRemoteCall("showListPicker", "vlsbibbb", nil, t_joptionlist, t_title, t_has_selection, t_selected_index, p_use_hilite, p_use_cancel, p_use_done);
+
+        wait_for_dialog(t_shown, true);
+
         if (s_dialog_result == kOXTDialogResultError)
             t_success = false;
         

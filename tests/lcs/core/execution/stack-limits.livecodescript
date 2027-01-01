@@ -116,6 +116,9 @@ on TestStackLimitOfTheNextStack
    TestAssertIs "   and it can ask again", tNow["third"]["stackLimit"], kOne
    TestAssertIs "the recursionLimit is 400000 in a new engine", tNow["first"]["recursionLimit"], 400000
 
+   TestAssertIs "a stack of 128 KB can be asked for", tNow["fourth"]["stackLimit"], 131072
+   TestAssertIs "   and is enough to read a script and to run it", tNow["fourth"]["depth"], 7
+
    -- On Windows, the most that the recursionLimit can be shows how large the
    -- stack is
    if the platform is "win32" then

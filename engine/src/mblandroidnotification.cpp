@@ -155,7 +155,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doLocalNotification(JNIEnv *env, jobject object, jstring user_info)
 {
     OXTAutoStringRef t_user_info;
-    if (!OXTJavaStringToStringRef(env, user_info, &t_user_info))
+    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, user_info, &t_user_info))
         return false;
 
     OXTNotificationPostLocalNotificationEvent(*t_user_info);
@@ -168,7 +168,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteNotification(JNIEnv *env, jobject object, jstring user_info)
 {
     OXTAutoStringRef t_user_info;
-    if (!OXTJavaStringToStringRef(env, user_info, &t_user_info))
+    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, user_info, &t_user_info))
         return false;
 
     OXTNotificationPostPushNotificationEvent(*t_user_info);
@@ -179,7 +179,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteRegistrationError(JNIEnv *env, jobject object, jstring error)
 {
 	OXTAutoStringRef t_error_str;
-    if (!OXTJavaStringToStringRef(env, error, &t_error_str))
+    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, error, &t_error_str))
         return false;
 
     OXTNotificationPostPushRegistrationError(*t_error_str);
@@ -190,7 +190,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteRegistration(JNIEnv *env, jobject object, jstring registration_id)
 {
 	OXTAutoStringRef t_id_str;
-    if (!OXTJavaStringToStringRef(env, registration_id, &t_id_str))
+    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, registration_id, &t_id_str))
         return false;
 
     OXTNotificationPostPushRegistered(*t_id_str);

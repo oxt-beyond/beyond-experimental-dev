@@ -23,9 +23,16 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "callstack.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
+
 namespace
 {
 
+const uint32_t kKilobyte = 1024;
 const uint32_t kMegabyte = 1024 * 1024;
 
 char s_stack[kMegabyte];
@@ -67,18 +74,80 @@ private:
 	uint32_t m_next_size;
 };
 
-// Calls itself until the stack is nearly full, and gives how much of it is taken then
-size_t fill_stack(const char *p_bottom)
+// Calls itself until the stack is nearly full, or until handlers are too deep, and gives
+// how much of it is taken then
+typedef bool (*Full)(void *p_here);
+const size_t kFrame = 1000;
+size_t fill_stack(const char *p_bottom, Full p_full = OXTCallStackIsNearlyFull)
 {
-	volatile char t_frame[1000];
+	volatile char t_frame[kFrame];
 	t_frame[0] = 0;
 	char *t_here = const_cast<char *>(&t_frame[0]);
 	size_t t_taken = p_bottom - t_here;
-	if (!OXTCallStackIsNearlyFull(t_here))
-		t_taken = fill_stack(p_bottom);
+	if (!p_full(t_here))
+		t_taken = fill_stack(p_bottom, p_full);
 	// (or this call would take the place of the one before it)
 	t_frame[1] = 0;
 	return t_taken;
+}
+
+// Calls a function in a thread that has a stack of so many bytes
+struct OnAStack
+{
+	void (*function)(void *);
+	void *context;
+};
+
+#if defined(_WIN32)
+DWORD WINAPI run_on_a_stack(void *p_context)
+#else
+void *run_on_a_stack(void *p_context)
+#endif
+{
+	OnAStack *self = static_cast<OnAStack *>(p_context);
+	self -> function(self -> context);
+	return 0;
+}
+
+bool call_on_a_stack(size_t p_size, void (*p_function)(void *), void *p_context)
+{
+	OnAStack t_call = { p_function, p_context };
+#if defined(_WIN32)
+	HANDLE t_thread = CreateThread(nullptr, p_size, run_on_a_stack, &t_call, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+	if (t_thread == nullptr)
+		return false;
+	WaitForSingleObject(t_thread, INFINITE);
+	CloseHandle(t_thread);
+	return true;
+#else
+	pthread_attr_t t_attributes;
+	pthread_t t_thread;
+	pthread_attr_init(&t_attributes);
+	bool t_called = pthread_attr_setstacksize(&t_attributes, p_size) == 0 &&
+		pthread_create(&t_thread, &t_attributes, run_on_a_stack, &t_call) == 0;
+	pthread_attr_destroy(&t_attributes);
+	return t_called && pthread_join(t_thread, nullptr) == 0;
+#endif
+}
+
+// How much of a stack could be taken
+struct Taken
+{
+	bool full_at_once;
+	size_t nearly_full;
+	size_t too_deep;
+	void (*begin)(void *) = OXTCallStackBegin;
+};
+
+void measure_stack(void *p_context)
+{
+	Taken *r_taken = static_cast<Taken *>(p_context);
+	char t_here;
+	r_taken -> begin(&t_here);
+	OXTCallStackSetRecursionLimit(100 * kMegabyte, &t_here);
+	r_taken -> full_at_once = OXTCallStackIsNearlyFull(&t_here) || OXTHandlersAreTooDeep(&t_here);
+	r_taken -> nearly_full = fill_stack(&t_here);
+	r_taken -> too_deep = fill_stack(&t_here, OXTHandlersAreTooDeep);
 }
 
 TEST_F(callstack, is_measured_from_where_it_begins)
@@ -186,6 +255,91 @@ TEST_F(callstack, is_nearly_full_before_it_is)
 	// (the recursionLimit is for handlers)
 	OXTCallStackSetRecursionLimit(100, &t_here);
 	EXPECT_GT(fill_stack(&t_here), 100000u);
+}
+
+// A limit that is as large as the stack, or larger, is none
+TEST_F(callstack, handlers_stop_before_the_stack_is_full)
+{
+	char t_here;
+	OXTCallStackBegin(&t_here);
+	OXTCallStackSetRecursionLimit(100 * kMegabyte, &t_here);
+	EXPECT_FALSE(OXTHandlersAreTooDeep(&t_here));
+
+	// Before what is in a handler is too deep, and not much before that
+	size_t t_nearly_full = fill_stack(&t_here);
+	size_t t_too_deep = fill_stack(&t_here, OXTHandlersAreTooDeep);
+	EXPECT_GT(t_too_deep, 100000u);
+	EXPECT_LT(t_too_deep, t_nearly_full);
+	EXPECT_LT(t_nearly_full - t_too_deep, 16384u + 3 * kFrame);
+
+	// The debugger's message has some of what is left for the rest
+	{
+		OXTNoRecursionLimit t_no_limit;
+		EXPECT_GT(fill_stack(&t_here), t_nearly_full + 30 * kFrame);
+		EXPECT_GT(fill_stack(&t_here, OXTHandlersAreTooDeep), t_nearly_full + 30 * kFrame);
+	}
+	EXPECT_LT(fill_stack(&t_here), t_nearly_full + 3 * kFrame);
+}
+
+TEST_F(callstack, a_small_one_can_be_used_as_well)
+{
+	const size_t kSizes[] = { 128 * kKilobyte, 256 * kKilobyte, 512 * kKilobyte, kMegabyte, 2 * kMegabyte };
+	for (size_t t_size : kSizes)
+	{
+		// (a thread can have the number of one that has ended, and a stack in its place)
+		OXTCallStackBegin(end());
+
+		Taken t_taken = {};
+		if (!call_on_a_stack(t_size, measure_stack, &t_taken))
+		{
+			// (there are systems with pages so large that a stack cannot be so small)
+			EXPECT_EQ(128 * kKilobyte, t_size);
+			continue;
+		}
+		SCOPED_TRACE(t_size);
+		EXPECT_FALSE(t_taken . full_at_once);
+		EXPECT_GT(t_taken . nearly_full, t_size / 2);
+		EXPECT_LT(t_taken . nearly_full, t_size);
+		EXPECT_GT(t_taken . too_deep, t_size / 2);
+		EXPECT_LT(t_taken . too_deep, t_size);
+	}
+}
+
+// (the main loop says it again at each message, from functions that are more or less deep)
+TEST_F(callstack, can_begin_again_and_on_another_one)
+{
+	for (void (*t_begin)(void *) : { OXTCallStackBegin, OXTCallStackBeginAgain })
+	{
+		SCOPED_TRACE(t_begin == OXTCallStackBegin ? "begin" : "begin again");
+
+		char t_here;
+		t_begin(&t_here);
+		size_t t_taken = fill_stack(&t_here);
+
+		char t_there[2000];
+		t_begin(t_there);
+		EXPECT_EQ(0u, OXTCallStackGetTaken(t_there));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+		Taken t_of_another = {};
+		t_of_another . begin = t_begin;
+		ASSERT_TRUE(call_on_a_stack(512 * kKilobyte, measure_stack, &t_of_another));
+		EXPECT_LT(t_of_another . nearly_full, 512 * kKilobyte);
+		EXPECT_GT(t_of_another . nearly_full, 256 * kKilobyte);
+
+		t_begin(&t_here);
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(&t_here));
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+		// On none that the system knows, and back
+		t_begin(end());
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(with(kMegabyte)));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+	}
 }
 
 TEST_F(callstack, is_never_nearly_full_when_its_end_is_not_known)
