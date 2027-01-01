@@ -146,6 +146,44 @@ const UProperty OXTUnicodePropToICUProp[] =
     UCHAR_UPPERCASE_MAPPING
 };
 
+// OXT-Beyond: the categories are ICU's, number for number, as
+// OXTUnicodeGetIntegerProperty hands ICU's on as they are
+#define ASSERT_CATEGORY(x_category, x_icu_category) \
+    static_assert(int(kOXTUnicodeCategory##x_category) == int(x_icu_category), \
+                  #x_category " is not ICU's " #x_icu_category)
+ASSERT_CATEGORY(Unassigned, U_UNASSIGNED);
+ASSERT_CATEGORY(GeneralOther, U_GENERAL_OTHER_TYPES);
+ASSERT_CATEGORY(UppercaseLetter, U_UPPERCASE_LETTER);
+ASSERT_CATEGORY(LowercaseLetter, U_LOWERCASE_LETTER);
+ASSERT_CATEGORY(TitlecaseLetter, U_TITLECASE_LETTER);
+ASSERT_CATEGORY(ModifierLetter, U_MODIFIER_LETTER);
+ASSERT_CATEGORY(OtherLetter, U_OTHER_LETTER);
+ASSERT_CATEGORY(NonSpacingMark, U_NON_SPACING_MARK);
+ASSERT_CATEGORY(EnclosingMark, U_ENCLOSING_MARK);
+ASSERT_CATEGORY(CombiningSpaceMark, U_COMBINING_SPACING_MARK);
+ASSERT_CATEGORY(DecimalDigitNumber, U_DECIMAL_DIGIT_NUMBER);
+ASSERT_CATEGORY(LetterNumber, U_LETTER_NUMBER);
+ASSERT_CATEGORY(OtherNumber, U_OTHER_NUMBER);
+ASSERT_CATEGORY(SpaceSeparator, U_SPACE_SEPARATOR);
+ASSERT_CATEGORY(LineSeparator, U_LINE_SEPARATOR);
+ASSERT_CATEGORY(ParagraphSeparator, U_PARAGRAPH_SEPARATOR);
+ASSERT_CATEGORY(ControlChar, U_CONTROL_CHAR);
+ASSERT_CATEGORY(FormatChar, U_FORMAT_CHAR);
+ASSERT_CATEGORY(PrivateUseChar, U_PRIVATE_USE_CHAR);
+ASSERT_CATEGORY(Surrogate, U_SURROGATE);
+ASSERT_CATEGORY(DashPunctuation, U_DASH_PUNCTUATION);
+ASSERT_CATEGORY(StartPunctuation, U_START_PUNCTUATION);
+ASSERT_CATEGORY(EndPunctuation, U_END_PUNCTUATION);
+ASSERT_CATEGORY(ConnectorPunctuation, U_CONNECTOR_PUNCTUATION);
+ASSERT_CATEGORY(OtherPunctuation, U_OTHER_PUNCTUATION);
+ASSERT_CATEGORY(MathSymbol, U_MATH_SYMBOL);
+ASSERT_CATEGORY(CurrencySymbol, U_CURRENCY_SYMBOL);
+ASSERT_CATEGORY(ModifierSymbol, U_MODIFIER_SYMBOL);
+ASSERT_CATEGORY(OtherSymbol, U_OTHER_SYMBOL);
+ASSERT_CATEGORY(InitialPunctuation, U_INITIAL_PUNCTUATION);
+ASSERT_CATEGORY(FinalPunctuation, U_FINAL_PUNCTUATION);
+#undef ASSERT_CATEGORY
+
 ////////////////////////////////////////////////////////////////////////////////
 
 extern unsigned char s_icudata[];
