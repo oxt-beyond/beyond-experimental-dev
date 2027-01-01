@@ -182,7 +182,7 @@ class RevBrowserAsCef74(unittest.TestCase):
         self.assertIn('m_shows_error_page = false;', end)
         self.assertIn('m_shows_error_page = false;', self.body('OnLoadStart'))
         # the url property names it meanwhile
-        self.assertIn('t_url = m_client->MainFrameURL(m_browser->GetMainFrame());', self.text)
+        self.assertIn('return OXTCefCopyText(m_client->MainFrameURL(m_browser->GetMainFrame()));', self.text)
         self.assertRegex(self.body('MainFrameURL'), r'if \(m_shows_error_page\)\n\t\t\treturn kOXTCefErrorPageURL;')
 
 
@@ -226,7 +226,7 @@ class RendererMessages(unittest.TestCase):
             helper = re.search(r'static inline bool OXTCefSendProcessMessageFromScript\(.*?\n\}\n', text, re.S)
             self.assertIsNotNone(helper, path)
             self.assertIn('CefRefPtr<CefFrame> t_frame = p_context->GetFrame();', helper.group(0))
-            handler = re.search(r'bool OXTCefSendHandlerMessage\(.*?\n\}\n', text, re.S).group(0)
+            handler = re.search(r'(?:bool|void) OXTCefSendHandlerMessage\(.*?\n\}\n', text, re.S).group(0)
             self.assertIn('OXTCefSendProcessMessageFromScript(CefV8Context::GetCurrentContext(), PID_BROWSER, t_message);',
                           handler, path)
         focus = read(os.path.join(REPO, 'libbrowser', 'src', 'libbrowser_cef_take_focus_lnx.h'))

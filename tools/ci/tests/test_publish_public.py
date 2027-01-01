@@ -568,6 +568,9 @@ class TheWorkflow(unittest.TestCase):
                     script = step.get('run', '')
                     if ('gh release list --repo "$REPO"' in script or 'gh release download' in script
                             and '--repo "$REPO"' in script or 'fetch_newest_release.py' in script):
+                        # (the drawing is compared with OXT-Beyond's own newest release, here and there)
+                        if '--repo $env:DRAWING_BASE_REPO' in script:
+                            continue
                         found += 1
                         self.assertEqual(step['env']['REPO'], public_here(), '%s: %s' % (name, step['name']))
         self.assertGreater(found, 15)
