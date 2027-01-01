@@ -26,7 +26,7 @@ jobs:
         first: [0, 1, 1001, 2001]
     env:
       PLATFORM: linux-x86_64
-      NEW_RUN: '53105603998'
+      NEW_RUN: '53114103888'
     steps:
       - 
         name: Limit git's fetches
@@ -155,14 +155,16 @@ jobs:
             tail -n 40 "$WORK/emulator-api33.log"
           fi
 
-      - name: Build the script tests with the new engine
+      - name: Build the script tests with each engine
         if: matrix.first == 0
         run: |
-          for which in below magnify; do
-            filter='^lcs: core/interface/accelerated-below'
+          new='^lcs: (core/interface/accelerated-below|core/field/rtfText|core/strings/old-encodings)'
+          for which in old new magnify; do
+            filter=$new; ide=$IDE_new
+            [ "$which" = old ] && ide=$IDE_old
             [ "$which" = magnify ] && filter='^lcs: core/interface/[a-m]'
-            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$which" --ide "$IDE_new" --engine beyond --filter "$filter"
-            python3 tools/ci/android_check.py ide --install "$IDE_new" --platform "$PLATFORM" --work "$WORK/tests-$which" \
+            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$which" --ide "$ide" --engine beyond --filter "$filter"
+            python3 tools/ci/android_check.py ide --install "$ide" --platform "$PLATFORM" --work "$WORK/tests-$which" \
               --sdk "$SDK" --jdk "$JDK" --no-units --builds debug --probe tests --android-engine beyond
           done
 
@@ -183,19 +185,24 @@ jobs:
           python3 tools/ci/android_check.py boot --serial emulator-5554 --sdk "$SDK" \
             --log "$WORK/emulator-api33.log" --minutes 10 --awake --settle
 
-      - name: The test of a stack below, and those around Magnify's again and again
+      - name: The new tests with each engine, and those around Magnify's again and again
         if: matrix.first == 0
-        timeout-minutes: 45
+        timeout-minutes: 50
         run: |
           adb="$SDK/platform-tools/adb"
           tell() { "$adb" logcat -d -b crash -v raw | sed 's#/data/app/[^ ]*/##' | tail -n 70; "$adb" logcat -b crash -c; }
           run() { python3 tools/ci/android_tests.py run --work "$WORK/tests-$1" --serial emulator-5554 --sdk "$SDK" \
-                    --engine beyond --timeout 60 > "$RUNNER_TEMP/said.txt" 2>&1; }
-          run below || true; grep -E "^(PASS|FAIL|SKIP)|stopped|not ok" "$RUNNER_TEMP/said.txt" || cat "$RUNNER_TEMP/said.txt"; tell
+                    --engine beyond --timeout 60 "${@:2}" > "$RUNNER_TEMP/said.txt" 2>&1; }
+          for which in old new; do
+            echo "== the new tests with the $which engine"; run $which || true
+            grep -E "^(PASS|FAIL|SKIP)|stopped|not ok|tests in" "$RUNNER_TEMP/said.txt" || cat "$RUNNER_TEMP/said.txt"; tell
+          done
           bad=0; end=$((SECONDS + 1900)); n=0
           while [ $SECONDS -lt $end ] && [ $bad -lt 4 ]; do
-            n=$((n + 1)); s=$SECONDS; run magnify || true
-            echo "round $n, $((SECONDS - s)) s: $(grep -c "^PASS" "$RUNNER_TEMP/said.txt") passed"
+            n=$((n + 1)); s=$SECONDS; watch=(); [ $((n % 2)) = 0 ] && watch=(--memory-check)
+            run magnify "${watch[@]}" || true
+            echo "round $n ${watch[*]}, $((SECONDS - s)) s: $(grep -c "^PASS" "$RUNNER_TEMP/said.txt") passed"
+            [ "$(grep -c "^PASS" "$RUNNER_TEMP/said.txt")" != 0 ] || tail -n 5 "$RUNNER_TEMP/said.txt"
             if grep -q "the app stopped" "$RUNNER_TEMP/said.txt"; then
               bad=$((bad + 1)); grep -B4 -A12 "the app stopped" "$RUNNER_TEMP/said.txt" | head -n 60; tell
             fi

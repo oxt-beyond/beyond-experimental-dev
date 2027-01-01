@@ -116,7 +116,7 @@ function aStep pName, pOther
    case tWhat <= 55
       return "set the acceleratedRendering of" && tStack && "to" && tYes
    case tWhat is 56
-      return "send" && quote & "closeIt" && pName & quote && "to stack" && quote & the short name of me & quote && "in 20 milliseconds" & return & "modal" && tStack
+      return "send" && quote & "closeIt" && pName & quote && "to stack" && quote & the short name of me & quote && "in 300 milliseconds" & return & "modal" && tStack
    case tWhat is 57
       return "set the script of" && tStack && "to" && quote & "on" && rwPick("resizeStack,openStack,preOpenStack,closeStack") & quote && "& return &" && quote & rwPick("get the rect of me,set the width of me to 222,lock screen,go stack the topStack") & quote && "& return &" && quote & "end resizeStack" & quote
    case tWhat is 58
