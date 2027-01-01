@@ -919,7 +919,7 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         OXTField *t_field;
         t_field = x_layout_settings . field;
         int32_t t_old_height, t_new_height;
-        uint2 t_old_width;
+        int32_t t_old_width;
         t_old_height = p_paragraph -> getheight(t_field -> fixedheight);
         t_old_width = p_paragraph -> getwidth();
         bool t_lines_changed;
@@ -933,7 +933,7 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         //  when all of the field is laid out, FinishLayout() has it counted anew)
         if (!x_layout_settings . all && x_layout_settings . need_layout)
         {
-            uint2 t_new_width;
+            int32_t t_new_width;
             t_new_width = p_paragraph -> getwidth();
             bool t_was_widest;
             t_was_widest = t_new_width < t_old_width && t_old_width == t_field -> textwidth;

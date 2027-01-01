@@ -356,7 +356,8 @@ public:
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
     
-	virtual OXTBitmap *createimage(uint2 depth, uint2 width, uint2 height, bool set, uint1 value);
+	// (OXT-Beyond: a picture can have more rows or columns than a uint2 has room for)
+	virtual OXTBitmap *createimage(uint2 depth, int32_t width, int32_t height, bool set, uint1 value);
 	virtual void destroyimage(OXTBitmap *image);
 #ifndef _LINUX_GTK3
 	virtual void putimage(Drawable dest, OXTBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);

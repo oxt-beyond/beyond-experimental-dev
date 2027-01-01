@@ -519,9 +519,9 @@ public:
 	}
 	bool add(const ExternalString& p_value, Bool p_is_binary)
 	{
-		// (an empty one has a buffer, too)
+		// (an empty one has a buffer, too. One of 2 GB or more has a length below 0 here)
 		char *t_copy;
-		t_copy = (char *)malloc((size_t)p_value . length + 1);
+		t_copy = p_value . length >= 0 ? (char *)malloc((size_t)p_value . length + 1) : NULL;
 		if (t_copy == NULL)
 			return false;
 		memcpy(t_copy, p_value . buffer, p_value . length);

@@ -52,6 +52,31 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: the places in a text are counted in 32 bits, and a context takes them in 16. What is
+// drawn is the part that has such places: that is all that can be seen.
+static void OXTParagraphFillRect(OXTDC *dc, const OXTRectangle32& p_rect)
+{
+	dc -> fillrect(OXTRectangle32CropToOXTRectangle(p_rect));
+}
+
+static void OXTParagraphFillRect(OXTDC *dc, int32_t x, int32_t y, int32_t width, int32_t height)
+{
+	OXTParagraphFillRect(dc, OXTRectangle32Make(x, y, width, height));
+}
+
+// (This is for a line along an edge, from left to right or down)
+static void OXTParagraphDrawEdge(OXTDC *dc, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+	if (OXTMax(x1, x2) < INT16_MIN || OXTMin(x1, x2) > INT16_MAX ||
+		OXTMax(y1, y2) < INT16_MIN || OXTMin(y1, y2) > INT16_MAX)
+		return;
+
+	dc -> drawline(OXTClamp(x1, INT16_MIN, INT16_MAX), OXTClamp(y1, INT16_MIN, INT16_MAX),
+	               OXTClamp(x2, INT16_MIN, INT16_MAX), OXTClamp(y2, INT16_MIN, INT16_MAX));
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 // MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
 void OXTField::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bool p_sprite)
 {
@@ -443,15 +468,14 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 			dc->setlineatts(1, LineOnOffDash, CapButt, JoinBevel);
 			dc->setdashes(0, dotlist, 2);
 			
-			int2 x;
-			int32_t y;
+			int32_t x, y;
 			x = textrect . x - 2 - textx;
 			// (fixeda is less than nothing when a line is lower than the deepest letter)
-			y = cury + frect.y + (int2)fixeda - TEXT_Y_OFFSET;
+			y = cury + frect.y + fixeda - TEXT_Y_OFFSET;
 			while(y <= trect.y + trect.height)
 			{
 				if (y >= trect.y)
-					dc -> drawline(x, y, x + OXTU_max(textrect . width + 4, gettextwidth()), y);
+					OXTParagraphDrawEdge(dc, x, y, x + OXTU_max(textrect . width + 4, gettextwidth()), y);
 				y += fixedheight;
 			}
 			
@@ -498,7 +522,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 		t_layout_width = getlayoutwidth();
 
 		// MW-2012-01-25: [[ FieldMetrics ]] Compute the selection offset / width.
-		uint2 sx, swidth;
+		int32_t sx, swidth;
 		if (getflag(F_LIST_BEHAVIOR))
 			sx = frect . x, swidth = frect . width;
 		else
@@ -603,7 +627,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
             while(cy < grect . y + grect . height)
             {
                 if (y >= grect . y)
-                    dc -> drawline(grect . x, cy, grect . x + grect . width, cy);
+                    OXTParagraphDrawEdge(dc, grect . x, cy, grect . x + grect . width, cy);
                 cy += pgheight;
             }
 		}
@@ -634,7 +658,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 				// MW-2012-05-03: [[ Bug 10200 ]] If set at the field level, the vGrid should start
 				//   just inside the border for backwards compatibility.
 				if (t_x >= grect.x)
-					dc->drawline(t_x, grect.y, t_x, grect.y + grect.height);
+					OXTParagraphDrawEdge(dc, t_x, grect.y, t_x, grect.y + grect.height);
 
 				if (ct < nt - 1)
 					t_x = t_delta + t[++ct];
@@ -702,9 +726,22 @@ void OXTField::draw3dhilite(OXTDC *dc, const OXTRectangle &trect)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// A part of a selection has a width below 0 where it ends before it begins: the
+//   line begins left of where selections do, as one does that is wider than the
+//   field and at its right side, or the selection begins in the text of a cell
+//   that the cell has no room for. Nothing of such a part is seen. When all that
+//   follows it in the row is selected too, the row is filled up to the edge of
+//   the field.
+static void OXTParagraphFillSelection(OXTDC *dc, OXTRectangle32& x_rect, bool p_to_end)
+{
+	if (x_rect.width < 0)
+		x_rect.width = p_to_end ? UINT16_MAX : 0;
+	OXTParagraphFillRect(dc, x_rect);
+}
+
 // MW-2008-04-02: [[ Bug 6259 ]] Make sure front and back hilites are only
 //   drawn if appropriate.
-void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, int2 sx, uint2 swidth)
+void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, int32_t sx, int32_t swidth)
 {
 	findex_t i, l;
 	lptr->GetRange(i, l);
@@ -712,7 +749,7 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
 	        || (state & PS_BACK && lptr == lines->prev())
 	        || (endindex >= i && startindex < i + l))
 	{
-        OXTRectangle srect;
+        OXTRectangle32 srect;
         
         bool t_show_front;
 		t_show_front = (state & PS_FRONT) != 0 && (parent -> getflag(F_LIST_BEHAVIOR) || this != parent -> getparagraphs() || lptr != lines);
@@ -723,6 +760,10 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
         bool t_show_all;
         t_show_all = t_show_front && t_show_back;
         
+        // Whether the selection goes on behind the end of this line
+        bool t_to_end;
+        t_to_end = t_show_back || endindex > i + l;
+
         // Do some adjustment of the start/end indices for block drawing purposes
         // (This is needed so that we have valid indices when highlighting comboboxes)
         findex_t startindex_draw, endindex_draw;
@@ -764,9 +805,7 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
 			int32_t t_space_height;
 			t_space_height = computetopmargin() - t_padding;
 
-			OXTRectangle t_rect;
-			OXTU_set_rect(t_rect, sx, y - t_space_height, swidth, t_space_height);
-			dc -> fillrect(t_rect);
+			OXTParagraphFillRect(dc, OXTRectangle32Make(sx, y - t_space_height, swidth, t_space_height));
 		}
         
         // MW-2012-03-15: [[ Bug ]] If we have an implicit grid line, then don't fill over it!
@@ -820,7 +859,7 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
             {
                 srect . x  = x + sgptr -> GetLeft();
                 srect . width = sgptr -> GetWidth();
-                dc->fillrect(srect);
+                OXTParagraphFillRect(dc, srect);
                 
                 bptr = sgptr -> GetLastBlock();
             }
@@ -861,17 +900,17 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
                 
                 // AL-2014-07-29: [[ Bug 12951 ]] If selection traverses a segment boundary, include the boundary in the fill rect.
                 
-                srect.x = OXTClamp(temp_x, INT16_MIN, INT16_MAX);
+                srect.x = OXTFieldPlaceFromReal(temp_x);
                 
                 if (t_segment_back)
                     temp_width = x + sgptr -> GetRight() - srect . x;
                 else
                     temp_width = x + sgptr -> GetLeftEdge() + bex - srect . x;
                 
-                srect.width = OXTRealToInteger<uint2>(OXTClamp(temp_width, INT16_MIN, INT16_MAX));
+                srect.width = OXTFieldPlaceFromReal(temp_width);
                 
                 // Draw this block
-                dc->fillrect(srect);
+                OXTParagraphFillSelection(dc, srect, t_to_end);
             }
             
             // AL-2014-03-28: [[ Bug 11960 ]] Break out of the loop if we have dealt with the last block
@@ -897,18 +936,18 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
             
             srect.x = sx;
             // AL-2014-07-17: [[ Bug 12951 ]] Include segment offset in the block coordinate calculation
-            srect.width = OXTRealToInteger<uint2>(x + lptr -> GetFirstSegment() -> GetLeftEdge() + t_first_visual->getorigin() - sx);
-            dc->fillrect(srect);
+            srect.width = OXTFieldPlaceFromReal(x + lptr -> GetFirstSegment() -> GetLeftEdge() + t_first_visual->getorigin() - sx);
+            OXTParagraphFillSelection(dc, srect, t_to_end);
         }
         
         // Draw the right-hand side, if required
-        if (t_show_back || endindex > i + l)
+        if (t_to_end)
         {
             // AL-2014-07-17: [[ Bug 12951 ]] Include segment offset in the block coordinate calculation
             // SN-2014-09-11: [[ Bug 13407 ]] Include the part not drawn in case of text overflow
-            srect.x = OXTRealToInteger<int2>(x + lptr -> GetLastSegment() -> GetRightEdge());
+            srect.x = OXTFieldPlaceFromReal(x + lptr -> GetLastSegment() -> GetRightEdge());
             srect.width = swidth - (srect.x - sx);
-            dc->fillrect(srect);
+            OXTParagraphFillSelection(dc, srect, t_to_end);
         }
         
 
@@ -924,43 +963,41 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 he
 			int32_t t_space_height;
 			t_space_height = computebottommargin() - t_padding;
 
-			OXTRectangle t_rect;
-			OXTU_set_rect(t_rect, sx, y + height, swidth, t_space_height);
-			dc -> fillrect(t_rect);
+			OXTParagraphFillRect(dc, OXTRectangle32Make(sx, y + height, swidth, t_space_height));
 		}
 		parent->setforeground(dc, DI_FORE, False, True);
-		parent->draw3dhilite(dc, srect);
+		parent->draw3dhilite(dc, OXTRectangle32CropToOXTRectangle(srect));
 	}
 }
 
 //draw box around found text
-void OXTParagraph::drawcomposition(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend)
+void OXTParagraph::drawcomposition(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend)
 {
 	findex_t i, l;
 	lptr->GetRange(i, l);
 	if (compstart >= i || compend >= i)
 	{
-		OXTRectangle srect;
+		OXTRectangle32 srect;
 		srect.x = x;
 		srect.y = y;
 		srect.height = height;
 		if (compstart > i)
-			srect.x = OXTRealToInteger<int2>(srect.x + lptr->GetCursorXPrimary(compstart, moving_forward));
+			srect.x = OXTFieldPlaceFromReal(srect.x + lptr->GetCursorXPrimary(compstart, moving_forward));
 		if (compend > i + l)
 			srect.width = lptr->getwidth() - (srect.x - x);
 		else
-			srect.width = OXTRealToInteger<uint2>(x + lptr->GetCursorXPrimary(compend, moving_forward) - srect.x);
+			srect.width = OXTFieldPlaceFromReal(x + lptr->GetCursorXPrimary(compend, moving_forward) - srect.x);
 
 		// OXT-Beyond: the same for text that goes from right to left as in drawfound.
 		coord_t t_left, t_right;
 		if (lptr->GetRightToLeftExtents(compstart, compend, t_left, t_right))
 		{
-			srect.x = OXTRealToInteger<int2>(x + t_left);
-			srect.width = OXTRealToInteger<uint2>(t_right - t_left);
+			srect.x = OXTFieldPlaceFromReal(x + t_left);
+			srect.width = OXTFieldPlaceFromReal(t_right - t_left);
 		}
 		dc->setforeground(dc->getgray());
-		dc->drawline(srect.x, srect.y + srect.height - 1, srect.x + srect.width,
-		             srect.y + srect.height - 1);
+		OXTParagraphDrawEdge(dc, srect.x, srect.y + srect.height - 1, srect.x + srect.width,
+		                     srect.y + srect.height - 1);
 		dc->setforeground(dc->getblack());
 		dc->setlineatts(2, LineSolid, CapButt, JoinBevel);
 		if (compconvstart != compconvend)
@@ -971,37 +1008,37 @@ void OXTParagraph::drawcomposition(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uin
 			srect.y = y;
 			srect.height = height;
 			if (compconvstart > i)
-				srect.x = OXTRealToInteger<int2>(srect.x + lptr->GetCursorXPrimary(compconvstart, moving_forward));
+				srect.x = OXTFieldPlaceFromReal(srect.x + lptr->GetCursorXPrimary(compconvstart, moving_forward));
 			if (compconvend > i + l)
 				srect.width = lptr->getwidth() - (srect.x - x);
 			else
-				srect.width = OXTRealToInteger<uint2>(x + lptr->GetCursorXPrimary(compconvend, moving_forward) - srect.x);
+				srect.width = OXTFieldPlaceFromReal(x + lptr->GetCursorXPrimary(compconvend, moving_forward) - srect.x);
 			if (lptr->GetRightToLeftExtents(compconvstart, compconvend, t_left, t_right))
 			{
-				srect.x = OXTRealToInteger<int2>(x + t_left);
-				srect.width = OXTRealToInteger<uint2>(t_right - t_left);
+				srect.x = OXTFieldPlaceFromReal(x + t_left);
+				srect.width = OXTFieldPlaceFromReal(t_right - t_left);
 			}
 
-			dc->drawline(srect.x, srect.y + srect.height - 1, srect.x + srect.width,
-			             srect.y + srect.height - 1);
+			OXTParagraphDrawEdge(dc, srect.x, srect.y + srect.height - 1, srect.x + srect.width,
+			                     srect.y + srect.height - 1);
 		}
 		else
 			if (IsMacLFAM())
-				dc->drawline(srect.x, srect.y + srect.height - 1, srect.x + srect.width,
-				             srect.y + srect.height - 1);
+				OXTParagraphDrawEdge(dc, srect.x, srect.y + srect.height - 1, srect.x + srect.width,
+				                     srect.y + srect.height - 1);
 		dc->setlineatts(0, LineSolid, CapButt, JoinBevel);
 		parent->setforeground(dc, DI_FORE, False, True);
 	}
 }
 
 // MW-2007-07-05: [[ Bug 110 ]] - Make sure the find box is continued over multiple lines
-void OXTParagraph::drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t fstart, findex_t fend)
+void OXTParagraph::drawfound(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t fstart, findex_t fend)
 {
 	findex_t i, l;
 	lptr->GetRange(i, l);
 	if (fstart < i + l && fend > i)
 	{
-		OXTRectangle srect;
+		OXTRectangle32 srect;
 		srect.x = x;
 		srect.y = y;
 		srect.height = height;
@@ -1009,14 +1046,14 @@ void OXTParagraph::drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 hei
 		bool t_has_start;
 		t_has_start = fstart >= i;
 		if (fstart > i)
-			srect.x = OXTRealToInteger<int2>(srect.x + lptr->GetCursorXPrimary(fstart, moving_forward));
+			srect.x = OXTFieldPlaceFromReal(srect.x + lptr->GetCursorXPrimary(fstart, moving_forward));
 
 		bool t_has_end;
 		t_has_end = fend <= i + l;
 		if (fend > i + l)
 			srect.width = lptr->getwidth() - (srect.x - x);
 		else
-			srect.width = OXTRealToInteger<uint2>(x + lptr->GetCursorXPrimary(fend, moving_forward) - srect.x);
+			srect.width = OXTFieldPlaceFromReal(x + lptr->GetCursorXPrimary(fend, moving_forward) - srect.x);
 
 		// OXT-Beyond: where the letters go from right to left, the end is to the left of
 		//   the start. The box went from there to the right edge of the field (inherited
@@ -1024,8 +1061,8 @@ void OXTParagraph::drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 hei
 		coord_t t_left, t_right;
 		if (lptr->GetRightToLeftExtents(fstart, fend, t_left, t_right))
 		{
-			srect.x = OXTRealToInteger<int2>(x + t_left);
-			srect.width = OXTRealToInteger<uint2>(t_right - t_left);
+			srect.x = OXTFieldPlaceFromReal(x + t_left);
+			srect.width = OXTFieldPlaceFromReal(t_right - t_left);
 
 			// Where the text goes on in another line, the box is open on that side.
 			if (getbasetextdirection() == kOXTTextDirectionRTL)
@@ -1034,15 +1071,15 @@ void OXTParagraph::drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 hei
 
 		parent->setforeground(dc, DI_FORE, False, True);
 		if (t_has_start && t_has_end)
-			dc->drawrect(srect);
+			dc->drawrect(OXTRectangle32CropToOXTRectangle(srect));
 		else
 		{
-			dc ->drawline(srect . x, srect . y, srect . x + srect . width - 1, srect . y);
-			dc ->drawline(srect . x, srect . y + srect . height - 1, srect . x + srect . width - 1, srect . y + srect . height - 1);
+			OXTParagraphDrawEdge(dc, srect . x, srect . y, srect . x + srect . width - 1, srect . y);
+			OXTParagraphDrawEdge(dc, srect . x, srect . y + srect . height - 1, srect . x + srect . width - 1, srect . y + srect . height - 1);
 			if (t_has_start)
-				dc -> drawline(srect . x, srect . y, srect . x, srect . y + srect . height - 1);
+				OXTParagraphDrawEdge(dc, srect . x, srect . y, srect . x, srect . y + srect . height - 1);
 			if (t_has_end)
-				dc -> drawline(srect . x + srect . width - 1, srect . y, srect . x + srect . width - 1, srect . y + srect . height - 1);
+				OXTParagraphDrawEdge(dc, srect . x + srect . width - 1, srect . y, srect . x + srect . width - 1, srect . y + srect . height - 1);
 		}
 	}
 }
@@ -1057,16 +1094,10 @@ bool OXTParagraph::getownbackcolor(OXTColor &r_color) const
 	return true;
 }
 
-// Fill a part of a paragraph, as far as it can be drawn: a tall one can begin and end beyond that
-static void OXTParagraphFillRect(OXTDC *dc, int32_t x, int32_t y, int32_t width, int32_t height)
-{
-	dc -> fillrect(OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(x, y, width, height)));
-}
-
 void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
                        int32_t fixedd, findex_t fstart, findex_t fend, findex_t compstart,
                        findex_t compend, findex_t compconvstart, findex_t compconvend,
-                       uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth, uint2 pstyle)
+                       int32_t textwidth, int32_t pgheight, int32_t sx, int32_t swidth, uint2 pstyle)
 {
 	if (lines == NULL)
 		return;
@@ -1188,7 +1219,7 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
 			t_current_x = t_inner_rect . x + computelineinneroffset(t_inner_rect . width, lptr);
 
 			if (startindex != endindex || state & PS_FRONT || state & PS_BACK)
-				fillselect(dc, lptr, t_current_x, t_current_y, OXTRealToInteger<uint2>(ceilf(linespace)), t_select_x, t_select_width);
+				fillselect(dc, lptr, t_current_x, t_current_y, OXTFieldPlaceFromReal(ceilf(linespace)), t_select_x, t_select_width);
 
 			uint32_t t_list_style;
 			t_list_style = getliststyle();
@@ -1264,14 +1295,14 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
 			bool t_links;
 			t_links = t_current_y < t_clip . y + t_clip . height && t_current_y + ascent + descent > t_clip . y;
 
-			lptr->draw(dc, t_current_x, OXTRealToInteger<int2>(ceilf(t_current_y + ascent - 1)), si, ei, *m_text, pstyle, t_links);
+			lptr->draw(dc, t_current_x, OXTFieldPlaceFromReal(ceilf(t_current_y + ascent - 1)), si, ei, *m_text, pstyle, t_links);
 			if (fstart != fend)
-				drawfound(dc, lptr, t_current_x, t_current_y, OXTRealToInteger<uint2>(ceilf(linespace)), fstart, fend);
+				drawfound(dc, lptr, t_current_x, t_current_y, OXTFieldPlaceFromReal(ceilf(linespace)), fstart, fend);
 			if (compstart != compend)
-				drawcomposition(dc, lptr, t_current_x, t_current_y, OXTRealToInteger<uint2>(ceilf(linespace)), compstart, compend, compconvstart, compconvend);
+				drawcomposition(dc, lptr, t_current_x, t_current_y, OXTFieldPlaceFromReal(ceilf(linespace)), compstart, compend, compconvstart, compconvend);
 		}
 
-		t_current_y += ceilf(linespace);
+		t_current_y = OXTMin(t_current_y + OXTFieldPlaceFromReal(ceilf(linespace)), (int32_t)kOXTFieldFarthestPlace);
 
 		lptr = lptr->next();
 	}
@@ -1377,16 +1408,11 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
 			int32_t t_limit;
 			t_limit = parent -> getrect() . x + parent -> getrect() . width;
 
-			// (As OXTParagraphFillRect)
-			int32_t t_line_top, t_line_bottom;
-			t_line_top = OXTClamp(t_inner_border_rect . y, INT16_MIN, INT16_MAX);
-			t_line_bottom = OXTClamp(t_inner_border_rect . y + t_inner_border_rect . height, INT16_MIN, INT16_MAX);
-
 			uint2 ct = 0; 
 			int4 t_x = t[0] + t_delta;
 			while (t_x <= t_limit)
 			{
-				dc->drawline(t_x, t_line_top, t_x, t_line_bottom);
+				OXTParagraphDrawEdge(dc, t_x, t_inner_border_rect . y, t_x, t_inner_border_rect . y + t_inner_border_rect . height);
 				
 				if (ct < nt - 1)
 					t_x = t_delta + t[++ct];
@@ -1412,7 +1438,7 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTLine::draw(OXTDC *dc, int2 x, int2 y, findex_t si, findex_t ei, OXTStringRef p_string, uint2 pstyle, bool p_links)
+void OXTLine::draw(OXTDC *dc, int32_t x, int32_t y, findex_t si, findex_t ei, OXTStringRef p_string, uint2 pstyle, bool p_links)
 {
 	OXTSegment *sgptr = firstsegment;
     do
@@ -1425,7 +1451,7 @@ void OXTLine::draw(OXTDC *dc, int2 x, int2 y, findex_t si, findex_t ei, OXTStrin
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTSegment::Draw(OXTDC *dc, coord_t p_line_origin_x, int16_t p_line_origin_y, findex_t si, findex_t ei, OXTStringRef p_text, uint16_t p_style, bool p_links)
+void OXTSegment::Draw(OXTDC *dc, coord_t p_line_origin_x, int32_t p_line_origin_y, findex_t si, findex_t ei, OXTStringRef p_text, uint16_t p_style, bool p_links)
 {
     OXTBlock *bptr = m_FirstBlock;
     
@@ -1525,9 +1551,9 @@ void OXTSegment::Draw(OXTDC *dc, coord_t p_line_origin_x, int16_t p_line_origin_
 			if (!t_is_flagged)
 			{
 				t_is_flagged = true;
-				t_flagged_sx = OXTRealToInteger<int32_t>(floorf(x + bptr -> getorigin()));
+				t_flagged_sx = OXTFieldPlaceFromReal(floorf(x + bptr -> getorigin()));
 			}
-			t_flagged_ex = OXTRealToInteger<int32_t>(ceilf(x + bptr -> getorigin() + twidth));
+			t_flagged_ex = OXTFieldPlaceFromReal(ceilf(x + bptr -> getorigin() + twidth));
 		}
 		
 		if (t_is_flagged && (!bptr -> getflagged() || bptr == m_LastBlock))
@@ -1541,7 +1567,7 @@ void OXTSegment::Draw(OXTDC *dc, coord_t p_line_origin_x, int16_t p_line_origin_
 			dc -> setquality(QUALITY_SMOOTH);
 			dc -> setlineatts(2, LineOnOffDash, CapButt, JoinRound);
 			dc -> setdashes(0, s_dashes, 2);
-			dc -> drawline(t_flagged_sx, OXTRealToInteger<int2>(y + 1), t_flagged_ex, OXTRealToInteger<int2>(y + 1));
+			OXTParagraphDrawEdge(dc, t_flagged_sx, OXTFieldPlaceFromReal(y + 1), t_flagged_ex, OXTFieldPlaceFromReal(y + 1));
 			dc -> setlineatts(0, LineSolid, CapButt, JoinBevel);
 			dc -> setquality(QUALITY_DEFAULT);
 			t_is_flagged = false;
@@ -1559,12 +1585,8 @@ static OXTRectangle
 OXTBlockMakeRectangle(double x, double y,
                      double width, double height)
 {
-	OXTRectangle p_result;
-	p_result.x = OXTRealToInteger<int2>(x);
-	p_result.y = OXTRealToInteger<int2>(y);
-	p_result.width = OXTRealToInteger<uint2>(width);
-	p_result.height = OXTRealToInteger<uint2>(height);
-	return p_result;
+	return OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(OXTFieldPlaceFromReal(x), OXTFieldPlaceFromReal(y),
+	                                                        OXTFieldPlaceFromReal(width), OXTFieldPlaceFromReal(height)));
 }
 
 // OXT-Beyond: whether some of the characters go the other way than their block does. By
@@ -1670,8 +1692,8 @@ void OXTBlock::drawstring(OXTDC *dc, coord_t x, coord_t p_cell_left, coord_t p_c
 	// MW-2012-01-25: [[ ParaStyles ]] Fetch the vGrid setting from the owning paragraph.
 	if (parent -> getvgrid())
 	{
-        OXTRectangle t_cell_clip;
-        t_cell_clip = dc->getclip();
+        OXTRectangle32 t_cell_clip;
+        t_cell_clip = OXTRectangle32FromOXTRectangle(dc->getclip());
         dc -> save();
 
 		findex_t t_index;
@@ -1709,11 +1731,11 @@ void OXTBlock::drawstring(OXTDC *dc, coord_t x, coord_t p_cell_left, coord_t p_c
 			// MW-2012-02-09: [[ ParaStyles ]] Compute the cell clip, taking into account padding.
             // SN-2014-08-14: [[ Bug 13106 ]] Fix for the cell clipping and update to GetInnerWidth
             // SN-2015-09-07: [[ Bug 15273 ]] We clip from the origin of the block
-            t_cell_clip . x = OXTRealToInteger<int2>(p_cell_left + origin - 1);
+            t_cell_clip . x = OXTFieldPlaceFromReal(p_cell_left + origin - 1);
             // AL-2014-07-29: [[ Bug 12952 ]] Clip to segment boundaries
-			t_cell_clip . width = OXTRealToInteger<uint2>(OXTU_max(segment -> GetInnerWidth() - origin, 0.0f));
+			t_cell_clip . width = OXTFieldPlaceFromReal(OXTU_max(segment -> GetInnerWidth() - origin, 0.0f));
 
-            dc -> cliprect(t_cell_clip);
+            dc -> cliprect(OXTRectangle32CropToOXTRectangle(t_cell_clip));
             OXTBlockDrawText(dc, x, y, parent->GetInternalStringRef(), t_range, m_font, image == True, is_rtl());
 
 			// Only draw the various boxes/lines if there is any content.
@@ -1721,15 +1743,11 @@ void OXTBlock::drawstring(OXTDC *dc, coord_t x, coord_t p_cell_left, coord_t p_c
 			{
 				if ((style & FA_UNDERLINE) != 0)
                 {
-                    OXTRectangle t_underlinerect;
-                    t_underlinerect = OXTU_make_rect(OXTRealToInteger<int2>(x), OXTRealToInteger<int2>(y + t_strikewidth), OXTRealToInteger<uint2>(t_width), OXTRealToInteger<uint2>(t_strikewidth));
-                    dc -> fillrect(t_underlinerect);
+                    dc -> fillrect(OXTBlockMakeRectangle(x, y + t_strikewidth, t_width, t_strikewidth));
                 }
 				if ((style & FA_STRIKEOUT) != 0)
                 {
-                    OXTRectangle t_strikerect;
-                    t_strikerect = OXTU_make_rect(OXTRealToInteger<int2>(x), OXTRealToInteger<int2>(y - (t_xheight / 2) - (t_strikewidth / 2)), OXTRealToInteger<uint2>(t_width), OXTRealToInteger<uint2>(t_strikewidth));
-                    dc -> fillrect(t_strikerect);
+                    dc -> fillrect(OXTBlockMakeRectangle(x, y - (t_xheight / 2) - (t_strikewidth / 2), t_width, t_strikewidth));
                 }
 				if ((style & FA_BOX) != 0)
 				{
@@ -1777,9 +1795,9 @@ void OXTBlock::drawstring(OXTDC *dc, coord_t x, coord_t p_cell_left, coord_t p_c
 		// If we need an underline/strikeout then compute the start and width.
 		int32_t t_line_width, t_line_x;
 		t_line_width = 0;
-		t_line_x = OXTRealToInteger<int32_t>(x);
+		t_line_x = OXTFieldPlaceFromReal(x);
 		if ((style & (FA_UNDERLINE | FA_STRIKEOUT)) != 0)
-			t_line_width = OXTRealToInteger<int32_t>(getsubwidth(dc, 0, start, size));
+			t_line_width = OXTFieldPlaceFromReal(getsubwidth(dc, 0, start, size));
 		
         // FG-2014-04-30: [[ TabAlignments ]] Blocks no longer contain tabs
 		/*if (flags & F_HAS_TAB)
@@ -1829,15 +1847,11 @@ void OXTBlock::drawstring(OXTDC *dc, coord_t x, coord_t p_cell_left, coord_t p_c
 		// Apply strike/underline.
 		if ((style & FA_UNDERLINE) != 0)
         {
-            OXTRectangle t_underlinerect;
-            t_underlinerect = OXTU_make_rect(t_line_x, OXTRealToInteger<int2>(y + t_strikewidth), t_line_width, OXTRealToInteger<uint2>(t_strikewidth));
-            dc -> fillrect(t_underlinerect);
+            dc -> fillrect(OXTBlockMakeRectangle(t_line_x, y + t_strikewidth, t_line_width, t_strikewidth));
         }
 		if ((style & FA_STRIKEOUT) != 0)
         {
-            OXTRectangle t_strikerect;
-            t_strikerect = OXTU_make_rect(t_line_x, OXTRealToInteger<int2>(y - (t_xheight / 2) - (t_strikewidth / 2)), t_line_width, OXTRealToInteger<uint2>(t_strikewidth));
-            dc -> fillrect(t_strikerect);
+            dc -> fillrect(OXTBlockMakeRectangle(t_line_x, y - (t_xheight / 2) - (t_strikewidth / 2), t_line_width, t_strikewidth));
         }
 	}
 }
@@ -1854,9 +1868,11 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 		// store coordinates away so we can animate it (yeah, it's not a
 		// good idea to store data in pointers, but it's better than
 		// increasing the size of the atts structure...)
-		atts->x = OXTRealToInteger<int2>(x);
+		// OXT-Beyond: (in a very long line the image can be farther away than
+		// these numbers go. It is out of view then, and stays there)
+		atts->x = OXTRealToInteger<int2>(OXTClamp(x, INT16_MIN, INT16_MAX));
 		atts->y = y;
-		OXTFieldGetHost() -> DrawImage(atts->image, dc, OXTRealToInteger<int2>(x + (atts->image->getrect().width >> 1)), y - (atts->image->getrect().height >> 1));
+		OXTFieldGetHost() -> DrawImage(atts->image, dc, OXTRealToInteger<int2>(OXTClamp(x + (atts->image->getrect().width >> 1), INT16_MIN, INT16_MAX)), y - (atts->image->getrect().height >> 1));
 		return;
 	}
 
@@ -1948,36 +1964,36 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
         t_width = gettextwidth();
 
         // This will hold the clip for the selection.
-        OXTRectangle t_sel_clip, t_old_clip;
-        t_sel_clip = dc->getclip();
+        OXTRectangle32 t_sel_clip, t_old_clip;
+        t_sel_clip = OXTRectangle32FromOXTRectangle(dc->getclip());
         t_old_clip = t_sel_clip;
 		
 		// If there is some unselected text at the start of the block, then render it.
 		if (si > m_index)
 		{
-			int2 t_start_dx;
-			t_start_dx = OXTRealToInteger<int2>(getsubwidth(dc, cx, m_index, si - m_index));
+			int32_t t_start_dx;
+			t_start_dx = OXTFieldPlaceFromReal(getsubwidth(dc, cx, m_index, si - m_index));
 			
-            OXTRectangle t_unsel_clip;
+            OXTRectangle32 t_unsel_clip;
             t_unsel_clip = t_old_clip;
 
             if (is_rtl())
             {
-                t_unsel_clip . x = OXTRealToInteger<int2>(x + t_width - t_start_dx);
+                t_unsel_clip . x = OXTFieldPlaceFromReal(x + t_width - t_start_dx);
                 t_unsel_clip . width = t_start_dx;
-                t_sel_clip . x = OXTRealToInteger<int2>(x);
+                t_sel_clip . x = OXTFieldPlaceFromReal(x);
                 t_sel_clip . width = t_unsel_clip . x - t_sel_clip . x;
             }
             else
             {
-                t_unsel_clip . x = OXTRealToInteger<int2>(x);
+                t_unsel_clip . x = OXTFieldPlaceFromReal(x);
                 t_unsel_clip . width = t_start_dx;
                 t_sel_clip . x = t_unsel_clip . x + t_unsel_clip . width;
-                t_sel_clip . width = OXTRealToInteger<uint2>(t_width - t_start_dx);
+                t_sel_clip . width = OXTFieldPlaceFromReal(t_width - t_start_dx);
             }
 
             // SN-2014-07-09: [[ MERGE-6.7 ]] Update to the new clipping methods
-            dc -> cliprect(t_unsel_clip);
+            dc -> cliprect(OXTRectangle32CropToOXTRectangle(t_unsel_clip));
             // SN-2014-08-13: [[ Bug 13016 ]] Added a parameter for the left of the cell
 			drawstring(dc, x, lx, cx, y, m_index, m_size, (flags & F_HAS_BACK_COLOR) != 0, t_style);
         }
@@ -1992,8 +2008,8 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 			coord_t t_end_dx;
 			t_end_dx = getsubwidth(dc, cx, m_index, ei - m_index);
 			
-            OXTRectangle t_unsel_clip;
-            t_unsel_clip = dc -> getclip();
+            OXTRectangle32 t_unsel_clip;
+            t_unsel_clip = OXTRectangle32FromOXTRectangle(dc -> getclip());
             
             // OXT-Beyond: where the selection began before this block, its clip
             //   is still the part of the field that is drawn anew, and all of
@@ -2005,25 +2021,25 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
             int32_t t_sel_left, t_sel_width;
             if (is_rtl())
             {
-                t_unsel_clip . x = OXTRealToInteger<int2>(x);
-                t_unsel_clip . width = OXTRealToInteger<uint2>(t_width - t_end_dx);
+                t_unsel_clip . x = OXTFieldPlaceFromReal(x);
+                t_unsel_clip . width = OXTFieldPlaceFromReal(t_width - t_end_dx);
                 t_sel_left = t_unsel_clip . x + t_unsel_clip . width;
                 if (si > m_index)
-                    t_sel_width = OXTRealToInteger<int32_t>(t_sel_clip . width - (t_width - t_end_dx));
+                    t_sel_width = OXTFieldPlaceFromReal(t_sel_clip . width - (t_width - t_end_dx));
                 else
                     t_sel_width = t_sel_clip . x + t_sel_clip . width - t_sel_left;
             }
             else
             {
-                t_unsel_clip . x = OXTRealToInteger<int2>(x + t_end_dx);
-                t_unsel_clip . width = OXTRealToInteger<uint2>(t_width - t_end_dx);
+                t_unsel_clip . x = OXTFieldPlaceFromReal(x + t_end_dx);
+                t_unsel_clip . width = OXTFieldPlaceFromReal(t_width - t_end_dx);
                 t_sel_left = t_sel_clip . x;
-                t_sel_width = OXTRealToInteger<int32_t>(x + t_end_dx - t_sel_left);
+                t_sel_width = OXTFieldPlaceFromReal(x + t_end_dx - t_sel_left);
             }
             t_sel_clip . x = t_sel_left;
             t_sel_clip . width = t_sel_width > 0 ? t_sel_width : 0;
 
-            dc -> cliprect(t_unsel_clip);
+            dc -> cliprect(OXTRectangle32CropToOXTRectangle(t_unsel_clip));
             // SN-2014-08-13: [[ Bug 13016 ]] Added a parameter for the left of the cell
 			drawstring(dc, x, lx, cx, y, m_index, m_size, (flags & F_HAS_BACK_COLOR) != 0, t_style);
         }
@@ -2033,7 +2049,7 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
         dc -> save();
 
         // Now use the clip rect we've computed for the selected portion.
-        dc -> cliprect(t_sel_clip);
+        dc -> cliprect(OXTRectangle32CropToOXTRectangle(t_sel_clip));
 		
 		// OXT-Beyond: the colour of the selected words when it is their own, and
 		//   whether they take the field's fill (below)
@@ -2120,11 +2136,11 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 		
 		// If we aren't drawing the left edge, move it inwards.
 		if ((p_border_flags & DBF_DRAW_LEFT_EDGE) == 0)
-			t_clip_left = OXTMax(t_clip_left, OXTRealToInteger<int32_t>(x));
+			t_clip_left = OXTMax(t_clip_left, OXTFieldPlaceFromReal(x));
 		
 		// If we aren't drawing the right edge, move it inwards.
 		if ((p_border_flags & DBF_DRAW_RIGHT_EDGE) == 0)
-			t_clip_right = OXTMin(t_clip_right, OXTRealToInteger<int32_t>(x + t_width));
+			t_clip_right = OXTMin(t_clip_right, OXTFieldPlaceFromReal(x + t_width));
 		
 		OXTRectangle t_clip;
 		t_clip = t_old_clip;
@@ -2174,9 +2190,7 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 	// MW-2010-01-06: If there is link text, then draw a link
 	if (p_links && (fontstyle & FA_LINK) != 0 && getlinktext() != nil)
 	{
-		OXTRectangle t_box;
-		OXTU_set_rect(t_box, OXTRealToInteger<int2>(x - 1), y - t_ascent, OXTRealToInteger<uint2>(getwidth(dc, cx) + 3), t_ascent + t_descent);
-		dc -> drawlink(getlinktext(), t_box);
+		dc -> drawlink(getlinktext(), OXTBlockMakeRectangle(x - 1, y - t_ascent, getwidth(dc, cx) + 3, t_ascent + t_descent));
 	}
 }
 
