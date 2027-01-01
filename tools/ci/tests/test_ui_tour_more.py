@@ -391,7 +391,7 @@ class TheScript(unittest.TestCase):
         # the submenus' items, and what is picked in a menu
         menus = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'menubar', 'revmenubar.livecodescript'))
         items = re.findall(r'(?m)^   moreMenubar "\w+", "[^"]+", "([^"]+)"$', self.more)
-        self.assertEqual(len(items), 5)
+        self.assertEqual(len(items), 6)
         for item in items + ['Browse Recent Files...', 'Image Library']:
             self.assertIn(item, menus)
 

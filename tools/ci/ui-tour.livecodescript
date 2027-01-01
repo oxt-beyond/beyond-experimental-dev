@@ -90,7 +90,7 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-place,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,result-kept,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-place,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,look-menus,look-dictionary,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,result-kept,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
 constant kMenuButtons = "OXT Tour Menu Buttons"
@@ -11697,17 +11697,15 @@ command tourReleaseNotesSearch pStack
    end if
 end tourReleaseNotesSearch
 
--- Home on the desktop, as Help > Welcome to OXT-Beyond opens it, at the
--- size it opens at and made bigger, where its pages stay in the middle
--- The colour of Home and Learn (richmond62, openxtalk.org p=27245):
--- with none chosen the look's two purples are asked for and not replaced,
--- and Home draws in purple, as before; "Teal" picked in Preferences >
--- Appearance is kept, and Home opened after it has next to nothing drawn
--- in the purple of its buttons, and a banner that does not run through it;
--- a name that is no choice is refused; and "Default" is the purple again.
--- The choice is left as found.
+-- The colour of the IDE (richmond62, openxtalk.org p=27245): with none
+-- chosen the look's two purples are asked for and not replaced, and Home
+-- draws in purple, as before; the swatch for "Teal" clicked in Preferences
+-- > Appearance is the choice, and Home opened after it has next to nothing
+-- drawn in the purple of its buttons, and a banner that does not run
+-- through it; a name that is no choice is refused; and "Default" is the
+-- purple again. The choice is left as found.
 on tour_look_accent
-   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack, tBanner
+   local tWas, tPrefs, tChooser, tLabel, tChoice, tProblems, tPurple, tTeal, tBack, tBanner
    put revIDELookAccent() into tWas
    revIDESetLookAccent "Default"
    if revIDELookAccentColor("indigo") is not empty or revIDELookAccentColor("violet") is not empty then
@@ -11721,20 +11719,25 @@ on tour_look_accent
    tourWait 1200
    dispatch "revPrefsGoSection" to stack tPrefs with "Appearance"
    tourWait 500
-   if there is not a button "lookAccent" of card "Appearance" of stack tPrefs then
+   if there is not a group "lookChooser" of card "Appearance" of stack tPrefs then
       close stack tPrefs
-      throw "the Appearance pane has no menu for the colour of Home and Learn"
+      throw "the Appearance pane has no swatches for the colour of the IDE"
    end if
-   put the long id of button "lookAccent" of card "Appearance" of stack tPrefs into tMenu
-   if the label of tMenu is not "Default" then put "the menu shows" && quote & the label of tMenu & quote && "with no colour chosen; " after tProblems
-   if the text of tMenu is not replaceText(revIDELookAccents(), comma, return) then
-      put "the menu's choices are not the library's: " & tourJoin(the text of tMenu) & "; " after tProblems
-   end if
-   set the menuHistory of tMenu to lineOffset("Teal", the text of tMenu)
+   put the long id of group "lookChooser" of card "Appearance" of stack tPrefs into tChooser
+   put the long id of field "lookAccentLabel" of card "Appearance" of stack tPrefs into tLabel
+   repeat for each item tChoice in revIDELookAccents() & ",Own"
+      if there is not a button ("pick_" & tChoice) of tChooser then put "no swatch for" && tChoice & "; " after tProblems
+   end repeat
+   if the text of tLabel is not "Color of the IDE: Purple" then put "with no colour chosen the pane says" && quote & the text of tLabel & quote & "; " after tProblems
+   if there is a button "lookAccent" of card "Appearance" of stack tPrefs then put "the menu of before is there too; " after tProblems
+   tourInFront tPrefs
+   set the defaultStack to tPrefs
+   click at the loc of button "pick_Teal" of tChooser
    tourWait 300
    if revIDEGetPreference("cIDELookAccent") is not "Teal" or revIDELookAccentColor("indigo") is not a color then
-      put "Teal picked in the menu: the choice is" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
+      put "the swatch for Teal clicked: the choice is" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
    end if
+   if the text of tLabel is not "Color of the IDE: Teal" then put "with Teal chosen the pane says" && quote & the text of tLabel & quote & "; " after tProblems
    tourShotStack tPrefs, "24b-preferences-accent"
    close stack tPrefs
    put tourLookAccentPurple("24b-home-accent-teal", tBanner) into tTeal
@@ -11796,6 +11799,293 @@ function tourLookAccentPurple pFile, @rBanner
    return tCount
 end tourLookAccentPurple
 
+-- The menus of the IDE in its colour (oxtIDEColors): with Teal chosen, the
+-- item pointed at in a pop-up menu and the name of a menu of the toolbar
+-- have Teal behind them and white words on it; with no colour chosen there
+-- is none of it in them, as before. The menu pops up as the IDE's do, right
+-- after oxtIDELookMenu. On Windows a name in the toolbar is lit as soon as
+-- the pointer is on it, on Linux once its menu is open, which a click does
+-- here. macOS's menus are the system's
+local sLookMenu
+
+on tour_look_menus
+   local tWas, tDefault, tName, tChoice, tButton, tAt, tRect, tFile, tBefore, tSeen, tFails
+   if the platform is "MacOS" then
+      tourRecord "INFO look-menus: macOS's menus are the system's"
+      exit tour_look_menus
+   end if
+   if the platform is "Linux" and shell("command -v xdotool") is empty then
+      tourRecord "INFO look-menus: there is no xdotool to open and close a menu with"
+      exit tour_look_menus
+   end if
+   put "OXT Tour Look Menu" into tName
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the rect of stack tName to "300,200,700,500"
+   set the defaultStack to tName
+   create button "Look menu"
+   set the style of it to "menu"
+   set the menuMode of it to "popup"
+   set the rect of it to "20,20,140,46"
+   set the text of it to "A line to point at" & return & "Another line of it" & return & "The last line of it"
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   put the long id of button "View" of group "revMenuBar" of stack "revMenuBar" into tButton
+   -- (in an install without the xTalk Suite the IDE says that this tour's own
+   -- stack uses SodiumXT, and while that is open no click reaches the toolbar)
+   if there is a stack "revKitDialog" and the mode of stack "revKitDialog" is not 0 then
+      close stack "revKitDialog"
+      tourWait 300
+   end if
+   put oxtIDELookAccent() into tWas
+   repeat for each item tChoice in "Teal,Default"
+      oxtIDESetLookAccent tChoice
+      go stack tName
+      tourWait 800
+      -- the item of a pop-up menu
+      tourMoveMouse "620,440"
+      tourWait 300
+      put "24c-menu-item-" & toLower(tChoice) into sLookMenu
+      send "tourLookMenuPoint 690,452" to me in 700 milliseconds
+      oxtIDELookMenu the long id of button "Look menu" of stack tName
+      popup button "Look menu" of stack tName at 340,240
+      tourLookMenuWait
+      put tourLookMenuSeen("24c-menu-item-" & toLower(tChoice)) into tSeen
+      tourRecord "INFO look-menus:" && tChoice & ", the item pointed at:" && item 1 of tSeen && "points in Teal," && item 2 of tSeen && "white ones beside them"
+      if tChoice is "Teal" and (item 1 of tSeen < 400 or item 2 of tSeen < 20) then
+         put "in Teal, the item pointed at has" && item 1 of tSeen && "points of it and" && item 2 of tSeen && "white ones" & return after tFails
+      else if tChoice is "Default" and item 1 of tSeen > 0 then
+         put "with no colour chosen, the item pointed at has" && item 1 of tSeen && "points of Teal" & return after tFails
+      end if
+      -- a name in the toolbar: its own points, without the line under it
+      close stack tName
+      tourInFront "revMenuBar"
+      tourMouseAway
+      put the rect of tButton into tRect
+      put (item 1 of tRect + the left of stack "revMenuBar") & comma & (item 2 of tRect + the top of stack "revMenuBar") & comma & \
+            (item 3 of tRect + the left of stack "revMenuBar") & comma & (item 4 of tRect + the top of stack "revMenuBar" - 3) into tRect
+      put "24c-menu-name-" & toLower(tChoice) into tFile
+      tourShotRect tRect, tFile
+      put tourLookMenuPoints(tFile) into tBefore
+      put tourScreenLoc(tButton, "revMenuBar") into tAt
+      -- (the toolbar can miss the first time)
+      repeat 4 times
+         tourMoveMouse (item 1 of tAt - 3) & "," & (item 2 of tAt - 3)
+         tourWait 200
+         tourMoveMouse tAt
+         tourWait 500
+         if the platform is "Linux" then
+            get shell("xdotool click 1")
+            tourWait 500
+         end if
+         tourShotRect tRect, tFile
+         if tourLookMenuPoints(tFile) is not tBefore then exit repeat
+      end repeat
+      if tourLookMenuPoints(tFile) is tBefore then
+         put "with" && tChoice && "chosen, View in the toolbar was not lit" & return after tFails
+      else if the platform is "Linux" then
+         tourPressEscape
+         tourWait 500
+      end if
+      put tourLookMenuSeen(tFile) into tSeen
+      tourRecord "INFO look-menus:" && tChoice & ", the name in the toolbar:" && item 1 of tSeen && "points in Teal," && item 2 of tSeen && "white ones beside them"
+      if tChoice is "Teal" and (item 1 of tSeen < 200 or item 2 of tSeen < 10) then
+         put "in Teal, the name of the menu has" && item 1 of tSeen && "points of it and" && item 2 of tSeen && "white ones" & return after tFails
+      else if tChoice is "Default" and item 1 of tSeen > 0 then
+         put "with no colour chosen, the name of the menu has" && item 1 of tSeen && "points of Teal" & return after tFails
+      end if
+      tourMouseAway
+   end repeat
+   oxtIDESetLookAccent tWas
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_look_menus
+
+-- LiveCode's Dictionary in the colour of the IDE (oxtIDEColors): its two
+-- pages themselves say which colour a link, the line of a menu that is
+-- chosen, and the guide that is read have. With no colour chosen they are as
+-- they always were; with Teal chosen while a page is open it is in Teal at
+-- once, and so is the page opened next; and Default brings back what was
+on tour_look_dictionary
+   local tWas, tBefore, tNew, tStock, tWant, tSaid, tFails, tError
+   if the cDictionaryDisplayMethod of stack "revPreferences" is true or revIDEBrowserWidgetUnavailable() then
+      tourRecord "INFO look-dictionary: no browser widget shows LiveCode's Dictionary"
+      exit tour_look_dictionary
+   end if
+   put oxtIDELookAccent() into tWas
+   try
+      oxtIDESetLookAccent "Default"
+      put the openStacks into tBefore
+      send "mbNewDictionaryDisplay" to stack "revMenuBar"
+      repeat 40 times
+         put tourNewStack(tBefore) into tNew
+         if tNew is not empty then exit repeat
+         tourWait 500
+      end repeat
+      if tNew is empty then throw "no dictionary window opened"
+      tourLookDictionaryPage tNew, "showGuides"
+      put tourLookDictionarySaid(tNew) into tStock["guides"]
+      tourLookDictionaryPage tNew, "showAPIs"
+      put tourLookDictionarySaid(tNew) into tStock["entries"]
+      -- Teal, chosen while the entries are open
+      oxtIDESetLookAccent "Teal"
+      put oxtIDELookColor("accentInk") && oxtIDELookColor("accent") && oxtIDELookColor("accentInk") into tWant
+      tourWait 500
+      put tourLookDictionarySaid(tNew) into tSaid
+      tourRecord "INFO look-dictionary: a link, a chosen line, a guide that is read: by default" && tStock["entries"] & \
+            ", of the guides" && tStock["guides"] & "; in Teal" && tSaid
+      if tSaid is not tWant then put "with Teal chosen while it is open the page has" && tSaid & ", not" && tWant & return after tFails
+      if tStock["entries"] is tWant or tStock["guides"] is tWant then put "the pages have the same colours with Teal and without" & return after tFails
+      tourShotStack tNew, "24d-dictionary-teal"
+      -- the page opened next
+      tourLookDictionaryPage tNew, "showGuides"
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tWant then put "the guides opened in Teal have" && tSaid & ", not" && tWant & return after tFails
+      -- the default again
+      oxtIDESetLookAccent "Default"
+      tourWait 500
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tStock["guides"] then put "with Default chosen again the guides have" && tSaid & ", not" && tStock["guides"] & return after tFails
+      tourLookDictionaryPage tNew, "showAPIs"
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tStock["entries"] then put "opened with Default chosen again the entries have" && tSaid & ", not" && tStock["entries"] & return after tFails
+   catch tError
+   end try
+   if tNew is not empty and there is a stack tNew and the mode of stack tNew is not 0 then close stack tNew
+   oxtIDESetLookAccent tWas
+   if tError is not empty then throw "LiveCode's Dictionary in the colour of the IDE:" && tourJoin(tError)
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_look_dictionary
+
+-- The page of LiveCode's Dictionary that pMessage ("showAPIs", "showGuides")
+-- brings, once the widget shows it
+command tourLookDictionaryPage pStack, pMessage
+   local tMark, tHtml
+   if pMessage is "showGuides" then
+      put "documentation" into tMark
+   else
+      put "filters_container" into tMark
+   end if
+   dispatch pMessage to stack pStack
+   repeat 60 times
+      tourWait 500
+      try
+         put the htmlText of widget "Dictionary" of stack pStack into tHtml
+      catch tHtml
+         put empty into tHtml
+      end try
+      if tHtml contains "id=" & quote & tMark & quote then exit tourLookDictionaryPage
+   end repeat
+   throw "no page with" && tMark && "after" && pMessage
+end tourLookDictionaryPage
+
+-- The colours that the page of the Dictionary's widget draws in, as the page
+-- works them out: a link, what is behind the line of a menu that is chosen,
+-- and a guide that is read, each "r,g,b", with a space between them. Things
+-- of those kinds are put into the page for it, and taken out again
+function tourLookDictionarySaid pStack
+   local tSaid
+   put tourPageReport(pStack, "(function(){var d=document.createElement('div');d.className='bs-docs-container';" & \
+         "d.innerHTML='<div id=" & quote & "lcdoc_body" & quote & "><a href=" & quote & "#" & quote & ">a</a></div><ul class=" & quote & "dropdown-menu" & quote & "><li class=" & quote & "active" & quote & "><a href=" & quote & "#" & quote & ">b</a></li></ul>" & \
+         "<div class=" & quote & "bs-docs-sidebar" & quote & "><ul class=" & quote & "nav" & quote & "><li class=" & quote & "active" & quote & "><a href=" & quote & "#" & quote & ">c</a></li></ul></div>';" & \
+         "document.body.appendChild(d);var a=d.querySelectorAll('a'),s=function(e,p){return window.getComputedStyle(e)[p].replace(/[^0-9,]/g,'');};" & \
+         "var r=s(a[0],'color')+' '+s(a[1],'backgroundColor')+' '+s(a[2],'color');document.body.removeChild(d);liveCode.oxtTourReport(r);})();") into tSaid
+   return tSaid
+end tourLookDictionarySaid
+
+-- With a menu open: the pointer goes to this place on the screen, in two
+-- moves, so that the engine sees it arrive, a picture is taken of what is
+-- round it, and Escape closes the menu. A message of its own, for the menu
+-- is open meanwhile
+on tourLookMenuPoint pX, pY
+   tourMoveMouse (pX - 6) & comma & (pY - 2)
+   tourWait 60
+   tourMoveMouse pX & comma & pY
+   send ("tourLookMenuShot" && pX & comma & pY) to me in 400 milliseconds
+end tourLookMenuPoint
+
+on tourLookMenuShot pX, pY
+   local tError
+   try
+      tourShotRect (pX - 60) & comma & (pY - 16) & comma & (pX + 200) & comma & (pY + 60), sLookMenu
+   catch tError
+      tourRecord "INFO" && sLookMenu && "FAILED" && tourJoin(tError)
+   end try
+   tourPressEscape
+   put "done" into sLookMenu
+end tourLookMenuShot
+
+-- Until the picture is taken and the menu has gone (on Windows the key
+-- comes when PowerShell has started)
+command tourLookMenuWait
+   repeat 150 times
+      if sLookMenu is "done" and the menuObject is empty then exit repeat
+      tourWait 100
+   end repeat
+   if sLookMenu is not "done" then throw "the picture" && sLookMenu && "was not taken"
+   if the menuObject is not empty then tourRecord "INFO look-menus: Escape has not closed the menu in 15 seconds"
+   tourWait 300
+end tourLookMenuWait
+
+-- The picture pFile's own points: its width and height on the first line,
+-- then its imageData
+function tourLookMenuPoints pFile
+   local tDefault, tData, tWidth, tHeight, tError
+   put the defaultStack into tDefault
+   lock messages
+   try
+      if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+      create invisible stack "oxt_ui_tour_pixels"
+      set the defaultStack to "oxt_ui_tour_pixels"
+      import paint from file (sOut & slash & pFile & ".png")
+      put the imageData of the last image into tData
+      put the width of the last image into tWidth
+      put the height of the last image into tHeight
+   catch tError
+   end try
+   if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+   set the defaultStack to tDefault
+   unlock messages
+   if tError is not empty then throw "the picture" && pFile && "cannot be read:" && tourJoin(tError)
+   return tWidth & comma & tHeight & return & tData
+end tourLookMenuPoints
+
+-- How many points of the picture pFile are Teal (its first colour, which is
+-- behind what is lit), and how many between those of a row are much lighter:
+-- white words. (A thin line of a letter is not quite white where the system
+-- smooths it, and on Windows not in each of its three colours alike)
+function tourLookMenuSeen pFile
+   local tData, tWidth, tHeight, tX, tY, tAt, tTeal, tWhite, tRowTeal, tSince
+   put tourLookMenuPoints(pFile) into tData
+   put item 1 of line 1 of tData into tWidth
+   put item 2 of line 1 of tData into tHeight
+   delete line 1 of tData
+   put 0 into tTeal
+   put 0 into tWhite
+   repeat with tY = 0 to tHeight - 1
+      put 0 into tRowTeal
+      -- (light ones since the last in Teal)
+      put 0 into tSince
+      repeat with tX = 0 to tWidth - 1
+         put (tY * tWidth + tX) * 4 into tAt
+         if abs(byteToNum(byte tAt + 2 of tData) - 15) <= 3 and abs(byteToNum(byte tAt + 3 of tData) - 118) <= 3 \
+               and abs(byteToNum(byte tAt + 4 of tData) - 110) <= 3 then
+            if tRowTeal > 0 then add tSince to tWhite
+            put 0 into tSince
+            add 1 to tRowTeal
+         else if byteToNum(byte tAt + 2 of tData) > 115 and byteToNum(byte tAt + 3 of tData) > 175 and byteToNum(byte tAt + 4 of tData) > 170 then
+            add 1 to tSince
+         end if
+      end repeat
+      add tRowTeal to tTeal
+   end repeat
+   return tTeal & comma & tWhite
+end tourLookMenuSeen
+
+-- Home on the desktop, as Help > Welcome to OXT-Beyond opens it, at the
+-- size it opens at and made bigger, where its pages stay in the middle
 on tour_home
    local tBefore, tNew, tRect
    put the openStacks into tBefore
