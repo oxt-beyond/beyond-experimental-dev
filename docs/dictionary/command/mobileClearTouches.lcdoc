@@ -32,7 +32,8 @@ the event queue.
 <mobileClearTouches> also cancels any existing mouse or touch sequences,
 meaning that you (and the engine) will not receive a <mouseUp>,
 <mouseRelease>, <touchEnd> or <touchCancel> message for any current
-interactions. 
+interactions. A widget of an extension is told that they are cancelled: it
+gets `OnMouseCancel` and `OnTouchCancel`.
 
 A good example of when this command might be useful is when playing an
 instructional sound:
