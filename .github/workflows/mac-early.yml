@@ -1,0 +1,138 @@
+# For this branch only, not for main: what the engine leaves behind of its
+# windows on a Mac, with the standalone engine alone, compiled before (6).
+name: Mac engine, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/mac-early.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RELEASE: v0.2.10-experimental.4
+  # The run that compiled the engine of this state
+  COMPILED: 53117275488
+
+jobs:
+  left:
+    name: What is left on ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runs-on: [macos-15, macos-26]
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engines
+        run: |
+          gh run download "$COMPILED" --repo "$GITHUB_REPOSITORY" --name early-mac-engine --dir dl
+          mkdir new old
+          tar -C new -xJf dl/engine.tar.xz
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir dl-old
+          tar -C old -xJf dl-old/*.tar.xz
+          echo "NEW=$(find "$PWD/new" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
+          echo "OLD=$(find "$PWD/old" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
+      - name: What the system keeps by itself
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir asks && cat > asks/asks.mm <<'END'
+          #import <Cocoa/Cocoa.h>
+          #include <CoreVideo/CVDisplayLink.h>
+          #include <unistd.h>
+          static volatile int s_fired;
+          static CVReturn fired(CVDisplayLinkRef, const CVTimeStamp *, const CVTimeStamp *, CVOptionFlags, CVOptionFlags *, void *)
+          { s_fired++; return kCVReturnSuccess; }
+          @interface View : NSView { NSTrackingArea *m_area; @public bool m_keeps; } @end
+          @implementation View
+          - (void)updateTrackingAreas
+          {
+            [super updateTrackingAreas];
+            if (m_area != nil && m_keeps) return;
+            if (m_area != nil) { [self removeTrackingArea: m_area]; [m_area release]; }
+            m_area = [[NSTrackingArea alloc] initWithRect: [self bounds] options: (NSTrackingMouseEnteredAndExited |
+              NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingEnabledDuringMouseDrag)
+              owner: self userInfo: nil];
+            [self addTrackingArea: m_area];
+          }
+          @end
+          static void turn(double p_seconds)
+          {
+            NSDate *t_end = [NSDate dateWithTimeIntervalSinceNow: p_seconds];
+            NSEvent *t_event;
+            while ((t_event = [NSApp nextEventMatchingMask: NSEventMaskAny untilDate: t_end inMode: NSDefaultRunLoopMode dequeue: YES]))
+              [NSApp sendEvent: t_event];
+          }
+          int main(int argc, char **argv)
+          {
+            NSString *what = [NSString stringWithUTF8String: argv[1]];
+            int times = atoi(argv[2]);
+            NSWindow *window = nil;
+            @autoreleasepool
+            {
+              [NSApplication sharedApplication];
+              [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
+              [NSApp finishLaunching];
+              window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: NSWindowStyleMaskTitled
+                backing: NSBackingStoreBuffered defer: NO];
+              View *view = [[View alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)];
+              view->m_keeps = [what isEqualToString: @"area-kept"];
+              [window setContentView: view];
+              [window orderFront: nil];
+              turn(0.5);
+            }
+            CGWindowID number = (CGWindowID)[window windowNumber];
+            for (int i = 0; i < times; i++)
+              @autoreleasepool
+              {
+                if ([what isEqualToString: @"link"])
+                {
+                  CVDisplayLinkRef link;
+                  CVDisplayLinkCreateWithActiveCGDisplays(&link);
+                  CVDisplayLinkSetOutputCallback(link, &fired, nil);
+                  CVDisplayLinkStart(link);
+                  s_fired = 0;
+                  while (s_fired < 2) usleep(1000);
+                  CVDisplayLinkStop(link);
+                  CVDisplayLinkRelease(link);
+                }
+                else if ([what isEqualToString: @"screen"])
+                  CGImageRelease(CGWindowListCreateImage(CGRectMake(50, 50, 400, 300), kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault));
+                else if ([what isEqualToString: @"window"])
+                  CGImageRelease(CGWindowListCreateImage(CGRectMake(100, 100, 100, 100), kCGWindowListOptionIncludingWindow, number, kCGWindowImageBoundsIgnoreFraming));
+                else if ([what isEqualToString: @"info"])
+                {
+                  CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+                  if (list) CFRelease(list);
+                }
+                else if ([what isEqualToString: @"allowed"])
+                  CGPreflightScreenCaptureAccess();
+                else if ([what hasPrefix: @"area"])
+                {
+                  [window setFrame: NSMakeRect(100, 100, i % 2 ? 300 : 360, i % 2 ? 222 : 280) display: YES];
+                  turn(0.002);
+                }
+              }
+            @autoreleasepool { turn(0.5); }
+            printf("%s %d times, the screen may be seen: %d\n", argv[1], times, CGPreflightScreenCaptureAccess());
+            fflush(stdout);
+            sleep(20);
+            return 0;
+          }
+          END
+          clang++ -Wno-deprecated-declarations -mmacosx-version-min=11.0 -framework Cocoa -framework CoreVideo -o asks/asks asks/asks.mm
+          for what in link screen window info allowed area area-kept; do
+            for times in 1 101 301; do
+              asks/asks $what $times > asks/said 2>&1 & pid=$!
+              for i in $(seq 100); do grep -q times asks/said && break; sleep 0.5; done
+              echo "== $(grep times asks/said || cat asks/said)"
+              sudo heap $pid > asks/heap
+              grep -E 'All zones: .* bytes' asks/heap
+              grep -E ' (NSMutableDictionary|NSMutableDictionary \(Storage\)|NSTrackingArea|CVDisplayLink|CVCGDisplayLink|CGImage)  ' asks/heap | cut -c1-70 || true
+              kill $pid; wait $pid || true
+            done
+          done

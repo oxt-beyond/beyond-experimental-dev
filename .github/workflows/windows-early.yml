@@ -1,0 +1,49 @@
+# For this branch only, not for main: what the engine leaves behind of its
+# windows on Windows, at once, with an engine that a run has uploaded (5).
+name: Windows engine, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-early.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RUN: '53107776901'
+  RELEASE: v0.2.10-experimental.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  tests:
+    name: What is left on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn on visual styles
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The engines
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-bin --dir dl
+          & $seven x -y (Get-ChildItem dl -Recurse -Filter '*.zip').FullName | Select-Object -Last 3
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          # (it has no .exe there)
+          $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          Copy-Item $old old.exe
+      - name: Does it go on growing
+        run: python tools/ci/hidden-desktop/long_typing.py 40 win-x86-bin/standalone-community.exe old.exe

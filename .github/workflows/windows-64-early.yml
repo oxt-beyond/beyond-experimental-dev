@@ -1,0 +1,209 @@
+# For this branch only, not for main: the 64-bit engine of the newest stage 2,
+# and the checks of its windows side by side, while Build (Windows) is still
+# at the packages of an older one.
+name: Windows 64-bit engine, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-64-early.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # Its prebuilt-libraries-win-x86_64
+  LIBRARIES: '53087401640'
+  RELEASE: v0.2.10-experimental.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  engine:
+    name: Engine
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # Read by make.cmd
+      BUILDTYPE: Release
+      BUILD_PLATFORM: win-x86_64
+      # The Windows SDK that every release has been built with; a newer one is
+      # a change of its own (BUILDING.md, section 2.1)
+      WINSDK_VERSION: 10.0.17763.0
+      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
+      # Read by util/invoke-unix.bat, which runs the Cygwin bash, flex and bison
+      CYGPATH: C:\cygwin64
+      # Read by prebuilt/fetch-libraries.sh: only the Release libraries are
+      # needed, and a tarball it had to download would have to match
+      # prebuilt/SHA256SUMS; the ones built here come from PREBUILT_LOCAL_DIR
+      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
+      PREBUILT_STRICT: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check Visual Studio 2022
+        id: vs
+        timeout-minutes: 45
+        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
+
+      - name: Install Cygwin
+        id: cygwin
+        timeout-minutes: 20
+        uses: cygwin/cygwin-install-action@v7
+        with:
+          platform: x86_64
+          install-dir: C:\cygwin64
+          # util/invoke-unix.bat finds it through CYGPATH; on PATH its tools
+          # would shadow Git's and Strawberry Perl's
+          add-to-path: 'false'
+          # make: ICU's build (prebuilt/build-libraries-windows.ps1)
+          packages: flex bison m4 gawk sed grep curl tar bzip2 make
+
+      - name: The libraries of an earlier run
+        run: |
+          gh run download $env:LIBRARIES --repo $env:GITHUB_REPOSITORY --name prebuilt-libraries-win-x86_64 --dir prebuilt/packaged
+          if ($LASTEXITCODE -ne 0) { throw 'no libraries' }
+          Get-ChildItem prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+
+      - name: Fetch prebuilt libraries
+        id: prebuilt
+        timeout-minutes: 30
+        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
+        run: |
+          set -eo pipefail
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
+          ./fetch-libraries.sh win32 x86_64
+          ls -l fetched
+          ls unpacked
+
+      - name: Configure (config.py and gyp)
+        id: configure
+        timeout-minutes: 20
+        run: ./tools/ci/build-windows.ps1 -Stage configure
+
+      - name: Build (make.cmd)
+        id: compile
+        timeout-minutes: 240
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: ./tools/ci/build-windows.ps1 -Stage build
+
+      - name: Verify build output
+        id: verify
+        run: ./tools/ci/verify-build.ps1
+
+      - name: Pack it
+        run: |
+          $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          & $7z a -tzip -mx=5 win-x86_64-bin.zip win-x86_64-bin '-xr!*.pdb' | Select-Object -Last 3
+          if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: early-win-x86_64-bin
+          path: win-x86_64-bin.zip
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+
+      - name: What the engine's files need of each other
+        id: engine_links
+        # (for this branch only: the rest runs all the same, and the log has the list as it is now)
+        run: |
+          python tools/ci/engine_links.py check --build build-win-x86_64/livecode
+          $status = $LASTEXITCODE
+          python tools/ci/engine_links.py update --build build-win-x86_64/livecode | Out-Null
+          git --no-pager diff tools/ci/engine-links-baseline.json; git checkout tools/ci/engine-links-baseline.json
+          exit $status
+
+      - name: No new compiler warnings
+        if: ${{ !cancelled() }}
+        run: python tools/ci/compiler_warnings.py check --system windows --log build-win-x86_64/msbuild.log
+
+  check:
+    name: ${{ matrix.what }} on ${{ matrix.runner }}
+    needs: engine
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, what: Windows of stacks, check: window}
+          - {runner: windows-2022, what: Screens, check: screen}
+          - {runner: windows-2022, what: Pictures of the screen, check: snapshot}
+          - {runner: windows-2022, what: Keys and mouse, check: input}
+          - {runner: windows-2022, what: Unseen, check: hidden}
+          - {runner: windows-2025, what: Unseen, check: hidden}
+          - {runner: windows-2022, what: 'Print, drawing, old stacks and externals', check: rest}
+          - {runner: windows-2022, what: Engine tests, check: scripts}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn on visual styles
+        if: ${{ matrix.check == 'hidden' }}
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The engine, and Experimental 4's
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          New-Item -ItemType Directory old, logs, said | Out-Null
+          gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY --name early-win-x86_64-bin --dir dl-new
+          & $seven x -y dl-new\win-x86_64-bin.zip | Select-Object -Last 3
+          if (-not (Test-Path win-x86_64-bin\standalone-community.exe)) { throw 'no engine' }
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
+          if (-not $old) { throw 'no engine in the release' }
+          "old=$old" >> $env:GITHUB_ENV
+          "new=$PWD\win-x86_64-bin\standalone-community.exe" >> $env:GITHUB_ENV
+          g++ -std=c++17 -static tools/ci/windows_peer.cpp -o peer.exe -lole32 -luuid -lgdi32
+          if ($LASTEXITCODE -ne 0) { throw 'the other program was not built' }
+      - name: ${{ matrix.what }}
+        if: ${{ contains(fromJSON('["window", "screen", "snapshot", "input"]'), matrix.check) }}
+        run: python tools/ci/${{ matrix.check }}_check.py --peer "$PWD\peer.exe" --engine $env:new --log logs\${{ matrix.check }}.log
+      - name: Engine tests
+        if: ${{ matrix.check == 'scripts' }}
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/stack-windows)' --log logs\engine-tests.log
+      - name: The rest
+        if: ${{ matrix.check == 'rest' }}
+        run: |
+          $failed = @()
+          python tools/ci/drawing_diff.py check --old $env:old --new $env:new --changed tools/ci/drawing-changed-windows.txt --out logs\drawing-diff
+          if ($LASTEXITCODE -ne 0) { $failed += 'drawing' }
+          python tools/ci/old_externals_check.py --bin win-x86_64-bin --out logs\old-externals
+          if ($LASTEXITCODE -ne 0) { $failed += 'old externals' }
+          python tools/ci/binary_compare.py --before (Split-Path $env:old) --after win-x86_64-bin --title 'Exported names' --removed tools/ci/removed-exports.txt --fail-on-missing
+          if ($LASTEXITCODE -ne 0) { $failed += 'exported names' }
+          python tools/ci/windows_print_check.py --engine $env:new --more-printers --out logs\print-check
+          if ($LASTEXITCODE -ne 0) { $failed += 'print' }
+          python tools/ci/stack_compat.py --before (Split-Path $env:old) --after win-x86_64-bin --jobs 4 --fail-on-regression
+          if ($LASTEXITCODE -ne 0) { $failed += 'old stacks' }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
+      - name: Unseen, and Experimental 4 beside it
+        if: ${{ matrix.check == 'hidden' }}
+        run: |
+          $failed = 0
+          foreach ($scale in 100, 150, 175) {
+            python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" $scale
+            python tools\ci\hidden-desktop\hidden.py $env:old said\old-$scale.txt --manifest
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+            python tools\ci\hidden-desktop\hidden.py $env:new said\new-$scale.txt --manifest
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+            git --no-pager diff --no-index -U4 said\old-$scale.txt said\new-$scale.txt
+            if ($LASTEXITCODE -ne 0) { $failed = 1 } else { Write-Host "the same at $scale percent" }
+          }
+          exit $failed
