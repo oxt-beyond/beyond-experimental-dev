@@ -524,7 +524,7 @@ OXTLinuxTermHold::~OXTLinuxTermHold(void)
 
 #endif
 
-static void handle_signal(int sig, siginfo_t *, void *p_context)
+static void handle_signal(int sig, siginfo_t *p_info, void *p_context)
 {
     // (the others only set a flag, or are a fault of the thread's own)
     if ((sig == SIGTERM || sig == SIGCHLD || sig == SIGALRM) && !on_main_thread())
@@ -544,6 +544,14 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
     case SIGTERM:
         note_end_signal(sig);
         break;
+    case SIGFPE:
+        if (!OXTUnixIsFailedDivision(p_info))
+        {
+            errno = EDOM;
+            break;
+        }
+        // (The engine went back to the division, and stood still for ever)
+        [[fallthrough]];
     case SIGILL:
     case SIGBUS:
     case SIGSEGV:
@@ -566,9 +574,6 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
             break;
         }
         OXTEngineAbortScripts();
-        break;
-    case SIGFPE:
-        errno = EDOM;
         break;
     case SIGCHLD:
         {

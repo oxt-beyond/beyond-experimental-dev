@@ -19,6 +19,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globdefs.h"
 
+#include <signal.h>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // What Linux and macOS do alike with the processes that the engine has started
@@ -45,6 +47,12 @@ void OXTUnixKillProcessesAfterCrash(void);
 
 // Writes "<engine> exiting on signal <n>" to the standard error, before that
 void OXTUnixPrintCrashMessage(int p_signal);
+
+// Whether a SIGFPE is a division that the processor could not do: by zero, or with a result
+// that has no room. (p_info is what the signal's handler is told.) When the handler returns,
+// the processor does the same instruction again, and the next signal comes, for ever. So that
+// is a crash, and a SIGFPE that a program has sent is none.
+bool OXTUnixIsFailedDivision(const siginfo_t *p_info);
 
 ////////////////////////////////////////////////////////////////////////////////
 

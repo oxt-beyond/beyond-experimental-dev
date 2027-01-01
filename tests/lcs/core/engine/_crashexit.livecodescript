@@ -5,7 +5,8 @@ writes a line to its standard output, which the engine keeps in its buffer
 (the output is a pipe), and then has the shell send the engine the signal
 its argument names: SEGV (as a crash would), ABRT (as abort() would), INT
 or TERM (a request to end). The engine must end on it: nothing after the
-shell runs.
+shell runs. Only an FPE that is sent means nothing to the engine. DIVIDE
+has it divide by zero, in the library that division_by_zero.c makes.
 */
 
 on startup
@@ -13,12 +14,16 @@ on startup
    put "SEGV" into tSignal
    -- (the commandArguments is an array: its elements are the arguments)
    repeat for each element tArgument in the commandArguments
-      if tArgument is among the items of "ABRT,INT,TERM" then
+      if tArgument is among the items of "ABRT,INT,TERM,FPE,DIVIDE" then
          put tArgument into tSignal
       end if
    end repeat
    write "written before the signal" & return to stdout
-   get shell("kill -s" && tSignal && the processID)
+   if tSignal is "DIVIDE" then
+      set the umask to 83
+   else
+      get shell("kill -s" && tSignal && the processID)
+   end if
    write "the engine went on after the signal" & return to stdout
    quit 0
 end startup

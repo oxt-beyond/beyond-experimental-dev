@@ -171,4 +171,9 @@ void OXTUnixPrintCrashMessage(int p_signal)
 	fprintf(stderr, "%s exiting on signal %d\n", t_text.Lock(t_path) ? *t_text : "The engine", p_signal);
 }
 
+bool OXTUnixIsFailedDivision(const siginfo_t *p_info)
+{
+	return p_info->si_code == FPE_INTDIV || p_info->si_code == FPE_INTOVF;
+}
+
 ////////////////////////////////////////////////////////////////////////////////

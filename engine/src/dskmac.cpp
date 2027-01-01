@@ -1213,9 +1213,6 @@ static void handle_signal(int sig)
                 exit(1);
             OXTEngineAbortScripts();
             break;
-        case SIGFPE:
-            errno = EDOM;
-            break;
         case SIGCHLD:
             OXTUnixNoteEndedProcesses();
             break;
@@ -1225,6 +1222,21 @@ static void handle_signal(int sig)
             break;
 	}
 	return;
+}
+
+// A SIGFPE. After a division that failed this goes back to it, as the handler of the other
+// crashes does to what they came from. The system has the signal then: it ends the engine and
+// writes its report. (The engine went back each time, and stood still for ever.)
+static void handle_arithmetic_signal(int sig, siginfo_t *p_info, void *)
+{
+    if (!OXTUnixIsFailedDivision(p_info))
+    {
+        errno = EDOM;
+        return;
+    }
+    signal(sig, SIG_DFL);
+    OXTUnixPrintCrashMessage(sig);
+    OXTUnixKillProcessesAfterCrash();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2780,7 +2792,6 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         sigaction(SIGTERM, &action, NULL);
         sigaction(SIGUSR1, &action, NULL);
         sigaction(SIGUSR2, &action, NULL);
-        sigaction(SIGFPE, &action, NULL);
         action.sa_flags |= SA_NOCLDSTOP;
         sigaction(SIGCHLD, &action, NULL);
         
@@ -2790,6 +2801,11 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         sigaction(SIGSEGV, &action, NULL);
         sigaction(SIGILL, &action, NULL);
         sigaction(SIGBUS, &action, NULL);
+        
+        memset((char *)&action, 0, sizeof(action));
+        action.sa_sigaction = handle_arithmetic_signal;
+        action.sa_flags = SA_RESTART | SA_SIGINFO;
+        sigaction(SIGFPE, &action, NULL);
         
         OXTExecContext ctxt(nil, nil, nil);
         OXTFilesSetShellCommand(ctxt, OXTSTR("/bin/sh"));
