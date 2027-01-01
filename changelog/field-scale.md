@@ -1,2 +1,0 @@
-- Fields with a `box` or `threeDBox` around words, where a point is not a whole number of the screen's pixels (125 to 175% on Windows, most phones): the lines of the box end at the field's frame. They went on into it (oxt-beyond/beyond-experimental-dev#109)
-- Linux, windows with a `scaleFactor` such as 1.5: letters keep their places when a part of the window is drawn again. Some of them moved by a pixel (oxt-beyond/beyond-experimental-dev#109)
