@@ -45,10 +45,18 @@ command.
 Windows systems support scripting through the "active scripting"
 functionality of the Windows Script Host. You can write statements in
 any "active scripting" language and execute them using the do command.
+A language may be in the list more than once.
+
+VBScript is in the list only where Windows has it. Windows 11 comes with
+it turned off from 2027 on, and later versions will not have it at all.
+<do as alternateLanguage> says what to do about it.
 
 HTML5 systems support executing JavaScript within the context of the
 browser host.
 
-References: do (command), function (control structure),
+Linux and Android have no such languages, so the list is empty there.
+
+References: do (command), do as alternateLanguage (command),
+function (control structure),
 OpenXTalk (glossary), return (glossary)
 

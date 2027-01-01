@@ -1153,7 +1153,7 @@ on with what is open; `filter` with letters in brackets, `toUpper` of ß and ÿ,
 | Google Play takes only apps that [fill the screen of a foldable in every position and every size of window](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards) | April 2027 | Done: an app says so with **Fill large screens** on the Android card |
 | GTK 2 leaves Debian | Debian 14, expected in the middle of 2027 | Section 2.4 |
 | Google Play wants apps that are made for [Android 17](https://developer.android.com/about/versions/17/behavior-changes-17) | August 2027 | An app cannot fix its orientation on a large screen, and asks before it talks to the local network. Done but for the default: section 2.10, step 2 |
-| Windows 11 [turns VBScript off](https://techcommunity.microsoft.com/blog/windows-itpro-blog/vbscript-deprecation-frequently-asked-questions/4581478) | 2027 | `do ... as "VBScript"` can no longer work where it is off. What a script gets then has not been tried; the dictionary should say so |
+| Windows 11 [turns VBScript off](https://techcommunity.microsoft.com/blog/windows-itpro-blog/vbscript-deprecation-frequently-asked-questions/4581478) | The Windows 11 of 2027, and Windows Server 2028. Later ones are without it, with no date | Done: the result of `do ... as "VBScript"` is then "alternate language not found", as it always was for a language that is not there, and VBScript is not among `the alternateLanguages`. The dictionary says so, and that JScript stays. A Windows Server 2025 without VBScript runs the tests of it (`other-languages.livecodescript`) |
 | [macOS 28 runs no Intel programs](https://developer.apple.com/news/?id=w5ngl9k2) | Autumn 2027 | Standalones that were built for Intel alone stop. Those with both halves go on |
 | GitHub's last Intel Mac runner, `macos-15-intel` | Autumn 2027 ([GitHub](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/)) | The Intel half of the Mac app would be built and tested on Apple Silicon only, through Rosetta, or on a Mac of our own |
 | Microsoft's support of the Visual Studio 2022 compiler ends | [13 January 2032](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq) | The same move again, with the checks of section 2.3 already there |
@@ -1203,8 +1203,9 @@ What has a date comes first, then the inside of the engine:
 2. **Android 17 for every app**, by August 2027. It is one constant,
    `kDeployAndroidDefaultTargetSDK`. Before that, the extensions that open sockets have to
    name the permission for the local network.
-3. **The ends of 2027** (section 2.9): what `do ... as "VBScript"` gives where Windows has
-   turned VBScript off, and where the Intel half of the Mac app is built and tested.
+3. **The ends of 2027** (section 2.9): where the Intel half of the Mac app is built and
+   tested. (What `do ... as "VBScript"` gives where Windows has turned VBScript off is
+   known, and tested.)
 4. **The window of a stack**, which is written into `OXTStack` itself on every system.
 5. **All along:** a part gets its tests before it is changed; functions that nothing
    calls go; and the compilers' warnings get fewer. No new one comes: each build compares

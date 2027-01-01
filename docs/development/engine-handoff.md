@@ -151,9 +151,10 @@ average, from opened to merged.
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`).
 * GTK 3 becomes Linux's default. Experimental 3 and 4 offered both. The GTK 2 download
   stays.
-* Two dates come from outside: Android 17 for every app by August 2027 (the constant
-  `kDeployAndroidDefaultTargetSDK`), and Windows 11 turning VBScript off in 2027. More of
-  them are in section 2.9 of the [plan](engine-modernization-plan.md).
+* A date comes from outside: Android 17 for every app by August 2027 (the constant
+  `kDeployAndroidDefaultTargetSDK`). Windows 11 turning VBScript off in 2027 needs nothing
+  more in the engine: a script is told "alternate language not found". More of these dates
+  are in section 2.9 of the [plan](engine-modernization-plan.md).
 
 ### 5. The longest functions (about 4)
 
