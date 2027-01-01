@@ -98,6 +98,12 @@ jobs:
             -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
             | grep -E '(error|warning: unable|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |^ +[^ ].* in .*\.o$)' || true
           grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Keep the engine for the short trial
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: _build/mac/Release/Standalone-Community.app
+          key: trial-engine-${{ matrix.arch }}-${{ github.sha }}
       - name: No new compiler warnings
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         run: python3 tools/ci/compiler_warnings.py check --system mac --log "$RUNNER_TEMP/xcodebuild.log"
