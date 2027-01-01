@@ -19,6 +19,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
 #include "cxml.h"
+#include <libxml/parserInternals.h>
+#include <limits.h>
+#include <stdint.h>
 #if defined _MACOSX || defined ( _LINUX ) || defined (TARGET_SUBPLATFORM_ANDROID)
 #define _vsnprintf vsnprintf
 #endif
@@ -79,19 +82,33 @@ const char *util_strchr(const char *sptr, char target, int l)
 }
 
 //utility function used to concat two strings..and reallocate string if neccessary
+// When there is no memory for the longer text (or it is longer than a result
+//   can be), d becomes the error that the script gets in its place, dlen 0
+//   and dalloc -1, and nothing is added to it any more.
 void util_concatstring(const char *s, int slen, char *&d, int &dlen, int &dalloc)
 {
-	int newbufsize = dalloc;
-	while (dlen + slen + 1 > newbufsize)
-		newbufsize += BUFSIZEINC;
-	if (newbufsize != dalloc){
-		dalloc = newbufsize;
-		d = (char *)realloc(d, dalloc);
+	if (dalloc < 0)
+		return;
+	if (dlen + (int64_t)slen + 1 > dalloc)
+	{
+		int64_t newbufsize = dalloc;
+		while (dlen + (int64_t)slen + 1 > newbufsize)
+			newbufsize += BUFSIZEINC;
+		char *newbuffer = slen >= 0 && newbufsize <= INT_MAX ? (char *)realloc(d, (size_t)newbufsize) : NULL;
+		if (newbuffer == NULL)
+		{
+			free(d);
+			d = strdup("xmlerr, out of memory");
+			dlen = 0;
+			dalloc = -1;
+			return;
+		}
+		d = newbuffer;
+		dalloc = (int)newbufsize;
 	}
 	memcpy(d + dlen, s, slen);
 	dlen += slen;
-
-
+	d[dlen] = '\0';
 }
 
 
@@ -223,7 +240,10 @@ static const xmlChar **normalizeDeclaredAttributes(void *ctx, const xmlChar *p_e
 
 		xmlChar *t_value = xmlStrdup(p_atts[i + 1]);
 		if (t_value == NULL)
+		{
+			xmlCtxtErrMemory(t_ctxt);
 			continue;
+		}
 		const xmlChar *t_src = t_value;
 		xmlChar *t_dst = t_value;
 		while (*t_src == 0x20)
@@ -257,6 +277,7 @@ static const xmlChar **normalizeDeclaredAttributes(void *ctx, const xmlChar *p_e
 			if (t_atts == NULL)
 			{
 				xmlFree(t_value);
+				xmlCtxtErrMemory(t_ctxt);
 				return p_atts;
 			}
 			memcpy(t_atts, p_atts, t_count * sizeof(xmlChar *));
@@ -471,7 +492,10 @@ xmlDocPtr CXMLDocument::Parse(const char *data, unsigned long tlength, const cha
 	xmlParserCtxtPtr ctxt;
 	ctxt = xmlNewSAXParserCtxt(&SAXHandlerTable, NULL);
 	if (ctxt == NULL)
+	{
+		snprintf(errorbuf, sizeof(errorbuf), "libxml2: out of memory\n");
 		return NULL;
+	}
 
 	// libxml2 2.9 made no entity checks under XML_PARSE_HUGE: entities
 	//   expanded without limit, so a small "billion laughs" document (an

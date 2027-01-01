@@ -77,9 +77,9 @@ bool revxml_begins_resolved_host(const char *p_url);
 
 extern void CB_startDocument();
 extern void CB_endDocument();
-extern void CB_startElement(const char *name, const char **atts);
+extern bool CB_startElement(const char *name, const char **atts);
 extern void CB_endElement(const char *name);
-extern void CB_elementData(const char *data, int length);
+extern bool CB_elementData(const char *data, int length);
 
 class CXMLDocument
 {
@@ -150,6 +150,7 @@ char *GetAttributeValue(char *attname, Bool isbuffered = True);
 Bool SetAttribute(char *attname,char *tdata);
 Bool RemoveAttribute(char *attname);
 void Remove();
+void RemoveUnplaced();
 void Write(char **data,int *tlength, Bool isformatted);
 Bool AddChild(char *tname, char *tcontent,CXMLElement *telement, bool before);
 Bool AddSibling(char *tname, char *tcontent, CXMLElement *telement, bool before);
@@ -162,11 +163,13 @@ Bool GoChildByPath(char *tpath);
 int ChildCount(char *childname, int maxdepth);
 void CopyElement(CXMLElement *telement,Bool truecopy = False);
 void AddElement(CXMLElement *telement);
+bool CanHold(CXMLElement *p_element);
+bool SetText(const char *p_text);
 bool MoveElement(CXMLElement *tsrcelement, bool p_sibling, bool p_before);
 // MW-2014-06-12: [[ Bug 12628 ]] Uses appropriate libxml calls to move srclement from another document
 bool MoveRemoteElement(CXMLElement *tsrcelement, bool p_sibling, bool p_before);
 char *GetContent(Bool isbuffered = True);
-void SetContent(char *tdata);
+Bool SetContent(char *tdata);
 Bool GoChild(char *ename, bool inc_text = false);
 Bool GoNext(char *ename, bool inc_text = false);
 Bool GoPrev(char *ename, bool inc_text = false);
