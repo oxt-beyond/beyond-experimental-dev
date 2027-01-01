@@ -171,6 +171,7 @@ gdk libgdk-x11-2.0.so.0
 	gdk_flush: () -> ()
 	gdk_window_object_get_type: () -> (integer)
 	gdk_event_get: () -> (pointer)
+	gdk_event_peek: () -> (pointer)
 	gdk_colormap_new: (pointer, integer) -> (pointer)
 	gdk_visual_get_best_with_depth: (integer) -> (pointer)
 	gdk_visual_get_best_with_both: (integer, integer) -> (pointer)

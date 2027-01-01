@@ -1598,7 +1598,7 @@ jobs:
         timeout-minutes: 20
         run: |
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" gnome-shell gnome-settings-daemon \
-            ibus ibus-gtk3 python3-gi gir1.2-gtk-3.0
+            ibus ibus-gtk3 python3-gi gir1.2-gtk-3.0 ibus-hangul ibus-m17n m17n-db
 
       - name: GNOME check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
@@ -1607,6 +1607,14 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/gnome_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/gnome-check.log"
+
+      - name: Input method check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/input_method_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/input-method-check.log"
 
       - name: IDE screenshots, light
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}

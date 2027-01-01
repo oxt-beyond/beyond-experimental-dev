@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dispatch.h"
 #include "stack.h"
 #include "field.h"
+#include "debug.h"
 #include "util.h"
 
 #include "globals.h"
@@ -45,6 +46,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define XK_Window_R 0xFF6D
 
 #include <gdk/gdkkeysyms.h>
+
+#include <locale.h>
 
 KeySym OXTScreenDC::translatekeysym(KeySym sym, uint4 keycode)
 {
@@ -242,11 +245,53 @@ void OXTScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
 {
     // OXT-Beyond: an input method can answer when the field no longer has the focus
     OXTField *t_field = OXTField::getactive();
-    if (t_field == nil)
+    if (t_field == nil || m_im_is_left)
         return;
     
     OXTAutoStringRef t_text;
     /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)p_utf8_string, strlen(p_utf8_string), kOXTStringEncodingUTF8, false, &t_text);
+    
+    IME_Say(*t_text, false, 0);
+}
+
+// What the input method says: at once, or among the events that wait for their turn
+void OXTScreenDC::IME_Say(OXTStringRef p_text, bool p_composing, int32_t p_caret)
+{
+    if (!m_im_is_asked)
+    {
+        EnqueueInputText(p_text, p_composing, p_caret);
+        return;
+    }
+    
+    // (What it says while a handler runs because of this waits)
+    m_im_is_asked = false;
+    if (p_composing)
+        IME_Compose(p_text, p_caret);
+    else
+        IME_Insert(p_text);
+    m_im_is_asked = true;
+}
+
+// Whether the field shows what is composed. (There is one active field at most)
+static bool OXTLinuxFieldIsComposing(void)
+{
+    OXTField *t_field = OXTField::getactive();
+    findex_t t_start, t_finish;
+    return t_field != nil && t_field->getcompositionrange(t_start, t_finish);
+}
+
+void OXTScreenDC::IME_Insert(OXTStringRef p_text)
+{
+    OXTField *t_field = OXTField::getactive();
+    if (t_field == nil)
+        return;
+    
+    // OXT-Beyond: When the user clicks elsewhere, the field keeps what was composed. Input methods
+    // give that as a text too then (IBus does when a field loses the keyboard, one of X11 when it
+    // is reset): it was there twice.
+    if (*m_im_shown != nil && !OXTLinuxFieldIsComposing() && OXTStringIsEqualTo(*m_im_shown, p_text, kOXTStringOptionCompareExact))
+        return;
+    m_im_shown.Reset();
     
     // OXT-Beyond: What was shown while it was composed is not part of the text. Some
     // input methods take it back only after this (IBus, that of GNOME: the accent of a dead
@@ -256,20 +301,31 @@ void OXTScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
     if (t_field == nil)
         return;
     
+    // OXT-Beyond: What is composed from now on goes after this text, and is shown when that is
+    // in the field. A handler of keyDown that waits for messages, say, had it shown before the
+    // text, where it stayed.
+    OXTField *t_outer_field = m_im_field;
+    m_im_field = t_field;
+    
     // One character comes as a key does. (OXT-Beyond: also one that is two of UTF-16.)
-    codepoint_t t_first = OXTStringGetCodepointAtIndex(*t_text, 0);
-    if (OXTStringGetLength(*t_text) == (t_first < 0x10000 ? 1u : 2u))
+    codepoint_t t_first = OXTStringGetCodepointAtIndex(p_text, 0);
+    if (OXTStringGetLength(p_text) == (t_first < 0x10000 ? 1u : 2u))
     {
-        if (OXTStringIsNative(*t_text))
-            OXTdispatcher->wkdown(t_field->getstack()->getwindow(), *t_text, t_first);
+        if (OXTStringIsNative(p_text))
+            OXTdispatcher->wkdown(t_field->getstack()->getwindow(), p_text, t_first);
         else
-            OXTdispatcher->wkdown(t_field->getstack()->getwindow(), *t_text, t_first|XK_Class_codepoint);
+            OXTdispatcher->wkdown(t_field->getstack()->getwindow(), p_text, t_first|XK_Class_codepoint);
     }
     else
     {
         // Insert the text from the IME into the active field
-        t_field->finsertnew(FT_IMEINSERT, *t_text, LCH_UNICODE);
+        t_field->finsertnew(FT_IMEINSERT, p_text, LCH_UNICODE);
     }
+    
+    m_im_field = t_outer_field;
+    std::unique_ptr<OXTLinuxInputText> t_next = std::move(m_im_composes_next);
+    if (t_next != nullptr)
+        IME_Compose(*t_next->text, t_next->caret);
 }
 
 bool OXTScreenDC::IME_OnDeleteSurrounding(GtkIMContext*, gint p_offset, gint p_length)
@@ -292,38 +348,160 @@ void OXTScreenDC::IME_OnPreeditChanged(GtkIMContext* p_context)
     /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)t_utf8_string, strlen(t_utf8_string), kOXTStringEncodingUTF8, false, &t_string);
     g_free(t_utf8_string);
     
+    IME_Say(*t_string, true, t_cursor_pos);
+}
+
+// Whether the input method composes nothing (any more)
+static bool OXTLinuxInputMethodIsIdle(GtkIMContext *p_context)
+{
+    gchar *t_utf8_string;
+    gint t_caret;
+    gtk_im_context_get_preedit_string(p_context, &t_utf8_string, NULL, &t_caret);
+    bool t_idle = *t_utf8_string == '\0';
+    g_free(t_utf8_string);
+    return t_idle;
+}
+
+void OXTScreenDC::IME_Compose(OXTStringRef p_text, int32_t p_caret)
+{
+    OXTField *t_field = OXTField::getactive();
+    if (t_field == nil)
+        return;
+    
+    if (t_field == m_im_field)
+    {
+        m_im_composes_next.reset(new OXTLinuxInputText(p_text, true, p_caret));
+        return;
+    }
+    
+    // (What has waited for its turn can be over: the input method was told that another field
+    // has the keyboard, say)
+    if (OXTStringIsEmpty(p_text) || OXTLinuxInputMethodIsIdle(m_im_context))
+    {
+        if (OXTLinuxFieldIsComposing())
+            m_im_shown.Reset();
+        t_field->stopcomposition(True, False);
+        return;
+    }
+    
     // Do the insert
+    m_im_shown.Reset(p_text);
     t_field->startcomposition();
-    t_field->finsertnew(FT_IMEINSERT, *t_string, LCH_UNICODE);
+    t_field->finsertnew(FT_IMEINSERT, p_text, LCH_UNICODE);
     
     // Update the cursor position, unless a handler of the messages about the text has
     // deleted the field
     t_field = OXTField::getactive();
     if (t_field != nil)
-        t_field->setcompositioncursoroffset(t_cursor_pos);
+        t_field->setcompositioncursoroffset(p_caret);
 }
 
 void OXTScreenDC::IME_OnPreeditEnd(GtkIMContext*)
 {
-    OXTField *t_field = OXTField::getactive();
-    if (t_field == nil)
-        return;
-    
-    t_field->stopcomposition(True, False);
+    IME_Say(kOXTEmptyString, true, 0);
 }
 
 void OXTScreenDC::IME_OnPreeditStart(GtkIMContext*)
 {
-    OXTField *t_field = OXTField::getactive();
-    if (t_field == nil)
-        return;
-    
-    t_field->startcomposition();
+    // OXT-Beyond: (IME_OnPreeditChanged says what is composed)
 }
 
 void OXTScreenDC::IME_OnRetrieveSurrounding(GtkIMContext*)
 {
     ;
+}
+
+// OXT-Beyond: The field that has the keyboard, or nil. (A field that has a selection stays the
+// active one when it loses the keyboard: what was typed in another window then went to its card)
+OXTField *OXTScreenDC::IME_GetField(void)
+{
+    OXTField *t_field = OXTField::getactive();
+    return t_field != nil && t_field->getstate(CS_KFOCUSED) ? t_field : nil;
+}
+
+// Whether the input method takes the key. What it makes of it comes to IME_OnCommit and
+// IME_OnPreeditChanged, now or later.
+bool OXTScreenDC::IME_FilterKey(GdkEventKey& p_event, bool p_given_back)
+{
+    if (m_im_context == nil)
+        return false;
+    OXTField *t_field = IME_GetField();
+    if (t_field == nil)
+    {
+        if (p_given_back && m_im_window != nil)
+            IME_TakeBack(p_event);
+        return p_given_back && p_event.hardware_keycode == 0;
+    }
+    
+    // OXT-Beyond: (the window can have been made anew since the field got the keyboard)
+    Window t_window = t_field->getstack()->getwindow();
+    if (t_window == nil)
+        return false;
+    if (t_window != m_im_window)
+    {
+        IME_SetWindow(t_window);
+        gtk_im_context_focus_in(m_im_context);
+    }
+    
+    // OXT-Beyond: A text that comes after a key is another one than what a field has kept. (A
+    // press of no key is a text itself, from an input method of X11)
+    if (p_event.type == GDK_KEY_PRESS && p_event.hardware_keycode != 0 && !OXTLinuxFieldIsComposing())
+        m_im_shown.Reset();
+    GdkEventKey *t_outer_key = m_im_key;
+    m_im_key = &p_event;
+    bool t_taken = gtk_im_context_filter_keypress(m_im_context, &p_event);
+    m_im_key = t_outer_key;
+    if (t_taken && !p_given_back && m_im_is_of_x11)
+        m_im_has_keys.push_back({p_event.type, p_event.time, p_event.hardware_keycode});
+    return t_taken || (p_given_back && p_event.hardware_keycode == 0);
+}
+
+// OXT-Beyond: Whether the event is something that an input method of X11 itself gives back: a
+// key that it had, or a text, which is a press of no key
+bool OXTScreenDC::IME_GivesBack(const GdkEvent *p_event)
+{
+    if (!m_im_is_of_x11 || (p_event->type != GDK_KEY_PRESS && p_event->type != GDK_KEY_RELEASE))
+        return false;
+    if (p_event->key.hardware_keycode == 0)
+        return true;
+    for (size_t i = 0; i < m_im_has_keys.size(); i++)
+    {
+        const OXTLinuxGivenKey& t_key = m_im_has_keys[i];
+        if (t_key.type == p_event->type && t_key.time == p_event->key.time && t_key.keycode == p_event->key.hardware_keycode)
+        {
+            // (It is done with those before this one too)
+            m_im_has_keys.erase(m_im_has_keys.begin(), m_im_has_keys.begin() + i + 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+// OXT-Beyond: Tells an input method of X11 itself that what it has given back is there, when no
+// field has the keyboard any more. Until then it keeps all that is typed later, which came in the
+// next field that was clicked. It is only heard of by the one that has the focus.
+void OXTScreenDC::IME_TakeBack(GdkEventKey& p_event)
+{
+    m_im_is_left = true;
+    gtk_im_context_focus_in(m_im_context);
+    gtk_im_context_filter_keypress(m_im_context, &p_event);
+    gtk_im_context_focus_out(m_im_context);
+    m_im_is_left = false;
+}
+
+// OXT-Beyond: Whether the event is a key that the input method has when it comes, before its
+// turn among the events. One of X11 itself has its keys then in other programs. What it makes of
+// a key are keys too, which only it can tell from the others and from each other, and only until
+// more have come: letters were lost or changed places.
+bool OXTScreenDC::IME_HasKeyWhenItComes(const GdkEvent *p_event)
+{
+    if (!m_im_is_of_x11 || (p_event->type != GDK_KEY_PRESS && p_event->type != GDK_KEY_RELEASE))
+        return false;
+    
+    // (Not those of a dialog of GTK's, or of the debugger)
+    Window t_window = p_event->key.window;
+    return IME_GetField() != nil && t_window != OXTDebugger::GetWindow() &&
+           (t_window == backdrop || OXTdispatcher->findstackd(t_window) != NULL);
 }
 
 void OXTScreenDC::clearIME(Window w)
@@ -332,6 +510,46 @@ void OXTScreenDC::clearIME(Window w)
         return;
     
     gtk_im_context_reset(m_im_context);
+}
+
+OXTLinuxUserCharacters::OXTLinuxUserCharacters(void)
+    : m_own(setlocale(LC_CTYPE, NULL))
+{
+    setlocale(LC_CTYPE, "");
+}
+
+OXTLinuxUserCharacters::~OXTLinuxUserCharacters(void)
+{
+    setlocale(LC_CTYPE, m_own.c_str());
+}
+
+// OXT-Beyond: The window that the input method works for. One of X11 begins anew with each that
+// it is told, also with the same one: when Tab went to the next field, it lost what was typed
+// next, and now and then the engine waited for it for ever.
+void OXTScreenDC::IME_SetWindow(Window p_window)
+{
+    if (p_window == m_im_window)
+        return;
+    OXTLinuxUserCharacters t_characters;
+    gtk_im_context_set_client_window(m_im_context, p_window);
+    m_im_window = p_window;
+    
+    // (What one of X11 gives back for a window that is gone does not come. It is told that it is
+    // there with a press of no key)
+    if (p_window != nil && !m_im_has_keys.empty())
+    {
+        m_im_has_keys.clear();
+        GdkEvent *t_event = gdk_event_new(GDK_KEY_PRESS);
+        t_event->key.window = (Window)g_object_ref(p_window);
+        IME_TakeBack(t_event->key);
+        gdk_event_free(t_event);
+    }
+}
+
+void OXTScreenDC::IME_LeaveWindow(Window p_window)
+{
+    if (m_im_context != nil && p_window == m_im_window)
+        IME_SetWindow(nil);
 }
 
 void OXTScreenDC::activateIME(Boolean activate)
@@ -344,8 +562,17 @@ void OXTScreenDC::activateIME(Boolean activate)
     OXTField *t_field = OXTField::getactive();
     if (activate && t_field != nil)
     {
-        gtk_im_context_set_client_window(m_im_context, t_field->getstack()->getwindow());
+        // OXT-Beyond: (GTK chooses the input method and opens it in here)
+        OXTLinuxUserCharacters t_characters;
+        IME_SetWindow(t_field->getstack()->getwindow());
         gtk_im_context_focus_in(m_im_context);
+        
+#ifdef _LINUX_GTK3
+        const char *t_name = gtk_im_multicontext_get_context_id((GtkIMMulticontext *)m_im_context);
+#else
+        const char *t_name = ((GtkIMMulticontext *)m_im_context)->context_id;
+#endif
+        m_im_is_of_x11 = t_name != NULL && strcmp(t_name, "xim") == 0;
         
         if (OXTInterfaceControlSettings() . allow_inline_input)
             gtk_im_context_set_use_preedit(m_im_context, TRUE);
