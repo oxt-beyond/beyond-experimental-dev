@@ -1,3 +1,5 @@
 - The `pageHeights` and `pageRanges` of a field end when the space above a line leaves no room for the line on any page: they took all of the memory (oxt-beyond/beyond-experimental-dev#109)
 - An oval, or a rectangle with round corners, that is more than 59,331 pixels wide or high has its right shape: it had a line across (oxt-beyond/beyond-experimental-dev#109)
 - Linux: a window that is higher than 32,767 pixels is drawn in every case; the engine could end (oxt-beyond/beyond-experimental-dev#109)
+- The Magnify window of an image can be made larger than the part of the image that it shows: nothing is drawn below the part, as beside it. Stray colours could be there (oxt-beyond/beyond-experimental-dev#109)
+- Printing: a line of 65,536 letters or more is printed whole. None of it was printed, or only its first letters (oxt-beyond/beyond-experimental-dev#109)
