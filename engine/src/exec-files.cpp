@@ -1258,7 +1258,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int1 *i1ptr = (int1 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i1ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i1ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1272,7 +1272,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int2 *i2ptr = (int2 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i2ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i2ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1286,7 +1286,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int4 *i4ptr = (int4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i4ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1300,7 +1300,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int4 *i8ptr = (int4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i8ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1314,7 +1314,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			real4 *r4ptr = (real4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%f", r4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%f", r4ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1328,7 +1328,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			real8 *r8ptr = (real8 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%lf", r8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%lf", r8ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1342,7 +1342,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint1 *u1ptr = (uint1 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u1ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u1ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1356,7 +1356,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint2 *u2ptr = (uint2 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u2ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u2ptr[i]);
 				if (i != 0)
 					t_success && OXTStringAppendNativeChar(t_buffer, ',');
 				t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
@@ -1370,7 +1370,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
 				// OXT-Beyond: (as it is. Above 2147483647 it came out below zero)
-				t_num_chars = sprintf(buffer, "%u", u4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%u", u4ptr[i]);
 				if (i != 0)
 					t_success && OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1384,7 +1384,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint4 *u8ptr = (uint4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u8ptr[i]);
 				if (i != 0)
 					t_success && OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)

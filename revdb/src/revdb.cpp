@@ -808,7 +808,7 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 					connectionlist.add(newconnection);
 					unsigned int connid = newconnection->GetID();
 					result = (char *)malloc(INTSTRSIZE);
-					sprintf(result,"%d",connid);
+					snprintf(result, INTSTRSIZE, "%d", connid);
 				}
 				else 
 				{
@@ -1075,7 +1075,7 @@ void REVDB_Execute(char *p_arguments[], int p_argument_count, char **p_return_st
 	{
 		char *t_return_string;
 		t_return_string = (char *)malloc(INTSTRSIZE);
-		sprintf(t_return_string, "%d", t_affected_rows);
+		snprintf(t_return_string, INTSTRSIZE, "%d", t_affected_rows);
 		*p_return_string = t_return_string;
 	}
 	else 
@@ -1140,7 +1140,7 @@ void REVDB_Query(char *p_arguments[], int p_argument_count, char **p_return_stri
 	if (t_cursor != NULL)
 	{
 		t_result = (char *)malloc(INTSTRSIZE);
-		sprintf(t_result, "%d", t_cursor -> GetID());
+		snprintf(t_result, INTSTRSIZE, "%d", t_cursor -> GetID());
 	}
 	else 
 		t_result = istrdup(t_connection -> getErrorMessage());
@@ -1708,7 +1708,7 @@ void REVDB_RecordCount(char *args[], int nargs, char **retstring, Bool *pass, Bo
 		{
 			unsigned int recordcount = thecursor->getRecordCount();
 			result = (char *)malloc(INTSTRSIZE);
-			sprintf(result,"%d",recordcount);
+			snprintf(result, INTSTRSIZE, "%d", recordcount);
 		}
 		else
 		{
@@ -1735,7 +1735,7 @@ void REVDB_CurrentRecord(char *args[], int nargs, char **retstring, Bool *pass, 
 		{
 			unsigned int currecord = thecursor->getRecordNumber();
 			result = (char *)malloc(INTSTRSIZE);
-			sprintf(result,"%d",currecord);
+			snprintf(result, INTSTRSIZE, "%d", currecord);
 		}
 		else
 		{
@@ -1763,7 +1763,7 @@ void REVDB_ColumnCount(char *args[], int nargs, char **retstring,
 		{
 			unsigned int columncount = thecursor->getFieldCount();
 			result = (char *)malloc(INTSTRSIZE);
-			sprintf(result,"%d",columncount);
+			snprintf(result, INTSTRSIZE, "%d", columncount);
 		}
 		else
 		{
@@ -1841,9 +1841,10 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 		char *t_table_name;
 		t_table_name = p_arguments[1];
 
+		size_t t_size = 15 + strlen(t_table_name);
 		char *t_query;
-		t_query = (char *)malloc(sizeof(char) * (15 + strlen(t_table_name)));
-		sprintf(t_query, "SELECT * FROM %s", t_table_name);
+		t_query = (char *)malloc(t_size);
+		snprintf(t_query, t_size, "SELECT * FROM %s", t_table_name);
 
 		t_cursor = t_connection -> sqlQuery(t_query, NULL, 0, 0);
 		free(t_query);
@@ -1950,7 +1951,7 @@ void REVDB_ColumnLengths(char *args[], int nargs, char **retstring,
 				result[0] = '\0';
 				for (int i = 1; i <= fcount; i++){
 					char idbuffer[INTSTRSIZE];
-					sprintf(idbuffer,"%d",thecursor->getFieldLength(i));
+					snprintf(idbuffer, sizeof(idbuffer), "%d", thecursor->getFieldLength(i));
 					strcat(result,idbuffer);
 					if (i != fcount) strcat(result,",");
 				}
@@ -1982,7 +1983,7 @@ void REVDB_CursorConnection(char *args[], int nargs, char **retstring,
 		{
 			unsigned int connid = thecursor->getConnection()->GetID();
 			result = (char *)malloc(INTSTRSIZE);
-			sprintf(result,"%d",connid);
+			snprintf(result, INTSTRSIZE, "%d", connid);
 		}
 		else
 		{
@@ -2103,7 +2104,7 @@ void REVDB_Connections(char *args[], int nargs, char **retstring,
 		{
 			DBConnection *curconnection = (DBConnection *)(*theIterator);
 			char idbuffer[INTSTRSIZE];
-			sprintf(idbuffer,"%d",curconnection->GetID());
+			snprintf(idbuffer, sizeof(idbuffer), "%d", curconnection->GetID());
 			strcat(result,idbuffer);
 			if (++numconnections != connlist->size())
 				strcat(result,",");
@@ -2136,7 +2137,7 @@ void REVDB_Cursors(char *args[], int nargs, char **retstring,
 				{
 					DBCursor *curcursor = theconnection->findCursorIndex(i);
 					char idbuffer[INTSTRSIZE];
-					sprintf(idbuffer,"%d",curcursor->GetID());
+					snprintf(idbuffer, sizeof(idbuffer), "%d", curcursor->GetID());
 					strcat(result,idbuffer);
 
 					// OK-2010-02-22: [[Bug 7666]] - Don't add trailing comma
