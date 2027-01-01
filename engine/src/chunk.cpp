@@ -161,14 +161,337 @@ OXTChunk::~OXTChunk()
 	delete destvar;
 }
 
+// The expression that this is a part of, or that says which object it is, from the token on that
+// has been read last, or from "the" before that one
+Parse_stat OXTChunk::parse_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items)
+{
+	if (p_from_the)
+		sp.backup();
+	sp.backup();
+	if (sp.parseexp(True, p_items, &source) != PS_NORMAL)
+	{
+		sp.adderror(PE_CHUNK_BADEXP);
+		return PS_ERROR;
+	}
+	return PS_NORMAL;
+}
+
+// The same where there may be no object before it, and nothing that is changed
+Parse_stat OXTChunk::parse_only_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items)
+{
+	if (!noobjectchunks())
+	{
+		sp.adderror(PE_CHUNK_NOCHUNK);
+		return PS_ERROR;
+	}
+	if (desttype != DT_UNDEFINED)
+	{
+		sp.adderror(PE_CHUNK_BADDEST);
+		return PS_ERROR;
+	}
+	return parse_source(sp, p_from_the, p_items);
+}
+
+// The variable, or a part of it, that is changed, whose name has been read
+Parse_stat OXTChunk::parse_destvar(OXTScriptPoint& sp, Boolean doingthe)
+{
+	OXTExpression *newfact = NULL;
+	// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
+	//   execution outwith a handler.
+	if (doingthe
+		|| (sp.findvar(sp.gettoken_nameref(), &destvar) != PS_NORMAL
+			&& (OXTEngineScriptSettings() . explicit_variables
+				|| sp.lookupconstant(&newfact) == PS_NORMAL
+				|| sp.findnewvar(sp.gettoken_nameref(), kOXTEmptyName, &destvar) != PS_NORMAL)))
+	{
+		delete newfact;
+		sp.adderror(PE_CHUNK_NOVARIABLE);
+		return PS_ERROR;
+	}
+	destvar->parsearray(sp);
+	desttype = DT_VARIABLE;
+	return PS_NORMAL;
+}
+
+// Puts a part of the reference where getoptionalobj, and what gets a part of a text, look for it
+void OXTChunk::add_part(OXTCRef *p_part)
+{
+	switch (p_part->otype)
+	{
+	case CT_URL:
+	case CT_URL_HEADER:
+		url = p_part;
+		break;
+	case CT_TOP_LEVEL:
+	case CT_MODELESS:
+	case CT_PALETTE:
+	case CT_MODAL:
+	case CT_PULLDOWN:
+	case CT_POPUP:
+	case CT_OPTION:
+	case CT_STACK:
+		p_part->next = stack;
+		stack = p_part;
+		break;
+	case CT_BACKGROUND:
+		background = p_part;
+		break;
+	case CT_CARD:
+		card = p_part;
+		break;
+	case CT_GROUP:
+		p_part->next = group;
+		group = p_part;
+		break;
+	case CT_LAYER:
+		// MW-2011-08-08: [[ Bug ]] Chain 'control' chunks allowing things like 'graphic ... of control ...'
+		//   where the latter chunk refers to a group.
+		p_part->next = object;
+		object = p_part;
+		break;
+	case CT_AUDIO_CLIP:
+	case CT_VIDEO_CLIP:
+	case CT_MENU:
+	case CT_BUTTON:
+	case CT_SCROLLBAR:
+	case CT_PLAYER:
+	case CT_IMAGE:
+	case CT_FIELD:
+	case CT_GRAPHIC:
+	case CT_EPS:
+	case CT_COLOR_PALETTE:
+	case CT_MAGNIFY:
+	case CT_WIDGET:
+		object = p_part;
+		break;
+
+	case CT_ELEMENT:
+		// Allow a chain of element chunks
+		p_part->next = element;
+		element = p_part;
+		break;
+
+	case CT_LINE:
+		cline = p_part;
+		break;
+	case CT_PARAGRAPH:
+		paragraph = p_part;
+		break;
+	case CT_SENTENCE:
+		sentence = p_part;
+		break;
+	case CT_ITEM:
+		item = p_part;
+		break;
+	case CT_WORD:
+		word = p_part;
+		break;
+	case CT_TRUEWORD:
+		trueword = p_part;
+		break;
+	case CT_TOKEN:
+		token = p_part;
+		break;
+	case CT_CHARACTER:
+		character = p_part;
+		break;
+	case CT_CODEPOINT:
+		codepoint = p_part;
+		break;
+	case CT_CODEUNIT:
+		codeunit = p_part;
+		break;
+	case CT_BYTE:
+		byte = p_part;
+		break;
+	default:
+		fprintf(stderr, "OXTChunk: ERROR bad chunk type %d\n", p_part->otype);
+		break;
+	}
+}
+
+// A part of the reference whose kind has been read, as in "button id 3". x_ordinal is what came
+// before it instead of a number, as in "last card", and it is used up. x_last is the kind of the
+// part that came before, which has to be in one of this kind, and becomes this one
+Parse_stat OXTChunk::parse_part(OXTScriptPoint& sp, Chunk_term p_term, Chunk_term& x_ordinal, Chunk_term& x_last, OXTCRef*& r_part)
+{
+	// MW-2011-08-08: [[ Bug ]] Allow control ... of control ...
+	if ((x_last != CT_UNDEFINED && p_term > x_last)
+		|| (p_term == x_last && !OXTChunkTermIsNestable(p_term)))
+	{
+		sp.adderror(PE_CHUNK_BADORDER);
+		return PS_ERROR;
+	}
+	OXTCRef *t_part = new (nothrow) OXTCRef;
+	t_part->otype = p_term;
+	if (t_part->otype == CT_BACKGROUND || t_part->otype == CT_CARD)
+	{
+		Symbol_type type;
+		const LT *te;
+		if (sp.next(type) == PS_NORMAL)
+		{
+			if (sp.lookup(SP_FACTOR, te) == PS_NORMAL
+				&& te->type == TT_CHUNK
+				&& te->which >= CT_LAYER && te->which <= CT_LAST_CONTROL)
+			{
+				t_part->ptype = t_part->otype;
+				t_part->otype = (Chunk_term)te->which;
+			}
+			else
+				sp.backup();
+		}
+	}
+	if (x_ordinal == CT_UNDEFINED)
+	{
+		if (sp.skip_token(SP_FACTOR, TT_PROPERTY) == PS_NORMAL)
+			t_part->etype = CT_ID;
+		else
+			t_part->etype = CT_EXPRESSION;
+		if (sp.parseexp(t_part->otype <= CT_LAST_CONTROL, False,
+						&t_part->startpos) != PS_NORMAL)
+		{
+			sp.adderror(PE_CHUNK_NOSTARTEXP);
+			delete t_part;
+			return PS_ERROR;
+		}
+	}
+	else
+	{
+		t_part->etype = x_ordinal;
+		x_ordinal = CT_UNDEFINED;
+	}
+	add_part(t_part);
+	x_last = t_part->otype;
+	r_part = t_part;
+	return PS_NORMAL;
+}
+
+// A function that says which object it is, as in "the target", or that has one: it has been read
+// and is the end of the reference
+Parse_stat OXTChunk::parse_function(OXTScriptPoint& sp, Functions p_function, Boolean doingthe, Boolean need_target)
+{
+	function = p_function;
+	switch (function)
+	{
+	case F_CLICK_CHUNK:
+	case F_CLICK_CHAR_CHUNK:
+	case F_CLICK_FIELD:
+	case F_CLICK_LINE:
+	case F_CLICK_TEXT:
+	case F_FOUND_CHUNK:
+	case F_FOUND_FIELD:
+	case F_FOUND_LINE:
+	case F_FOUND_TEXT:
+	case F_SELECTED_CHUNK:
+	case F_SELECTED_FIELD:
+	case F_SELECTED_IMAGE:
+	case F_SELECTED_LINE:
+	case F_SELECTED_TEXT:
+	case F_MOUSE_CONTROL:
+	case F_MOUSE_CHUNK:
+	case F_MOUSE_CHAR_CHUNK:
+	case F_MOUSE_LINE:
+	case F_MOUSE_TEXT:
+	case F_DRAG_SOURCE:
+	case F_DRAG_DESTINATION:
+	case F_DROP_CHUNK:
+	case F_FOCUSED_OBJECT:
+		// (it is the object itself only where something is changed, as in
+		// "delete the selectedLine of field x", or where no text can be)
+		if (desttype != DT_ISDEST && !notextchunks())
+			return parse_source(sp, False, False);
+		desttype = DT_FUNCTION;
+		break;
+	case F_ME:
+		desttype = DT_ME;
+		destobj = sp.getobj();
+		break;
+	case F_MENU_OBJECT:
+		desttype = DT_MENU_OBJECT;
+		break;
+	case F_TARGET:
+		desttype = DT_TARGET;
+		break;
+	// MW-2008-11-05: [[ Owner Reference ]] If we encounter 'the owner of ...' then
+	//   parse the syntax as:
+	//     'the' owner [ 'of' ] <chunk>
+	//     owner 'of' <chunk>
+	case F_OWNER:
+		desttype = DT_OWNER;
+		if (sp . skip_token(SP_FACTOR, TT_OF) != PS_NORMAL && !doingthe)
+		{
+			sp.adderror(PE_PROPERTY_NOTOF);
+			return PS_ERROR;
+		}
+		// OXT-Beyond: (no room for one more)
+		if (sp.istoodeep())
+			return PS_ERROR;
+		source = new (nothrow) OXTChunk(False);
+		if (static_cast<OXTChunk *>(source) -> parse(sp, False) != PS_NORMAL)
+		{
+			sp.adderror(PE_PROPERTY_BADCHUNK);
+			return PS_ERROR;
+		}
+		return PS_NORMAL;
+	case F_TEMPLATE_STACK:
+	case F_TEMPLATE_AUDIO_CLIP:
+	case F_TEMPLATE_VIDEO_CLIP:
+	case F_TEMPLATE_GROUP:
+	case F_TEMPLATE_CARD:
+	case F_TEMPLATE_BUTTON:
+	case F_TEMPLATE_FIELD:
+	case F_TEMPLATE_IMAGE:
+	case F_TEMPLATE_SCROLLBAR:
+	case F_TEMPLATE_PLAYER:
+	case F_TEMPLATE_GRAPHIC:
+	case F_TEMPLATE_EPS:
+		desttype = (Dest_type)(function - F_TEMPLATE_BUTTON + DT_BUTTON);
+		break;
+	case F_SELECTED_OBJECT:
+		desttype = DT_SELECTED;
+		break;
+	case F_TOP_STACK:
+		desttype = DT_TOP_STACK;
+		break;
+	case F_CLICK_STACK:
+		desttype = DT_CLICK_STACK;
+		break;
+	case F_MOUSE_STACK:
+		desttype = DT_MOUSE_STACK;
+		break;
+	default:
+		if (!need_target || desttype == DT_ISDEST)
+		{
+			sp.backup();
+			return need_target ? PS_ERROR : PS_NORMAL;
+		}
+		if (parse_source(sp, doingthe, False) != PS_NORMAL)
+			return PS_ERROR;
+		// MW-2013-06-20: [[ Bug 10966 ]] Make sure we mark the chunk as being of
+		//   'expression' type. This means 'source' will be evaluated and then parsed
+		//   as a control reference in 'getobj()' context. This has wider implications
+		//   that just 'controlAtLoc()' - it means any function used on the rhs of
+		//   'of' for properties will now function correctly.
+		desttype = DT_EXPRESSION;
+		return PS_NORMAL;
+	}
+	if (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
+		if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
+		{
+			sp.adderror(PE_CHUNK_BADEXP);
+			return PS_ERROR;
+		}
+	return PS_NORMAL;
+}
+
 Parse_stat OXTChunk::parse(OXTScriptPoint &sp, Boolean doingthe)
 {
 	Symbol_type type;
+	// Whether the reference has to go on
 	Boolean need_target = True;
 	const LT *te;
 	OXTCRef *curref = NULL;
 	Chunk_term oterm = CT_UNDEFINED;
-	Chunk_term nterm = CT_UNDEFINED;
 	Chunk_term lterm = CT_UNDEFINED;
 
 	initpoint(sp);
@@ -176,491 +499,132 @@ Parse_stat OXTChunk::parse(OXTScriptPoint &sp, Boolean doingthe)
 	{
 		if (sp.next(type) != PS_NORMAL)
 		{
+			if (!need_target)
+				return PS_NORMAL;
+			sp.adderror(PE_CHUNK_NOCHUNK);
+			return PS_ERROR;
+		}
+
+		te = NULL;
+		if (type != ST_ID || sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->type == TT_PROPERTY)
+		{
+			if (!need_target)
+			{
+				sp.backup();
+				return PS_NORMAL;
+			}
+			if (type != ST_ID)
+			{
+				if (parse_only_source(sp, False, True) != PS_NORMAL)
+					return PS_ERROR;
+			}
+			else if (desttype == DT_ISDEST && noobjectchunks())
+				return parse_destvar(sp, doingthe);
+			else if (parse_source(sp, doingthe, False) != PS_NORMAL)
+				return PS_ERROR;
+
+			// MW-2007-07-03: [[ Bug 1925 ]] We have just parsed an expression so set
+			//   the desttype appropriately. This means things such as the foo of (...)
+			//   works correctly.
+			desttype = DT_EXPRESSION;
+			return PS_NORMAL;
+		}
+
+		switch (te->type)
+		{
+		case TT_THE:
+			// MW-2013-01-17: [[ Bug 10644 ]] If we have a string chunk of a property
+			//   then it should be evaluated as a string. However, if the string chunk
+			//   is of a previously parsed object then we must pass as a dest so the
+			//   object resolves correctly.
+			if (desttype != DT_ISDEST && !notextchunks() && noobjectchunks())
+				return parse_source(sp, False, False);
+			doingthe = True;
+			break;
+		case TT_PREP:
 			if (need_target)
+			{
+				sp.adderror(PE_CHUNK_BADPREP);
+				return PS_ERROR;
+			}
+			sp.backup();
+			return PS_NORMAL;
+		case TT_TO:
+			if (curref == NULL || !OXTChunkTermHasRange(lterm))
+			{
+				sp.backup();
+				return PS_NORMAL;
+			}
+			if (curref->etype != CT_EXPRESSION)
+			{
+				sp.adderror(PE_CHUNK_BADRANGE);
+				return PS_ERROR;
+			}
+			curref->etype = CT_RANGE;
+			if (sp.parseexp(False, False, &curref->endpos) != PS_NORMAL)
+			{
+				sp.adderror(PE_CHUNK_NOENDEXP);
+				return PS_ERROR;
+			}
+			break;
+		case TT_IN:
+			if (!need_target)
+			{
+				sp.backup();
+				return PS_NORMAL;
+			}
+			break;
+		case TT_OF:
+			need_target = True;
+			break;
+		case TT_CLASS:
+			if (te->which != CT_MARKED)
 			{
 				sp.adderror(PE_CHUNK_NOCHUNK);
 				return PS_ERROR;
 			}
-			else
-				break;
-		}
-		if (type == ST_ID)
-		{
-			te = NULL;
-			if (sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->type == TT_PROPERTY)
-			{
-				if (need_target)
-				{
-					if (desttype == DT_ISDEST && noobjectchunks())
-					{
-						OXTExpression *newfact = NULL;
-						// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-						//   execution outwith a handler.
-						if (doingthe
-						    || (sp.findvar(sp.gettoken_nameref(), &destvar) != PS_NORMAL
-						        && (OXTEngineScriptSettings() . explicit_variables
-						            || sp.lookupconstant(&newfact) == PS_NORMAL
-						            || sp.findnewvar(sp.gettoken_nameref(), kOXTEmptyName, &destvar) != PS_NORMAL)))
-						{
-							delete newfact;
-							sp.adderror(PE_CHUNK_NOVARIABLE);
-							return PS_ERROR;
-						}
-						destvar->parsearray(sp);
-						desttype = DT_VARIABLE;
-						return PS_NORMAL;
-					}
-					else
-					{
-						if (doingthe)
-							sp.backup();
-						sp.backup();
-						if (sp.parseexp(True, False, &source) != PS_NORMAL)
-						{
-							sp.adderror(PE_CHUNK_BADEXP);
-							return PS_ERROR;
-						}
-						desttype = DT_EXPRESSION;
-					}
-				}
-				else
-					sp.backup();
-				break;
-			}
-			switch (te->type)
-			{
-			case TT_THE:
-				// MW-2013-01-17: [[ Bug 10644 ]] If we have a string chunk of a property
-				//   then it should be evaluated as a string. However, if the string chunk
-				//   is of a previously parsed object then we must pass as a dest so the
-				//   object resolves correctly.
-				if (desttype != DT_ISDEST && !notextchunks() && noobjectchunks())
-				{
-					sp.backup();
-					if (sp.parseexp(True, False, &source) != PS_NORMAL)
-					{
-						sp.adderror(PE_CHUNK_BADEXP);
-						return PS_ERROR;
-					}
-					return PS_NORMAL;
-				}
-				doingthe = True;
-				break;
-			case TT_PREP:
-				if (need_target)
-				{
-					sp.adderror(PE_CHUNK_BADPREP);
-					return PS_ERROR;
-				}
-				sp.backup();
-				return PS_NORMAL;
-			case TT_TO:
-				if (curref != NULL && OXTChunkTermHasRange(lterm))
-				{
-					if (curref->etype != CT_EXPRESSION)
-					{
-						sp.adderror(PE_CHUNK_BADRANGE);
-						return PS_ERROR;
-					}
-					curref->etype = CT_RANGE;
-					if (sp.parseexp(False, False, &curref->endpos) != PS_NORMAL)
-					{
-						sp.adderror(PE_CHUNK_NOENDEXP);
-						return PS_ERROR;
-					}
-				}
-				else
-				{
-					sp.backup();
-					return PS_NORMAL;
-				}
-				break;
-			case TT_IN:
-				if (!need_target)
-				{
-					sp.backup();
-					return PS_NORMAL;
-				}
-				break;
-			case TT_OF:
-				need_target = True;
-				break;
-			case TT_CLASS:
-				if (te->which != CT_MARKED)
-				{
-					sp.adderror(PE_CHUNK_NOCHUNK);
-					return PS_ERROR;
-				}
-				marked = True;
-				break;
-			case TT_CHUNK:
-				nterm = (Chunk_term)te->which;
-				// MW-2013-08-05: [[ ThisMe ]] If 'this' is followed by 'me' we become 'this me'.
-				if (nterm == CT_THIS &&
-					sp . skip_token(SP_FACTOR, TT_FUNCTION, F_ME) == PS_NORMAL)
-				{
-					// Destination type is 'this me' handled in OXTChunk::getobj()
-					desttype = DT_THIS_ME;
-					// Destination object is the script being compiled
-					destobj = sp.getobj();
-					// Nothing can come after 'this me' so return success.
-					return PS_NORMAL;
-				}
-				
-				switch (ct_class(nterm))
-				{
-				case CT_ORDINAL:
-					oterm = nterm;
-					break;
-				case CT_TYPES:
-					// MW-2011-08-08: [[ Bug ]] Allow control ... of control ...
-					if ((lterm != CT_UNDEFINED && nterm > lterm)
-					    || (nterm == lterm && !OXTChunkTermIsNestable(nterm)))
-					{
-						sp.adderror(PE_CHUNK_BADORDER);
-						return PS_ERROR;
-					}
-					curref = new (nothrow) OXTCRef;
-					curref->otype = nterm;
-					if (curref->otype == CT_BACKGROUND || curref->otype == CT_CARD)
-					{
-						Symbol_type itype;
-						const LT *ite;
-						if (sp.next(itype) == PS_NORMAL)
-						{
-							if (sp.lookup(SP_FACTOR, ite) == PS_NORMAL
-							        && ite->type == TT_CHUNK
-							        && ite->which >= CT_LAYER && ite->which <= CT_LAST_CONTROL)
-							{
-								curref->ptype = curref->otype;
-								nterm = curref->otype = (Chunk_term)ite->which;
-							}
-							else
-								sp.backup();
-						}
-					}
-					if (oterm == CT_UNDEFINED)
-					{
-						if (sp.skip_token(SP_FACTOR, TT_PROPERTY) == PS_NORMAL)
-							curref->etype = CT_ID;
-						else
-							curref->etype = CT_EXPRESSION;
-						if (sp.parseexp(curref->otype <= CT_LAST_CONTROL, False,
-						                &curref->startpos) != PS_NORMAL)
-						{
-							sp.adderror(PE_CHUNK_NOSTARTEXP);
-							delete curref;
-							return PS_ERROR;
-						}
-					}
-					else
-					{
-						curref->etype = oterm;
-						oterm = CT_UNDEFINED;
-					}
-					switch (curref->otype)
-					{
-					case CT_URL:
-					case CT_URL_HEADER:
-						url = curref;
-						break;
-					case CT_TOP_LEVEL:
-					case CT_MODELESS:
-					case CT_PALETTE:
-					case CT_MODAL:
-					case CT_PULLDOWN:
-					case CT_POPUP:
-					case CT_OPTION:
-					case CT_STACK:
-						if (oterm > CT_STACK)
-						{
-							sp.adderror(PE_CHUNK_BADSTACKREF);
-							delete curref;
-							return PS_ERROR;
-						}
-						curref->next = stack;
-						stack = curref;
-						break;
-					case CT_BACKGROUND:
-						background = curref;
-						break;
-					case CT_CARD:
-						card = curref;
-						break;
-					case CT_GROUP:
-						curref->next = group;
-						group = curref;
-						break;
-					case CT_LAYER:
-						// MW-2011-08-08: [[ Bug ]] Chain 'control' chunks allowing things like 'graphic ... of control ...'
-						//   where the latter chunk refers to a group.
-						curref->next = object;
-						object = curref;
-						break;
-					case CT_AUDIO_CLIP:
-					case CT_VIDEO_CLIP:
-					case CT_MENU:
-					case CT_BUTTON:
-					case CT_SCROLLBAR:
-					case CT_PLAYER:
-					case CT_IMAGE:
-					case CT_FIELD:
-					case CT_GRAPHIC:
-					case CT_EPS:
-					case CT_COLOR_PALETTE:
-					case CT_MAGNIFY:
-                    case CT_WIDGET:
-						object = curref;
-						break;
-
-                    case CT_ELEMENT:
-                        // Allow a chain of element chunks
-                        curref -> next = element;
-                        element = curref;
-                        break;
-                            
-					case CT_LINE:
-						cline = curref;
-                        break;
-                    case CT_PARAGRAPH:
-                        paragraph = curref;
-                        break;
-                    case CT_SENTENCE:
-                        sentence = curref;
-                        break;
-					case CT_ITEM:
-						item = curref;
-						break;
-					case CT_WORD:
-						word = curref;
-						break;
-                    case CT_TRUEWORD:
-                        trueword = curref;
-                        break;
-					case CT_TOKEN:
-						token = curref;
-						break;
-					case CT_CHARACTER:
-						character = curref;
-						break;
-                    case CT_CODEPOINT:
-                        codepoint = curref;
-                        break;
-                    case CT_CODEUNIT:
-                        codeunit = curref;
-                        break;
-                    case CT_BYTE:
-                        byte = curref;
-                        break;
-					default: /* curref->otype */
-						fprintf(stderr, "OXTChunk: ERROR bad chunk type %d\n", nterm);
-						break;
-					}
-                    // All text chunks and the element chunk need a target
-					if (nterm < CT_LINE)
-						need_target = False;
-					lterm = nterm;
-					break;
-				default: /* chunk class */
-					sp.adderror(PE_CHUNK_BADCHUNK);
-					return PS_ERROR;
-				}
-				doingthe = False;
-				break;
-			case TT_FUNCTION:
-				function = (Functions)te->which;
-				switch (function)
-				{
-				case F_CLICK_CHUNK:
-				case F_CLICK_CHAR_CHUNK:
-				case F_CLICK_FIELD:
-				case F_CLICK_LINE:
-				case F_CLICK_TEXT:
-				case F_FOUND_CHUNK:
-				case F_FOUND_FIELD:
-				case F_FOUND_LINE:
-				case F_FOUND_TEXT:
-				case F_SELECTED_CHUNK:
-				case F_SELECTED_FIELD:
-				case F_SELECTED_IMAGE:
-				case F_SELECTED_LINE:
-				case F_SELECTED_TEXT:
-				case F_MOUSE_CONTROL:
-				case F_MOUSE_CHUNK:
-				case F_MOUSE_CHAR_CHUNK:
-				case F_MOUSE_LINE:
-				case F_MOUSE_TEXT:
-				case F_DRAG_SOURCE:
-				case F_DRAG_DESTINATION:
-                case F_DROP_CHUNK:
-				case F_FOCUSED_OBJECT:
-					if (desttype == DT_ISDEST)
-					{ // delete the selectedLine of field x
-						if (function == F_SELECTED_LINE || function == F_SELECTED_CHUNK)
-						{}
-					}
-					else if (!notextchunks())
-					{
-						sp.backup();
-						if (sp.parseexp(True, False, &source) != PS_NORMAL)
-						{
-							sp.adderror(PE_CHUNK_BADEXP);
-							return PS_ERROR;
-						}
-						return PS_NORMAL;
-					}
-					desttype = DT_FUNCTION;
-					break;
-				case F_ME:
-					desttype = DT_ME;
-					destobj = sp.getobj();
-					break;
-				case F_MENU_OBJECT:
-					desttype = DT_MENU_OBJECT;
-					break;
-				case F_TARGET:
-					desttype = DT_TARGET;
-					break;
-				// MW-2008-11-05: [[ Owner Reference ]] If we encounter 'the owner of ...' then
-				//   parse the syntax as:
-				//     'the' owner [ 'of' ] <chunk>
-				//     owner 'of' <chunk>
-				case F_OWNER:
-					desttype = DT_OWNER;
-					if (sp . skip_token(SP_FACTOR, TT_OF) != PS_NORMAL && !doingthe)
-					{
-						sp.adderror(PE_PROPERTY_NOTOF);
-						return PS_ERROR;
-					}
-					// OXT-Beyond: (no room for one more)
-					if (sp.istoodeep())
-						return PS_ERROR;
-					source = new (nothrow) OXTChunk(False);
-					if (static_cast<OXTChunk *>(source) -> parse(sp, False) != PS_NORMAL)
-					{
-						sp.adderror(PE_PROPERTY_BADCHUNK);
-						return PS_ERROR;
-					}
-					return PS_NORMAL;
-				case F_TEMPLATE_STACK:
-				case F_TEMPLATE_AUDIO_CLIP:
-				case F_TEMPLATE_VIDEO_CLIP:
-				case F_TEMPLATE_GROUP:
-				case F_TEMPLATE_CARD:
-				case F_TEMPLATE_BUTTON:
-				case F_TEMPLATE_FIELD:
-				case F_TEMPLATE_IMAGE:
-				case F_TEMPLATE_SCROLLBAR:
-				case F_TEMPLATE_PLAYER:
-				case F_TEMPLATE_GRAPHIC:
-				case F_TEMPLATE_EPS:
-					desttype = (Dest_type)(te->which - F_TEMPLATE_BUTTON + DT_BUTTON);
-					break;
-				case F_SELECTED_OBJECT:
-					desttype = DT_SELECTED;
-					break;
-				case F_TOP_STACK:
-					desttype = DT_TOP_STACK;
-					break;
-				case F_CLICK_STACK:
-					desttype = DT_CLICK_STACK;
-					break;
-				case F_MOUSE_STACK:
-					desttype = DT_MOUSE_STACK;
-					break;
-				default: /* function */
-					if (need_target && desttype != DT_ISDEST)
-					{
-						if (doingthe)
-							sp.backup();
-						sp.backup();
-						if (sp.parseexp(True, False, &source) != PS_NORMAL)
-						{
-							sp.adderror(PE_CHUNK_BADEXP);
-							return PS_ERROR;
-						}
-						// MW-2013-06-20: [[ Bug 10966 ]] Make sure we mark the chunk as being of
-						//   'expression' type. This means 'source' will be evaluated and then parsed
-						//   as a control reference in 'getobj()' context. This has wider implications
-						//   that just 'controlAtLoc()' - it means any function used on the rhs of
-						//   'of' for properties will now function correctly.
-						desttype = DT_EXPRESSION;
-						return PS_NORMAL;
-					}
-					else
-					{
-						sp.backup();
-						if (need_target)
-							return PS_ERROR;
-						return PS_NORMAL;
-					}
-				}
-				if (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
-					if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
-					{
-						sp.adderror(PE_CHUNK_BADEXP);
-						return PS_ERROR;
-					}
-				return PS_NORMAL;
-			default: /* factor */
-				if (need_target)
-				{
-					if (!noobjectchunks())
-					{
-						sp.adderror(PE_CHUNK_NOCHUNK);
-						return PS_ERROR;
-					}
-					if (desttype != DT_UNDEFINED)
-					{
-						sp.adderror(PE_CHUNK_BADDEST);
-						return PS_ERROR;
-					}
-					if (doingthe)
-						sp.backup();
-					sp.backup();
-					if (sp.parseexp(True, False, &source) != PS_NORMAL)
-					{
-						sp.adderror(PE_CHUNK_BADEXP);
-						return PS_ERROR;
-					}
-				}
-				else
-					sp.backup();
-				return PS_NORMAL;
-			}
-		}
-		else
-		{ /* token type != ST_ID */
-			if (need_target)
-			{
-				if (!noobjectchunks())
-				{
-					sp.adderror(PE_CHUNK_NOCHUNK);
-					return PS_ERROR;
-				}
-				if (desttype != DT_UNDEFINED)
-				{
-					sp.adderror(PE_CHUNK_BADDEST);
-					return PS_ERROR;
-				}
-				sp.backup();
-				if (sp.parseexp(True, True, &source) != PS_NORMAL)
-				{
-					sp.adderror(PE_CHUNK_BADEXP);
-					return PS_ERROR;
-				}
-
-				// MW-2007-07-03: [[ Bug 1925 ]] We have just parsed an expression so set
-				//   the desttype appropriately. This means things such as the foo of (...)
-				//   works correctly.
-				desttype = DT_EXPRESSION;
-			}
-			else
-				sp.backup();
+			marked = True;
 			break;
+		case TT_CHUNK:
+			// MW-2013-08-05: [[ ThisMe ]] If 'this' is followed by 'me' we become 'this me'.
+			if (te->which == CT_THIS &&
+				sp . skip_token(SP_FACTOR, TT_FUNCTION, F_ME) == PS_NORMAL)
+			{
+				// Destination type is 'this me' handled in OXTChunk::getobj()
+				desttype = DT_THIS_ME;
+				// Destination object is the script being compiled
+				destobj = sp.getobj();
+				// Nothing can come after 'this me' so return success.
+				return PS_NORMAL;
+			}
+
+			switch (ct_class((Chunk_term)te->which))
+			{
+			case CT_ORDINAL:
+				oterm = (Chunk_term)te->which;
+				break;
+			case CT_TYPES:
+				if (parse_part(sp, (Chunk_term)te->which, oterm, lterm, curref) != PS_NORMAL)
+					return PS_ERROR;
+				// All text chunks and the element chunk need a target
+				if (lterm < CT_LINE)
+					need_target = False;
+				break;
+			default: /* chunk class */
+				sp.adderror(PE_CHUNK_BADCHUNK);
+				return PS_ERROR;
+			}
+			doingthe = False;
+			break;
+		case TT_FUNCTION:
+			return parse_function(sp, (Functions)te->which, doingthe, need_target);
+		default: /* factor */
+			if (need_target)
+				return parse_only_source(sp, doingthe, False);
+			sp.backup();
+			return PS_NORMAL;
 		}
 	}
-	return PS_NORMAL;
 }
 
 // OXT-Beyond: OXTChunk::findnonstatic, for one of its text chunks
@@ -813,214 +777,569 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObject *&r_object, uint4&
     r_parid = t_obj_ptr . part_id;
 }
 
-void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Boolean p_recurse)
+// OXT-Beyond: getoptionalobj looks for an object from the outside in: what the reference starts
+//   at, and then, as far as it has them, a stack, a background, a card, the groups and the
+//   controls, each in what the last one found. A function below does one of these: x_object is
+//   where it looks, and becomes what it finds. It is false if there is no more to look for, with
+//   an error or without one.
+
+// The id, or the name or number, that says which one a part of the reference is. What gives it can
+//   be a function, and that can delete p_place, the object that the part is looked for in ("button
+//   nextName() of card 2"): then there is no such object
+static bool OXTChunkEvalId(OXTExecContext& ctxt, const OXTObjectPtr& p_place, OXTCRef *p_part, Exec_errors p_error, uint4& r_id)
 {
-    OXTObjectPtr t_object;
-    t_object . object = nil;
-    t_object . part_id = 0;
-    
-    // OXT-Beyond: what the next part of the reference is looked for in. A
-    //   function can say which one it is, and delete that place ("button
-    //   nextName() of card 2"): then there is no such object
     OXTObjectHandle t_place;
+    t_place = p_place . object;
+    return ctxt . EvalExprAsStrictUInt(p_part -> startpos, p_error, r_id) &&
+        ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET);
+}
 
-    r_object . object = nil;
-    r_object . part_id = 0;
+static bool OXTChunkEvalName(OXTExecContext& ctxt, const OXTObjectPtr& p_place, OXTCRef *p_part, Exec_errors p_error, OXTNameRef& r_name)
+{
+    OXTObjectHandle t_place;
+    t_place = p_place . object;
+    return ctxt . EvalExprAsNameRef(p_part -> startpos, p_error, r_name) &&
+        ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET);
+}
 
-    if (desttype != DT_UNDEFINED && desttype != DT_ISDEST)
+// The object that an expression or a variable names
+bool OXTChunk::getobj_in_text(OXTExecContext& ctxt, OXTObjectPtr& r_object, Boolean p_recurse)
+{
+    // SN-2013-11-7: If no recurse, there is no error to trigger
+    // Otherwise, the caller gets a 'marred' context with an error
+    if (!p_recurse)
+        return false;
+
+    OXTAutoStringRef t_value;
+    if (desttype == DT_EXPRESSION)
+        ctxt . EvalExprAsStringRef(source, EE_CHUNK_BADOBJECTEXP, &t_value);
+    else
+        ctxt . EvalExprAsStringRef(destvar, EE_CHUNK_BADOBJECTEXP, &t_value);
+
+    if (ctxt . HasError())
+        return false;
+
+    // SN-2014-04-08 [[ Bug 12147 ]] create button in group command fails 
+    OXTScriptPoint sp(ctxt, *t_value);
+    OXTChunk *tchunk = new (nothrow) OXTChunk(False);
+    bool t_error = true;
     {
-        if (desttype == DT_EXPRESSION || desttype == DT_VARIABLE)
-        {
-            bool t_error = true;
-            OXTAutoStringRef t_value;
-            if (p_recurse)
-            {
-                if (desttype == DT_EXPRESSION)
-                    ctxt . EvalExprAsStringRef(source, EE_CHUNK_BADOBJECTEXP, &t_value);
-                else
-                    ctxt . EvalExprAsStringRef(destvar, EE_CHUNK_BADOBJECTEXP, &t_value);
+        OXTErrorsLocked t_locked;
+        Symbol_type type;
+        if (tchunk->parse(sp, False) == PS_NORMAL
+                && sp.next(type) == PS_EOF)
+            t_error = false;
+    }
 
-                if (ctxt . HasError())
-                    return;
-/*
-                OXTAutoValueRef t_value;
-                ep . copyasvalueref(&t_value);
-                OXTEngineEvalValueAsObject(ctxt, *t_value, t_object);
-*/
+    if (!t_error)
+    {
+        if (tchunk->getobj(ctxt, r_object, False))
+            take_components(tchunk);
+        else
+            t_error = true;
+    }
 
-                // SN-2014-04-08 [[ Bug 12147 ]] create button in group command fails 
-                OXTScriptPoint sp(ctxt, *t_value);
-                OXTChunk *tchunk = new (nothrow) OXTChunk(False);
-                {
-                    OXTErrorsLocked t_locked;
-                    Symbol_type type;
-                    if (tchunk->parse(sp, False) == PS_NORMAL
-                            && sp.next(type) == PS_EOF)
-                        t_error = false;
-                }
-                
-                if (!t_error)
-                {
-                    if (tchunk->getobj(ctxt, t_object, False))
-                        take_components(tchunk);
-                    else
-                        t_error= true;
-                }
-                
-                delete tchunk;
-            }
-            // SN-2013-11-7: If no recurse, there is no error to trigger
-            // Otherwise, the caller gets a 'marred' context with an error
-            else
-                return;
+    delete tchunk;
 
-            if (t_error)
-            {
-                ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP, *t_value);
-                return;
-            }
-        }
-        else if (desttype == DT_OWNER)
-        {
+    if (t_error)
+    {
+        ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP, *t_value);
+        return false;
+    }
+    return true;
+}
+
+// The object of a function that has one, as in "the clickField" (nil if there is none now)
+void OXTChunk::getobj_of_function(OXTExecContext& ctxt, OXTObjectPtr& r_object)
+{
+    switch (function)
+    {
+        case F_CLICK_CHUNK:
+        case F_CLICK_CHAR_CHUNK:
+        case F_CLICK_FIELD:
+        case F_CLICK_LINE:
+        case F_CLICK_TEXT:
+            OXTInterfaceEvalClickFieldAsObject(ctxt, r_object);
+            break;
+        case F_SELECTED_CHUNK:
+        case F_SELECTED_FIELD:
+        case F_SELECTED_LINE:
+        case F_SELECTED_TEXT:
+            OXTInterfaceEvalSelectedFieldAsObject(ctxt, r_object);
+            break;
+        case F_SELECTED_IMAGE:
+            OXTInterfaceEvalSelectedImageAsObject(ctxt, r_object);
+            break;
+        case F_FOUND_CHUNK:
+        case F_FOUND_FIELD:
+        case F_FOUND_LINE:
+        case F_FOUND_TEXT:
+            OXTInterfaceEvalFoundFieldAsObject(ctxt, r_object);
+            break;
+        case F_MOUSE_CONTROL:
+        case F_MOUSE_CHUNK:
+        case F_MOUSE_CHAR_CHUNK:
+        case F_MOUSE_LINE:
+        case F_MOUSE_TEXT:
+            OXTInterfaceEvalMouseControlAsObject(ctxt, r_object);
+            break;
+        case F_FOCUSED_OBJECT:
+            OXTInterfaceEvalFocusedObjectAsObject(ctxt, r_object);
+            break;
+        case F_DRAG_SOURCE:
+            OXTPasteboardEvalDragSourceAsObject(ctxt, r_object);
+            break;
+        case F_DRAG_DESTINATION:
+            OXTPasteboardEvalDragDestinationAsObject(ctxt, r_object);
+            break;
+        case F_DROP_CHUNK:
+            OXTPasteboardEvalDropChunkAsObject(ctxt, r_object);
+            break;
+        default:
+            break;
+    }
+}
+
+// What the reference starts at when it is not a stack: an object that has a word of its own, or
+// that an expression names
+bool OXTChunk::getobj_at_start(OXTExecContext& ctxt, OXTObjectPtr& x_object, Boolean p_recurse)
+{
+    if (desttype >= DT_FIRST_OBJECT && desttype < DT_LAST_OBJECT)
+        OXTEngineEvalTemplateAsObject(ctxt, desttype, x_object);
+    else switch(desttype)
+    {
+        case DT_EXPRESSION:
+        case DT_VARIABLE:
+            if (!getobj_in_text(ctxt, x_object, p_recurse))
+                return false;
+            break;
+        case DT_OWNER:
             // MW-2008-11-05: [[ Owner Reference ]] If the desttype is DT_OWNER it means that <source>
             //   must point to an OXTChunk object (as that's how its parsed).
             //   In this case attempt to evaluate it and then step up one in the ownership chain. Note
             //   that we can't step higher than a mainstack, so we set objptr to NULL in this case.
             // OXT-Beyond: (and there can be no room for as many of them as are in each other)
             if (OXTExecIsTooDeep(ctxt) ||
-                !static_cast<OXTChunk *>(source) -> getobj(ctxt, t_object, True))
+                !static_cast<OXTChunk *>(source) -> getobj(ctxt, x_object, True))
             {
                 ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
-                return;
+                return false;
             }
 
-            OXTEngineEvalOwnerAsObject(ctxt, t_object, t_object);
-        }
-        else if (desttype >= DT_FIRST_OBJECT && desttype < DT_LAST_OBJECT)
-        {
-            OXTEngineEvalTemplateAsObject(ctxt, desttype, t_object);
-        }
-        else
-        {
-            switch(desttype)
+            OXTEngineEvalOwnerAsObject(ctxt, x_object, x_object);
+            break;
+        case DT_THIS_ME:
+            x_object . object = destobj;
+            x_object . part_id = 0;
+            break;
+        case DT_ME:
+            //OXTEngineEvalMeAsObject(ctxt, x_object);
+            if (ctxt . GetParentScript() == NULL)
             {
-                case DT_THIS_ME:
-                    t_object . object = destobj;
-                    t_object . part_id = 0;
-                    break;
-                case DT_ME:
-                    //OXTEngineEvalMeAsObject(ctxt, t_object);
-                    if (ctxt . GetParentScript() == NULL)
-                    {
-                        t_object . object = destobj;
-                        t_object . part_id = 0;
-                    }
-                    else
-                        t_object = ctxt . GetObjectPtr();
-                    break;
-                case DT_MENU_OBJECT:
-                    OXTEngineEvalMenuObjectAsObject(ctxt, t_object);
-                    break;
-                case DT_TARGET:
-                    OXTEngineEvalTargetAsObject(ctxt, t_object);
-                    break;
-                case DT_ERROR:
-                    OXTEngineEvalErrorObjectAsObject(ctxt, t_object);
-                    break;
-                case DT_SELECTED:
-                    OXTInterfaceEvalSelectedObjectAsObject(ctxt, t_object);
-                    break;
-                case DT_TOP_STACK:
-                    OXTInterfaceEvalTopStackAsObject(ctxt, t_object);
-                    break;
-                case DT_CLICK_STACK:
-                    OXTInterfaceEvalClickStackAsObject(ctxt, t_object);
-                    break;
-                case DT_MOUSE_STACK:
-                    OXTInterfaceEvalMouseStackAsObject(ctxt, t_object);
-                    break;
-                case DT_FUNCTION:
-                    switch (function)
-                {
-                    case F_CLICK_CHUNK:
-                    case F_CLICK_CHAR_CHUNK:
-                    case F_CLICK_FIELD:
-                    case F_CLICK_LINE:
-                    case F_CLICK_TEXT:
-                        OXTInterfaceEvalClickFieldAsObject(ctxt, t_object);
-                        break;
-                    case F_SELECTED_CHUNK:
-                    case F_SELECTED_FIELD:
-                    case F_SELECTED_LINE:
-                    case F_SELECTED_TEXT:
-                        OXTInterfaceEvalSelectedFieldAsObject(ctxt, t_object);
-                        break;
-                    case F_SELECTED_IMAGE:
-                        OXTInterfaceEvalSelectedImageAsObject(ctxt, t_object);
-                        break;
-                    case F_FOUND_CHUNK:
-                    case F_FOUND_FIELD:
-                    case F_FOUND_LINE:
-                    case F_FOUND_TEXT:
-                        OXTInterfaceEvalFoundFieldAsObject(ctxt, t_object);
-                        break;
-                    case F_MOUSE_CONTROL:
-                    case F_MOUSE_CHUNK:
-                    case F_MOUSE_CHAR_CHUNK:
-                    case F_MOUSE_LINE:
-                    case F_MOUSE_TEXT:
-                        OXTInterfaceEvalMouseControlAsObject(ctxt, t_object);
-                        break;
-                    case F_FOCUSED_OBJECT:
-                        OXTInterfaceEvalFocusedObjectAsObject(ctxt, t_object);
-                        break;
-                    case F_DRAG_SOURCE:
-                        OXTPasteboardEvalDragSourceAsObject(ctxt, t_object);
-                        break;
-                    case F_DRAG_DESTINATION:
-                        OXTPasteboardEvalDragDestinationAsObject(ctxt, t_object);
-                        break;
-                    case F_DROP_CHUNK:
-                        OXTPasteboardEvalDropChunkAsObject(ctxt, t_object);
-                        break;
-                    default:
-                        break;
-                }
-                    break;
-                default:
-                    break;
+                x_object . object = destobj;
+                x_object . part_id = 0;
+            }
+            else
+                x_object = ctxt . GetObjectPtr();
+            break;
+        case DT_MENU_OBJECT:
+            OXTEngineEvalMenuObjectAsObject(ctxt, x_object);
+            break;
+        case DT_TARGET:
+            OXTEngineEvalTargetAsObject(ctxt, x_object);
+            break;
+        case DT_ERROR:
+            OXTEngineEvalErrorObjectAsObject(ctxt, x_object);
+            break;
+        case DT_SELECTED:
+            OXTInterfaceEvalSelectedObjectAsObject(ctxt, x_object);
+            break;
+        case DT_TOP_STACK:
+            OXTInterfaceEvalTopStackAsObject(ctxt, x_object);
+            break;
+        case DT_CLICK_STACK:
+            OXTInterfaceEvalClickStackAsObject(ctxt, x_object);
+            break;
+        case DT_MOUSE_STACK:
+            OXTInterfaceEvalMouseStackAsObject(ctxt, x_object);
+            break;
+        case DT_FUNCTION:
+            getobj_of_function(ctxt, x_object);
+            break;
+        default:
+            break;
+    }
+
+    if (x_object . object == nil)
+    {
+        ctxt . LegacyThrow(EE_CHUNK_NOTARGET);
+        return false;
+    }
+    return true;
+}
+
+// The stack, and a second one that is looked for among the substacks of the first
+bool OXTChunk::getobj_stack(OXTExecContext& ctxt, OXTObjectPtr& x_object)
+{
+    OXTInterfaceEvalStackOfObject(ctxt, x_object, x_object);
+
+    // OXT-Beyond: a function that gives the name or the id can delete the
+    //   stack that this one is looked for from
+    OXTObjectHandle t_place;
+    switch (stack->etype)
+    {
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            t_place = x_object . object;
+            if (!ctxt . EvalExprAsNameRef(stack -> startpos, EE_CHUNK_BADSTACKEXP, &t_expression))
+                return false;
+
+            if (!t_place . IsValid())
+                OXTInterfaceEvalDefaultStackAsObject(ctxt, x_object);
+
+            OXTInterfaceEvalStackOfStackByName(ctxt, x_object, *t_expression, x_object);
+        }
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            t_place = x_object . object;
+            if (!ctxt . EvalExprAsStrictUInt(stack -> startpos, EE_CHUNK_BADSTACKEXP, t_id))
+                return false;
+
+            if (!t_place . IsValid())
+                OXTInterfaceEvalDefaultStackAsObject(ctxt, x_object);
+
+            OXTInterfaceEvalStackOfStackById(ctxt, x_object, t_id, x_object);
+        }
+            break;
+        case CT_THIS:
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADSTACKEXP);
+            return false;
+    }
+
+    if (stack->next == NULL)
+        return true;
+
+    switch (stack->next->etype)
+    {
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, stack -> next, EE_CHUNK_BADSTACKEXP, &t_expression))
+                return false;
+
+            OXTInterfaceEvalSubstackOfStackByName(ctxt, x_object, *t_expression, x_object);
+        }
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, stack -> next, EE_CHUNK_BADSTACKEXP, t_id))
+                return false;
+
+            OXTInterfaceEvalSubstackOfStackById(ctxt, x_object, t_id, x_object);
+        }
+            break;
+        case CT_THIS:
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADSTACKEXP);
+            return false;
+    }
+    return true;
+}
+
+// An audio or a video clip, which is the stack's
+bool OXTChunk::getobj_clip(OXTExecContext& ctxt, OXTObjectPtr& x_object)
+{
+    bool t_is_audio = object -> otype == CT_AUDIO_CLIP;
+    OXTInterfaceEvalStackOfObject(ctxt, x_object, x_object);
+    switch (ct_class(object -> etype))
+    {
+        case CT_ORDINAL:
+            if (t_is_audio)
+                OXTInterfaceEvalAudioClipOfStackByOrdinal(ctxt, x_object, object -> etype, x_object);
+            else
+                OXTInterfaceEvalVideoClipOfStackByOrdinal(ctxt, x_object, object -> etype, x_object);
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, object, EE_CHUNK_BADOBJECTEXP, t_id))
+                return false;
+
+            if (t_is_audio)
+                OXTInterfaceEvalAudioClipOfStackById(ctxt, x_object, t_id, x_object);
+            else
+                OXTInterfaceEvalVideoClipOfStackById(ctxt, x_object, t_id, x_object);
+        }
+            break;
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, object, EE_CHUNK_BADOBJECTEXP, &t_expression))
+                return false;
+
+            if (t_is_audio)
+                OXTInterfaceEvalAudioClipOfStackByName(ctxt, x_object, *t_expression, x_object);
+            else
+                OXTInterfaceEvalVideoClipOfStackByName(ctxt, x_object, *t_expression, x_object);
+        }
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
+            break;
+    }
+    return !ctxt . HasError();
+}
+
+// The background, or if a card of it comes next, the stack with the background in its part_id
+bool OXTChunk::getobj_background(OXTExecContext& ctxt, OXTObjectPtr& x_object)
+{
+    OXTInterfaceEvalStackOfObject(ctxt, x_object, x_object);
+    switch (ct_class(background->etype))
+    {
+        case CT_ORDINAL:
+            if (card == nil)
+                OXTInterfaceEvalBackgroundOfStackByOrdinal(ctxt, x_object, background -> etype, x_object);
+            else
+                OXTInterfaceEvalStackWithBackgroundByOrdinal(ctxt, x_object, background -> etype, x_object);
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, background, EE_CHUNK_BADBACKGROUNDEXP, t_id))
+                return false;
+
+            if (card == nil)
+                OXTInterfaceEvalBackgroundOfStackById(ctxt, x_object, t_id, x_object);
+            else
+                OXTInterfaceEvalStackWithBackgroundById(ctxt, x_object, t_id, x_object);
+        }
+            break;
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, background, EE_CHUNK_BADBACKGROUNDEXP, &t_expression))
+                return false;
+
+            if (card == nil)
+                OXTInterfaceEvalBackgroundOfStackByName(ctxt, x_object, *t_expression, x_object);
+            else
+                OXTInterfaceEvalStackWithBackgroundByName(ctxt, x_object, *t_expression, x_object);
+        }
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADBACKGROUNDEXP);
+            return false;
+    }
+    return true;
+}
+
+bool OXTChunk::getobj_card(OXTExecContext& ctxt, OXTObjectPtr& x_object)
+{
+    // OXT-Beyond: the stack, and in its part_id the background that the card is of
+    if (background == nil)
+        OXTInterfaceEvalStackWithOptionalBackground(ctxt, x_object, x_object);
+    switch (ct_class(card->etype))
+    {
+        case CT_DIRECT:
+            // recent
+            break;
+        case CT_ORDINAL:
+            if (x_object . part_id != 0)
+                OXTInterfaceEvalCardOfBackgroundByOrdinal(ctxt, x_object, marked, card -> etype, x_object);
+            else
+                OXTInterfaceEvalCardOfStackByOrdinal(ctxt, x_object, marked, card -> etype, x_object);
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, card, EE_CHUNK_BADCARDEXP, t_id))
+                return false;
+
+            if (x_object . part_id != 0)
+                OXTInterfaceEvalCardOfBackgroundById(ctxt, x_object, marked, t_id, x_object);
+            else
+                OXTInterfaceEvalCardOfStackById(ctxt, x_object, marked, t_id, x_object);
+        }
+            break;
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, card, EE_CHUNK_BADCARDEXP, &t_expression))
+                return false;
+
+            if (x_object . part_id != 0)
+                OXTInterfaceEvalCardOfBackgroundByName(ctxt, x_object, marked, *t_expression, x_object);
+            else
+                OXTInterfaceEvalCardOfStackByName(ctxt, x_object, marked, *t_expression, x_object);
+        }
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADCARDEXP);
+            return false;
+    }
+    return true;
+}
+
+// One of the groups, in the card or in the group around it
+bool OXTChunk::getobj_group(OXTExecContext& ctxt, OXTCRef *p_group, OXTObjectPtr& x_object)
+{
+    switch (ct_class(p_group -> etype))
+    {
+        case CT_ORDINAL:
+            if (x_object . object -> gettype() == CT_CARD)
+                OXTInterfaceEvalGroupOfCardByOrdinal(ctxt, x_object, p_group -> ptype, p_group -> etype, x_object);
+            else
+                OXTInterfaceEvalGroupOfGroupByOrdinal(ctxt, x_object, p_group -> etype, x_object);
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, p_group, EE_CHUNK_BADBACKGROUNDEXP, t_id))
+                return false;
+
+            // MW-2011-08-09: [[ Groups ]] If there was an explicit stack reference,
+            //   but no explicit card, we search the stack directly for the CT_ID
+            //   case.
+            // (Assuming the group wasn't found on the card)
+            // (if we have a group then it is irrelevant.)
+            if (x_object . object -> gettype() != CT_CARD)
+                OXTInterfaceEvalGroupOfGroupById(ctxt, x_object, t_id, x_object);
+            else if (stack != nil && card == nil)
+                OXTInterfaceEvalGroupOfCardOrStackById(ctxt, x_object, p_group -> ptype, t_id, x_object);
+            else
+                OXTInterfaceEvalGroupOfCardById(ctxt, x_object, p_group -> ptype, t_id, x_object);
+        }
+            break;
+        case CT_EXPRESSION:
+        {
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, p_group, EE_CHUNK_BADBACKGROUNDEXP, &t_expression))
+                return false;
+
+            if (x_object . object -> gettype() == CT_CARD)
+                OXTInterfaceEvalGroupOfCardByName(ctxt, x_object, p_group -> ptype, *t_expression, x_object);
+            else
+                OXTInterfaceEvalGroupOfGroupByName(ctxt, x_object, *t_expression, x_object);
+        }
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADBACKGROUNDEXP);
+            return false;
+    }
+    return true;
+}
+
+// One of the controls, in the card or the group, or in the one around it, which can be a group too
+bool OXTChunk::getobj_control(OXTExecContext& ctxt, OXTCRef *p_control, OXTObjectPtr& x_object)
+{
+    if (p_control -> otype == CT_MENU)
+        OXTInterfaceEvalMenubarAsObject(ctxt, x_object);
+
+    switch (ct_class(p_control -> etype))
+    {
+        case CT_ORDINAL:
+            if (x_object . object -> gettype() == CT_CARD)
+                OXTInterfaceEvalObjectOfCardByOrdinal(ctxt, x_object, p_control -> otype, p_control -> ptype, p_control -> etype, x_object);
+            else if (x_object . object -> gettype() == CT_GROUP)
+                OXTInterfaceEvalObjectOfGroupByOrdinal(ctxt, x_object, p_control -> otype, p_control -> etype, x_object);
+            else
+            {
+                ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
+                return false;
+            }
+            break;
+        case CT_ID:
+        {
+            uint4 t_id;
+            if (!OXTChunkEvalId(ctxt, x_object, p_control, EE_CHUNK_BADOBJECTEXP, t_id))
+                return false;
+
+            if (x_object . object -> gettype() == CT_CARD)
+            {
+                // Stack override handles the case of 'control id ...' where there is no card
+                // reference. It enables access to top-level objects in the stack via id.
+                // If we are in stack override mode, then search the stack *after*
+                // searching the card as searching the stack will take longer.
+                if (card == nil)
+                    OXTInterfaceEvalObjectOfCardOrStackById(ctxt, x_object, p_control -> otype, p_control -> ptype, t_id, x_object);
+                else
+                    OXTInterfaceEvalObjectOfCardById(ctxt, x_object, p_control -> otype, p_control -> ptype, t_id, x_object);
+            }
+            else if (x_object . object -> gettype() == CT_GROUP)
+            {
+                // if we have a group then stack override is irrelevant.
+                OXTInterfaceEvalObjectOfGroupById(ctxt, x_object, p_control -> otype, t_id, x_object);
+            }
+            else
+            {
+                ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
+                return false;
             }
         }
-        if (t_object . object == nil)
+            break;
+        case CT_EXPRESSION:
         {
-            ctxt . LegacyThrow(EE_CHUNK_NOTARGET);
+            OXTNewAutoNameRef t_expression;
+            if (!OXTChunkEvalName(ctxt, x_object, p_control, EE_CHUNK_BADOBJECTEXP, &t_expression))
+                return false;
+
+            if (x_object . object -> gettype() == CT_CARD)
+                OXTInterfaceEvalObjectOfCardByName(ctxt, x_object, p_control -> otype, p_control -> ptype, *t_expression, x_object);
+            else if (x_object . object -> gettype() == CT_GROUP)
+                OXTInterfaceEvalObjectOfGroupByName(ctxt, x_object, p_control -> otype, *t_expression, x_object);
+            else
+            {
+                ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
+                return false;
+            }
+        }
+            break;
+        default:
+            ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
+            return false;
+    }
+    return true;
+}
+
+// (This doesn't throw an error for an object that there is none of, but leaves
+// r_object . object nil.)
+void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Boolean p_recurse)
+{
+    r_object . object = nil;
+    r_object . part_id = 0;
+
+    OXTObjectPtr t_object;
+    t_object . object = nil;
+    t_object . part_id = 0;
+
+    if (desttype != DT_UNDEFINED && desttype != DT_ISDEST)
+    {
+        if (!getobj_at_start(ctxt, t_object, p_recurse))
+            return;
+
+        Chunk_term t_type = t_object . object -> gettype();
+        if (OXTChunkTermIsControl(t_type) && t_type != CT_GROUP)
+        {
+            // Nothing is in a control, which has the id of its card
+            OXTCard *t_card;
+            t_card = t_object . object -> getcard(t_object . part_id);
+            if (t_card != nil)
+            {
+                r_object . object = t_object . object;
+                r_object . part_id = t_card -> getid();
+            }
             return;
         }
-
-		Chunk_term t_type = t_object . object -> gettype();
-		if (OXTChunkTermIsControl(t_type) && t_type != CT_GROUP)
-        {
-                OXTCard *t_card;
-                t_card = t_object . object -> getcard(t_object . part_id);
-                if (t_card == nil)
-                {
-                    // Optional obj: this doesn't throw an error
-                    //  but rather leave r_object . object set to nil
-                    return;
-                }
-
-                t_object . part_id = t_card -> getid();
-                r_object . object = t_object . object;
-                r_object . part_id = t_object . part_id;
-                return;
-		}
     }
     else if (noobjectchunks())
-    {
-        // Optional obj: this doesn't throw an error
-        //  but rather leave r_object . object set to nil
         return;
-    }
     else if (url != nil)
     {
         if (stack -> etype == CT_EXPRESSION)
@@ -1033,182 +1352,20 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
         }
     }
     else
-    {
         OXTInterfaceEvalDefaultStackAsObject(ctxt, t_object);
-    }
 
-    if (stack != nil)
-    {
-        OXTInterfaceEvalStackOfObject(ctxt, t_object, t_object);
-        switch (stack->etype)
-        {
-            case CT_EXPRESSION:
-            {
-                OXTNewAutoNameRef t_expression;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsNameRef(stack -> startpos, EE_CHUNK_BADSTACKEXP, &t_expression))
-                    return;
-
-                // OXT-Beyond: a function that gives the name can delete the
-                //   stack that this one is looked for from
-                if (!t_place . IsValid())
-                    OXTInterfaceEvalDefaultStackAsObject(ctxt, t_object);
-
-                OXTInterfaceEvalStackOfStackByName(ctxt, t_object, *t_expression, t_object);
-
-            }
-                break;
-            case CT_ID:
-            {
-                uint4 t_id;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsStrictUInt(stack -> startpos, EE_CHUNK_BADSTACKEXP, t_id))
-                    return;
-
-                if (!t_place . IsValid())
-                    OXTInterfaceEvalDefaultStackAsObject(ctxt, t_object);
-
-                OXTInterfaceEvalStackOfStackById(ctxt, t_object, t_id, t_object);
-            }
-                break;
-            case CT_THIS:
-                break;
-            default:
-                ctxt . LegacyThrow(EE_CHUNK_BADSTACKEXP);
-                return;
-        }
-
-        if (stack->next != NULL)
-        {
-            switch (stack->next->etype)
-            {
-                case CT_EXPRESSION:
-                {
-                    OXTNewAutoNameRef t_expression;
-                    t_place = t_object . object;
-                    if (!ctxt . EvalExprAsNameRef(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, &t_expression) ||
-                        !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                        return;
-
-                    OXTInterfaceEvalSubstackOfStackByName(ctxt, t_object, *t_expression, t_object);
-                }
-                    break;
-                case CT_ID:
-                {
-                    uint4 t_id;
-                    t_place = t_object . object;
-                    if (!ctxt . EvalExprAsStrictUInt(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, t_id) ||
-                        !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                        return;
-
-                    OXTInterfaceEvalSubstackOfStackById(ctxt, t_object, t_id, t_object);
-                }
-                    break;
-                case CT_THIS:
-                    break;
-                default:
-                    ctxt . LegacyThrow(EE_CHUNK_BADSTACKEXP);
-                    return;
-            }
-        }
-    }
+    if (stack != nil && !getobj_stack(ctxt, t_object))
+        return;
 
     if (object != nil && (object->otype == CT_AUDIO_CLIP || object->otype == CT_VIDEO_CLIP))
     {
-        OXTInterfaceEvalStackOfObject(ctxt, t_object, t_object);
-        switch (ct_class(object -> etype))
-        {
-            case CT_ORDINAL:
-                if (object -> otype == CT_AUDIO_CLIP)
-                    OXTInterfaceEvalAudioClipOfStackByOrdinal(ctxt, t_object, object -> etype, t_object);
-                else
-                    OXTInterfaceEvalVideoClipOfStackByOrdinal(ctxt, t_object, object -> etype, t_object);
-                break;
-            case CT_ID:
-            {
-                uint4 t_id;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsStrictUInt(object -> startpos, EE_CHUNK_BADOBJECTEXP, t_id) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (object -> otype == CT_AUDIO_CLIP)
-                    OXTInterfaceEvalAudioClipOfStackById(ctxt, t_object, t_id, t_object);
-                else
-                    OXTInterfaceEvalVideoClipOfStackById(ctxt, t_object, t_id, t_object);
-            }
-                break;
-            case CT_EXPRESSION:
-            {
-                OXTNewAutoNameRef t_expression;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsNameRef(object -> startpos, EE_CHUNK_BADOBJECTEXP, &t_expression) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (object -> otype == CT_AUDIO_CLIP)
-                    OXTInterfaceEvalAudioClipOfStackByName(ctxt, t_object, *t_expression, t_object);
-                else
-                    OXTInterfaceEvalVideoClipOfStackByName(ctxt, t_object, *t_expression, t_object);
-            }
-                break;
-            default:
-                ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
-                break;
-        }
-        if (!ctxt . HasError())
-        {
-            r_object . object = t_object . object;
-            r_object . part_id = t_object . part_id;
-        }
-
+        if (getobj_clip(ctxt, t_object))
+            r_object = t_object;
         return;
     }
 
-    if (background != nil)
-    {
-        OXTInterfaceEvalStackOfObject(ctxt, t_object, t_object);
-        switch (ct_class(background->etype))
-        {
-            case CT_ORDINAL:
-                if (card == nil)
-                    OXTInterfaceEvalBackgroundOfStackByOrdinal(ctxt, t_object, background -> etype, t_object);
-                else
-                    OXTInterfaceEvalStackWithBackgroundByOrdinal(ctxt, t_object, background -> etype, t_object);
-                break;
-            case CT_ID:
-            {
-                uint4 t_id;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsStrictUInt(background -> startpos, EE_CHUNK_BADBACKGROUNDEXP, t_id) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (card == nil)
-                    OXTInterfaceEvalBackgroundOfStackById(ctxt, t_object, t_id, t_object);
-                else
-                    OXTInterfaceEvalStackWithBackgroundById(ctxt, t_object, t_id, t_object);
-            }
-                break;
-            case CT_EXPRESSION:
-            {
-                OXTNewAutoNameRef t_expression;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsNameRef(background -> startpos, EE_CHUNK_BADBACKGROUNDEXP, &t_expression) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (card == nil)
-                    OXTInterfaceEvalBackgroundOfStackByName(ctxt, t_object, *t_expression, t_object);
-                else
-                    OXTInterfaceEvalStackWithBackgroundByName(ctxt, t_object, *t_expression, t_object);
-            }
-                break;
-            default:
-                ctxt . LegacyThrow(EE_CHUNK_BADBACKGROUNDEXP);
-                return;
-        }
-    }
+    if (background != nil && !getobj_background(ctxt, t_object))
+        return;
 
     // An audio or video clip holds no cards and no controls
     if ((card != nil || group != nil || object != nil) &&
@@ -1220,52 +1377,8 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
 
     if (card != nil)
     {
-        // OXT-Beyond: the stack, and in its part_id the background that the card is of
-        if (background == nil)
-            OXTInterfaceEvalStackWithOptionalBackground(ctxt, t_object, t_object);
-        switch (ct_class(card->etype))
-        {
-            case CT_DIRECT:
-                // recent
-                break;
-            case CT_ORDINAL:
-                if (t_object . part_id != 0)
-                    OXTInterfaceEvalCardOfBackgroundByOrdinal(ctxt, t_object, marked, card -> etype, t_object);
-                else
-                    OXTInterfaceEvalCardOfStackByOrdinal(ctxt, t_object, marked, card -> etype, t_object);
-                break;
-            case CT_ID:
-            {
-                uint4 t_id;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsStrictUInt(card -> startpos, EE_CHUNK_BADCARDEXP, t_id) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (t_object . part_id != 0)
-                    OXTInterfaceEvalCardOfBackgroundById(ctxt, t_object, marked, t_id, t_object);
-                else
-                    OXTInterfaceEvalCardOfStackById(ctxt, t_object, marked, t_id, t_object);
-            }
-                break;
-            case CT_EXPRESSION:
-            {
-                OXTNewAutoNameRef t_expression;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsNameRef(card -> startpos, EE_CHUNK_BADCARDEXP, &t_expression) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (t_object . part_id != 0)
-                    OXTInterfaceEvalCardOfBackgroundByName(ctxt, t_object, marked, *t_expression, t_object);
-                else
-                    OXTInterfaceEvalCardOfStackByName(ctxt, t_object, marked, *t_expression, t_object);
-            }
-                break;
-            default:
-                ctxt . LegacyThrow(EE_CHUNK_BADCARDEXP);
-                return;
-        }
+        if (!getobj_card(ctxt, t_object))
+            return;
     }
     else if (group != nil || object != nil)
     {
@@ -1277,166 +1390,18 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
         }
     }
 
-    // MW-2011-08-09: [[ Groups ]] If there was an explicit stack reference,
-    //   but no explicit card, we search the stack directly for the CT_ID
-    //   case.
-    bool t_stack_override;
-    t_stack_override = false;
-    if (stack != nil && card == nil)
-        t_stack_override = true;
-
-    OXTCRef *tgptr = group;
-    while (tgptr != nil)
-    {
-        switch (ct_class(tgptr -> etype))
-        {
-            case CT_ORDINAL:
-//              if (tgptr == group && (card != nil || background == nil))
-                if (t_object . object -> gettype() == CT_CARD)
-                    OXTInterfaceEvalGroupOfCardByOrdinal(ctxt, t_object, tgptr -> ptype, tgptr -> etype, t_object);
-                else
-                    OXTInterfaceEvalGroupOfGroupByOrdinal(ctxt, t_object, tgptr -> etype, t_object);
-                break;
-            case CT_ID:
-            {
-                uint4 t_id;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsStrictUInt(tgptr -> startpos, EE_CHUNK_BADBACKGROUNDEXP, t_id) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                // MW-2011-08-09: [[ Groups ]] If there was an explicit stack reference,
-                //   but no explicit card, we search the stack directly for the CT_ID
-                //   case.
-                // (Assuming the group wasn't found on the card)
-//              if (tgptr == group && (card != nil || background == nil))
-                if (t_object . object -> gettype() == CT_CARD)
-                {
-                    if (t_stack_override)
-                        OXTInterfaceEvalGroupOfCardOrStackById(ctxt, t_object, tgptr -> ptype, t_id, t_object);
-                    else
-                        OXTInterfaceEvalGroupOfCardById(ctxt, t_object, tgptr -> ptype, t_id, t_object);
-                }
-                else
-                {
-                    // if we have a group then stack override is irrelevant.
-                    OXTInterfaceEvalGroupOfGroupById(ctxt, t_object, t_id, t_object);
-                }
-            }
-                break;
-            case CT_EXPRESSION:
-            {
-                OXTNewAutoNameRef t_expression;
-                t_place = t_object . object;
-                if (!ctxt . EvalExprAsNameRef(tgptr -> startpos, EE_CHUNK_BADBACKGROUNDEXP, &t_expression) ||
-                    !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                    return;
-
-                if (t_object . object -> gettype() == CT_CARD)
-                    OXTInterfaceEvalGroupOfCardByName(ctxt, t_object, tgptr -> ptype, *t_expression, t_object);
-                else
-                    OXTInterfaceEvalGroupOfGroupByName(ctxt, t_object, *t_expression, t_object);
-            }
-                break;
-            default:
-                ctxt . LegacyThrow(EE_CHUNK_BADBACKGROUNDEXP);
-                return;
-        }
-        tgptr = tgptr -> next;
-    }
-
-    // Stack override handles the case of 'control id ...' where there is no card
-    // reference. It enables access to top-level objects in the stack via id.
-
-    if (card == nil)
-        t_stack_override = true;
+    for (OXTCRef *t_group = group; t_group != nil; t_group = t_group -> next)
+        if (!getobj_group(ctxt, t_group, t_object))
+            return;
 
     // MW-2011-08-08: [[ Bug ]] Loop through chain of object chunks. This allows
     //   things like field ... of control ... of.
-    if (object != nil)
-    {
-        OXTCRef *toptr = object;
-        while (toptr != nil)
-        {
-            if (toptr -> otype == CT_MENU)
-                OXTInterfaceEvalMenubarAsObject(ctxt, t_object);
-
-            switch (ct_class(toptr -> etype))
-            {
-                case CT_ORDINAL:
-                    //                        if (toptr == object && group == nil)
-                    if (t_object . object -> gettype() == CT_CARD)
-                        OXTInterfaceEvalObjectOfCardByOrdinal(ctxt, t_object, toptr -> otype, toptr -> ptype, toptr -> etype, t_object);
-                    else if (t_object . object -> gettype() == CT_GROUP)
-                        OXTInterfaceEvalObjectOfGroupByOrdinal(ctxt, t_object, toptr -> otype, toptr -> etype, t_object);
-                    else
-                    {
-                        ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
-                        return;
-                    }
-                    break;
-                case CT_ID:
-                {
-                    uint4 t_id;
-                    t_place = t_object . object;
-                    if (!ctxt . EvalExprAsStrictUInt(toptr -> startpos, EE_CHUNK_BADOBJECTEXP, t_id) ||
-                        !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                        return;
-                    
-                    // If we are in stack override mode, then search the stack *after*
-                    // searching the card as searching the stack will take longer.
-                    //                        if (toptr == object && group == nil)
-                    if (t_object . object -> gettype() == CT_CARD)
-                    {
-                        if (t_stack_override)
-                            OXTInterfaceEvalObjectOfCardOrStackById(ctxt, t_object, toptr -> otype, toptr -> ptype, t_id, t_object);
-                        else
-                            OXTInterfaceEvalObjectOfCardById(ctxt, t_object, toptr -> otype, toptr -> ptype, t_id, t_object);
-                    }
-                    else if (t_object . object -> gettype() == CT_GROUP)
-                    {
-                        // if we have a group then stack override is irrelevant.
-                        OXTInterfaceEvalObjectOfGroupById(ctxt, t_object, toptr -> otype, t_id, t_object);
-                    }
-                    else
-                    {
-                        ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
-                        return;
-                    }
-                }
-                    break;
-                case CT_EXPRESSION:
-                {
-                    OXTNewAutoNameRef t_expression;
-                    t_place = t_object . object;
-                    if (!ctxt . EvalExprAsNameRef(toptr -> startpos, EE_CHUNK_BADOBJECTEXP, &t_expression) ||
-                        !ctxt . EnsureObjectIsThere(t_place, EE_CHUNK_NOTARGET))
-                        return;
-                    
-                    if (t_object . object -> gettype() == CT_CARD)
-                        OXTInterfaceEvalObjectOfCardByName(ctxt, t_object, toptr -> otype, toptr -> ptype, *t_expression, t_object);
-                    else if (t_object . object -> gettype() == CT_GROUP)
-                        OXTInterfaceEvalObjectOfGroupByName(ctxt, t_object, toptr -> otype, *t_expression, t_object);
-                    else
-                    {
-                        ctxt . LegacyThrow(EE_CHUNK_OBJECTNOTCONTAINER);
-                        return;
-                    }
-                }
-                    break;
-                default:
-                    ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
-                    return;
-            }
-            toptr = toptr -> next;
-        }
-    }
+    for (OXTCRef *t_control = object; t_control != nil; t_control = t_control -> next)
+        if (!getobj_control(ctxt, t_control, t_object))
+            return;
 
     if (!ctxt . HasError())
-    {
-        r_object . object = t_object . object;
-        r_object . part_id = t_object . part_id;
-    }
+        r_object = t_object;
 }
 
 bool OXTChunk::getobj(OXTExecContext &ctxt, OXTObject *&objptr, uint4 &parid, Boolean recurse)
