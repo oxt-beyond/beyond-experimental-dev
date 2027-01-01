@@ -136,13 +136,14 @@ struct Taken
 	bool full_at_once;
 	size_t nearly_full;
 	size_t too_deep;
+	void (*begin)(void *) = OXTCallStackBegin;
 };
 
 void measure_stack(void *p_context)
 {
 	Taken *r_taken = static_cast<Taken *>(p_context);
 	char t_here;
-	OXTCallStackBegin(&t_here);
+	r_taken -> begin(&t_here);
 	OXTCallStackSetRecursionLimit(100 * kMegabyte, &t_here);
 	r_taken -> full_at_once = OXTCallStackIsNearlyFull(&t_here) || OXTHandlersAreTooDeep(&t_here);
 	r_taken -> nearly_full = fill_stack(&t_here);
@@ -285,6 +286,9 @@ TEST_F(callstack, a_small_one_can_be_used_as_well)
 	const size_t kSizes[] = { 128 * kKilobyte, 256 * kKilobyte, 512 * kKilobyte, kMegabyte, 2 * kMegabyte };
 	for (size_t t_size : kSizes)
 	{
+		// (a thread can have the number of one that has ended, and a stack in its place)
+		OXTCallStackBegin(end());
+
 		Taken t_taken = {};
 		if (!call_on_a_stack(t_size, measure_stack, &t_taken))
 		{
@@ -298,6 +302,43 @@ TEST_F(callstack, a_small_one_can_be_used_as_well)
 		EXPECT_LT(t_taken . nearly_full, t_size);
 		EXPECT_GT(t_taken . too_deep, t_size / 2);
 		EXPECT_LT(t_taken . too_deep, t_size);
+	}
+}
+
+// (the main loop says it again at each message, from functions that are more or less deep)
+TEST_F(callstack, can_begin_again_and_on_another_one)
+{
+	for (void (*t_begin)(void *) : { OXTCallStackBegin, OXTCallStackBeginAgain })
+	{
+		SCOPED_TRACE(t_begin == OXTCallStackBegin ? "begin" : "begin again");
+
+		char t_here;
+		t_begin(&t_here);
+		size_t t_taken = fill_stack(&t_here);
+
+		char t_there[2000];
+		t_begin(t_there);
+		EXPECT_EQ(0u, OXTCallStackGetTaken(t_there));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+		Taken t_of_another = {};
+		t_of_another . begin = t_begin;
+		ASSERT_TRUE(call_on_a_stack(512 * kKilobyte, measure_stack, &t_of_another));
+		EXPECT_LT(t_of_another . nearly_full, 512 * kKilobyte);
+		EXPECT_GT(t_of_another . nearly_full, 256 * kKilobyte);
+
+		t_begin(&t_here);
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(&t_here));
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+		// On none that the system knows, and back
+		t_begin(end());
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(with(kMegabyte)));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
 	}
 }
 

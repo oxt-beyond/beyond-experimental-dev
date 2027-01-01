@@ -44,6 +44,9 @@ static const size_t kLeftForTheRestAtLeast = 49152;
 static const char *s_bottom = nil;
 // (the lowest address it can have, or nil when that is not known)
 static const char *s_end = nil;
+// (and how large it is then, and the thread it is of)
+static size_t s_known_size = 0;
+static uintptr_t s_known_thread = 0;
 static size_t s_left_for_the_rest = 0;
 #if !defined(__EMSCRIPTEN__)
 const char *g_call_stack_last_part = nil;
@@ -122,14 +125,36 @@ static const char *find_end(const char *p_here, size_t& r_size)
 	return t_end;
 }
 
+// (only to see whether it is the same one)
+static uintptr_t this_thread(void)
+{
+#if defined(_WIN32)
+	return GetCurrentThreadId();
+#elif defined(__EMSCRIPTEN__)
+	return 0;
+#else
+	return (uintptr_t)pthread_self();
+#endif
+}
+
 void OXTCallStackBegin(void *p_here)
 {
 	s_bottom = static_cast<const char *>(p_here);
-
-	size_t t_size;
-	s_end = find_end(s_bottom, t_size);
-	s_left_for_the_rest = OXTMin(kLeftForTheRest, OXTMax(kLeftForTheRestAtLeast, t_size / 8));
+	s_end = find_end(s_bottom, s_known_size);
+	s_known_thread = this_thread();
+	s_left_for_the_rest = OXTMin(kLeftForTheRest, OXTMax(kLeftForTheRestAtLeast, s_known_size / 8));
 	set_limited(s_limited);
+}
+
+void OXTCallStackBeginAgain(void *p_here)
+{
+	// (when the end is not known, the size is 0)
+	const char *t_here = static_cast<const char *>(p_here);
+	if (t_here >= s_end && size_t(t_here - s_end) < s_known_size &&
+		this_thread() == s_known_thread)
+		s_bottom = t_here;
+	else
+		OXTCallStackBegin(p_here);
 }
 
 uint32_t OXTCallStackGetTaken(void *p_here)

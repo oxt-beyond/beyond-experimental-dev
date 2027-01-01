@@ -38,6 +38,12 @@ void OXTCallStackInitialize(void);
 // run on another, which is a new one when the stackLimit changes.)
 void OXTCallStackBegin(void *p_here);
 
+// It begins here now, and is most often the one that it was: the main loop says this at
+// each message. The system is asked where it ends only when it is another one. (That takes
+// longer than all the rest of a message: on Linux the system reads a file of a few
+// hundred lines for it.)
+void OXTCallStackBeginAgain(void *p_here);
+
 // How many bytes of it are taken
 uint32_t OXTCallStackGetTaken(void *p_here);
 
