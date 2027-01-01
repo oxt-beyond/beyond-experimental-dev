@@ -308,7 +308,7 @@ static NSRect RectToNSRect(NSWindow *p_window, Rect p_rect)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         // Get the URL that was selected and convert to a file path
         NSURL* t_url = [[t_dialog URL] filePathURL];
@@ -1008,8 +1008,8 @@ void TAltBrowser::Print()
 	nativeView = m_web_browser;
 	
 	NSPrintInfo * info = [NSPrintInfo sharedPrintInfo];
-    [info setHorizontalPagination: NSAutoPagination];
-	[info setVerticalPagination:NSAutoPagination];
+    [info setHorizontalPagination: NSPrintingPaginationModeAutomatic];
+	[info setVerticalPagination:NSPrintingPaginationModeAutomatic];
 	[info setHorizontallyCentered:NO];
 	[info setVerticallyCentered:NO];
 	[info setOrientation:NSPaperOrientationPortrait];

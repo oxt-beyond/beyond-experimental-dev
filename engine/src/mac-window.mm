@@ -290,7 +290,7 @@ static bool s_lock_responder_change = false;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(popupWindowClosed:) name:NSWindowWillCloseNotification object:self];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(popupWindowShouldClose:) name:NSApplicationDidResignActiveNotification object:nil];
     
-    m_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask | NSOtherMouseDownMask
+    m_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
                                                       handler:^(NSEvent *incomingEvent)
                  {
                      NSEvent *result = incomingEvent;
@@ -1698,7 +1698,7 @@ void OXTMacPlatformWindow::FlushPendingDraws(void)
 			}
 			
 			NSEvent *t_event;
-			t_event = [NSApp nextEventMatchingMask: NSApplicationDefinedMask
+			t_event = [NSApp nextEventMatchingMask: NSEventMaskApplicationDefined
 										 untilDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]
 											inMode: NSEventTrackingRunLoopMode
 										   dequeue: YES];
@@ -1835,17 +1835,17 @@ void OXTMacPlatformWindow::DoMapFrameRectToContentRect(OXTRectangle p_frame, OXT
 void OXTMacPlatformWindow::ComputeCocoaStyle(NSUInteger& r_cocoa_style)
 {
 	NSUInteger t_window_style;
-	t_window_style = NSBorderlessWindowMask;
+	t_window_style = NSWindowStyleMaskBorderless;
 	if (m_has_title_widget)
-		t_window_style |= NSTitledWindowMask;
+		t_window_style |= NSWindowStyleMaskTitled;
 	if (m_has_close_widget)
-		t_window_style |= NSClosableWindowMask;
+		t_window_style |= NSWindowStyleMaskClosable;
 	if (m_has_collapse_widget)
-		t_window_style |= NSMiniaturizableWindowMask;
+		t_window_style |= NSWindowStyleMaskMiniaturizable;
 	if (m_has_size_widget)
-		t_window_style |= NSResizableWindowMask;
+		t_window_style |= NSWindowStyleMaskResizable;
 	if (m_style == kOXTPlatformWindowStylePalette)
-		t_window_style |= NSUtilityWindowMask;
+		t_window_style |= NSWindowStyleMaskUtilityWindow;
 	r_cocoa_style = t_window_style;
 }
 

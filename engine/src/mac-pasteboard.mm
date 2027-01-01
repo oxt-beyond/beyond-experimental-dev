@@ -89,7 +89,7 @@ void OXTPlatformDoDragDrop(OXTPlatformWindowRef p_window, OXTPlatformAllowedDrag
     // This is required as the OSX drag-and-drop loop requires a pasteboard to
     // be specified.
     NSPasteboard *t_pboard;
-    t_pboard = [NSPasteboard pasteboardWithName: NSDragPboard];
+    t_pboard = [NSPasteboard pasteboardWithName: NSPasteboardNameDrag];
     if ([[t_pboard pasteboardItems] count] == 0)
     {
         NSPasteboardItem *t_item;
