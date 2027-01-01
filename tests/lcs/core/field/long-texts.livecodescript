@@ -170,12 +170,15 @@ on TestAParagraphThatIsVeryHigh
    TestAssertIs "the same place at the end of a text that is not high", the formattedRect of the last char of field "Text", tLast
    TestAssert "the same lines are drawn", _Picture(the long id of field "Text") is tBelow
 
-   set the text of field "Text" to tText
-   set the vScroll of field "Text" to 200000
-   put the formattedRect of the last char of field "Text" into tPlace
-   focus on field "Text"
-   click at item 3 of tPlace + 10, (item 2 of tPlace + item 4 of tPlace) div 2
-   TestAssertIs "a click behind the last char", word 4 of the selectedChunk, the number of chars of tText
+   -- (an engine without windows has nothing to click on)
+   if not (the environment ends with "command line") then
+      set the text of field "Text" to tText
+      set the vScroll of field "Text" to 200000
+      put the formattedRect of the last char of field "Text" into tPlace
+      focus on field "Text"
+      click at item 3 of tPlace + 10, (item 2 of tPlace + item 4 of tPlace) div 2
+      TestAssertIs "a click behind the last char", word 4 of the selectedChunk, the number of chars of tText
+   end if
 end TestAParagraphThatIsVeryHigh
 
 -- One line, with a cell in every hundred pixels
@@ -199,14 +202,16 @@ on TestALineThatIsVeryWide
    put the formattedRect of the last char of field "Text" into tPlace
    TestAssert "its last char is in the field:" && tPlace, item 1 of tPlace > 20 and item 3 of tPlace <= 420
    TestAssert "its end is drawn", _Picture(the long id of field "Text") is not tEmpty
-   focus on field "Text"
-   click at item 3 of tPlace + 4, (item 2 of tPlace + item 4 of tPlace) div 2
-   TestAssertIs "a click behind its last char", word 4 of the selectedChunk, the number of chars of tText
-   select before field "Text"
-   set the hScroll of field "Text" to 99000
-   click at the left of field "Text" + 110, (item 2 of tPlace + item 4 of tPlace) div 2
-   get the number of items of char 1 to (word 4 of the selectedChunk) of replaceText(tText, tab, comma)
-   TestAssert "a click in the middle of it: cell" && it, it >= 990 and it <= 993
+   if not (the environment ends with "command line") then
+      focus on field "Text"
+      click at item 3 of tPlace + 4, (item 2 of tPlace + item 4 of tPlace) div 2
+      TestAssertIs "a click behind its last char", word 4 of the selectedChunk, the number of chars of tText
+      select before field "Text"
+      set the hScroll of field "Text" to 99000
+      click at the left of field "Text" + 110, (item 2 of tPlace + item 4 of tPlace) div 2
+      get the number of items of char 1 to (word 4 of the selectedChunk) of replaceText(tText, tab, comma)
+      TestAssert "a click in the middle of it: cell" && it, it >= 990 and it <= 993
+   end if
 end TestALineThatIsVeryWide
 
 -- The color of the picture of the field at the top of a char, above its letter
