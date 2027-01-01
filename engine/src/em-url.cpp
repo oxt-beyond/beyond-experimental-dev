@@ -148,6 +148,18 @@ OXTSystemPutUrl(OXTStringRef p_url,
 
 /* ---------------------------------------------------------------- */
 
+/* The bytes that came, as the callback takes them: nil says that there was no
+ * memory for them, here or in the page (which then has no bytes for its length) */
+static void
+OXTEmscriptenUrlCopyData(const byte_t *p_data,
+                        uint32_t p_data_length,
+                        OXTDataRef& r_data)
+{
+	if ((p_data == nil && p_data_length != 0) ||
+		!OXTDataCreateWithBytes(p_data, p_data_length, r_data))
+		r_data = nil;
+}
+
 extern "C" OXT_DLLEXPORT_DEF void
 OXTEmscriptenUrlCallbackStarted(OXTSystemUrlCallback p_callback,
                                void *p_context)
@@ -192,10 +204,7 @@ OXTEmscriptenUrlCallbackFinished(const byte_t *p_data,
 {
 	/* Assemble the request data */
 	OXTAutoDataRef t_data;
-	if (!OXTDataCreateWithBytes(p_data, p_data_length, &t_data))
-	{
-		t_data = kOXTEmptyData;
-	}
+	OXTEmscriptenUrlCopyData(p_data, p_data_length, &t_data);
 
 	/* Dispatch the callback. We need to send two messages: a progress
 	 * message with the data received, and a finished message. */
@@ -215,10 +224,7 @@ OXTEmscriptenUrlCallbackHttpError(const byte_t *p_data,
                                  void *p_context)
 {
 	OXTAutoDataRef t_data;
-	if (!OXTDataCreateWithBytes(p_data, p_data_length, &t_data))
-	{
-		t_data = kOXTEmptyData;
-	}
+	OXTEmscriptenUrlCopyData(p_data, p_data_length, &t_data);
 
 	OXTAutoStringRef t_error;
 	if (!OXTStringCreateWithChars(p_error, p_error_length, &t_error))

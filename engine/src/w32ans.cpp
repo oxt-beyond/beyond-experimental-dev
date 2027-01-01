@@ -354,7 +354,8 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 		if (!OXTU_w32path2std(p_initial, &t_std_path))
 			return ERROR_OUTOFMEMORY;
 
-		/* UNCHECKED */ OXTU_fix_path(*t_std_path, &t_fixed_path);
+		if (!OXTU_fix_path(*t_std_path, &t_fixed_path))
+			return ERROR_OUTOFMEMORY;
 
 		if (OXTS_exists(*t_fixed_path, False))
 			t_initial_folder = *t_fixed_path;

@@ -59,15 +59,11 @@ mergeInto(LibraryManager.library, {
 		},
 
 		_postStatusFinished: function(data, callbackPtr, contextPtr) {
-			// Copy the request data into the C++ heap as a byte array
-			// FIXME maybe this needs a helper function in LiveCodeUtil
+			// Copy the request data into the C++ heap as a byte array.
+			// (0 with its length says that there is no memory for it)
 			var dataStack = new Uint8Array(data);
 			var dataLength = dataStack.length;
-			var dataPtr = Module._malloc(dataLength *
-			                             dataStack.BYTES_PER_ELEMENT);
-			var dataHeap = new Uint8Array(Module.HEAPU8.buffer, dataPtr,
-			                              dataLength);
-			dataHeap.set(dataStack);
+			var dataPtr = LiveCodeUtil.bytesToHeap(dataStack);
 
 			Module.ccall('OXTEmscriptenUrlCallbackFinished',
 			             null,
@@ -104,11 +100,9 @@ mergeInto(LibraryManager.library, {
 		                               callbackPtr, contextPtr) {
 			var dataStack = new Uint8Array(data);
 			var dataLength = dataStack.length;
-			var dataPtr = Module._malloc(dataLength *
-			                             dataStack.BYTES_PER_ELEMENT);
-			Module.HEAPU8.set(dataStack, dataPtr);
+			var dataPtr = LiveCodeUtil.bytesToHeap(dataStack);
 			var errorPtr = LiveCodeUtil.stringToUTF16(errorString);
-			var errorLength = errorString.length;
+			var errorLength = errorPtr ? errorString.length : 0;
 
 			Module.ccall('OXTEmscriptenUrlCallbackHttpError',
 			             null,
@@ -127,7 +121,7 @@ mergeInto(LibraryManager.library, {
 
 		_postStatusError: function(errorString, callbackPtr, contextPtr) {
 			var errorPtr = LiveCodeUtil.stringToUTF16(errorString);
-			var errorLength = errorString.length;
+			var errorLength = errorPtr ? errorString.length : 0;
 
 			Module.ccall('OXTEmscriptenUrlCallbackError',
 			             null,

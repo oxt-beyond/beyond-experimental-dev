@@ -243,7 +243,7 @@ OXTEmscriptenAcceptAppendExtension(OXTStringRef x_accept, OXTStringRef p_extensi
 		return false;
 
 	if (OXTStringBeginsWithCString(*t_extension, (const char_t *)".", kOXTStringOptionCompareExact))
-		/* UNCHECKED */ OXTStringRemove(*t_extension, OXTRangeMake(0, 1));
+		OXTMust(OXTStringRemove(*t_extension, OXTRangeMake(0, 1)));
 
 	uindex_t t_offset;
 	if (OXTStringIsEmpty(*t_extension) ||
@@ -462,13 +462,13 @@ OXTEmscriptenAskFileType(OXTStringRef *p_types, uindex_t p_type_count, OXTString
 			    !OXTEmscriptenTrim(*t_candidate))
 				continue;
 			if (OXTStringBeginsWithCString(*t_candidate, (const char_t *)".", kOXTStringOptionCompareExact))
-				/* UNCHECKED */ OXTStringRemove(*t_candidate, OXTRangeMake(0, 1));
+				OXTMust(OXTStringRemove(*t_candidate, OXTRangeMake(0, 1)));
 			uindex_t t_offset;
 			if (OXTStringIsEmpty(*t_candidate) ||
 			    OXTStringFirstIndexOfChar(*t_candidate, '*', 0, kOXTStringOptionCompareExact, t_offset))
 				continue;
 			if (*t_first_extension == nil)
-				/* UNCHECKED */ OXTStringCopy(*t_candidate, &t_first_extension);
+				OXTMust(OXTStringCopy(*t_candidate, &t_first_extension));
 			if (t_has_extension &&
 			    OXTStringIsEqualTo(*t_candidate, *t_extension, kOXTStringOptionCompareCaseless))
 			{
@@ -479,7 +479,7 @@ OXTEmscriptenAskFileType(OXTStringRef *p_types, uindex_t p_type_count, OXTString
 	}
 
 	if (!t_has_extension && *t_first_extension != nil)
-		/* UNCHECKED */ OXTStringAppendFormat(x_name, ".%@", *t_first_extension);
+		OXTMust(OXTStringAppendFormat(x_name, ".%@", *t_first_extension));
 
 	if (r_label == nil)
 		r_label = t_first_label;
@@ -502,7 +502,7 @@ OXTEmscriptenAskFile(OXTStringRef p_title,
 	if (p_initial == nil)
 		t_initial_name = kOXTEmptyString;
 	else if (OXTStringLastIndexOfChar(p_initial, '/', UINDEX_MAX, kOXTStringOptionCompareExact, t_slash))
-		/* UNCHECKED */ OXTStringCopySubstring(p_initial, OXTRangeMake(t_slash + 1, OXTStringGetLength(p_initial) - t_slash - 1), &t_initial_name);
+		OXTMust(OXTStringCopySubstring(p_initial, OXTRangeMake(t_slash + 1, OXTStringGetLength(p_initial) - t_slash - 1), &t_initial_name));
 	else
 		t_initial_name = p_initial;
 

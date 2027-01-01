@@ -30,6 +30,7 @@ mergeInto(LibraryManager.library, {
 	//
 	// Returns false if for some reason the standalone capsule is
 	// missing.
+	OXTEmscriptenStandaloneGetDataJS__deps: ['$LiveCodeUtil'],
 	OXTEmscriptenStandaloneGetDataJS: function(bufferPtr, lengthPtr) {
 
 		// Check that the data was downloaded
@@ -44,14 +45,13 @@ mergeInto(LibraryManager.library, {
 		}
 
 		// Copy the data into the C++ heap
-		// FIXME maybe this needs a helper function in LiveCodeUtil
 		var dataStack = new Uint8Array(xhr.response);
 		var dataLength = dataStack.length;
-		var dataPtr = Module._malloc(dataLength *
-		                             dataStack.BYTES_PER_ELEMENT);
-		var dataHeap = new Uint8Array(Module.HEAPU8.buffer, dataPtr,
-		                              dataLength);
-		dataHeap.set(dataStack);
+		var dataPtr = LiveCodeUtil.bytesToHeap(dataStack);
+		if (!dataPtr) {
+			console.error('There is no memory for the LiveCode standalone data');
+			return false;
+		}
 
 		// Set the return parameters
 		{{{ makeSetValue('bufferPtr', '0', 'dataPtr', 'i32') }}};

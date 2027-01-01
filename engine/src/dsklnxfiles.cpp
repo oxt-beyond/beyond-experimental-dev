@@ -222,12 +222,39 @@ static bool configureSerialPort(int sRefNum)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// A path as the system's calls take it. Where there is none (the system's encoding does
+// not have one of its characters, or there is no memory for it) it is false, and errno says
+// what the calls said that were given it all the same: EFAULT.
+class OXTLinuxPath
+{
+public:
+    explicit OXTLinuxPath(OXTStringRef p_path)
+        : m_is_there(p_path != nil && m_path.Lock(p_path))
+    {
+        if (!m_is_there)
+            errno = EFAULT;
+    }
+
+    explicit operator bool(void) const
+    {
+        return m_is_there;
+    }
+
+    const char *operator *(void) const
+    {
+        return *m_path;
+    }
+
+private:
+    OXTAutoStringRefAsSysString m_path;
+    bool m_is_there;
+};
+
 bool OXTS_lnx_is_link(OXTStringRef p_path)
 {
-    OXTAutoStringRefAsSysString t_path;
-    /* UNCHECKED */ t_path.Lock(p_path);
+    OXTLinuxPath t_path(p_path);
     struct stat64 buf;
-    return (lstat64(*t_path, &buf) == 0 && S_ISLNK(buf.st_mode));
+    return t_path && lstat64(*t_path, &buf) == 0 && S_ISLNK(buf.st_mode);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -699,38 +726,32 @@ static bool OXTLinuxRevealInFileManager(OXTStringRef p_native_path)
 
 Boolean OXTLinuxFiles::CreateFolder(OXTStringRef p_path)
 {
-    OXTAutoStringRefAsSysString t_path;
     OXTAutoStringRef t_resolved_path_string;
-    if (OXTS_resolvepath(p_path, &t_resolved_path_string))
-    {
-        /* UNCHECKED */ t_path.Lock(*t_resolved_path_string);
-        return mkdir(*t_path, 0777) == 0;
-    }
+    if (!OXTS_resolvepath(p_path, &t_resolved_path_string))
+        return false;
 
-    return false;
+    OXTLinuxPath t_path(*t_resolved_path_string);
+    return t_path && mkdir(*t_path, 0777) == 0;
 }
 
 Boolean OXTLinuxFiles::DeleteFolder(OXTStringRef p_path)
 {
-    OXTAutoStringRefAsSysString t_path;
     OXTAutoStringRef t_resolved_path_string;
-    if (OXTS_resolvepath(p_path, &t_resolved_path_string))
-    {
-        /* UNCHECKED */ t_path.Lock(*t_resolved_path_string);
-        return rmdir(*t_path) == 0;
-    }
+    if (!OXTS_resolvepath(p_path, &t_resolved_path_string))
+        return false;
 
-    return false;
+    OXTLinuxPath t_path(*t_resolved_path_string);
+    return t_path && rmdir(*t_path) == 0;
 }
 
 Boolean OXTLinuxFiles::DeleteFile(OXTStringRef p_path)
 {
-    OXTAutoStringRefAsSysString t_path;
     OXTAutoStringRef t_resolved_path;
-    OXTS_resolvepath(p_path, &t_resolved_path);
-    /* UNCHECKED */ t_path.Lock(*t_resolved_path);
-    Boolean done = unlink(*t_path) == 0;
-    return done;
+    if (!OXTS_resolvepath(p_path, &t_resolved_path))
+        return false;
+
+    OXTLinuxPath t_path(*t_resolved_path);
+    return t_path && unlink(*t_path) == 0;
 }
 
 // OXT-Beyond: see OXTLinuxMoveToTrash and OXTLinuxRevealInFileManager
@@ -751,20 +772,19 @@ bool OXTLinuxFiles::RevealInFileManager(OXTStringRef p_native_path)
 Boolean OXTLinuxFiles::RenameFileOrFolder(OXTStringRef p_old_name, OXTStringRef p_new_name)
 {
     OXTAutoStringRef t_old_resolved_path, t_new_resolved_path;
-    OXTS_resolvepath(p_old_name, &t_old_resolved_path);
-    OXTS_resolvepath(p_new_name, &t_new_resolved_path);
+    if (!OXTS_resolvepath(p_old_name, &t_old_resolved_path) ||
+        !OXTS_resolvepath(p_new_name, &t_new_resolved_path))
+        return False;
+
+    OXTLinuxPath t_from(*t_old_resolved_path), t_to(*t_new_resolved_path);
+    if (!t_from || !t_to)
+        return False;
 
     Boolean done;
 #ifndef NORENAME
-    OXTAutoStringRefAsSysString t_from, t_to;
-    /* UNCHECKED */ t_from.Lock(*t_old_resolved_path);
-    /* UNCHECKED */ t_to.Lock(*t_new_resolved_path);
     done = rename(*t_from, *t_to) == 0;
 #else
     // doesn't work on directories
-    OXTAutoStringRefAsSysString t_from, t_to;
-    /* UNCHECKED */ t_from.Lock(*t_old_resovled_path);
-    /* UNCHECKED */ t_to.Lock(*t_new_resolved_path);
     done = True;
     if (link(*t_from, *t_to) != 0)
         done = False;
@@ -793,12 +813,11 @@ Boolean OXTLinuxFiles::CreateAlias(OXTStringRef p_target, OXTStringRef p_alias)
 {
     OXTAutoStringRef t_target;
     OXTAutoStringRef t_alias;
-    /* UNCHECKED */ OXTS_resolvepath(p_target, &t_target);
-    /* UNCHECKED */ OXTS_resolvepath(p_alias, &t_alias);
-    OXTAutoStringRefAsSysString t_target_sys, t_alias_sys;
-    /* UNCHECKED */ t_target_sys.Lock(*t_target);
-    /* UNCHECKED */ t_alias_sys.Lock(*t_alias);
-    return symlink(*t_target_sys, *t_alias_sys) == 0;
+    if (!OXTS_resolvepath(p_target, &t_target) || !OXTS_resolvepath(p_alias, &t_alias))
+        return False;
+
+    OXTLinuxPath t_target_sys(*t_target), t_alias_sys(*t_alias);
+    return t_target_sys && t_alias_sys && symlink(*t_target_sys, *t_alias_sys) == 0;
 }
 
 // NOTE: 'ResolveAlias' returns a standard (not native) path.
@@ -821,14 +840,11 @@ bool OXTLinuxFiles::GetCurrentFolder(OXTStringRef& r_path)
 Boolean OXTLinuxFiles::SetCurrentFolder(OXTStringRef p_path)
 {
     OXTAutoStringRef t_new_path;
-    if (OXTS_resolvepath(p_path, &t_new_path))
-    {
-        OXTAutoStringRefAsSysString t_path_sys;
-        /* UNCHECKED */ t_path_sys.Lock(*t_new_path);
-        return chdir(*t_path_sys) == 0;
-    }
+    if (!OXTS_resolvepath(p_path, &t_new_path))
+        return false;
 
-    return false;
+    OXTLinuxPath t_path_sys(*t_new_path);
+    return t_path_sys && chdir(*t_path_sys) == 0;
 }
 
 // NOTE: 'GetStandardFolder' returns a standard (not native) path.
@@ -935,8 +951,9 @@ Boolean OXTLinuxFiles::FileExists(OXTStringRef p_path)
     if (OXTStringGetLength(p_path) == 0)
         return false;
 
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(p_path);
+    OXTLinuxPath t_path_sys(p_path);
+    if (!t_path_sys)
+        return false;
 
     bool t_found;
     struct stat64 buf;
@@ -958,8 +975,9 @@ Boolean OXTLinuxFiles::FolderExists(OXTStringRef p_path)
     if (!OXTS_resolvepath(p_path, &t_resolved))
         return false;
 
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(*t_resolved);
+    OXTLinuxPath t_path_sys(*t_resolved);
+    if (!t_path_sys)
+        return false;
 
     bool t_found;
     struct stat64 buf;
@@ -974,10 +992,9 @@ Boolean OXTLinuxFiles::FolderExists(OXTStringRef p_path)
 
 Boolean OXTLinuxFiles::FileNotAccessible(OXTStringRef p_path)
 {
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(p_path);
+    OXTLinuxPath t_path_sys(p_path);
     struct stat64 buf;
-    if (stat64(*t_path_sys, &buf))
+    if (!t_path_sys || stat64(*t_path_sys, &buf))
         return False;
     if (S_ISDIR(buf.st_mode))
         return True;
@@ -988,9 +1005,8 @@ Boolean OXTLinuxFiles::FileNotAccessible(OXTStringRef p_path)
 
 Boolean OXTLinuxFiles::ChangePermissions(OXTStringRef p_path, uint2 p_mask)
 {
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(p_path);
-    return chmod(*t_path_sys, p_mask) == 0;
+    OXTLinuxPath t_path_sys(p_path);
+    return t_path_sys && chmod(*t_path_sys, p_mask) == 0;
 }
 
 uint2 OXTLinuxFiles::UMask(uint2 p_mask)
@@ -1024,8 +1040,9 @@ IO_handle OXTLinuxFiles::OpenFile(OXTStringRef p_path, intenum_t p_mode, Boolean
     IO_handle t_handle;
     t_handle = NULL;
 
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(p_path);
+    OXTLinuxPath t_path_sys(p_path);
+    if (!t_path_sys)
+        return NULL;
 
     if (p_map && OXTStartupMapsFiles() && p_mode == kOXTOpenFileModeRead)
     {
@@ -1137,8 +1154,9 @@ IO_handle OXTLinuxFiles::OpenDevice(OXTStringRef p_path, intenum_t p_mode)
     IO_handle t_handle = NULL;
     FILE *t_fptr = NULL;
 
-    OXTAutoStringRefAsSysString t_path_sys;
-    /* UNCHECKED */ t_path_sys.Lock(p_path);
+    OXTLinuxPath t_path_sys(p_path);
+    if (!t_path_sys)
+        return NULL;
 
     if (p_mode == kOXTOpenFileModeRead)
         t_fptr = open_device(*t_path_sys, O_RDONLY, IO_READ_MODE);
@@ -1176,7 +1194,7 @@ bool OXTLinuxFiles::GetTemporaryFileName(OXTStringRef& r_tmp_name)
 		bool t_success;
 
  		char filename[] = "/tmp/prefXXXXXX";
-		/* UNCHECKED */ t_fd = mkstemp(filename);
+		t_fd = mkstemp(filename);
 		t_success = t_fd != -1;
 
 		if (t_success)
@@ -1283,14 +1301,12 @@ bool OXTLinuxFiles::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_pa
         // (in a container, or when a launcher or a script sets it, it
         // need not be the user's entry in the password database), and
         // for "~name" that user's.
-        OXTAutoStringRef t_pw_dir;
+        const char *t_home = NULL;
         struct passwd *t_password = NULL;
         if (t_user_end == 1)
         {
-            const char *t_home = getenv("HOME");
-            if (t_home != NULL && *t_home != '\0')
-                /* UNCHECKED */ OXTStringCreateWithSysString(t_home, &t_pw_dir);
-            else
+            t_home = getenv("HOME");
+            if (t_home == NULL || *t_home == '\0')
                 t_password = getpwuid(getuid());
         }
         else
@@ -1308,10 +1324,14 @@ bool OXTLinuxFiles::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_pa
                 t_password = getpwnam(*t_username_sys);
         }
 
-        if (*t_pw_dir == nil && t_password != NULL)
-            /* UNCHECKED */ OXTStringCreateWithSysString(t_password->pw_dir, &t_pw_dir);
+        if (t_password != NULL)
+            t_home = t_password->pw_dir;
 
-        if (*t_pw_dir != nil)
+        // (A folder that is not in the system's encoding can't be said, and the path
+        // stays as it is, as for a user that there is not)
+        OXTAutoStringRef t_pw_dir;
+        if (t_home != NULL && (t_password != NULL || *t_home != '\0') &&
+            OXTStringCreateWithSysString(t_home, &t_pw_dir))
         {
             if (!OXTStringCreateMutable(0, &t_tilde_path) ||
                 !OXTStringAppend(*t_tilde_path, *t_pw_dir) ||
@@ -1345,13 +1365,12 @@ bool OXTLinuxFiles::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_pa
     if (!OXTS_lnx_is_link(*t_tilde_path))
         return OXTStringCopy(*t_tilde_path, r_resolved_path);
 #endif
-    OXTAutoStringRefAsSysString t_tilde_path_sys;
-    t_tilde_path_sys . Lock(*t_tilde_path);
+    OXTLinuxPath t_tilde_path_sys(*t_tilde_path);
 
     char *t_resolved_path;
     bool t_success;
 
-    t_resolved_path = realpath(*t_tilde_path_sys, NULL);
+    t_resolved_path = t_tilde_path_sys ? realpath(*t_tilde_path_sys, NULL) : NULL;
 
     // If the does not exist, then realpath will fail: we want to
     // return something though, so we keep the input path (as it

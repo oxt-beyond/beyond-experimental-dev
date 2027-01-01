@@ -298,12 +298,12 @@ static uint2 nvars;
 static void create_var(OXTStringRef p_var)
 {
 	OXTAutoStringRef t_vname;
-	/* UNCHECKED */ OXTStringFormat(&t_vname, "$%d", nvars++);
+	OXTMust(OXTStringFormat(&t_vname, "$%d", nvars++));
 	
 	OXTVariable *tvar;
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(*t_vname, &t_name);
-	/* UNCHECKED */ OXTVariable::ensureglobal(*t_name, tvar);
+	OXTMust(OXTNameCreate(*t_vname, &t_name));
+	OXTMust(OXTVariable::ensureglobal(*t_name, tvar));
 	tvar->setvalueref(p_var);
 	
 	OXTStartupAddStack(p_var);
@@ -312,7 +312,7 @@ static void create_var(OXTStringRef p_var)
 static void create_var(uint4 p_v)
 {
 	OXTVariable *tvar;
-	/* UNCHECKED */ OXTVariable::ensureglobal(OXTNAME("$#"), tvar);
+	OXTMust(OXTVariable::ensureglobal(OXTNAME("$#"), tvar));
 	tvar->setnvalue(p_v);
 }
 
@@ -424,11 +424,12 @@ bool X_init(const X_init_options& p_options)
     {
         // SN-2014-12-16: [[ Bug 14001 ]] We can use the path of the engine, no need to copy it into s_server_home
 		uindex_t t_last_separator;
-        OXTStringLastIndexOfChar(OXTStartupGetEnginePath(), PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_last_separator);
+        if (!OXTStringLastIndexOfChar(OXTStartupGetEnginePath(), PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_last_separator))
+            t_last_separator = 0;
 
 		OXTAutoStringRef tmp_s_server_home;
         // SN-2014-12-08: [[ Bug 14001 ]] The path to the externals goes up to the last separator, not one character before.
-        /* UNCHECKED */ OXTStringCopySubstring(OXTStartupGetEnginePath(), OXTRangeMake(0, t_last_separator), &tmp_s_server_home);
+        OXTMust(OXTStringCopySubstring(OXTStartupGetEnginePath(), OXTRangeMake(0, t_last_separator), &tmp_s_server_home));
 		s_server_home = OXTValueRetain(*tmp_s_server_home);
 	}
 
@@ -479,12 +480,12 @@ static void IO_printf(IO_handle stream, const char *format, ...)
     OXTAutoStringRef t_string;
 	va_list args;
 	va_start(args, format);
-    OXTStringFormatV(&t_string, format, args);
+    bool t_success = OXTStringFormatV(&t_string, format, args);
 	va_end(args);
     
     OXTAutoStringRefAsSysString t_sys_string;
-    t_sys_string . Lock(*t_string);
-	OXTS_write(*t_sys_string, 1, (uint4)t_sys_string . Size(), stream);
+    if (t_success && t_sys_string . Lock(*t_string))
+		OXTS_write(*t_sys_string, 1, (uint4)t_sys_string . Size(), stream);
 }
 
 static bool load_extension_callback(void *p_context, const OXTSystemFolderEntry *p_entry)
@@ -535,7 +536,7 @@ void X_main_loop(void)
 		OXTS_get_errormode() != kOXTSErrorModeDebugger)
 	{
 		OXTAutoStringRef t_eerror, t_efiles;
-		/* UNCHECKED */ OXTeerror->copyasstringref(&t_eerror);
+		OXTMust(OXTeerror->copyasstringref(&t_eerror));
 		s_server_script -> ListFiles(&t_efiles);
 		OXTeerror -> clear();
 		
@@ -595,15 +596,15 @@ int platform_main(int argc, char *argv[], char *envp[])
 
 	// On OSX, argv and envp are encoded as UTF8
 	OXTStringRef *t_new_argv = nil;
-	/* UNCHECKED */ OXTMemoryNewArray(argc, t_new_argv);
+	OXTMust(OXTMemoryNewArray(argc, t_new_argv));
 	
 	for (int t_arg = 0; t_arg < argc; t_arg++)
 	{
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)argv[t_arg], OXTCStringLength(argv[t_arg]), kOXTStringEncodingUTF8, false, t_new_argv[t_arg]);
+		OXTMust(OXTStringCreateWithBytes((const byte_t *)argv[t_arg], OXTCStringLength(argv[t_arg]), kOXTStringEncodingUTF8, false, t_new_argv[t_arg]));
 	}
 	
 	OXTStringRef *t_new_envp = nil;
-	/* UNCHECKED */ OXTMemoryNewArray(1, t_new_envp);
+	OXTMust(OXTMemoryNewArray(1, t_new_envp));
 	
 	uindex_t t_env = 0;
 	uindex_t t_envp_count = 0;
@@ -612,12 +613,12 @@ int platform_main(int argc, char *argv[], char *envp[])
 	{
 		t_envp_count++;
 		uindex_t t_count = t_env;
-		/* UNCHECKED */ OXTMemoryResizeArray(t_env + 1, t_new_envp, t_count);
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)envp[t_env], OXTCStringLength(envp[t_env]), kOXTStringEncodingUTF8, false, t_new_envp[t_env]);
+		OXTMust(OXTMemoryResizeArray(t_env + 1, t_new_envp, t_count));
+		OXTMust(OXTStringCreateWithBytes((const byte_t *)envp[t_env], OXTCStringLength(envp[t_env]), kOXTStringEncodingUTF8, false, t_new_envp[t_env]));
 		t_env++;
 	}
 	
-	/* UNCHECKED */ OXTMemoryResizeArray(t_env + 1, t_new_envp, t_envp_count);
+	OXTMust(OXTMemoryResizeArray(t_env + 1, t_new_envp, t_envp_count));
 	t_new_envp[t_env] = nil;
 // END MAC SPECIFIC	
 

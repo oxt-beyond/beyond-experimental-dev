@@ -78,6 +78,10 @@ enum OXTEmscriptenSocketEvent
 	kOXTEmscriptenSocketEventClose = 4,
 };
 
+/* What a script is told when there is no memory for what has come, or for
+ * what it writes (as in socket_io.cpp) */
+static const char kOutOfMemory[] = "Out of memory";
+
 /* The desktop engines' sockets go by the time that was read last
  * (OXTS_lasttime). These read it (OXTS_time) */
 
@@ -127,8 +131,8 @@ static uindex_t s_web_socket_count = 0;
 static void
 OXTEmscriptenSocketRegister(OXTSocket *p_socket)
 {
-	if (OXTMemoryResizeArray(s_web_socket_count + 1, s_web_sockets, s_web_socket_count))
-		s_web_sockets[s_web_socket_count - 1] = p_socket;
+	OXTMust(OXTMemoryResizeArray(s_web_socket_count + 1, s_web_sockets, s_web_socket_count));
+	s_web_sockets[s_web_socket_count - 1] = p_socket;
 }
 
 static void
@@ -232,18 +236,23 @@ OXTEmscriptenSocketHandleEvent(uint32_t p_id, int32_t p_event, byte_t *p_bytes, 
 	case kOXTEmscriptenSocketEventData:
 		if (p_length > 0)
 		{
-			if (s->nread + p_length > s->rsize)
+			/* (The page gives no bytes when it had no memory for them) */
+			bool t_has_room;
+			t_has_room = p_bytes != nil;
+			if (t_has_room && s->nread + p_length > s->rsize)
 			{
 				uint4 t_size;
 				t_size = s->nread + p_length + 4096;
-				OXTU_realloc((char **)&s->rbuffer, s->nread, t_size, sizeof(char));
-				if (s->rbuffer == nil)
-				{
-					s->rsize = 0;
-					s->nread = 0;
-					break;
-				}
-				s->rsize = t_size;
+				t_has_room = OXTU_tryrealloc(&s->rbuffer, s->nread, t_size, sizeof(char));
+				if (t_has_room)
+					s->rsize = t_size;
+			}
+			if (!t_has_room)
+			{
+				if (s->error == nil)
+					s->error = strclone(kOutOfMemory);
+				s->doclose();
+				break;
 			}
 			memcpy(s->rbuffer + s->nread, p_bytes, p_length);
 			s->nread += p_length;
@@ -405,9 +414,13 @@ OXTS_read_socket(OXTSocket *s,
 	OXTDataRef t_data;
 	t_data = nil;
 
-	OXTSocketread *eptr = new (nothrow) OXTSocketread(p_length, p_until != nil ? strdup(p_until) : nil, ctxt.GetObject(), p_message);
-	if (eptr == nil)
+	OXTAutoMallocPointer<char> t_until;
+	if (p_until != nil && !OXTCStringClone(p_until, &t_until))
+	{
+		OXTScriptResultSet(kOutOfMemory);
 		return nil;
+	}
+	OXTSocketread *eptr = new (nothrow) OXTSocketread(p_length, t_until.Release(), ctxt.GetObject(), p_message);
 	eptr->appendto(s->revents);
 
 	if (p_message != nil)
@@ -437,7 +450,12 @@ OXTS_read_socket(OXTSocket *s,
 			if (p_until != nil && *p_until == '\n' && !*(p_until + 1)
 			        && size && s->rbuffer[size - 1] == '\r')
 				size--;
-			/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t *)s->rbuffer, size, t_data);
+			/* (What there is no memory for stays, for the next read) */
+			if (!OXTDataCreateWithBytes((const byte_t *)s->rbuffer, size, t_data))
+			{
+				OXTScriptResultSet(kOutOfMemory);
+				break;
+			}
 			s->nread -= eptr->size;
 			memmove(s->rbuffer, s->rbuffer + eptr->size, s->nread);
 			break;
@@ -475,9 +493,13 @@ OXTS_write_socket(const OXTStringRef p_data,
                  OXTObject *p_object,
                  OXTNameRef p_message)
 {
-	OXTSocketwrite *eptr = new (nothrow) OXTSocketwrite(p_data, p_object, p_message, s->secure);
-	if (eptr == nil)
+	OXTAutoMallocPointer<char> t_buffer;
+	if (!OXTStringConvertToCString(p_data, &t_buffer))
+	{
+		OXTScriptResultSet(kOutOfMemory);
 		return;
+	}
+	OXTSocketwrite *eptr = new (nothrow) OXTSocketwrite(t_buffer.Release(), OXTStringGetLength(p_data), p_object, p_message, s->secure);
 
 	if (s->connected && s->wevents == nil && s->fd != 0)
 	{
@@ -557,7 +579,7 @@ OXTS_pa(OXTSocket *p_socket,
 void
 OXTSocketsAppendToSocketList(OXTSocket *p_socket)
 {
-	/* UNCHECKED */ OXTsockets.Add(p_socket);
+	OXTMust(OXTsockets.Add(p_socket));
 }
 
 void
@@ -587,16 +609,13 @@ OXTSocketread::OXTSocketread(uint4 s, char *u, OXTObject *o, OXTNameRef m)
 OXTSocketread::~OXTSocketread()
 {
 	OXTValueRelease(message);
-	free(until);
+	OXTMemoryDeleteArray(until);
 }
 
-OXTSocketwrite::OXTSocketwrite(OXTStringRef d, OXTObject *o, OXTNameRef m, Boolean securewrite)
+OXTSocketwrite::OXTSocketwrite(char *p_buffer, uint4 p_size, OXTObject *o, OXTNameRef m, Boolean securewrite)
 {
-	char *t_bytes;
-	t_bytes = nil;
-	/* UNCHECKED */ OXTStringConvertToCString(d, t_bytes);
-	buffer = t_bytes;
-	size = OXTStringGetLength(d);
+	buffer = p_buffer;
+	size = p_size;
 	timeout = OXTS_time() + OXTNetworkConnectionSettings() . socket_timeout;
 	secure = securewrite;
 	optr = o;
@@ -774,7 +793,14 @@ OXTSocket::processreadqueue()
 			rbuffer[--size] = '\n';
 
 		OXTAutoDataRef t_data;
-		/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data);
+		if (!OXTDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data))
+		{
+			/* (It can have failed before, with what came for another read) */
+			delete[] error;
+			error = strclone(kOutOfMemory);
+			doclose();
+			return;
+		}
 
 		nread -= revents->size;
 		memmove(rbuffer, rbuffer + revents->size, nread);
@@ -811,7 +837,7 @@ OXTSocket::doclose()
 		if (object.IsValid())
 		{
 			OXTAutoStringRef t_error;
-			/* UNCHECKED */ OXTStringCreateWithCString(error, &t_error);
+			OXTMust(OXTStringCreateWithCString(error, &t_error));
 			OXTscreen->delaymessage(object, OXTM_socket_error, OXTNameGetString(name), *t_error);
 		}
 		added = True;

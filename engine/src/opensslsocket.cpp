@@ -84,7 +84,19 @@ void OXTSocket::sslkeeperror()
 
 	char t_text[256];
 	ERR_error_string_n(t_code, t_text, sizeof(t_text));
-	/* UNCHECKED */ OXTStringCreateWithCString(t_text, &sslerror);
+	OXTMust(OXTStringCreateWithCString(t_text, &sslerror));
+}
+
+// The host in the name of a socket: what comes before the port, or before the
+// identifier if there is no port
+static bool copy_host_of_socket(OXTNameRef p_name, OXTStringRef& r_host)
+{
+	OXTStringRef t_name = OXTNameGetString(p_name);
+	uindex_t t_end;
+	if (!OXTStringFirstIndexOfChar(t_name, ':', 0, kOXTCompareExact, t_end) &&
+		!OXTStringFirstIndexOfChar(t_name, '|', 0, kOXTCompareExact, t_end))
+		t_end = OXTStringGetLength(t_name);
+	return OXTStringCopySubstring(t_name, OXTRangeMake(0, t_end), r_host);
 }
 
 // What OXTSocket::write does when the write is to be encrypted.
@@ -246,7 +258,7 @@ char *OXTSocket::sslgraberror()
 		return NULL;
 
 	OXTAutoStringRefAsCString t_error;
-	/* UNCHECKED */ t_error.Lock(*sslerror);
+	OXTMust(t_error.Lock(*sslerror));
 	sslerror.Reset();
 	return strclone(*t_error);
 }
@@ -316,27 +328,30 @@ Boolean OXTSocket::sslconnect()
 	if (!_ssl_conn)
 	{
 		_ssl_conn = SSL_new(_ssl_context);
+		if (!_ssl_conn)
+		{
+			sslkeeperror();
+			sslstate |= SSTATE_FATALERROR;
+			errno = EPIPE;
+			return False;
+		}
 		SSL_set_connect_state(_ssl_conn);
 		SSL_set_fd(_ssl_conn, fd);
 		SSL_set_app_data(_ssl_conn, this); // for verify_callback
 	}
 
-    OXTAutoStringRef t_hostname;
     // MM-2014-06-13: [[ Bug 12567 ]] If an end host has been specified, verify against that.
     //   Otherwise, use the socket name as before.
-    if (!OXTNameIsEmpty(endhostname))
-        /* UNCHECKED */ OXTStringMutableCopy(OXTNameGetString(endhostname), &t_hostname);
-    else
-        /* UNCHECKED */ OXTStringMutableCopy(OXTNameGetString(name), &t_hostname);
-
-    uindex_t t_pos;
-    if (OXTStringFirstIndexOfChar(*t_hostname, ':', 0, kOXTCompareExact, t_pos))
-        /* UNCHECKED */ OXTStringRemove(*t_hostname, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(*t_hostname)));
-    else if (OXTStringFirstIndexOfChar(*t_hostname, '|', 0, kOXTCompareExact, t_pos))
-        /* UNCHECKED */ OXTStringRemove(*t_hostname, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(*t_hostname)));
-
+    // (Without memory for the name, nothing can be verified: there is no connection)
+    OXTAutoStringRef t_hostname;
     OXTAutoMallocPointer<char> t_host;
-    /* UNCHECKED */ OXTStringConvertToCString(*t_hostname, &t_host);
+    if (!copy_host_of_socket(!OXTNameIsEmpty(endhostname) ? endhostname : name, &t_hostname) ||
+        !OXTStringConvertToCString(*t_hostname, &t_host))
+    {
+        sslstate |= SSTATE_FATALERROR;
+        errno = EPIPE;
+        return False;
+    }
 
     // Let the SSL lib know the host we are trying to connect to, ensuring any SNI servers
     // send the correct certificate during the handshake
@@ -366,7 +381,7 @@ Boolean OXTSocket::sslconnect()
             
             if (rc != X509_V_OK)
             {
-                /* UNCHECKED */ OXTStringCreateWithCString(X509_verify_cert_error_string(rc), &sslerror);
+                OXTMust(OXTStringCreateWithCString(X509_verify_cert_error_string(rc), &sslerror));
                 // OXT-Beyond: SSL_connect has finished, so the connection
                 // would carry data if anything read or wrote it again; the
                 // flag makes the refusal final (OXTSocket::readsome).
@@ -589,6 +604,13 @@ Boolean OXTSocket::sslaccept()
 	if (!_ssl_conn)
 	{
 		_ssl_conn = SSL_new(_ssl_context);
+		if (!_ssl_conn)
+		{
+			sslkeeperror();
+			sslstate |= SSTATE_FATALERROR;
+			errno = EPIPE;
+			return False;
+		}
 		SSL_set_accept_state(_ssl_conn);
 		SSL_set_fd(_ssl_conn, fd);
 		SSL_set_app_data(_ssl_conn, this); // for verify_callback
@@ -606,13 +628,15 @@ Boolean OXTSocket::sslaccept()
 	{
 		if (sslverify)
 		{
-			OXTAutoStringRef t_hostname;
-            /* UNCHECKED */ OXTStringMutableCopy(OXTNameGetString(name), &t_hostname);
-            uindex_t t_pos;
-            if (OXTStringFirstIndexOfChar(*t_hostname, ':', 0, kOXTCompareExact, t_pos))
-                /* UNCHECKED */ OXTStringRemove(*t_hostname, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(*t_hostname)));
-            else if (OXTStringFirstIndexOfChar(*t_hostname, '|', 0, kOXTCompareExact, t_pos))
-                /* UNCHECKED */ OXTStringRemove(*t_hostname, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(*t_hostname)));
+            OXTAutoStringRef t_hostname;
+            OXTAutoMallocPointer<char> t_host;
+            if (!copy_host_of_socket(name, &t_hostname) ||
+                !OXTStringConvertToCString(*t_hostname, &t_host))
+            {
+                sslstate |= SSTATE_FATALERROR;
+                errno = EPIPE;
+                return False;
+            }
 			
 #if defined(TARGET_SUBPLATFORM_ANDROID)
             // MM-2015-06-04: [[ MobileSockets ]] On the mobile platforms we verify the certificate ourselves rather than using OpenSSL
@@ -623,8 +647,6 @@ Boolean OXTSocket::sslaccept()
                 return False;
             }
 #else
-            OXTAutoMallocPointer<char> t_host;
-            /* UNCHECKED */ OXTStringConvertToCString(*t_hostname, &t_host);
 			rc = post_connection_check(_ssl_conn, *t_host, true);
 
 			if (rc != X509_V_OK)
@@ -687,8 +709,6 @@ void OXTSocket::sslclose()
 #if !defined(TARGET_SUBPLATFORM_ANDROID)
 static int verify_callback(int ok, X509_STORE_CTX *store)
 {
-	char data[256];
-
 	if (!ok)
 	{
 		SSL *t_connection = (SSL *)X509_STORE_CTX_get_ex_data(store, SSL_get_ex_data_X509_STORE_CTX_idx());
@@ -700,18 +720,18 @@ static int verify_callback(int ok, X509_STORE_CTX *store)
 		int  depth = X509_STORE_CTX_get_error_depth(store);
 		int  err = X509_STORE_CTX_get_error(store);
 		
+		// (There is not always a certificate that an error belongs to)
+		char t_issuer[256], t_subject[256];
+		X509_NAME_oneline(cert != NULL ? X509_get_issuer_name(cert) : NULL, t_issuer, sizeof(t_issuer));
+		X509_NAME_oneline(cert != NULL ? X509_get_subject_name(cert) : NULL, t_subject, sizeof(t_subject));
+
 		OXTAutoStringRef t_message;
-		/* UNCHECKED */ OXTStringCreateMutable(0, &t_message);
-		/* UNCHECKED */ OXTStringAppendFormat(*t_message, "-Error with certificate at depth: %i\n", depth);
-		X509_NAME_oneline(X509_get_issuer_name(cert), data, 256);
-		
-		/* UNCHECKED */ OXTStringAppendFormat(*t_message, "  issuer   = %s\n", data);
-		X509_NAME_oneline(X509_get_subject_name(cert), data, 256);
-		
-		/* UNCHECKED */ OXTStringAppendFormat(*t_message, "  subject  = %s\n", data);
-		/* UNCHECKED */ OXTStringAppendFormat(*t_message, "  err %i:%s\n", err, X509_verify_cert_error_string(err));
-		
-		/* UNCHECKED */ t_message.MakeImmutable();
+		OXTMust(OXTStringFormat(&t_message,
+				"-Error with certificate at depth: %i\n"
+				"  issuer   = %s\n"
+				"  subject  = %s\n"
+				"  err %i:%s\n",
+				depth, t_issuer, t_subject, err, X509_verify_cert_error_string(err)));
 		t_socket->sslerror.Reset(*t_message);
 	}
 

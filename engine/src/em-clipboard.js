@@ -31,7 +31,7 @@
 
 mergeInto(LibraryManager.library, {
 
-	$LiveCodeClipboard__deps: ['$LiveCodeAsync', 'malloc', 'free'],
+	$LiveCodeClipboard__deps: ['$LiveCodeAsync', '$LiveCodeUtil', 'malloc', 'free'],
 	$LiveCodeClipboard: {
 
 		// The engine's clipboard types (enum OXTRawClipboardKnownType)
@@ -184,8 +184,10 @@ mergeInto(LibraryManager.library, {
 		},
 
 		_add: function(type, bytes) {
-			var buffer = _malloc(Math.max(bytes.length, 1));
-			HEAPU8.set(bytes, buffer);
+			var buffer = LiveCodeUtil.bytesToHeap(bytes);
+			if (!buffer) {
+				return;
+			}
 			Module.ccall('OXTEmscriptenClipboardAddExternal', 'number',
 						 ['number', 'number', 'number'],
 						 [type, buffer, bytes.length]);

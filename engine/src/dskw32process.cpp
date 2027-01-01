@@ -43,6 +43,7 @@
 #include "text.h"
 #include "notify.h"
 #include "variable.h"
+#include "nomemory.h"
 
 #include "w32dsk-legacy.h"
 #include "dskw32process.h"
@@ -126,9 +127,10 @@ bool OXTWindowsProcesses::Shell(OXTStringRef p_command, OXTDataRef& r_data, int&
     // SN-2014-06-16 [[ Bug 12648 ]] Shell command does not accept spaces despite being quoted (Windows)
     // Fix for 7
     OXTAutoStringRef t_cmd;
-    /* UNCHECKED */ OXTStringFormat(&t_cmd, "%@ /C \"%@\"", OXTFilesProcessSettings() . shell_command, p_command);
     OXTAutoStringRefAsLPWSTR t_wcmd;
-    /* UNCHECKED */ t_wcmd.Lock(*t_cmd);
+    if (!OXTStringFormat(&t_cmd, "%@ /C \"%@\"", OXTFilesProcessSettings() . shell_command, p_command) ||
+        !t_wcmd.Lock(*t_cmd))
+        return false;
 
     OXTWindowsProgram t_shell;
     OXTWindowsOutputReader t_reader;
@@ -238,10 +240,13 @@ void OXTWindowsProcesses::CheckProcesses(void)
 bool OXTWindowsProcesses::StartProcess(OXTNameRef p_name, OXTStringRef p_doc, intenum_t p_mode, Boolean p_elevated)
 {
     OXTAutoStringRef t_cmdline;
-    if (p_doc != nil && !OXTStringIsEmpty(p_doc))
-        /* UNCHECKED */ OXTStringFormat(&t_cmdline, "%@ \"%@\"", p_name, p_doc);
-    else
+    if (p_doc == nil || OXTStringIsEmpty(p_doc))
         t_cmdline = OXTNameGetString(p_name);
+    else if (!OXTStringFormat(&t_cmdline, "%@ \"%@\"", p_name, p_doc))
+    {
+        OXTprocesses.GetHost()->SetResult("not opened");
+        return false;
+    }
 
     OXTWindowsProgram t_program;
     bool t_started;
@@ -250,8 +255,8 @@ bool OXTWindowsProcesses::StartProcess(OXTNameRef p_name, OXTStringRef p_doc, in
     if (!p_elevated || OXTOSVersionGetCurrent() < OXTOSVersionMake(6,0,0))
     {
         OXTAutoStringRefAsLPWSTR t_cmdline_wstr;
-        /* UNCHECKED */ t_cmdline_wstr.Lock(*t_cmdline);
-        t_started = OXTWindowsStartProgram(*t_cmdline_wstr, OXTFilesProcessSettings() . hide_console_windows, t_program);
+        t_started = t_cmdline_wstr.Lock(*t_cmdline) &&
+            OXTWindowsStartProgram(*t_cmdline_wstr, OXTFilesProcessSettings() . hide_console_windows, t_program);
     }
     else
         t_started = StartElevatedProcess(*t_cmdline, t_program, t_access_denied);
@@ -618,18 +623,25 @@ void OXTWindowsProcesses::KillAll(void)
 void OXTWindowsProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
 {
 	OXTAutoStringRefAsWString t_name_wstr, t_value_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
-	if (p_value != nil)
-		/* UNCHECKED */ t_value_wstr.Lock(p_value);
+	if (!t_name_wstr.Lock(p_name) || (p_value != nil && !t_value_wstr.Lock(p_value)))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 
-	// (without a value the variable is taken out)
-	/* UNCHECKED */ SetEnvironmentVariableW(*t_name_wstr, p_value != nil ? *t_value_wstr : NULL);
+	// (Without a value the variable is taken out. Windows refuses a name that is none, and there is
+	// no such variable then, as before.)
+	SetEnvironmentVariableW(*t_name_wstr, p_value != nil ? *t_value_wstr : NULL);
 }
 
 bool OXTWindowsProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)
 {
 	OXTAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+	if (!t_name_wstr.Lock(p_name))
+	{
+		OXTNoMemoryTellScript();
+		return false;
+	}
 
 	// Get the size of the named environment variable
 	DWORD t_size;

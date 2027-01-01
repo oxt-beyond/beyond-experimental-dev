@@ -1632,9 +1632,19 @@ OXTNumberRef OXTEmscriptenUtilCreateNumberWithReal(real64_t p_value)
 extern "C" OXT_DLLEXPORT_DEF
 OXTStringRef OXTEmscriptenUtilCreateStringWithCharsAndRelease(unichar_t *p_utf16_string, uint32_t p_length)
 {
+	// (The page had no memory for it)
+	if (p_utf16_string == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTStringRef t_string = nil;
 	if (!OXTStringCreateWithCharsAndRelease(p_utf16_string, p_length, t_string))
+	{
+		OXTMemoryDeleteArray(p_utf16_string);
 		return nil;
+	}
 	
 	return t_string;
 }
@@ -1661,9 +1671,19 @@ OXTProperListRef OXTEmscriptenUtilCreateMutableProperList()
 extern "C" OXT_DLLEXPORT_DEF
 OXTDataRef OXTEmscriptenUtilCreateDataWithBytesAndRelease(byte_t *p_bytes, uindex_t p_byte_count)
 {
+	// (The page had no memory for it)
+	if (p_bytes == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTDataRef t_data = nil;
 	if (!OXTDataCreateWithBytesAndRelease(p_bytes, p_byte_count, t_data))
+	{
+		OXTMemoryDeleteArray(p_bytes);
 		return nil;
+	}
 	
 	return t_data;
 }

@@ -35,13 +35,13 @@
 // are supported. It does, however, disable parsing of . and .. as well as
 // converting / to \ so these must be done before calling this
 // OXT-Beyond: p_limit is the length from which Windows needs the other form
-void OXTWindowsPathToLongForm(OXTStringRef p_legacy, OXTStringRef &r_nt, uindex_t p_limit)
+bool OXTWindowsPathToLongForm(OXTStringRef p_legacy, OXTStringRef &r_nt, uindex_t p_limit)
 {
     // Don't do anything if it isn't necessary
     if (OXTStringGetLength(p_legacy) < p_limit)
     {
         r_nt = OXTValueRetain(p_legacy);
-        return;
+        return true;
     }
 
 	// UNC and local paths are treated differently
@@ -52,42 +52,40 @@ void OXTWindowsPathToLongForm(OXTStringRef p_legacy, OXTStringRef &r_nt, uindex_
 			|| OXTStringGetCharAtIndex(p_legacy, 2) == '.')	// Device paths namespace
 		{
 			r_nt = OXTValueRetain(p_legacy);
-			return;
+			return true;
 		}
 		
 		// UNC path
-		OXTStringRef t_temp;
-		/* UNCHECKED */ OXTStringCreateMutable(0, t_temp);
-		/* UNCHECKED */ OXTStringAppend(t_temp, OXTSTR("\\\\?\\UNC\\"));
-		/* UNCHECKED */ OXTStringAppendSubstring(t_temp, p_legacy, OXTRangeMakeMinMax(2, OXTStringGetLength(p_legacy)));
-		/* UNCHECKED */ OXTStringCopyAndRelease(t_temp, r_nt);
+		OXTAutoStringRef t_rest;
+		return OXTStringCopySubstring(p_legacy, OXTRangeMakeMinMax(2, OXTStringGetLength(p_legacy)), &t_rest) &&
+			OXTStringFormat(r_nt, "\\\\?\\UNC\\%@", *t_rest);
 	}
 	else
 	{
 		// Local path
-		/* UNCHECKED */ OXTStringFormat(r_nt, "\\\\?\\%@", p_legacy);
+		return OXTStringFormat(r_nt, "\\\\?\\%@", p_legacy);
 	}
 }
 
 // This function strips the leading \\?\ or \\?\UNC\ from an NT-style path
-void OXTWindowsPathFromLongForm(OXTStringRef p_nt, OXTStringRef &r_legacy)
+bool OXTWindowsPathFromLongForm(OXTStringRef p_nt, OXTStringRef &r_legacy)
 {
 	// Check for the leading NT path characters
 	if (OXTStringBeginsWithCString(p_nt, (const char_t*)"\\\\?\\UNC\\", kOXTStringOptionCompareCaseless))
 	{
-		OXTStringRef t_temp;
-		/* UNCHECKED */ OXTStringMutableCopySubstring(p_nt, OXTRangeMakeMinMax(8, OXTStringGetLength(p_nt)), t_temp);
-		/* UNCHECKED */ OXTStringPrepend(t_temp, OXTSTR("\\\\"));
-		/* UNCHECKED */ OXTStringCopyAndRelease(t_temp, r_legacy);
+		OXTAutoStringRef t_rest;
+		return OXTStringCopySubstring(p_nt, OXTRangeMakeMinMax(8, OXTStringGetLength(p_nt)), &t_rest) &&
+			OXTStringFormat(r_legacy, "\\\\%@", *t_rest);
 	}
 	else if (OXTStringBeginsWithCString(p_nt, (const char_t*)"\\\\?\\", kOXTStringOptionCompareCaseless))
 	{
-		/* UNCHECKED */ OXTStringCopySubstring(p_nt, OXTRangeMakeMinMax(4, OXTStringGetLength(p_nt)), r_legacy);
+		return OXTStringCopySubstring(p_nt, OXTRangeMakeMinMax(4, OXTStringGetLength(p_nt)), r_legacy);
 	}
 	else
 	{
 		// Not an NT-style path, no changes required.
 		r_legacy = OXTValueRetain(p_nt);
+		return true;
 	}
 }
 
@@ -118,7 +116,8 @@ bool OXTS_getcurdir_native(OXTStringRef& r_path)
 
 	// Retrieve the length of the current directory
 	DWORD t_path_len = GetCurrentDirectoryW(0, NULL);
-	/* UNCHECKED */ t_buffer.New(t_path_len);
+	if (!t_buffer.New(t_path_len))
+		return false;
 
 	DWORD t_result = GetCurrentDirectoryW(t_path_len, t_buffer.Ptr());
 	if (t_result == 0 || t_result >= t_path_len)
@@ -133,7 +132,8 @@ bool OXTS_getcurdir_native(OXTStringRef& r_path)
 bool OXTS_native_path_exists(OXTStringRef p_path, bool p_is_file)
 {
 	OXTAutoStringRefAsWString t_path_wstr;
-	/* UNCHECKED */ t_path_wstr.Lock(p_path);
+	if (!t_path_wstr.Lock(p_path))
+		return false;
 	
 	// MW-2010-10-22: [[ Bug 8259 ]] Use a proper Win32 API function - otherwise network shares don't work.
 	DWORD t_attrs;
@@ -189,7 +189,8 @@ bool OXTWindowsPathToNative(OXTStringRef p_path, OXTStringRef& r_native)
 
 	// The / and \ characters in the path need to be swapped
 	OXTAutoArray<unichar_t> t_swapped;
-	t_swapped.New(OXTStringGetLength(p_path));
+	if (!t_swapped.New(OXTStringGetLength(p_path)))
+		return false;
 
 	for (uindex_t i = 0; i < OXTStringGetLength(p_path); i++)
 	{
@@ -205,9 +206,8 @@ bool OXTWindowsPathToNative(OXTStringRef p_path, OXTStringRef& r_native)
 
 	// Add the NT-style path prefix, if required
 	OXTAutoStringRef t_swapped_str;
-	/* UNCHECKED */ OXTStringCreateWithChars(t_swapped.Ptr(), t_swapped.Size(), &t_swapped_str);
-	OXTWindowsPathToLongForm(*t_swapped_str, r_native);
-	return true;
+	return OXTStringCreateWithChars(t_swapped.Ptr(), t_swapped.Size(), &t_swapped_str) &&
+		OXTWindowsPathToLongForm(*t_swapped_str, r_native);
 }
 
 bool OXTWindowsPathFromNative(OXTStringRef p_native, OXTStringRef& r_livecode_path)
@@ -220,11 +220,13 @@ bool OXTWindowsPathFromNative(OXTStringRef p_native, OXTStringRef& r_livecode_pa
 
 	// Remove any NT-style path prefix
 	OXTAutoStringRef t_legacy_path;
-	OXTWindowsPathFromLongForm(p_native, &t_legacy_path);
+	if (!OXTWindowsPathFromLongForm(p_native, &t_legacy_path))
+		return false;
 
 	// The / and \ characters in the path need to be swapped
 	OXTAutoArray<unichar_t> t_swapped;
-	t_swapped.New(OXTStringGetLength(*t_legacy_path));
+	if (!t_swapped.New(OXTStringGetLength(*t_legacy_path)))
+		return false;
 
 	for (uindex_t i = 0; i < OXTStringGetLength(*t_legacy_path); i++)
 	{
