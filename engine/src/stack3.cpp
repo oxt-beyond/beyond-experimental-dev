@@ -680,6 +680,7 @@ bool OXTStack::sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 
                 // OXT-Beyond: an error for this card (it has no such field) is not one
                 //   for the next. It stayed, so all cards after it counted as empty.
+                OXTOrTellIfNoMemory(!ctxt . HasError());
                 ctxt . IgnoreLastError();
             }
             else
@@ -840,7 +841,8 @@ void OXTStack::find(OXTExecContext &ctxt, Find_mode fmode,
 	OXTStackCardsWalk t_walk(this, curcard);
 	if (!breakstring(tofind, strings, fmode) || !t_walk.IsReady())
 	{
-		ctxt . Throw();
+		// (The statement takes an error of the context for "not found")
+		OXTNoMemoryTellScript();
 		return;
 	}
 	while (t_walk.Next())
@@ -896,7 +898,7 @@ void OXTStack::markfind(OXTExecContext &ctxt, Find_mode fmode,
 	OXTStackCardsWalk t_walk(this, curcard);
 	if (!breakstring(tofind, strings, fmode) || !t_walk.IsReady())
 	{
-		ctxt . Throw();
+		OXTNoMemoryTellScript();
 		return;
 	}
 	while (t_walk.Next())
@@ -926,7 +928,7 @@ void OXTStack::mark(OXTExecContext& ctxt, OXTExpression *p_where, bool p_mark)
 		OXTStackCardsWalk t_walk(this, cards);
 		if (!t_walk.IsReady())
 		{
-			ctxt . Throw();
+			OXTNoMemoryTellScript();
 			return;
 		}
 		OXTErrorsLocked t_locked;
@@ -943,6 +945,7 @@ void OXTStack::mark(OXTExecContext& ctxt, OXTExpression *p_where, bool p_mark)
             {
                 // OXT-Beyond: an error for this card (it has no such field) is not
                 //   one for the next. It stayed, so no card after it was marked.
+                OXTOrTellIfNoMemory(false);
                 ctxt . IgnoreLastError();
             }
 		}
