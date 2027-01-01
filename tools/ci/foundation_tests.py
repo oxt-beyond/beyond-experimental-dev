@@ -39,8 +39,9 @@ system's ICU, libffi and zlib stand in for the ones the build makes
 (prebuilt/, thirdparty/), so the ICU under the tests is the system's, not
 the one the engine ships. Left out: what gyp generates (the minimal ICU
 data, whose place the system ICU's own data takes, and the JVM stubs) and
-the Java bridge that needs those stubs (TARGET_SUPPORTS_JAVA, which needs a
-JDK's headers too, and which no test reaches).
+the Java bridge that needs those stubs (TARGET_SUPPORTS_JAVA with the files
+that are compiled only for it: they need a JDK's headers too, and no test
+reaches them).
 
 A run fails when a test fails, when the test program ends with a status
 other than 0, or when a sanitizer reports anything, even in a test that
@@ -229,6 +230,17 @@ def target_lists(target, variables, defaults_conditions=()):
             apply_filters(defines[''], defines))
 
 
+def given_with(target, names, variables):
+    """The sources that the conditions of a target give together with one of
+    these defines: the files that are there for it alone, in no build
+    without it."""
+    out = []
+    for given in chosen(target.get('conditions'), variables):
+        if any(name in given.get('defines', []) for name in names):
+            out += given.get('sources', [])
+    return out
+
+
 def find_target(gyp, name):
     for target in gyp.get('targets', []):
         if target.get('target_name') == name:
@@ -243,12 +255,13 @@ def compiled(sources):
 
 def foundation_build(variables=None):
     """What libFoundation's Linux build compiles: (sources, defines,
-    generated sources left out, defines left out), the paths relative to
-    libfoundation/."""
+    generated sources left out, defines left out, the sources left out with
+    those defines), the paths relative to libfoundation/."""
     variables = variables or linux_variables()
     gyp = read_gyp(FOUNDATION_GYP)
     exclusions = read_gyp(EXCLUSIONS_GYPI)['target_defaults'].get('conditions', [])
-    sources, defines = target_lists(find_target(gyp, 'libFoundation'), variables, exclusions)
+    target = find_target(gyp, 'libFoundation')
+    sources, defines = target_lists(target, variables, exclusions)
     sources = compiled(sources)
     generated = [s for s in sources if s.startswith('<')]
     sources = [s for s in sources if not s.startswith('<')]
@@ -257,10 +270,13 @@ def foundation_build(variables=None):
         raise GypError('libfoundation.gyp generates a source this script does not know: %s' % ', '.join(unknown))
     left_out = [d for d in defines if d in LEFT_OUT_DEFINES]
     defines = [d for d in defines if d not in LEFT_OUT_DEFINES]
+    with_them = given_with(target, left_out, variables)
+    files_left_out = [s for s in sources if s in with_them]
+    sources = [s for s in sources if s not in with_them]
     for source in sources:
         if source.endswith(('.mm', '.m')):
             raise GypError('an Objective-C source in the Linux list: %s' % source)
-    return sources, defines, generated, left_out
+    return sources, defines, generated, left_out, files_left_out
 
 
 def foundation_tests():
@@ -365,7 +381,7 @@ def main(argv=None):
 
     try:
         variables = linux_variables()
-        sources, defines, generated, left_out = foundation_build(variables)
+        sources, defines, generated, left_out, files_left_out = foundation_build(variables)
         tests, test_includes = foundation_tests()
         cpptest_sources, cpptest_includes, cpptest_defines = cpptest_build()
         cflags, cflags_cc, cflags_c, linux_defines = linux_flags(variables)
@@ -388,6 +404,8 @@ def main(argv=None):
         print('  left out (generated): %s' % source)
     for define in left_out:
         print('  left out: %s (%s)' % (define, LEFT_OUT_DEFINES[define]))
+    for source in files_left_out:
+        print('  left out (compiled only with it): %s' % source)
 
     cxx = shutil.which(args.cxx)
     cc = shutil.which(args.cc)
