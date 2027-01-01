@@ -1,6 +1,6 @@
 # For this branch only, not for main: how long the things take that an app with
 # windows does all the time, with the newest engines, with Experimental 4 and
-# with 0.2.10 (1).
+# with 0.2.10 (2).
 name: Speed of windows, early
 
 on:
@@ -21,6 +21,7 @@ env:
 jobs:
   mac:
     name: Mac
+    if: false
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -59,7 +60,7 @@ jobs:
           gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-four
           & $seven x -y -ofour (Get-ChildItem dl-four\*.zip).FullName | Select-Object -Last 3
           gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern '*-win-x86_64-binaries.zip' --dir dl-ten
-          & $seven x -y -often (Get-ChildItem dl-ten\*.zip).FullName | Select-Object -Last 3
+          & $seven x -y -oten (Get-ChildItem dl-ten\*.zip).FullName | Select-Object -Last 3
           foreach ($n in 'new', 'four', 'ten') {
             $e = (Get-ChildItem $n -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
             if (-not $e) { throw "no engine in $n" }
