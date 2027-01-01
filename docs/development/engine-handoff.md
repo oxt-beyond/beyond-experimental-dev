@@ -151,12 +151,15 @@ average, from opened to merged.
   `OPENSSL_NO_DEPRECATED` in the kernel `.gyp` files), so a new one is an error on every
   system. Only the code of MariaDB and PostgreSQL still has them.
 * **The Mac's old calls and Android's: done.** Where a new call gives the same answer, it
-  has the old one's place. `test_mac_files.cpp`, `test_mac_programs.cpp` and
-  `test_mac_appkit.mm` ask both on every build. What has no such replacement stays, with the
-  reason beside it. Any other old call stops a build: the Mac's compiler warns of it, and
-  `tools/ci/android_java.py` has the list for Android's Java. On the Mac, these stay:
+  has the old one's place. `test_mac_files.cpp`, `test_mac_programs.cpp`, `test_mac_appkit.mm`,
+  `test_mac_date.cpp` and `test_mac_dialog.mm` ask both on every build, and
+  `mac_panels_check.py` answers the panels for files as a user does. What has no such
+  replacement stays, with the reason beside it. Any other old call stops a build: the Mac's
+  compiler warns of it, and `tools/ci/android_java.py` has the list for Android's Java. On the
+  Mac, these stay:
   * the Resource Manager (`getResource` and the other words for single resources);
   * Carbon's lists of folders on disks that are neither APFS nor HFS+ (FAT, network);
+  * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
     gives, and its call that brings the engine to the front after it was a background
@@ -164,8 +167,12 @@ average, from opened to merged.
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
+  * the save panel's older call, the only one that shows a name without its suffix where the
+    Finder does;
   * four colors that scripts read as the effective colors of an object, as the newer ones
     look different;
+  * CUPS's functions for the file that macOS keeps of a printer: the newer ones ask the
+    printer, which may be off;
   * WebView, in the browser widget and revBrowser. WKWebView, which Apple has in its place,
     answers a script later and not at once, so changing to it is a project of its own.
 * GTK 3 becomes Linux's default right after the release whose update check knows the names
