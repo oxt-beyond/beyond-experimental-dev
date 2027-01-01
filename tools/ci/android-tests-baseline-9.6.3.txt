@@ -785,6 +785,9 @@ lcs: core/interface/font-faces: TestFontStylesFacesForm  # 9.6.3 cannot compile 
 lcs: core/interface/font-faces: TestLongFaceNamesDraw  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestTextFontOfAFaceDrawsTheFace  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestWindowsGdiFamilyNames  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
+lcs: core/interface/font-names: TestAFontWithANameInAnotherAlphabet  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestAFontWithNamesForWindowsOnly  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestPlainTextHasThePlainFontOfAFamily  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/go: TestGoBackground
 lcs: core/interface/go: TestGoCardOfBackgroundNotFound
 lcs: core/interface/go: TestGoNextBackgroundFromCardWithNone

@@ -132,7 +132,7 @@ char *utilityProcessPath(const char *p_path)
 {
     // SN-2014-11-17: [[ Bug 14032 ]] Now gets a UTF-8 encoded string as input
     char *t_resolved_path;
-    t_resolved_path = os_path_resolve(p_path);
+    t_resolved_path = os_path_resolve_utf8(p_path);
     
     return t_resolved_path;
 }
@@ -1428,7 +1428,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 	t_out_stream = NULL;
 	if (t_result == NULL)
 	{
-		t_out_stream = fopen(t_out_filename, "wb");
+		t_out_stream = os_file_open_utf8(t_out_filename, "wb");
 		if (t_out_stream == NULL)
 		{
 			t_result = revzip_result("ziperr,unable to open output file");
@@ -1487,7 +1487,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 	{
 		fclose(t_out_stream);
 		if (t_result != NULL)
-			unlink(t_out_filename);
+			os_file_delete_utf8(t_out_filename);
 	}
 	
 	if (t_file != NULL)

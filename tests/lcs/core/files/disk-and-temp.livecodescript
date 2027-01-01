@@ -135,6 +135,43 @@ on TestTempName
    TestAssert "and deleted", there is no file tName
 end TestTempName
 
+-- On Windows the folder for temporary files is in the user's own, so the
+-- user's name is in it. One with letters that are not in the system's code page
+-- (a Polish or a Japanese name on an English Windows) was not found, and the
+-- tempName was in the root of the disk, where a user may make no file.
+on TestTempNameInAFolderWithOtherLetters
+   local tStack, tFile, tFolder, tWindowsPath, tWas, tName, tPart
+   TestSkipIfNot "platform", "Win32"
+   TestSkipIf "environment", "server"
+   TestSkipIf "standalone"
+   put the effective filename of me into tStack
+   set the itemDelimiter to slash
+   put "_tempname.livecodescript" into item -1 of tStack
+   put specialFolderPath("temporary") & "/oxt-tempname-" & uuid() into tPart
+   put tPart & ".txt" into tFile
+   put tPart && numToCodepoint(0x141) & numToCodepoint(0x65E5) into tFolder
+   create folder tFolder
+   put tFolder into tWindowsPath
+   replace slash with "\" in tWindowsPath
+
+   put $TMP into tWas
+   put tWindowsPath into $TMP
+   put the tempName into tName
+   TestAssert "in this engine it stays where it was", not (tName begins with tFolder)
+   TestRunStack "-ui", tStack, quote & tFile & quote
+   put tWas into $TMP
+
+   put textDecode(url ("binfile:" & tFile), "UTF-8") into tName
+   delete file tFile
+   TestDiagnostic "tempName:" && textEncode(tName, "UTF-8")
+   TestAssert "is in the folder of an engine that starts there", item 1 to -2 of tName is tFolder
+   put "x" into url ("binfile:" & tName)
+   TestAssertIs "a file can be made of it", the result, empty
+   TestAssert "which is there", there is a file tName
+   delete file tName
+   delete folder tFolder
+end TestTempNameInAFolderWithOtherLetters
+
 on TestTemporaryFolder
    local tFolder
    put specialFolderPath("temporary") into tFolder
