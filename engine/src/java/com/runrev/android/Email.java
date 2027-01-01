@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 package com.runrev.android;
 
 import java.io.*;
@@ -92,6 +96,9 @@ class Email
 	private boolean addAttachment(Uri uri, String mime_type, String name)
 	{
 //        Log.i("revandroid", "addAttachment: " + uri.toString());
+		// OXT-Beyond: (a file that there is not has no address, and no app can take that for one)
+		if (uri == null)
+			return false;
 		if (m_attachment_uris == null)
 			m_attachment_uris = new ArrayList<Uri>();
                 

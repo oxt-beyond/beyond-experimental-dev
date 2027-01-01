@@ -343,14 +343,12 @@ bool OXTAndroidBrowserControl::ExecuteJavaScript(OXTStringRef p_script, OXTStrin
     real8 t_timeout = t_current_time + 30.0;
     
     s_javascript = &t_javascript;
-    while (!t_javascript . is_done && t_current_time < t_timeout)
-    {
-        OXTscreen->wait(t_timeout - t_current_time, False, True);
+    while (!t_javascript . is_done && t_current_time < t_timeout &&
+           OXTAndroidWaitForAnswer(false, t_timeout - t_current_time))
         t_current_time = OXTS_time();
-    }
     s_javascript = nil;
     
-    // It took too long, or there was no memory for the result
+    // It took too long, the app goes, or there was no memory for the result
     if (!t_javascript . is_done || *t_javascript . result == nil)
         return false;
     
