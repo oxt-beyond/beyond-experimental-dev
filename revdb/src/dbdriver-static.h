@@ -40,6 +40,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define DBList EXTERNAL_STATIC_NAME(DBList)
 #define DBConnection EXTERNAL_STATIC_NAME(DBConnection)
 #define DBConnection2 EXTERNAL_STATIC_NAME(DBConnection2)
+#define DBConnection3 EXTERNAL_STATIC_NAME(DBConnection3)
 #define DBCursor EXTERNAL_STATIC_NAME(DBCursor)
 #define DBCursor2 EXTERNAL_STATIC_NAME(DBCursor2)
 #define DBCursor3 EXTERNAL_STATIC_NAME(DBCursor3)

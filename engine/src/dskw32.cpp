@@ -411,6 +411,12 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
 		setlocale(LC_CTYPE, OXTnullstring);
 		setlocale(LC_COLLATE, OXTnullstring);
 
+		// The tempName is in the folder that %TMP% names as the engine starts,
+		// also when a script puts another into $TMP for the programs that it
+		// starts. _wtempnam reads the C library's own copy of the variables,
+		// which is made when one of them is first asked for.
+		(void)_wgetenv(L"TMP");
+
 #ifdef _WINDOWS_SERVER
 		WORD request = MAKEWORD(1, 1);
 		WSADATA t_data;

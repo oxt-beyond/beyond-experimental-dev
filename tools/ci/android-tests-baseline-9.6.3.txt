@@ -246,7 +246,10 @@ lcs: core/engine/oxt-words: TestOxtLibraryMapping  # 9.6.3 knows only the names 
 lcs: core/engine/oxt-words: TestOxtLicense  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtScriptDescription  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtWordsBesideTheOldOnes  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
+lcs: core/engine/phone-commands: TestANotificationComesBackAsItWasMade  # 9.6.3 makes no notification on Android 13, and has a ? for each letter that is not native; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestATabInThePagesScript  # 9.6.3 gives a page's script with a return in the place of each tab; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/engine/phone-commands: TestATimeoutThatIsNoNumber  # 9.6.3 goes on with what it did not have when a command of the phone gets a text for a number, and ends; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestAVideoWithANameInEveryAlphabet  # 9.6.3 has a ? for each letter of a video's name that is not native; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/engine/phone-commands: TestAllowedOrientationsWithoutAParameter  # 9.6.3 ends when a command of the phone is called without the parameter it needs; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/properties-prop: TestEffectivePropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfCreatedEPS  # 9.6.3 quits on these properties (issue 518)
@@ -793,6 +796,9 @@ lcs: core/interface/font-faces: TestFontStylesFacesForm  # 9.6.3 cannot compile 
 lcs: core/interface/font-faces: TestLongFaceNamesDraw  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestTextFontOfAFaceDrawsTheFace  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestWindowsGdiFamilyNames  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
+lcs: core/interface/font-names: TestAFontWithANameInAnotherAlphabet  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestAFontWithNamesForWindowsOnly  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestPlainTextHasThePlainFontOfAFamily  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/go: TestGoBackground
 lcs: core/interface/go: TestGoCardOfBackgroundNotFound
 lcs: core/interface/go: TestGoNextBackgroundFromCardWithNone

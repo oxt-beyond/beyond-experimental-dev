@@ -531,18 +531,18 @@ class Compare(unittest.TestCase):
             **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE, **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE,
             **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
             **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY,
-            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE))
+            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT))
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E1_CLASSES], dict(
             aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
             **aj.WINDOW_SIZES_KEEP_OUT, **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE,
             **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS,
             **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
-            **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE))
+            **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT))
         made = 'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V'
         ends = 'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V'
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E4_CLASSES], dict(
             aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES, **aj.SERVICE_STARTS_AGAIN,
-            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE,
+            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT,
             **{made: 'it has a FrameLayout, as m_view_layout', ends: aj.SERVICE_STARTS_AGAIN_ON_FINISH}))
         java = os.path.join(REPO, 'engine', 'src', 'java', 'com', 'runrev', 'android')
         with open(os.path.join(java, 'nativecontrol', 'BrowserControl.java')) as f:
@@ -595,7 +595,8 @@ class Compare(unittest.TestCase):
             | set(aj.WINDOW_SIZES_EDGE_TO_EDGE) | set(aj.KEPT_SHAPE) | set(aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE)
             | set(aj.LOCAL_NETWORK) | set(aj.LOCAL_NETWORK_SINCE_PERMISSIONS) | set(aj.CAMERA_READS)
             | set(aj.SERVICE_WITHOUT_APP) | set(aj.SERVICE_STARTS_AGAIN) | set(aj.SOUND_GOES_ON_SERVICE)
-            | set(aj.SOUND_GOES_ON_ACTIVITY) | set(aj.CERTIFICATE_NAMES) | set(aj.PHONE_LANGUAGE))
+            | set(aj.SOUND_GOES_ON_ACTIVITY) | set(aj.CERTIFICATE_NAMES) | set(aj.PHONE_LANGUAGE)
+            | set(aj.TABS_IN_JAVASCRIPT))
         for key, reason in aj.PERMISSION_EXISTS.items():
             self.assertEqual(aj.EXPECTED[dp1][key], reason)
         # dp.2's (the runtimes asset pinned now) differs from dp.1's only by
@@ -2267,7 +2268,7 @@ class OneSystem(unittest.TestCase):
                               **aj.WINDOW_SIZES_KEEP_OUT, **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK,
                               **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
                               **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **aj.CERTIFICATE_NAMES,
-                              **aj.PHONE_LANGUAGE, **{
+                              **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':
@@ -2364,7 +2365,8 @@ class OneSystem(unittest.TestCase):
                               **aj.FILES_FROM_PAGES, **aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.WINDOW_SIZES_KEEP_OUT,
                               **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS,
                               **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
-                              **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **{
+                              **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE,
+                              **aj.TABS_IN_JAVASCRIPT, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':
@@ -2884,6 +2886,12 @@ class OneSystem(unittest.TestCase):
                 self.assertIn(aj.SOUND_GOES_ON, entries[key], (sha, key))
             self.assertIn(aj.SOUND_GOES_ON, entries['code com/runrev/android/LiveCodeService.onStartCommand:'
                                                     '(Landroid/content/Intent;II)I'], sha)
+
+    def test_tabs_in_javascript(self):
+        # (what the two handlers write: test_android_page_scripts.py)
+        for sha, entries in aj.EXPECTED.items():
+            for key, reason in aj.TABS_IN_JAVASCRIPT.items():
+                self.assertEqual(entries[key], reason, (sha, key))
 
     def test_opengl_view_serves_both_engines(self):
         # the runtime's engine is LiveCode Community 9.6.3's, which draws

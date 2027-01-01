@@ -206,7 +206,6 @@
   "src/jsobject.cpp",
   "src/keywords.cpp",
   "src/layers.cpp",
-  "src/legacy_spec.cpp",
   "src/lextable.cpp",
   "src/library-load.cpp",
   "src/license.cpp",

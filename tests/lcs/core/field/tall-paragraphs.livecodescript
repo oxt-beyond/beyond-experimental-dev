@@ -180,6 +180,9 @@ private command _ClickAtLetter pLetter, pLine
 end _ClickAtLetter
 
 on TestClicksInTallParagraphs
+   -- (a click needs a stack that is open, which it is not with -ui)
+   TestSkipIfNot "ui"
+
    local tFixed, tLine, tPlace, tNear
    repeat for each item tFixed in "true,false"
       _SetText tFixed, numToChar(11)
@@ -435,9 +438,11 @@ on TestLargeSpaceAroundParagraphs
       TestAssertIs "the place of the line with a space of" && tSpace, \
             item 2 of the formattedRect of char kChars + 1 of field "Text", \
             item 2 of the formattedRect of char 1 of field "Text" + 100 + tSpace
-      set the scroll of field "Text" to tSpace
-      _ClickAtLetter 1, 2
-      TestAssertIs "a click at it with a space of" && tSpace, word 2 of the clickCharChunk, kChars + 1
+      if not (the environment ends with "command line") then
+         set the scroll of field "Text" to tSpace
+         _ClickAtLetter 1, 2
+         TestAssertIs "a click at it with a space of" && tSpace, word 2 of the clickCharChunk, kChars + 1
+      end if
       set the spaceAbove of line 2 of field "Text" to empty
 
       set the spaceBelow of line 2 of field "Text" to tSpace
@@ -449,6 +454,8 @@ end TestLargeSpaceAroundParagraphs
 -- A click puts the insertion point there, and the mouse selects from there on. (This is the
 -- last of the tests: without the repair it does not end)
 on TestClickBetweenTallParagraphs
+   TestSkipIfNot "ui"
+
    local tFixed, tLine, tSpeed, tFrom
    put the dragSpeed into tSpeed
    set the dragSpeed to 0

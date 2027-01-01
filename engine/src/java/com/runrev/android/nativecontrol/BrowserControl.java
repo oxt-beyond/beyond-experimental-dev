@@ -514,44 +514,47 @@ class BrowserControl extends NativeControl
     
     public static String escapeJSString(String p_string)
     {
-        String t_result = "";
-        for (char t_char : p_string.toCharArray())
+        StringBuilder t_result = new StringBuilder(p_string.length() + 16);
+        for (int i = 0; i < p_string.length(); i++)
         {
+            char t_char = p_string.charAt(i);
             switch (t_char)
             {
                 case '\'':
                 case '\"':
                 case '\\':
-                    t_result += "\\" + t_char;
+                    t_result.append('\\').append(t_char);
                     break;
                     
                 case '\n':
-                    t_result += "\\n";
+                    t_result.append("\\n");
                     break;
                     
                 case '\r':
-                    t_result += "\\r";
+                    t_result.append("\\r");
                     break;
                     
+                // OXT-Beyond: (each of these three was a return: a tab in a
+                // text or after a // was an error)
                 case '\t':
-                    t_result += "\\r";
+                    t_result.append("\\t");
                     break;
                     
                 case '\b':
-                    t_result += "\\r";
+                    t_result.append("\\b");
                     break;
                     
                 case '\f':
-                    t_result += "\\r";
+                    t_result.append("\\f");
                     break;
                     
                 default:
-                    t_result += t_char;
+                    t_result.append(t_char);
                     break;
             }
         }
         
-        return t_result;
+        return t_result.toString();
     }
     
     public String executeJavaScript(String p_javascript)
