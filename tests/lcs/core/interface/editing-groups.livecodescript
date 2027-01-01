@@ -164,3 +164,58 @@ on TestTheGroupIsNotMovedIntoItself
    stop editing
    TestAssertIs "what is in it has another place", _Controls("One"), "Outside,Around,Group,Second,Inside"
 end TestTheGroupIsNotMovedIntoItself
+
+private command _MakeBackground
+   create group "Back" in card "Two" of stack "EditGroups"
+   create button "InBack" in group "Back" of card "Two" of stack "EditGroups"
+   set the backgroundBehavior of group "Back" of card "Two" of stack "EditGroups" to true
+end _MakeBackground
+
+-- (A background that was on no other card had the card that is there for the editing for its owner,
+-- also when that was gone: the next that asked for the owner had an error, and it could not be
+-- deleted)
+on TestABackgroundIsPlacedWithWhatIsEdited
+   set the defaultStack to "EditGroups"
+   _MakeBackground
+   start editing group "Group" of card "One"
+   place background "Back" onto this card
+   TestAssertIs "it is there with what is edited", the number of controls of this card, 3
+   stop editing
+   TestAssertIs "but not in the group", _Controls("One"), "Group,Inside,Outside"
+   TestAssertIs "and it is where it was", _Controls("Two"), "Back,InBack"
+
+   remove background "Back" from card "Two"
+   start editing group "Group" of card "One"
+   place background "Back" onto this card
+   stop editing
+   TestAssertIs "one that was on no card is on none", _Controls("One") & "/" & _Controls("Two"), "Group,Inside,Outside/"
+   TestAssertIs "it is the stack's", the short name of the owner of background "Back", "EditGroups"
+   delete background "Back"
+   TestAssert "and it can be deleted", there is not a background "Back"
+end TestABackgroundIsPlacedWithWhatIsEdited
+
+on TestThePlacedBackgroundIsUngrouped
+   set the defaultStack to "EditGroups"
+   _MakeBackground
+   remove background "Back" from card "Two"
+   start editing group "Group" of card "One"
+   place background "Back" onto this card
+   ungroup background "Back"
+   stop editing
+   TestAssertIs "what was in it is in the group that was edited", _Controls("One"), "Group,Inside,InBack,Outside"
+   TestAssertIs "and is its", the short name of the owner of button "InBack" of card "One", "Group"
+end TestThePlacedBackgroundIsUngrouped
+
+-- (It was among what is in it, and the engine ended when it was ungrouped there)
+on TestTheGroupIsPlacedIntoItself
+   set the defaultStack to "EditGroups"
+   go card "Three"
+   start editing group "Group" of card "One"
+   place this background onto this card
+   TestAssertIs "it is not among what is in it", the number of controls of this card, 1
+   ungroup group "Group" of card "One"
+   stop editing
+   TestAssertIs "what was edited has what it had", _Controls("One"), "Group,Inside,Outside"
+   go card "One"
+   TestAssertIs "also when its card is open", _Controls("One"), "Group,Inside,Outside"
+end TestTheGroupIsPlacedIntoItself

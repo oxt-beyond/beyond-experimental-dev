@@ -1697,7 +1697,10 @@ void OXTInterfaceExecPlaceGroupOnCard(OXTExecContext& ctxt, OXTObject *p_group, 
 	// MW-2011-08-09: [[ Groups ]] Make sure the group is marked as shared.
 	p_group->setflag(True, F_GROUP_SHARED);
 
-	p_target->newcontrol((OXTControl *)p_group, True);
+	// (A group that is being edited, and one around it, cannot be among what is in it,
+	// where it was only until the editing ended)
+	if (!p_group->getstack()->isingroup(p_target, p_group))
+		p_target->newcontrol((OXTControl *)p_group, True);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
