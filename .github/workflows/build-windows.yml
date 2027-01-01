@@ -1123,7 +1123,7 @@ jobs:
       - name: Engine tests
         id: engine_tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --on-screen --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # A stack that is opened hidden and then shown is in front of the
       # backdrop, also when it has the keyboard by then. Up to 0.2.10 it was
@@ -2169,7 +2169,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --on-screen --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # (see the win-x86_64 job's step of that name)
       - name: Backdrop show check
