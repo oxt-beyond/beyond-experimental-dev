@@ -1,23 +1,20 @@
 #!/bin/bash
-# The save panel, what the old call does inside, who comes to the front, and the tests by themselves
+# The older calls for speech, certificates, text and the order of windows beside those of today, the tests by themselves,
+# and what the released engine's panels give for keys
 cd "$(dirname "$0")/.."; sw_vers -productVersion; xcrun --show-sdk-version; W=/tmp/w; mkdir -p $W/shots
 echo "=== build"
-clang++ -g -std=c++17 -mmacosx-version-min=11.0 -fno-objc-arc -w -D_MACOSX probe/saves.mm -framework Cocoa -framework Carbon -o $W/saves &
-
+C="clang++ -g -std=c++17 -mmacosx-version-min=11.0 -fno-objc-arc -w -D_MACOSX"
+($C -Iprobe -Irevspeech/src -Ilibexternal/include -c probe/calls.mm -o $W/calls.o && $C -Ilibexternal/include -c libexternal/src/osxsupport.cpp -o $W/now.o && $C $W/calls.o $W/now.o -framework Cocoa -framework Carbon -framework Security -o $W/calls) &
 G=libcpptest/googletest/googletest; FW="-framework Cocoa -framework Carbon -framework AudioToolbox -framework CoreAudio -framework CoreImage -framework DiskArbitration"
-clang++ -std=c++17 -mmacosx-version-min=11.0 -fno-objc-arc -w -D_MACOSX -iquote engine/src -I$G/include -I$G engine/test/test_mac_appkit.mm engine/test/test_mac_files.cpp engine/src/dskmacfiles.cpp $G/src/gtest-all.cc $G/src/gtest_main.cc $FW -o $W/tests &
+$C -iquote engine/src -I$G/include -I$G engine/test/test_mac_appkit.mm engine/test/test_mac_files.cpp engine/src/dskmacfiles.cpp $G/src/gtest-all.cc $G/src/gtest_main.cc $FW -o $W/tests &
+mkdir -p /tmp/released; gh release download --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern '*-mac-universal-binaries.tar.xz' --dir /tmp/released && tar -xJf /tmp/released/*.tar.xz -C /tmp/released
 wait
+sec() { echo "=== $1"; ${P:-$W/calls} $1 2>$W/$1.err & p=$!; (sleep ${2:-150}; kill -9 $p 2>/dev/null) 2>/dev/null & k=$!; wait $p; echo "ended with $?"; kill $k 2>/dev/null; grep -v "^$" $W/$1.err | sort | uniq -c | sort -rn | head -6 | cut -c1-300; }
+sec fixed 240; sec speech 240; sec certificates 60; sec text 120; sec windows 120
+echo "=== the text of externals"; python3 tools/ci/tests/test_external_text.py 2>&1 | tail -60 | cut -c1-400
+echo "=== the same, with the function of before"; cp libexternal/src/osxsupport.cpp $W/now.cpp
+sed -e 's/int p_length)$/int p_length, int *r_length)/' -e 's/^	return d;$/	if (r_length != NULL) *r_length = p_length; return d;/' probe/osxsupport-release.cpp > libexternal/src/osxsupport.cpp; python3 tools/ci/tests/test_external_text.py 2>&1 | grep -E "^(FAIL|ERROR|OK|Ran|FAILED)|AddressSanitizer:" | cut -c1-200; cp $W/now.cpp libexternal/src/osxsupport.cpp
+E=$(find /tmp/released -name Standalone-Community -type f | head -1); echo "$E"
+for p in keys types rest; do echo "=== $p"; python3 probe/keys.py "$E" $p 2>&1 | cut -c1-400 & k=$!; (sleep 900; kill -9 $k 2>/dev/null) 2>/dev/null & s=$!; wait $k; kill $s 2>/dev/null; done
 echo "=== tests"; $W/tests 2>&1 | grep -v "^\[ RUN\|^\[       OK" | tail -60
-sec() { echo "=== $1"; ${P:-$W/saves} $1 2>$W/$1.err & p=$!; (sleep ${2:-150}; kill -9 $p 2>/dev/null) 2>/dev/null & k=$!; wait $p; echo "ended with $?"; kill $k 2>/dev/null; grep -v "^$" $W/$1.err | sort | uniq -c | sort -rn | head -6 | cut -c1-300; }
-# (seeks, sheetsmore and aliases have been answered)
-sec calls 60
-echo "=== inside"; lldb -b -o 'b main' -o 'run none' -o 'command script import probe/dis.py' $W/saves 2>&1 | grep -v "^(lldb)" | head -3000
-sec folders 420; sec names 560
-echo "=== pictures"; for h in 1 3 4 5 6 7; do cmp $W/shots/save0.png $W/shots/save$h.png && echo "save$h: the same picture as the old one"; done
-for f in $W/shots/save0 $W/shots/save1 $W/shots/save3 $W/shots/save6; do sips -Z 700 $f.png --out $f.s.png > /dev/null && { echo "PNG $(basename $f)"; base64 -i $f.s.png | fold -w 4000; echo "GNP"; }; done
-sec fronts 120
-echo "=== starts"; A=$W/Starts.app/Contents; mkdir -p $A/MacOS; cp $W/saves $A/MacOS/Starts
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Starts</string><key>CFBundleIdentifier</key><string>org.example.starts</string><key>CFBundleName</key><string>Starts</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > $A/Info.plist
-open -a TextEdit $W/text.txt; sleep 2
-for n in 1 2; do for h in 3 0 1 2; do for b in script click; do if [ $b = script ]; then osascript -e 'tell application "TextEdit" to activate'; else $W/saves click; fi; sleep 1.5; echo "  by a $b:"; ($A/MacOS/Starts start $h & p=$!; (sleep 15; kill -9 $p 2>/dev/null) & k=$!; wait $p; kill $k) 2>/dev/null; done; done; done
-killall TextEdit; echo "=== end"
+echo "=== end"
