@@ -141,6 +141,13 @@ private:
 	OXTStringRef acceltext;
 	OXTArrayRef tabs;
 	OXTPlatformMenuRef m_system_menu;
+
+	// The lines of the button's text, in tabs: one for each tab, or each line of its menu. Without
+	// memory for them there are none, the script is told, and it returns false.
+	bool splittabs(void);
+	// The one with that number, which the array keeps, or nil if there is none. The first is 1
+	OXTStringRef gettab(uindex_t p_number) const;
+
 	uint2 menuhistory;
 	uint2 menulines;
 	uint2 accelkey;

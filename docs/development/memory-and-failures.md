@@ -67,6 +67,9 @@ ones (the importers in `fieldhtml.cpp` and its like) owns them until it hands th
 | An open file (`IO_handle`) | Who opened it, until `OXTS_close`, which also sets the variable to null. A file that a script has open belongs to the list of open files | |
 | A socket, with what is still to be read and written | The list of sockets (`OXTsockets`), from the moment `Add` returns true. `Remove` deletes it | Nobody keeps the pointer while a script can run. The number of the socket finds it again, if it is still there |
 | A process | The list of processes (`processtable.h`) | |
+| The texts and lists of a stack (title, file name, `stackFiles`, the colours of its links) | The object, in members that let go of them by themselves | |
+| The picture of a stack's window while a visual effect runs, and the region that is to be drawn next | The stack | The effect has a share of the picture until it is over |
+| An object that is being read from a stack file | `OXTStackFileLoadObject` (`stackfile-objects.h`), until it is read. Then the stack or the group that it is added to | |
 
 ## When there is no memory left
 

@@ -52,19 +52,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-interface.h"
 #include "nomemory.h"
 
-// The names of the tabs of a tab menu: the lines of its text
-static void menutabs(OXTArrayRef& x_tabs, OXTStringRef p_text)
-{
-	OXTArrayRef t_tabs = nil;
-	if (OXTStringSplit(p_text, kOXTLineEndString, nil, kOXTStringOptionCompareExact, t_tabs))
-		OXTValueAssignAndRelease(x_tabs, t_tabs);
-	else
-	{
-		OXTValueAssign(x_tabs, kOXTEmptyArray);
-		OXTNoMemoryTellScript();
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 OXTPropertyInfo OXTButton::kProperties[] =
@@ -392,7 +379,7 @@ void OXTButton::SetStyle(OXTExecContext& ctxt, intenum_t p_style)
 			createentry();
 		if (menumode == WM_TOP_LEVEL)
 		{
-			menutabs(tabs, menustring);
+			splittabs();
 		}
 		break;
 	case kOXTButtonStyleCheck:
@@ -876,7 +863,7 @@ void OXTButton::SetMenuMode(OXTExecContext& ctxt, intenum_t p_mode)
 	{
 		if (getstyleint(flags) == F_MENU)
 		{
-			menutabs(tabs, menustring);
+			splittabs();
 		}
 	}
 	

@@ -134,3 +134,39 @@ on TestOldWordsOfAMenuButton
       TestAssertIs tWord && "is set", value("the" && tWord && "of button 1"), true
    end repeat
 end TestOldWordsOfAMenuButton
+
+-- What menuPick is told when a line of a popup menu is chosen by a script: the line,
+-- after those that it is in, which are the ones before it with a tab less each. Where
+-- there is none of them it is "(null)". (A first line that began with a tab ended the
+-- engine.)
+global gMenuLinesPicked
+
+private function __Picks pText
+   local tPicks
+   put replaceText(pText, "/", return) into pText
+   set the text of button "menu" to replaceText(pText, ">", tab)
+   repeat with tLine = 1 to the number of lines of pText
+      put empty into gMenuLinesPicked
+      set the menuHistory of button "menu" to tLine
+      put gMenuLinesPicked & "/" after tPicks
+   end repeat
+   delete global gMenuLinesPicked
+   return tPicks
+end __Picks
+
+on TestWhatAPopupMenuPicks
+   __Make "One/Two"
+   set the menuMode of button "menu" to "popup"
+   set the script of button "menu" to "on menuPick pWhat" & return & "global gMenuLinesPicked" & return & \
+         "put pWhat into gMenuLinesPicked" & return & "end menuPick"
+   TestAssertIs "lines", __Picks("a/b"), "a/b/"
+   TestAssertIs "lines in lines", __Picks("a/>b/>>c/>>>d/e"), "a/a|b/a|b|c/a|b|c|d/e/"
+   TestAssertIs "the last one before it counts", __Picks("a/>b/>c/d/>e"), "a/a|b/a|c/d/d|e/"
+   TestAssertIs "tags", __Picks("a|x/>b|y/>>c|z"), "a|x/a|x|b|y/a|x|b|y|c|z/"
+   TestAssertIs "marks", __Picks("(a/>b/-/c"), "a/a|b/-/c/"
+   TestAssertIs "one that is left out", __Picks("a/>>b/c"), "a/a|(null)|b/c/"
+   TestAssertIs "two that are left out", __Picks("a/>>>b"), "a/a|(null)|(null)|b/"
+   TestAssertIs "one in the middle", __Picks("a/>b/>>>c"), "a/a|b/a|b|(null)|c/"
+   TestAssertIs "the first line has a tab", __Picks(">b"), "(null)|b/"
+   TestAssertIs "the first line has two", __Picks(">>b/a"), "(null)|(null)|b/a/"
+end TestWhatAPopupMenuPicks

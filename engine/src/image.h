@@ -427,6 +427,8 @@ public:
 	static uint16_t s_control_pixmap_count;
 	static OXTPatternInfo *s_control_pixmapids;
 	static uint16_t s_control_color_flags;
+	// Lets go of those that were read from a file and that no image has taken
+	static void forgetcontrolcolors(void);
 	
 	// IM-2014-05-21: [[ HiResPatterns ]] Convert image resize quality to OXTGImageFilter
 	static OXTGImageFilter resizequalitytoimagefilter(uint8_t p_quality);

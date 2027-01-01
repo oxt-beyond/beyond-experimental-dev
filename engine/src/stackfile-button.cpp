@@ -464,13 +464,10 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_BDATA)
 		{
-			OXTCdata *newbdata = new (nothrow) OXTCdata;
+			OXTAutoPointer<OXTCdata> newbdata = new (nothrow) OXTCdata;
 			if ((stat = newbdata->load(stream, this, version)) != IO_NORMAL)
-			{
-				delete newbdata;
 				return checkloadstat(stat);
-			}
-			newbdata->appendto(bdata);
+			newbdata.Release()->appendto(bdata);
 		}
 		else
 		{
