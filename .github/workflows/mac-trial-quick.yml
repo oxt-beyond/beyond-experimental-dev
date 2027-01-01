@@ -1,0 +1,34 @@
+name: Mac trial, quick
+on:
+  push:
+    branches: [ claude/project-thread-wa3ylu ]
+    paths: [ "probe/quick.sh" ]
+permissions:
+  contents: read
+concurrency:
+  group: mac-trial-quick
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-15, macos-26, xcode-27 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, submodules: true, fetch-depth: 8 }
+      - name: The engine of the last trial, if it was built
+        uses: actions/cache/restore@v6
+        with:
+          path: _build/mac/Release/Standalone-Community.app
+          key: trial-engine-arm64-none
+          restore-keys: trial-engine-arm64-
+      - name: Answers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash probe/quick.sh 2>&1
