@@ -395,6 +395,15 @@ static int use_reserve(void)
     return 0;
 }
 
+// (Where nothing uses the block, a compiler may leave the "new" out and take it that it gives one. Clang does)
+static char *volatile s_new_block;
+
+static bool new_gives(size_t p_size)
+{
+    s_new_block = new (nothrow) char[p_size];
+    return s_new_block != nullptr;
+}
+
 // The same for what C++ makes with "new"
 static int use_reserve_for_new(void)
 {
@@ -404,8 +413,7 @@ static int use_reserve_for_new(void)
     // Who asks for a large one finds out that there is none, each time
     for (int i = 0; i < 3; i++)
     {
-        char *t_large = new (nothrow) char[256 * 1024 * 1024];
-        if (t_large != nullptr)
+        if (new_gives(256 * 1024 * 1024))
             return 2;
         // (and so does who asks later why a step failed)
         if (!OXTErrorIsOutOfMemoryPending())
@@ -425,11 +433,11 @@ static int use_reserve_for_new(void)
         t_blocks . first = t_block;
     }
     for (int i = 0; i < 500; i++)
-        if (new (nothrow) char[4096] == nullptr)
+        if (!new_gives(4096))
             return 5;
 
     // and when nothing is left the program ends, instead of giving nil
-    while (new (nothrow) char[4096] != nullptr)
+    while (new_gives(4096))
         ;
     return 6;
 }

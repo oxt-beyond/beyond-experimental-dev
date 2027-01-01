@@ -1,5 +1,9 @@
 package com.runrev.external;
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 import java.lang.*;
 import android.app.*;
 import android.view.*;
@@ -166,7 +170,7 @@ public class LC
 		public boolean Exists()
 		{
 			Check();
-			return true;
+			return __ObjectExists(m_pointer);
 		}
 			
 		//////////
@@ -362,7 +366,7 @@ public class LC
 	
 	private static native long __WaitCreate(int options);
 	//private static native long __WaitRetain(long wait);
-	private static native long __WaitRelease(long wait);
+	private static native void __WaitRelease(long wait);
 	private static native boolean __WaitIsRunning(long wait);
 	private static native void __WaitRun(long wait);
 	private static native void __WaitBreak(long wait);

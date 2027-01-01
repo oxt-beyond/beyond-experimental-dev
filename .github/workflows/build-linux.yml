@@ -796,6 +796,14 @@ jobs:
             --max GLIBC=2.31 --max GLIBCXX=3.4.28 --max CXXABI=1.3.12 --max GCC=7.0.0 \
             --file-max 'server-*=GLIBC:2.28'
 
+      # The functions that the engine asks the system's libraries for, beside
+      # those libraries' own headers (engine/src/linux.stubs). CI checks runs
+      # this file too, where the tests that need the headers are left out
+      - name: Tests of what the GTK 2 build is made of
+        env:
+          OXT_REQUIRE_GTK2: '1'
+        run: python3 -m unittest -v tools/ci/tests/test_linux_gtk3.py
+
       - name: Smoke test (server engine)
         run: |
           printf '<?lc\nput the version && the buildNumber & return\nput the platform && the processor & return\nput sha1Digest("abc") is not empty & return\n?>\n' > "$RUNNER_TEMP/smoke.lc"

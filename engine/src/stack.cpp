@@ -669,7 +669,10 @@ void OXTStack::finishclosing(void)
 	if (substacks == NULL)
 		OXTObject::close();
 	else if (opened != 0)
+	{
 		opened--;
+		closemenu(False, True);
+	}
 
 	// MW-2011-09-13: [[ Effects ]] Free any snapshot that we have.
 	m_snapshot = nil;
@@ -768,8 +771,9 @@ void OXTStack::kunfocus()
 
 Boolean OXTStack::kdown(OXTStringRef p_string, KeySym key)
 {
+	// (A stack need not be open to have a menu, attachedmenu.h)
 	if (!opened || state & CS_IGNORE_CLOSE)
-		return False;
+		return (state & CS_MENU_ATTACHED) != 0 && s_attached_menu->KeyDown(this, p_string, key);
 	// (A handler of what this sends may delete the card or the stack)
 	OXTObjectKeeper t_keeper(this);
 	t_keeper.keep(curcard);
@@ -777,6 +781,8 @@ Boolean OXTStack::kdown(OXTStringRef p_string, KeySym key)
 		return True;
 	if (isdeleted())
 		return False;
+	if (state & CS_MENU_ATTACHED)
+		return s_attached_menu->KeyDown(this, p_string, key);
 	OXTObject *optr;
 	switch (key)
 	{
@@ -955,6 +961,8 @@ Boolean OXTStack::kup(OXTStringRef p_string, KeySym key)
 
 Boolean OXTStack::mfocus(int2 x, int2 y)
 {
+	if (state & CS_MENU_ATTACHED)
+		return OXTObject::mfocus(x, y);
 	if (!opened || state & CS_IGNORE_CLOSE)
 		return False;
 	//XCURSORS
@@ -1032,6 +1040,8 @@ void OXTStack::mdrag(void)
 
 Boolean OXTStack::mdown(uint2 which)
 {
+	if (state & CS_MENU_ATTACHED)
+		return OXTObject::mdown(which);
 	if (!opened || state & CS_IGNORE_CLOSE)
 		return False;
 	return curcard->mdown(which);
@@ -1039,6 +1049,8 @@ Boolean OXTStack::mdown(uint2 which)
 
 Boolean OXTStack::mup(uint2 which, bool p_release)
 {
+	if (state & CS_MENU_ATTACHED)
+		return OXTObject::mup(which, p_release);
 	if (!opened || state & CS_IGNORE_CLOSE)
 		return False;
 	Boolean handled = curcard->mup(which, p_release);

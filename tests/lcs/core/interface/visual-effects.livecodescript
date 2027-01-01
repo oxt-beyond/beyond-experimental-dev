@@ -215,5 +215,10 @@ on _GoInAClosedStack
 end _GoInAClosedStack
 
 on TestVisualEffectOfAStackThatOpens
-   _TestShown "a stack that opens shows no effect, its next change of the card does", "_GoInAClosedStack", "0,1,0"
+   if the platform is among the items of "android,iphone" then
+      -- (there the effect begins with the stack that fills the screen)
+      _TestShown "a stack that opens on a phone shows the effect", "_GoInAClosedStack", "1,0,0"
+   else
+      _TestShown "a stack that opens shows no effect, its next change of the card does", "_GoInAClosedStack", "0,1,0"
+   end if
 end TestVisualEffectOfAStackThatOpens
