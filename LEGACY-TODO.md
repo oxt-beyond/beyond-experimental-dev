@@ -15,7 +15,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | Marker | Notes |
 | --- | --- |
 | [FIXME](#fixme) | 64 |
-| [HACK](#hack) | 29 |
+| [HACK](#hack) | 30 |
 | [TODO](#todo) | 388 |
 
 ## FIXME
@@ -29,7 +29,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 ### FIXME: engine (33)
 
 - [engine/installer-armv6-hf.link:187](engine/installer-armv6-hf.link#L187) `FIXME: Why do we need it? When there is no .bss section, we don't`
-- [engine/src/dispatch.cpp:537](engine/src/dispatch.cpp#L537) `FIXME This is horrible`
+- [engine/src/dispatch.cpp:525](engine/src/dispatch.cpp#L525) `FIXME This is horrible`
 - [engine/src/em-dc-mainloop.cpp:58](engine/src/em-dc-mainloop.cpp#L58) `FIXME these functions are pretty much the same for every X_init()`
 - [engine/src/em-event.js:702](engine/src/em-event.js#L702) `FIXME Maybe this should be done in the engine?`
 - [engine/src/em-event.js:901](engine/src/em-event.js#L901) `FIXME not supported`
@@ -52,7 +52,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 - [engine/src/em-system.cpp:977](engine/src/em-system.cpp#L977) `FIXME Implement ResolvePath()`
 - [engine/src/em-url.js:63](engine/src/em-url.js#L63) `FIXME maybe this needs a helper function in LiveCodeUtil`
 - [engine/src/em-url.js:307](engine/src/em-url.js#L307) `FIXME this isn't quite correct; we don't correctly`
-- [engine/src/globals.cpp:353](engine/src/globals.cpp#L353) `FIXME use OXTProperListRef`
+- [engine/src/globals.cpp:354](engine/src/globals.cpp#L354) `FIXME use OXTProperListRef`
 - [engine/src/oxtsemaphore.h:67](engine/src/oxtsemaphore.h#L67) `FIXME mark as explicit`
 - [engine/src/sysspec-url.cpp:362](engine/src/sysspec-url.cpp#L362) `FIXME if wait() returns non-zero, cancel the URL`
 - [engine/src/valuefuncs.h:473](engine/src/valuefuncs.h#L473) `class OXTNativeCharToNum : public OXTUnaryFunctionCtxt<OXTStringRef, uinteger_t, OXTStringsEvalNativeCharToNum, EE_CHARTONUM_BADSOURCE, PE_CHARTONUM_BADPARAM...`
@@ -69,7 +69,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 - [libfoundation/include/system-commandline.h:85](libfoundation/include/system-commandline.h#L85) `FIXME support for getting the command filename isn't implemented`
 - [libfoundation/src/foundation-handler.cpp:556](libfoundation/src/foundation-handler.cpp#L556) `FIXME Should include information about arguments and return`
 - [libfoundation/src/foundation-private.h:917](libfoundation/src/foundation-private.h#L917) `define __OXTAssertIsLocale(x)   OXTAssert(nil != (x)) /* FIXME`
-- [libfoundation/src/system-commandline.cpp:292](libfoundation/src/system-commandline.cpp#L292) `return false; /* FIXME proper error`
+- [libfoundation/src/system-commandline-w32.cpp:64](libfoundation/src/system-commandline-w32.cpp#L64) `return false; /* FIXME proper error`
 - [libfoundation/src/system-file-w32.cpp:295](libfoundation/src/system-file-w32.cpp#L295) `FIXME Remaining weaknesses:`
 - [libfoundation/src/system-file-w32.cpp:461](libfoundation/src/system-file-w32.cpp#L461) `FIXME[2017-04-20] there should be a "basename" function`
 - [libfoundation/src/system-file-w32.cpp:517](libfoundation/src/system-file-w32.cpp#L517) `FIXME Currently, this function -- and thus the files API on Windows`
@@ -135,9 +135,22 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 
 ## HACK
 
-Workarounds their authors were not happy with. 29 notes, by part of the repository:
+Workarounds their authors were not happy with. 30 notes, by part of the repository:
 
-[ide](#hack-ide) (8), [engine](#hack-engine) (7), [libfoundation](#hack-libfoundation) (3), [prebuilt](#hack-prebuilt) (3), [builder](#hack-builder) (2), [ide-support](#hack-ide-support) (2), [tests](#hack-tests) (2), [extensions](#hack-extensions) (1), [stack-scripts](#hack-stack-scripts) (1)
+[engine](#hack-engine) (8), [ide](#hack-ide) (8), [libfoundation](#hack-libfoundation) (3), [prebuilt](#hack-prebuilt) (3), [builder](#hack-builder) (2), [ide-support](#hack-ide-support) (2), [tests](#hack-tests) (2), [extensions](#hack-extensions) (1), [stack-scripts](#hack-stack-scripts) (1)
+
+<a id="hack-engine"></a>
+
+### HACK: engine (8)
+
+- [engine/engine.gyp:146](engine/engine.gyp#L146) `Really nasty hack to prevent this from being treated as a path`
+- [engine/src/fonttext-desktop.cpp:48](engine/src/fonttext-desktop.cpp#L48) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
+- [engine/src/fonttext-freetype.cpp:34](engine/src/fonttext-freetype.cpp#L34) `Another ugly hack - this time, to avoid incoming strings being coerced`
+- [engine/src/fonttext-win32.cpp:39](engine/src/fonttext-win32.cpp#L39) `Another ugly hack - this time, to avoid incoming strings being coerced`
+- [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
+- [engine/src/mac-dialog.mm:435](engine/src/mac-dialog.mm#L435) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
+- [engine/src/mac-dialog.mm:456](engine/src/mac-dialog.mm#L456) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
+- [engine/src/paragraf.h:186](engine/src/paragraf.h#L186) `Dirty hack until we have a proper styled text object...`
 
 <a id="hack-ide"></a>
 
@@ -151,18 +164,6 @@ Workarounds their authors were not happy with. 29 notes, by part of the reposito
 - [ide/Toolset/palettes/script editor/behaviors/revsecommoneditorbehavior.livecodescript:3967](ide/Toolset/palettes/script%20editor/behaviors/revsecommoneditorbehavior.livecodescript#L3967) `First wrap the script to the required width, this is a total hack as doing it properly would take quite a while.`
 - [ide/Toolset/palettes/script editor/behaviors/revseeditorbehavior.livecodescript:2434](ide/Toolset/palettes/script%20editor/behaviors/revseeditorbehavior.livecodescript#L2434) `this is clearly a bit of a hack, but hopefully doing is this way will minimize the risk.`
 - [ide/Toolset/palettes/script editor/behaviors/revsevariablespanebehavior.livecodescript:122](ide/Toolset/palettes/script%20editor/behaviors/revsevariablespanebehavior.livecodescript#L122) `If the user chooses a large font, we need to increase the size of the template, for now we just hack this as`
-
-<a id="hack-engine"></a>
-
-### HACK: engine (7)
-
-- [engine/engine.gyp:146](engine/engine.gyp#L146) `Really nasty hack to prevent this from being treated as a path`
-- [engine/src/font.cpp:417](engine/src/font.cpp#L417) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
-- [engine/src/font.cpp:442](engine/src/font.cpp#L442) `Another ugly hack - this time, to avoid incoming strings being coerced`
-- [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
-- [engine/src/mac-dialog.mm:435](engine/src/mac-dialog.mm#L435) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
-- [engine/src/mac-dialog.mm:456](engine/src/mac-dialog.mm#L456) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
-- [engine/src/paragraf.h:186](engine/src/paragraf.h#L186) `Dirty hack until we have a proper styled text object...`
 
 <a id="hack-libfoundation"></a>
 
@@ -249,8 +250,8 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/desktop-stack.cpp:90](engine/src/desktop-stack.cpp#L90) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
 - [engine/src/desktop.cpp:627](engine/src/desktop.cpp#L627) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:208](engine/src/dispatch.cpp#L208) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:247](engine/src/dispatch.cpp#L247) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:531](engine/src/dispatch.cpp#L531) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
+- [engine/src/dispatch.cpp:235](engine/src/dispatch.cpp#L235) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/dispatch.cpp:519](engine/src/dispatch.cpp#L519) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
 - [engine/src/dispatchsearch.cpp:85](engine/src/dispatchsearch.cpp#L85) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1267](engine/src/dskmac.cpp#L1267) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1274](engine/src/dskmac.cpp#L1274) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
@@ -340,8 +341,8 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/mblandroidjava.cpp:1326](engine/src/mblandroidjava.cpp#L1326) `TODO`
 - [engine/src/mblandroidjava.cpp:1331](engine/src/mblandroidjava.cpp#L1331) `TODO`
 - [engine/src/mblandroidjava.cpp:1336](engine/src/mblandroidjava.cpp#L1336) `TODO`
-- [engine/src/mblandroidstore.cpp:465](engine/src/mblandroidstore.cpp#L465) `TODO - handle errors`
-- [engine/src/mblandroidstore.cpp:579](engine/src/mblandroidstore.cpp#L579) `TODO - handle errors`
+- [engine/src/mblandroidstore.cpp:466](engine/src/mblandroidstore.cpp#L466) `TODO - handle errors`
+- [engine/src/mblandroidstore.cpp:580](engine/src/mblandroidstore.cpp#L580) `TODO - handle errors`
 - [engine/src/mixin-refcounted.h:58](engine/src/mixin-refcounted.h#L58) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:66](engine/src/mixin-refcounted.h#L66) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:74](engine/src/mixin-refcounted.h#L74) `TODO: atomic ops`
@@ -418,7 +419,7 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/sysdefs.h:1351](engine/src/sysdefs.h#L1351) `TODO[C++11] uint32_t part_id = 0;`
 - [engine/src/sysdefs.h:1355](engine/src/sysdefs.h#L1355) `TODO[C++11] constexpr OXTObjectPtr() = default;`
 - [engine/src/sysdefs.h:1357](engine/src/sysdefs.h#L1357) `TODO[C++11] constexpr`
-- [engine/src/sysspec.cpp:1391](engine/src/sysspec.cpp#L1391) `TODO Change to OXTDataRef or change Shell to OXTStringRef`
+- [engine/src/sysspec.cpp:1398](engine/src/sysspec.cpp#L1398) `TODO Change to OXTDataRef or change Shell to OXTStringRef`
 - [engine/src/w32-ds-player.cpp:1545](engine/src/w32-ds-player.cpp#L1545) `TODO - implement offscreen property`
 - [engine/src/w32-ds-player.cpp:1557](engine/src/w32-ds-player.cpp#L1557) `TODO - implement mirror property`
 - [engine/src/w32-ds-player.cpp:1801](engine/src/w32-ds-player.cpp#L1801) `TODO - implement track switching support`
@@ -602,8 +603,8 @@ Work left for later. 388 notes, by part of the repository:
 - [libgraphics/include/graphics.h:292](libgraphics/include/graphics.h#L292) `TODO[C++14] In C++11, aggregate initialisation of object types`
 - [libgraphics/src/context.cpp:636](libgraphics/src/context.cpp#L636) `Todo: support rounded rect clip regions`
 - [libgraphics/src/context.cpp:922](libgraphics/src/context.cpp#L922) `TODO: Handle sub-pixel case!`
-- [libgraphics/src/graphics-internal.h:449](libgraphics/src/graphics-internal.h#L449) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/graphics-internal.h:455](libgraphics/src/graphics-internal.h#L455) `TODO: Shift coordinate appropriately`
+- [libgraphics/src/graphics-internal.h:454](libgraphics/src/graphics-internal.h#L454) `TODO: Shift coordinate appropriately`
+- [libgraphics/src/graphics-internal.h:460](libgraphics/src/graphics-internal.h#L460) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/lnxtext.cpp:590](libgraphics/src/lnxtext.cpp#L590) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
@@ -666,9 +667,9 @@ Work left for later. 388 notes, by part of the repository:
 
 ### TODO: revxml (3)
 
-- [revxml/src/revxml.cpp:2612](revxml/src/revxml.cpp#L2612) `TODO !!!`
-- [revxml/src/revxml.cpp:2615](revxml/src/revxml.cpp#L2615) `TODO !!!`
-- [revxml/src/revxml.cpp:2618](revxml/src/revxml.cpp#L2618) `TODO !!!`
+- [revxml/src/revxml.cpp:2527](revxml/src/revxml.cpp#L2527) `TODO !!!`
+- [revxml/src/revxml.cpp:2530](revxml/src/revxml.cpp#L2530) `TODO !!!`
+- [revxml/src/revxml.cpp:2533](revxml/src/revxml.cpp#L2533) `TODO !!!`
 
 <a id="todo-prebuilt"></a>
 

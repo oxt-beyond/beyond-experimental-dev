@@ -136,6 +136,7 @@
   "src/exec.cpp",
   "src/express.cpp",
   "src/external.cpp",
+  "src/externalfile.cpp",
   "src/externalv1-nomac.cpp",
   "src/externalv1-notify.cpp",
   "src/facecolors-nomac.cpp",
@@ -161,6 +162,7 @@
   "src/font.cpp",
   "src/fonttable-build.cpp",
   "src/fonttable.cpp",
+  "src/fonttext-desktop.cpp",
   "src/foundation-legacy.cpp",
   "src/funcsm.cpp",
   "src/gradient.cpp",
@@ -511,11 +513,13 @@
   "src/em-xtalk-web.cpp",
   "src/exec-dialog-screen.cpp",
   "src/exec-sensor.cpp",
+  "src/fonttext-freetype.cpp",
   "src/freetype-font.cpp",
   "src/minizip.cpp",
   "src/skiatypeface.cpp"
  ],
  "windows": [
+  "src/async-core-win32.cpp",
   "src/desktop.cpp",
   "src/dskw32.cpp",
   "src/dskw32files.cpp",
@@ -530,6 +534,7 @@
   "src/platform.cpp",
   "src/player-platform.cpp",
   "src/player-popups.cpp",
+  "src/socket_events-win32.cpp",
   "src/sysw32network.cpp",
   "src/sysw32region.cpp",
   "src/sysw32registry.cpp",
@@ -1019,9 +1024,9 @@
     "src/stackview.cpp"
    ],
    [
+    "src/em-facecolors.cpp",
     "src/exec-interface-dispatch.cpp",
     "src/exec-interface-object.cpp",
-    "src/facecolors.cpp",
     "src/groupcontrols.cpp",
     "src/imagelist.cpp",
     "src/object.cpp",
@@ -1151,6 +1156,22 @@
   ],
   "windows": [
    [
+    "src/dskw32.cpp",
+    "src/dskw32process.cpp",
+    "src/dskw32wait.cpp",
+    "src/exec-network.cpp",
+    "src/notify.cpp",
+    "src/opensslsocket.cpp",
+    "src/socket_address.cpp",
+    "src/socket_events-win32.cpp",
+    "src/socket_events.cpp",
+    "src/socket_io.cpp",
+    "src/socket_list.cpp",
+    "src/socket_open.cpp",
+    "src/socket_resolve.cpp",
+    "src/sysw32network.cpp"
+   ],
+   [
     "src/dispatchsearch.cpp",
     "src/dskstack.cpp",
     "src/exec-interface-stack.cpp",
@@ -1166,21 +1187,6 @@
     "src/w32stack.cpp"
    ],
    [
-    "src/dskw32.cpp",
-    "src/dskw32process.cpp",
-    "src/dskw32wait.cpp",
-    "src/exec-network.cpp",
-    "src/notify.cpp",
-    "src/opensslsocket.cpp",
-    "src/socket_address.cpp",
-    "src/socket_events.cpp",
-    "src/socket_io.cpp",
-    "src/socket_list.cpp",
-    "src/socket_open.cpp",
-    "src/socket_resolve.cpp",
-    "src/sysw32network.cpp"
-   ],
-   [
     "src/w32-eventqueue.cpp",
     "src/w32-keyboard.cpp",
     "src/w32-mouse.cpp",
@@ -1190,6 +1196,10 @@
     "src/dispatchfonts.cpp",
     "src/font.cpp",
     "src/w32flst.cpp"
+   ],
+   [
+    "src/async-core-win32.cpp",
+    "src/async-core.cpp"
    ],
    [
     "src/exec-interface-player.cpp",
@@ -1210,6 +1220,10 @@
    [
     "src/resolution.cpp",
     "src/w32-screens.cpp"
+   ],
+   [
+    "src/w32-backdrop.cpp",
+    "src/w32dcs.cpp"
    ]
   ]
  }

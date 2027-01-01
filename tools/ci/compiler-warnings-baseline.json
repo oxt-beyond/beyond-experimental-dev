@@ -52,7 +52,6 @@
    "engine/src/paragrafattr.cpp": {"core.CallAndMessage": 1, "core.NullDereference": 1},
    "engine/src/parentscript.cpp": {"core.CallAndMessage": 1},
    "engine/src/player-legacy.cpp": {"cplusplus.NewDelete": 1},
-   "engine/src/player-srv-stubs.cpp": {"cplusplus.NewDelete": 1},
    "engine/src/printer.cpp": {"core.CallAndMessage": 6},
    "engine/src/rtf.cpp": {"unix.Malloc": 1},
    "engine/src/socket_open.cpp": {"core.NullDereference": 1},
