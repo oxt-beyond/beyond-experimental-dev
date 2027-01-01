@@ -251,7 +251,7 @@ void OXTError::geterrorloc(uint2 &line, uint2 &pos)
 bool OXTError::saysnomemory(void) const
 {
 	char t_line[I4L + 1];
-	sprintf(t_line, "%d,", nomemory());
+	snprintf(t_line, sizeof(t_line), "%d,", nomemory());
 	return !thrown && OXTStringBeginsWithCString(*buffer, (const char_t *)t_line, kOXTStringOptionCompareExact);
 }
 
