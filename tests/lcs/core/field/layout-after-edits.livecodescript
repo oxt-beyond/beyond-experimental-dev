@@ -97,9 +97,7 @@ private function _SamePlaces pOne, pOther
    if pOne is pOther then return true
    split pOne by comma
    split pOther by comma
-   -- (the width of the whole text may be that of a longer one it had before, but not less)
-   if pOne[1] < pOther[1] - 1 then return false
-   repeat with tItem = 2 to the number of elements of pOne
+   repeat with tItem = 1 to the number of elements of pOne
       if pOne[tItem] is empty and pOther[tItem] is empty then next repeat
       if not (abs(pOne[tItem] - pOther[tItem]) <= 1) then return false
    end repeat
@@ -606,6 +604,89 @@ on TestSizeOfTheTextAfterAStyle
    set the hScroll of field "Text" to 5000
    TestAssertIs "it scrolls to the end of the text", tHeight, the hScroll of field "Text"
 end TestSizeOfTheTextAfterAStyle
+
+-- Whether the field is as wide as a new one, and scrolls as far: as its widest line is
+private function _ScrollsAsFresh
+   local tCopy, tFarthest, tFresh
+   if not _IsAsFresh() then return false
+   set the hScroll of field "Text" to 60000
+   put the hScroll of field "Text" into tFarthest
+   set the hScroll of field "Text" to 0
+   clone field "Text"
+   put it into tCopy
+   set the hScroll of tCopy to 60000
+   put the hScroll of tCopy into tFresh
+   delete tCopy
+   if tFarthest is tFresh then return true
+   TestDiagnostic "it scrolls to" && tFarthest & ", a new field to" && tFresh
+   return false
+end _ScrollsAsFresh
+
+-- When the widest line gets less wide, or goes, another one may be the widest. The field stayed
+-- as wide as it had been after a style, a typed character or return, and text that was
+-- selected in several lines and deleted, until all of it was laid out again.
+on TestWidthWhenTheWidestLineChanges
+   local tWide, tLine
+   _MakeField
+   set the textFont of field "Text" to "Arial"
+   set the dontWrap of field "Text" to true
+   set the hScrollbar of field "Text" to true
+   put "This is the widest line of them all, and it takes more room than the field has" into tWide
+   set the text of field "Text" to "One" & return & tWide & return & "The second widest is not much wider than the field is" & return & "Four"
+   TestAssert "at first", _ScrollsAsFresh()
+
+   set the textStyle of line 2 of field "Text" to "bold"
+   TestAssert "a style that is wider", _ScrollsAsFresh()
+   set the textStyle of word 2 to 9 of line 2 of field "Text" to "plain"
+   TestAssert "a style that is less wide", _ScrollsAsFresh()
+
+   select after word 12 of line 2 of field "Text"
+   type return
+   TestAssert "a typed return", _ScrollsAsFresh()
+   type numToChar(8)
+   TestAssert "and without it again", _ScrollsAsFresh()
+   type numToChar(8)
+   TestAssert "a deleted character", _ScrollsAsFresh()
+
+   select word 3 to 9 of line 2 of field "Text"
+   type "x"
+   TestAssert "one that is typed over several words", _ScrollsAsFresh()
+   undo
+   TestAssert "undone", _ScrollsAsFresh()
+
+   set the text of field "Text" to "One" & return & tWide & return & "The second widest is not much wider than the field is" & return & "Four"
+   select char 2 to (the number of chars of line 1 to 2 of field "Text" + 5) of field "Text"
+   type "y"
+   TestAssert "one that is typed over several lines", _ScrollsAsFresh()
+   undo
+   TestAssert "undone, too", _ScrollsAsFresh()
+
+   put 0 into tLine
+   repeat while the number of chars of line 2 of field "Text" > 30 and tLine < 60
+      add 1 to tLine
+      select after line 2 of field "Text"
+      type numToChar(8)
+      if not _ScrollsAsFresh() then exit repeat
+   end repeat
+   TestAssertIs "every character of the widest line deleted by a key", the number of chars of line 2 of field "Text", 30
+end TestWidthWhenTheWidestLineChanges
+
+-- A line that is wider than 32,767 pixels: an edit that made it less wide did not change the
+-- width of the field
+on TestWidthOfAVeryWideLine
+   local tLine, tCopy
+   _MakeField
+   set the dontWrap of field "Text" to true
+   repeat 4000 times
+      put "W" after tLine
+   end repeat
+   set the text of field "Text" to "One" & return & tLine
+   TestAssert "it is that wide", the formattedWidth of field "Text" > 33000
+   delete char 1 to 50 of line 2 of field "Text"
+   clone field "Text"
+   put it into tCopy
+   TestAssertIs "the width after an edit", the formattedWidth of field "Text", the formattedWidth of tCopy
+end TestWidthOfAVeryWideLine
 
 -- Letters that go from right to left are placed from the right edge of their run. After a
 -- setting that needs no layout, such as a colour, its width was not known any more.

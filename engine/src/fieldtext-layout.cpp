@@ -70,6 +70,7 @@ void OXTField::do_recompute(bool p_force_layout)
 	OXTParagraph *pgptr = paragraphs;
 	fixeda = fixedd = 0;
 	textwidth = 0;
+	m_widest_gone = false;
 	m_label_overhang = 0;
 	do
 	{
@@ -135,6 +136,30 @@ void OXTField::textchanged(void)
 	setstate(True, CS_IN_TEXTCHANGED);
 	message(OXTM_text_changed);
 	setstate(False, CS_IN_TEXTCHANGED);
+}
+
+uint2 OXTField::gettextwidth(void)
+{
+	if (m_widest_gone)
+	{
+		m_widest_gone = false;
+		textwidth = 0;
+		OXTParagraph *t_paragraph = paragraphs;
+		do
+		{
+			textwidth = OXTMax(textwidth, t_paragraph -> getwidth());
+			t_paragraph = t_paragraph -> next();
+		}
+		while (t_paragraph != paragraphs);
+	}
+	return textwidth;
+}
+
+void OXTField::uncountparagraph(OXTParagraph *p_paragraph)
+{
+	textheight -= p_paragraph -> getheight(fixedheight);
+	if (p_paragraph -> getwidth() == textwidth)
+		m_widest_gone = true;
 }
 
 // OXT-Beyond: whether the text ends above the bottom of the field, as it is
@@ -363,10 +388,15 @@ void OXTField::updateparagraph(Boolean flow, Boolean all, Boolean dodraw)
 		// MW-2012-02-27: [[ Bug ]] If the paragraph has no lines, then don't
 		//   take into account its current height (otherwise spacing gets
 		//   accounted for multiple times).
+		// OXT-Beyond: (so it was taken out of the text's size before its lines went)
 		int32_t oldheight;
-		oldheight = 0;
+		uint2 oldwidth;
+		oldheight = oldwidth = 0;
 		if (focusedparagraph -> getlines() != nil)
+		{
 			oldheight = focusedparagraph->getheight(fixedheight);
+			oldwidth = focusedparagraph->getwidth();
+		}
 		
 		// MW-2012-01-25: [[ ParaStyles ]] Get the paragraph to flow itself.
 		focusedparagraph -> layout(all);
@@ -383,6 +413,14 @@ void OXTField::updateparagraph(Boolean flow, Boolean all, Boolean dodraw)
 			if (newwidth > getfwidth())
 				all = True;
 			textwidth = newwidth;
+		}
+		// OXT-Beyond: and the text can be less wide, which the scrollbar shows as well (inherited from LiveCode)
+		else if (newwidth < oldwidth && oldwidth == textwidth)
+			m_widest_gone = true;
+		if (m_widest_gone && textwidth > getfwidth())
+		{
+			gettextwidth();
+			all = True;
 		}
 	}
 	// MW-2011-08-18: [[ Layers ]] Invalidate the dirty rect.

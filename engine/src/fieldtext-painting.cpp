@@ -444,7 +444,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 			while(y <= trect.y + trect.height)
 			{
 				if (y >= trect.y)
-					dc -> drawline(x, y, x + OXTU_max(textrect . width + 4, textwidth), y);
+					dc -> drawline(x, y, x + OXTU_max(textrect . width + 4, gettextwidth()), y);
 				y += fixedheight;
 			}
 			

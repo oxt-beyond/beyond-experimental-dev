@@ -223,6 +223,7 @@ private:
 	int4 textx;
 	int4 texty;
 	uint4 textheight;
+	// (Ask gettextwidth(): this is as wide or wider)
 	uint2 textwidth;
 	int2 indent;
 	uint2 fixeda;
@@ -252,6 +253,10 @@ private:
 
     // MM-2014-08-11: [[ Bug 13149 ]] Used to flag if a recompute is required during the next draw.
     bool m_recompute : 1;
+
+	// OXT-Beyond: the widest paragraph is narrower than it was, or gone. Which one is the widest now
+	// is looked for when the width is asked for (gettextwidth)
+	bool m_widest_gone : 1;
 
 	// OXT-Beyond: the colour of a paragraph's or a text run's own that the
 	// words being drawn or read are on (getwordsback), else nil
@@ -1061,6 +1066,13 @@ public:
 
 	// OXT-Beyond: whether the text ends above the bottom of the field
 	bool textleavesroom(void) const;
+
+	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
+	uint2 gettextwidth(void);
+
+	// OXT-Beyond: takes the size of a paragraph out of that of the text, before the paragraph is deleted
+	// or its lines are (when it has lines again, updateparagraph counts them)
+	void uncountparagraph(OXTParagraph *p_paragraph);
     
 protected:
     
