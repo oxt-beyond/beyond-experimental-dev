@@ -1,4 +1,4 @@
-# For this branch only, not for main: what "Engine tests mac-arm64" of Build
+# For this branch only, not for main: what "Engine tests mac-x86_64" of Build
 # (macOS) does, at once and side by side, with an engine that a run has
 # uploaded already.
 name: Mac engine, early
@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 env:
-  RUN: '53087403577'
+  RUN: '53090055407'
   ENGINE: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
   GH_TOKEN: ${{ github.token }}
 
@@ -24,12 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - what: Windows of stacks
-            run: python3 tools/ci/window_check.py --engine "$ENGINE"
-          - what: Screens
-            run: python3 tools/ci/screen_check.py --engine "$ENGINE"
-          - what: Pictures of the screen
-            run: python3 tools/ci/snapshot_check.py --engine "$ENGINE"
           - what: Keys and mouse, clipboard, print
             run: |
               s=0
@@ -46,9 +40,9 @@ jobs:
               tar -xJf "$RUNNER_TEMP"/base/*.tar.xz -C "$RUNNER_TEMP/base"
               python3 tools/ci/drawing_diff.py check --old "$RUNNER_TEMP/base/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" --new "$ENGINE" --out drawing-diff --changed tools/ci/drawing-changed-macos.txt || s=1
               python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals || s=1
-              python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/base/Release" --after _build/mac/Release --processor arm64 --title "Exported names" --removed tools/ci/removed-exports.txt --fail-on-missing || s=1
+              python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/base/Release" --after _build/mac/Release --processor x86_64 --title "Exported names" --removed tools/ci/removed-exports.txt --fail-on-missing || s=1
               exit $s
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7
@@ -56,9 +50,9 @@ jobs:
           persist-credentials: false
       - name: The engine
         run: |
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir "$RUNNER_TEMP/ci-build"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-x86_64-bin --dir "$RUNNER_TEMP/ci-build"
           mkdir -p _build/mac
-          tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-arm64-bin.tar.xz"
+          tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-x86_64-bin.tar.xz"
       - name: A desktop that stays as it is
         run: |
           defaults write com.apple.dock autohide -bool true
