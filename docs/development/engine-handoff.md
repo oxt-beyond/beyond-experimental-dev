@@ -173,8 +173,9 @@ average, from opened to merged.
 
 ### 5. The longest functions (done)
 
-There were 18 functions of more than 400 lines. They were taken apart after tests covered them,
-with a function for each thing that they did, and what the engine does stayed the same.
+There were 18 functions of more than 400 lines. One, for the disk images of a Mac, was never
+compiled and is gone. The others were taken apart after tests covered them, with a function for
+each thing that they did, and what the engine does stayed the same.
 `tools/ci/tests/test_function_lengths.py` stops a new one, and lists those over any length:
 `python3 tools/ci/tests/test_function_lengths.py 300`.
 
