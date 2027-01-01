@@ -542,6 +542,10 @@ public:
 	virtual bool getcompositionrange(findex_t& si, findex_t& ei);
 	void deletecomposition();
 	Boolean getcompositionrect(OXTRectangle &r, findex_t offset);
+	// Where the insertion point is, in the card's coordinates, or false if the field has none. In
+	// what is being composed it is that many characters from the start, or where the input method
+	// has it (-1)
+	bool getcaretrect(OXTRectangle &r, findex_t offset = -1);
 	void syncfonttokeyboard();
 	void verifyindex(OXTParagraph *top, findex_t &si, bool p_is_end);
 	

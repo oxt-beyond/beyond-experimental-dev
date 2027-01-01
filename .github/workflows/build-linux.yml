@@ -4069,7 +4069,16 @@ jobs:
       # the letters of several keys, and gives them to the engine when it has
       # them: in the middle of a script too. Up to 0.2.10 letters changed places
       # then, where a field's handlers take their time
-      # (tools/ci/input_method_check.py)
+      # (tools/ci/input_method_check.py). IBus is there since GNOME is. Fcitx,
+      # the other one, comes after GNOME's check, which is of a desktop with
+      # IBus alone
+      - name: Install Fcitx for the input method check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 20
+        run: |
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" \
+            fcitx5 fcitx5-hangul fcitx5-m17n fcitx5-frontend-gtk2
+
       - name: Input method check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -4085,7 +4094,7 @@ jobs:
       # each text came one too late
       - name: Input method check with Ubuntu 26.04's libX11
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           mkdir "$RUNNER_TEMP/x11-26.04"
           cp -P "$RUNNER_TEMP/pango-26.04"/libX11.so* "$RUNNER_TEMP/x11-26.04"

@@ -1619,6 +1619,13 @@ jobs:
           /usr/bin/python3 tools/ci/gnome_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/gnome-check.log"
 
+      - name: Install Fcitx for the input method check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 20
+        run: |
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" \
+            fcitx5 fcitx5-hangul fcitx5-m17n fcitx5-frontend-gtk3
+
       - name: Input method check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         timeout-minutes: 10
@@ -1629,7 +1636,7 @@ jobs:
 
       - name: Input method check with Ubuntu 26.04's libX11
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           mkdir "$RUNNER_TEMP/x11-26.04"
           cp -P "$RUNNER_TEMP/pango-26.04"/libX11.so* "$RUNNER_TEMP/x11-26.04"
