@@ -715,7 +715,10 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	else
 	{
 		OXTMemoryDelete (t_list_item);
-		OXTS_close(t_file_handle);
+		// (There is no file to close when it could not be made: the folder is not for this user, or
+		// the disk is full. The engine ended with signal 11.)
+		if (t_file_handle != nil)
+			OXTS_close(t_file_handle);
 	}
 	
 	return t_success;
