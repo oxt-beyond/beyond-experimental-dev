@@ -381,13 +381,10 @@ Exec_stat OXTExternalV0::Handle(OXTObject *p_context, Handler_type p_type, uint3
     {
         // If we want UTF8 use a different conversion method.
         OXTAutoStringRef t_res_string;
-        bool t_has_result = true;
-        if (!t_wants_utf8)
-            ctxt . SetTheResultToCString(retval);
-        else if (string_from_utf8(retval, &t_res_string))
+        bool t_has_result = t_wants_utf8 ? string_from_utf8(retval, &t_res_string)
+                                         : OXTStringCreateWithCString(retval, &t_res_string);
+        if (t_has_result)
             ctxt . SetTheResultToValue(*t_res_string);
-        else
-            t_has_result = false;
         m_free(retval);
         if (!t_has_result)
             return ES_ERROR;
