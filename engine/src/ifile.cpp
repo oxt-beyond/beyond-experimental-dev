@@ -69,7 +69,15 @@ bool OXTImageCompress(OXTImageBitmap *p_bitmap, bool p_dither, OXTImageCompresse
 
 	bool t_alpha;
 
-	OXTImageBitmapHasTransparency(p_bitmap, t_alpha);
+	// A PNG with a palette says that some of its colors are clear, and not
+	// whether they are partly clear. Those pixels can't be held by the "rle"
+	// form, whose mask has one bit for each, so the bitmap is asked for them.
+	if (OXTImageBitmapHasTransparency(p_bitmap, t_alpha) && !t_alpha)
+	{
+		OXTImageBitmapCheckTransparency(p_bitmap);
+		t_alpha = p_bitmap->has_alpha;
+		p_bitmap->has_transparency = true;
+	}
 
 	// OXT-Beyond: the paintCompression "none" (EX_RAW) holds changed pixels
 	//   uncompressed (OXTImage::setbitmap); when they are compressed after all,

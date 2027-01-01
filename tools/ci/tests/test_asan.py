@@ -433,7 +433,7 @@ class Workflow(unittest.TestCase):
         # Whatever the tests before it did, as long as there is an engine
         build = self.steps[BUILD]
         self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
-        # Each kind of program, for a time of its own
+        # Every kind of program that there is, and the language for longer than the others
         import random_programs
         kinds = re.findall(r'(?m)^programs \w+ "\$[A-Z]+_MINUTES" (\w+)', step['run'])
         self.assertEqual(sorted(set(kinds)), sorted(random_programs.KINDS))
@@ -464,6 +464,8 @@ class Workflow(unittest.TestCase):
         self.assertEqual([call[call.index('--out'):].replace(tmp, 'TEMP') for call in calls],
                          ['--out TEMP/random-findings/language --minutes 3 --kind language',
                           '--out TEMP/random-findings/behaviors --minutes 2 --kind behaviors',
+                          '--out TEMP/random-findings/files --minutes 2 --kind files',
+                          '--out TEMP/random-findings/pictures --minutes 2 --kind pictures',
                           '--out TEMP/random-findings/objects --minutes 2 --kind objects',
                           '--out TEMP/random-findings/windows --minutes 2 --kind objects --xvfb'])
 
