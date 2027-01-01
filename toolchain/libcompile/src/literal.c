@@ -157,7 +157,8 @@ int MakeIntegerLiteral(const char *p_token, intptr_t *r_literal)
 	const char *t_literal_start = NULL;
     uintptr_t t_value = 0;
 	
-	__ComputeIntegerLiteralBaseAndStart(p_token, &t_base, &t_literal_start);
+	if (!__ComputeIntegerLiteralBaseAndStart(p_token, &t_base, &t_literal_start))
+		return 0;
 
 	errno = 0;
     t_value = strtoul(t_literal_start, NULL, t_base);
@@ -330,16 +331,16 @@ int MakeDoubleLiteral(const char *p_token, intptr_t *r_literal)
     double *t_value_slot = NULL;
 	double t_value = 0.0;
 	
-    t_value_slot = (double *)malloc(sizeof(double));
-    if (t_value_slot == NULL)
-        Fatal_OutOfMemory();
-	
 	errno = 0;
 	t_value = strtod(p_token, NULL);
 	if (errno == ERANGE)
 	{
 		return 0;
 	}
+	
+    t_value_slot = (double *)malloc(sizeof(double));
+    if (t_value_slot == NULL)
+        Fatal_OutOfMemory();
 	
 	*t_value_slot = t_value;
     *r_literal = (intptr_t)t_value_slot;
@@ -412,6 +413,8 @@ int UnescapeStringLiteral(intptr_t p_position, const char *p_string, intptr_t *r
     const char *t_ptr;
     
     t_value = (char *)malloc(strlen(p_string) + 1);
+    if (t_value == NULL)
+        Fatal_OutOfMemory();
     
     t_limit = p_string + strlen(p_string);
     t_length = 0;

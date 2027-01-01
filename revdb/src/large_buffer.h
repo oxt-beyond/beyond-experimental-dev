@@ -42,6 +42,10 @@ public:
 
 	void append(const void *p_data, unsigned int p_length)
 	{
+		// (with no data there may be no buffer, and no pointer to the data)
+		if (p_length == 0)
+			return;
+
 		if (m_frontier - m_data + p_length > m_capacity)
 			if (!extend(p_length))
 				return;
@@ -60,11 +64,20 @@ public:
         return m_frontier - m_data;
     }
     
+	// Gives the buffer to the caller, who frees it. If nothing was appended,
+	// there is none: r_data is NULL and r_length 0.
 	void grab(void*& r_data, unsigned int& r_length)
 	{
 		r_length = m_frontier - m_data;
-		r_data = (void *)realloc(m_data, r_length);
-		
+		r_data = m_data;
+		if (r_length != 0)
+		{
+			// The buffer stays where it is if it can't be made smaller
+			void *t_data = realloc(m_data, r_length);
+			if (t_data != NULL)
+				r_data = t_data;
+		}
+
 		m_data = NULL;
 		m_frontier = NULL;
 		m_capacity = 0;

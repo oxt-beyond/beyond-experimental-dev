@@ -6476,6 +6476,9 @@ static bool __OXTStringExpandAt(OXTStringRef self, uindex_t p_at, uindex_t p_cou
 	// including the implicit NUL, so if we fit, we can fast-track.
 	if (t_capacity != 0 && self -> char_count + p_count <= t_capacity)
 	{
+		// (a capacity is that of a block)
+		OXTAssert(self -> chars != nil);
+
 		// Shift up the chars above - including the implicit NUL.
         if (__OXTStringIsNative(self))
             OXTMemoryMove(self -> native_chars + p_at + p_count, self -> native_chars + p_at, ((self -> char_count + 1) - p_at));

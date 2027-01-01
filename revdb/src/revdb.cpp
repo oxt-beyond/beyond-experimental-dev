@@ -649,16 +649,13 @@ void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *v
 	colsize = 0;
 
 	// OK-2007-06-18 : Part of fix for bug 4211
+	// (a cursor without records has no data to give, and then it is empty)
+	char t_no_data[1] = { '\0' };
 	char *coldata;
-	coldata = NULL;
-
 	if (thecursor -> getRecordCount() != 0)
 		coldata = thecursor -> getFieldDataBinary(columnid, colsize);
 	else
-	{
-		coldata = (char *)malloc(sizeof(char) * 1);
-		*coldata = '\0';
-	}
+		coldata = t_no_data;
 	
 	if (colsize == 0xFFFFFFFF)
 		colsize = (unsigned int)strlen(coldata);
@@ -695,10 +692,6 @@ void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *v
 	}
 	else 
 		result = istrdup(errors[REVDBERR_BADCOLUMNNUM]);
-
-	if (thecursor -> getRecordCount() == 0)
-		free(coldata);
-
 }
 
 
@@ -1294,8 +1287,11 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 
 	// Make sure we null terminate the buffer at the last byte - we need to do this
 	// in case the memory allocation in t_result fails (and so subsequent appends
-	// fail).
-	((char *)t_data)[t_data_length - 1] = '\0';
+	// fail). If there was no memory for anything, the result is empty.
+	if (t_data_length != 0)
+		((char *)t_data)[t_data_length - 1] = '\0';
+	else
+		t_data = calloc(1, 1);
 
 	*p_return_string = (char *)t_data;
 }

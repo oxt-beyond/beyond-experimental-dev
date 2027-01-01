@@ -1053,8 +1053,6 @@ void OXTGPathArcToTangent(OXTGPathRef self, const OXTGPoint &p_tangent, const OX
 		if (!OXTGPathGetCurrentPoint(self, t_start))
 			t_start = OXTGPointMake(0, 0);
 		
-		t_success = !OXTGPointIsEqual(t_start, p_tangent) && !OXTGPointIsEqual(p_tangent, p_end) && !OXTGPointIsEqual(p_end, t_start);
-		
 		OXTGPoint t_vec1, t_vec2;
 		t_vec1 = OXTGVectorMake(p_tangent, t_start);
 		t_vec2 = OXTGVectorMake(p_tangent, p_end);

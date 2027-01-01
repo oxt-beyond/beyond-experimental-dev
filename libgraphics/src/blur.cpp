@@ -450,7 +450,7 @@ bool OXTGBlurBox(const SkMask& p_src, SkScalar p_x_radius, SkScalar p_y_radius, 
 			w = boxBlur(tp, w, dp, rx_hi, rx_lo, w, h, false);
 			
 			trx = r;
-			rx_lo = rx_hi = trx;
+			rx_hi = trx;
 			w = boxBlur(dp, w, tp, rx_hi, rx_hi, w, h, true);
 		}
 		else
@@ -515,7 +515,7 @@ bool OXTGBlurBox(const SkMask& p_src, SkScalar p_x_radius, SkScalar p_y_radius, 
 			h = boxBlur(dp, h, tp, ry_hi, ry_lo, h, w, false);
 			
 			sry = r;
-			ry_lo = ry_hi = sry;
+			ry_hi = sry;
 			
 			boxBlur(tp, h, dp, ry_hi, ry_hi, h, w, true);
 		}

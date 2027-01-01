@@ -112,6 +112,21 @@ static void AppendToNodeList(Node **x_list, Node *p_node)
     t_last -> next = p_node;
 }
 
+// Takes the top of a stack. The grammar sees to it that an operator has its
+// operands, so that there is one.
+static Node *PopNode(Node **x_stack)
+{
+    Node *t_node;
+    t_node = *x_stack;
+    if (t_node == NULL)
+        Fatal_InternalInconsistency("Operator expression without an operand");
+    
+    *x_stack = t_node -> next;
+    t_node -> next = NULL;
+    
+    return t_node;
+}
+
 static intptr_t CountNodeList(Node *p_list)
 {
     intptr_t t_count = 0;
@@ -285,10 +300,9 @@ void ReorderOperatorExpression(intptr_t p_sentinal)
 			for(;;)
 			{
                 Node *t_popped;
-				t_popped = t_top;
                 
 				// Pop off the input stack,
-				t_input_stack = t_input_stack -> next;
+				t_popped = PopNode(&t_input_stack);
                 
 				// Fetch the top operator arity.
 				/*ng t_popped_arity;
@@ -312,10 +326,7 @@ void ReorderOperatorExpression(intptr_t p_sentinal)
                 if (t_popped -> kind == kNodeKindPostfixOperator)
                 {
                     Node *t_argument;
-                    t_argument = t_output_stack;
-                    t_output_stack = t_output_stack -> next;
-                    t_argument -> next = NULL;
-                    
+                    t_argument = PopNode(&t_output_stack);
                     t_argument -> next = t_popped -> operator . arguments;
                     t_popped -> operator . arguments = t_argument;
                     t_popped -> operator . arity += 1;
@@ -323,27 +334,18 @@ void ReorderOperatorExpression(intptr_t p_sentinal)
                 else if (t_popped -> kind == kNodeKindPrefixOperator)
                 {
                     Node *t_argument;
-                    t_argument = t_output_stack;
-                    t_output_stack = t_output_stack -> next;
-                    t_argument -> next = NULL;
-                    
+                    t_argument = PopNode(&t_output_stack);
                     AppendToNodeList(&t_popped -> operator . arguments, t_argument);
                     t_popped -> operator . arity += 1;
                 }
                 else if (t_popped -> kind != kNodeKindOperand)
                 {
                     Node *t_argument;
-                    t_argument = t_output_stack;
-                    t_output_stack = t_output_stack -> next;
-                    t_argument -> next = NULL;
-                    
+                    t_argument = PopNode(&t_output_stack);
                     AppendToNodeList(&t_popped -> operator . arguments, t_argument);
                     t_popped -> operator . arity += 1;
                     
-                    t_argument = t_output_stack;
-                    t_output_stack = t_output_stack -> next;
-                    t_argument -> next = NULL;
-                    
+                    t_argument = PopNode(&t_output_stack);
                     t_argument -> next = t_popped -> operator . arguments;
                     t_popped -> operator . arguments = t_argument;
                     t_popped -> operator . arity += 1;

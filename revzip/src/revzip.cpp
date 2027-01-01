@@ -22,6 +22,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    distributed under the same GNU General Public License v3 as the rest of
    this file.  */
 
+#include <exception>
 #include <map>
 #include <string>
 #include <list>
@@ -111,6 +112,19 @@ static bool s_operation_in_progress = false;
 static bool s_operation_cancelled = false;
 
 
+// The text that a command or function gives back, which the engine frees. They
+// know by it that something failed, and go on while there is none, so there has
+// to be one. Without memory for it the program ends, as it does when a
+// std::string finds none.
+static char *revzip_result(const char *p_text)
+{
+	char *t_result;
+	t_result = strdup(p_text);
+	if (t_result == NULL)
+		std::terminate();
+	return t_result;
+}
+
 // Utility function to abstract the process of converting a path to native format
 // and resolving it, as this is done several times in this external. The returned
 // buffer must be freed by the caller.
@@ -155,9 +169,25 @@ void* imemdup(const void *p_sptr, size_t p_size)
   void *t_dptr;
   // malloc(0) may return NULL, which zip_source_buffer would then refuse.
   t_dptr = malloc(p_size != 0 ? p_size : 1);
-  if (t_dptr != NULL)
+  if (t_dptr != NULL && p_size != 0)
 	  memcpy(t_dptr, p_sptr, p_size);
   return t_dptr;
+}
+
+// Makes a source with a copy of p_data, which libzip frees when it is done with
+// it, also if it can't make the source. (Only a libzip that found no memory at
+// all leaves the copy behind.) Returns false if there is no memory for the copy;
+// r_source is NULL if libzip could not make the source, and then knows why.
+static bool revzip_data_source(zip_t *p_archive, const ExternalString &p_data, zip_source_t *&r_source)
+{
+	zip_buffer_fragment_t t_copy;
+	t_copy.data = (zip_uint8_t *)imemdup(p_data.buffer, p_data.length);
+	t_copy.length = p_data.length;
+	if (t_copy.data == NULL)
+		return false;
+
+	r_source = zip_source_buffer_fragment(p_archive, &t_copy, 1, 1);
+	return true;
 }
 
 // The libzip message for an error code from zip_open (zip_error_to_str is
@@ -556,7 +586,7 @@ static void revzip_add_source(RevZipArchive *p_archive, const char *p_name, zip_
 	if (t_index < 0)
 	{
 		std::string t_outerr = "ziperr," + std::string((zip_strerror(p_archive->archive)));
-		r_result = strdup(t_outerr.c_str());
+		r_result = revzip_result(t_outerr.c_str());
 		return;
 	}
 
@@ -582,7 +612,7 @@ static void revzip_replace_source(RevZipArchive *p_archive, zip_int64_t p_index,
 		if (t_layer != NULL)
 			zip_source_free(t_layer);
 		std::string t_outerr = "ziperr," + std::string((zip_strerror(p_archive->archive)));
-		r_result = strdup(t_outerr.c_str());
+		r_result = revzip_result(t_outerr.c_str());
 		return;
 	}
 
@@ -725,7 +755,7 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 
 	if (p_argument_count != 2)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -734,7 +764,7 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
         // SN-2014-11-17: [[ Bug 14032 ]] Update the parameters to UTF-8
 		if (!SecurityCanAccessFileUTF8(p_arguments[0]))
 		{
-			t_result = strdup("ziperr,file access not permitted");
+			t_result = revzip_result("ziperr,file access not permitted");
 			t_error = True;
 		}
 	}
@@ -746,7 +776,7 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 
 		if (t_path == NULL)
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 		}
 	}
 
@@ -764,7 +794,7 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 			t_openflag = ZIP_CREATE;
 		if( t_openflag == -1 )
 		{
-			t_result = strdup("ziperr,unknown access mode");
+			t_result = revzip_result("ziperr,unknown access mode");
 			t_error = False;
 		}
 		else
@@ -776,12 +806,12 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 			std::string t_path_error;
 			if (t_previous != NULL && revzip_archive_busy(t_previous))
 			{
-				t_result = strdup("ziperr,archive busy");
+				t_result = revzip_result("ziperr,archive busy");
 			}
 			else if (!revzip_check_path(t_path, t_openflag, t_path_error))
 			{
 				std::string t_outerr = "ziperr," + t_path_error;
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 			}
 			else if((t_archive = zip_open(t_path, t_openflag, &t_err)) == NULL)
 			{
@@ -791,12 +821,12 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 				if (t_err == ZIP_ER_INCONS || t_err == ZIP_ER_TRUNCATED_ZIP)
 					t_err = ZIP_ER_NOZIP;
 				std::string t_outerr = "ziperr," + zip_open_error_string(t_err);
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 			}
 			else if ((t_record = new (std::nothrow) RevZipArchive) == NULL)
 			{
 				zip_discard(t_archive);
-				t_result = strdup("ziperr,out of memory");
+				t_result = revzip_result("ziperr,out of memory");
 			}
 			else
 			{
@@ -822,7 +852,7 @@ void revZipOpenArchive(char *p_arguments[], int p_argument_count, char **r_resul
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	if( t_path )
 		free(t_path);
@@ -840,7 +870,7 @@ void revZipCloseArchive(char *p_arguments[], int p_argument_count, char **r_resu
 
 	if (p_argument_count != 1)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -850,7 +880,7 @@ void revZipCloseArchive(char *p_arguments[], int p_argument_count, char **r_resu
 		t_path = utilityProcessPath(p_arguments[0]);
 		if (t_path == NULL)
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -862,12 +892,12 @@ void revZipCloseArchive(char *p_arguments[], int p_argument_count, char **r_resu
 		t_archive = find_archive_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(t_archive))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -902,14 +932,14 @@ void revZipCloseArchive(char *p_arguments[], int p_argument_count, char **r_resu
 			zip_discard(t_archive->archive);
 
 			if (!s_operation_cancelled)
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 			t_error = False;
 		}
 
 		if (s_operation_cancelled)
 		{
 			s_operation_cancelled = false;
-			t_result = strdup("cancelled");
+			t_result = revzip_result("cancelled");
 			t_error = False;
 		}
 
@@ -918,7 +948,7 @@ void revZipCloseArchive(char *p_arguments[], int p_argument_count, char **r_resu
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	if (t_path)
 		free(t_path);
@@ -936,7 +966,7 @@ void revZipOpenArchives(char *p_arguments[], int p_argument_count, char **r_resu
 
 	if (p_argument_count != 0)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -947,7 +977,7 @@ void revZipOpenArchives(char *p_arguments[], int p_argument_count, char **r_resu
 		{
 			char* t_line;
             // SN-2014-11-17: [[ Bug 14032 ]] We now keep the UTF-8 encoded string
-			t_line = strdup(it->first.c_str());
+			t_line = revzip_result(it->first.c_str());
 			if( t_line )
 			{
 				t_strlist += std::string(t_line);
@@ -956,11 +986,11 @@ void revZipOpenArchives(char *p_arguments[], int p_argument_count, char **r_resu
 			}
 		}
 		if( !t_strlist.empty() )
-			t_result = strdup(t_strlist.c_str());
+			t_result = revzip_result(t_strlist.c_str());
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	*r_pass = False;
 	*r_err = t_error;
@@ -974,7 +1004,7 @@ static void revZipAddItemWithDataAndCompression(char *p_arguments[], int p_argum
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -984,7 +1014,7 @@ static void revZipAddItemWithDataAndCompression(char *p_arguments[], int p_argum
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -996,49 +1026,42 @@ static void revZipAddItemWithDataAndCompression(char *p_arguments[], int p_argum
 		t_archive = find_archive_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(t_archive))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
 	
 	if (t_result == NULL)
 	{
-		ExternalString mcData;
+		ExternalString mcData = {};
 		int intRetValue;
         // SN-2014-11-17: [[ Bug 14032 ]] The variable name is UTF-8 encoded - not the data
 		GetVariableExUTF8 (p_arguments[2], "", &mcData, false, &intRetValue);
 		if( intRetValue != EXTERNAL_SUCCESS )
 		{
-			t_result = strdup("ziperr,illegal variable");
+			t_result = revzip_result("ziperr,illegal variable");
 			t_error = False;
 		}
 		else
 		{
-			char* t_data = NULL;
-			t_data = (char*) imemdup(mcData.buffer, mcData.length);
-			if (t_data == NULL)
+			zip_source_t *t_buffer;
+			if (!revzip_data_source(t_archive->archive, mcData, t_buffer))
 			{
-				t_result = strdup("ziperr,out of memory");
+				t_result = revzip_result("ziperr,out of memory");
 				t_error = False;
 			}
 			else
-			{
-				zip_source_t *t_buffer;
-				t_buffer = zip_source_buffer(t_archive->archive, t_data, mcData.length, 1);
-				if (t_buffer == NULL)
-					free(t_data);
 				revzip_add_source(t_archive, p_arguments[1], t_buffer, NULL, p_compressed, t_result);
-			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1065,7 +1088,7 @@ static void revZipAddItemWithFileAndCompression(char *p_arguments[], int p_argum
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1078,7 +1101,7 @@ static void revZipAddItemWithFileAndCompression(char *p_arguments[], int p_argum
 
 		if (t_path == NULL || t_filepath == NULL)
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1090,12 +1113,12 @@ static void revZipAddItemWithFileAndCompression(char *p_arguments[], int p_argum
 		t_archive = find_archive_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result =strdup("ziperr,archive not open");
+			t_result =revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(t_archive))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1110,7 +1133,7 @@ static void revZipAddItemWithFileAndCompression(char *p_arguments[], int p_argum
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	if( t_path ) 
 		free( t_path );
@@ -1140,7 +1163,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1150,7 +1173,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1168,7 +1191,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		t_record = find_archive_by_name( t_path );
 		if( !t_record )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else
@@ -1181,7 +1204,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 	}
@@ -1194,7 +1217,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		if (zip_stat_index(t_archive, t_index, ZIP_FL_UNCHANGED, &t_stat) != 0)
 		{
 			std::string t_outerr = "ziperr," + std::string(zip_strerror(t_archive));
-			t_result = strdup(t_outerr . c_str());
+			t_result = revzip_result(t_outerr . c_str());
 			t_error = False;
 		}
 		// A variable holds at most INT_MAX bytes (ExternalString's length is
@@ -1203,7 +1226,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		// than the item.
 		else if (t_stat . size > (zip_uint64_t)INT_MAX)
 		{
-			t_result = strdup("ziperr,item too large");
+			t_result = revzip_result("ziperr,item too large");
 			t_error = False;
 		}
 	}
@@ -1214,7 +1237,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		t_data = (char *)malloc(t_stat . size != 0 ? (size_t)t_stat . size : 1);
 		if (t_data == NULL)
 		{
-			t_result = strdup("ziperr,out of memory");
+			t_result = revzip_result("ziperr,out of memory");
 			t_error = False;
 		}
 	}
@@ -1227,7 +1250,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		if (t_file == NULL)
 		{
 			std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-			t_result = strdup(t_outerr.c_str());
+			t_result = revzip_result(t_outerr.c_str());
 			t_error = False;
 		}
 	}
@@ -1276,7 +1299,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 		if (s_operation_cancelled)
 		{
 			s_operation_cancelled = false;
-			t_result = strdup("cancelled");
+			t_result = revzip_result("cancelled");
 			t_error = False;
 		}
 		else if (!t_failed)
@@ -1290,7 +1313,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 			SetVariableExUTF8 (p_arguments[2], "", &t_mcData, false, &t_retval);
 			if(t_retval != EXTERNAL_SUCCESS)
 			{
-				t_result = strdup("ziperr,illegal variable");
+				t_result = revzip_result("ziperr,illegal variable");
 				t_error = False;
 			}
 		}
@@ -1303,7 +1326,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 				t_outerr = "ziperr," + std::string(zip_file_strerror(t_file));
 			else
 				t_outerr = "ziperr,error while reading zipped data";
-			t_result = strdup(t_outerr.c_str());
+			t_result = revzip_result(t_outerr.c_str());
 			t_error = False;
 		}
 	}
@@ -1319,7 +1342,7 @@ void revZipExtractItemToVariable(char *p_arguments[], int p_argument_count, char
 
 	if (t_result == NULL)
 	{
-		t_result = strdup("");
+		t_result = revzip_result("");
 		t_error = False;
 	}
 
@@ -1336,7 +1359,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1348,7 +1371,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		t_out_filename = utilityProcessPath(p_arguments[2]);
 		if( t_path == NULL || t_out_filename == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1364,7 +1387,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		t_record = find_archive_by_name( t_path );
 		if (!t_record)
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else
@@ -1378,7 +1401,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if (t_index == -1)
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 	}
@@ -1389,7 +1412,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		if (zip_stat_index(t_archive, t_index, ZIP_FL_UNCHANGED, &t_stat) != 0)
 		{
 			std::string t_outerr = "ziperr," + std::string(zip_strerror(t_archive));
-			t_result = strdup(t_outerr . c_str());
+			t_result = revzip_result(t_outerr . c_str());
 			t_error = False;
 		}
 	}
@@ -1402,7 +1425,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		if (t_file == NULL)
 		{
 			std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-			t_result = strdup(t_outerr.c_str());
+			t_result = revzip_result(t_outerr.c_str());
 			t_error = False;
 		}
 	}
@@ -1414,7 +1437,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		t_out_stream = fopen(t_out_filename, "wb");
 		if (t_out_stream == NULL)
 		{
-			t_result = strdup("ziperr,unable to open output file");
+			t_result = revzip_result("ziperr,unable to open output file");
 			t_error = False;
 		}
 	}
@@ -1443,13 +1466,13 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 				t_written = (int)fwrite(t_buffer, t_read, 1, t_out_stream);
 				if (t_written != 1)
 				{
-					t_result = strdup("ziperr,error while writing file");
+					t_result = revzip_result("ziperr,error while writing file");
 					t_error = False;
 				}
 			}
 			else if (t_read < 0)
 			{
-				t_result = strdup("ziperr,error while reading zipped data");
+				t_result = revzip_result("ziperr,error while reading zipped data");
 				t_error = False;
 			}
 		}
@@ -1461,7 +1484,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 		{
 			s_operation_cancelled = false;
 			free(t_result);
-			t_result = strdup("cancelled");
+			t_result = revzip_result("cancelled");
 			t_error = False;
 		}
 	}
@@ -1484,7 +1507,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 	
 	if (t_result == NULL)
 	{
-		t_result = strdup("");
+		t_result = revzip_result("");
 		t_error = False;
 	}
 	
@@ -1500,7 +1523,7 @@ void revZipReplaceItemWithFile(char *p_arguments[], int p_argument_count, char *
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1512,7 +1535,7 @@ void revZipReplaceItemWithFile(char *p_arguments[], int p_argument_count, char *
 		t_filepath = utilityProcessPath(p_arguments[2]);
 		if (t_path == NULL || t_filepath == NULL)
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1524,12 +1547,12 @@ void revZipReplaceItemWithFile(char *p_arguments[], int p_argument_count, char *
 		t_archive = find_archive_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = True;
 		}
 		else if (revzip_archive_busy(t_archive))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1541,7 +1564,7 @@ void revZipReplaceItemWithFile(char *p_arguments[], int p_argument_count, char *
 		t_index = zip_name_locate(t_archive->archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
@@ -1553,7 +1576,7 @@ void revZipReplaceItemWithFile(char *p_arguments[], int p_argument_count, char *
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	if( t_path ) 
 		free( t_path );
@@ -1573,7 +1596,7 @@ void revZipReplaceItemWithData(char *p_arguments[], int p_argument_count, char *
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1583,7 +1606,7 @@ void revZipReplaceItemWithData(char *p_arguments[], int p_argument_count, char *
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1596,12 +1619,12 @@ void revZipReplaceItemWithData(char *p_arguments[], int p_argument_count, char *
 		t_archive = find_archive_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(t_archive))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1611,43 +1634,36 @@ void revZipReplaceItemWithData(char *p_arguments[], int p_argument_count, char *
 		t_index = zip_name_locate(t_archive->archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
 		{
-			ExternalString mcData;
+			ExternalString mcData = {};
 			int intRetValue;
             // SN-2014-11-17: [[ Bug 14032 ]] The variable name is UTF-8 encoded - not the data
 			GetVariableExUTF8 (p_arguments[2], "", &mcData, false, &intRetValue);
 			if( intRetValue != EXTERNAL_SUCCESS )
 			{
-				t_result = strdup("ziperr,illegal variable");
+				t_result = revzip_result("ziperr,illegal variable");
 				t_error = False;
 			}
 			else
 			{
-				char* t_data = NULL;
-				t_data = (char*) imemdup(mcData.buffer, mcData.length);
-				if (t_data == NULL)
+				zip_source_t *t_buffer;
+				if (!revzip_data_source(t_archive->archive, mcData, t_buffer))
 				{
-					t_result = strdup("ziperr,out of memory");
+					t_result = revzip_result("ziperr,out of memory");
 					t_error = False;
 				}
 				else
-				{
-					zip_source_t *t_buffer;
-					t_buffer = zip_source_buffer(t_archive->archive, t_data, mcData.length, 1);
-					if (t_buffer == NULL)
-						free(t_data);
 					revzip_replace_source(t_archive, t_index, t_buffer, NULL, t_result);
-				}
 			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1665,7 +1681,7 @@ void revZipRenameItem(char *p_arguments[], int p_argument_count, char **r_result
 
 	if (p_argument_count != 3)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1675,7 +1691,7 @@ void revZipRenameItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1688,12 +1704,12 @@ void revZipRenameItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_archive = find_zip_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(find_archive_by_name(t_path)))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1703,7 +1719,7 @@ void revZipRenameItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
@@ -1711,14 +1727,14 @@ void revZipRenameItem(char *p_arguments[], int p_argument_count, char **r_result
 			if (zip_file_rename(t_archive, t_index, p_arguments[2], ZIP_FL_ENC_GUESS) != 0)
 			{
 				std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 				t_error = False;
 			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1736,7 +1752,7 @@ void revZipGetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 
 	if (p_argument_count != 2)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1746,7 +1762,7 @@ void revZipGetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1759,7 +1775,7 @@ void revZipGetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_archive = find_zip_by_name(t_path);
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 	}
@@ -1769,7 +1785,7 @@ void revZipGetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
@@ -1781,21 +1797,22 @@ void revZipGetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 			if (zip_file_get_external_attributes(t_archive, t_index, 0, &t_madeby, &t_attributes) != 0)
 			{
 				std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 				t_error = False;
 			}
 			else
 			{
 				// 3 for the madeby, 1 for the separating comma, 10 for the attributes and 1 for a null termination.
-				t_result = (char *)malloc(3 + 1 + 10 + 1);
-				sprintf(t_result, "%u,%u", (unsigned int)t_madeby, (unsigned int)t_attributes);
+				char t_text[3 + 1 + 10 + 1];
+				snprintf(t_text, sizeof(t_text), "%u,%u", (unsigned int)t_madeby, (unsigned int)t_attributes);
+				t_result = revzip_result(t_text);
 				t_error = False;
 			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1818,7 +1835,7 @@ void revZipSetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 
 	if (p_argument_count != 4)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1828,7 +1845,7 @@ void revZipSetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1841,12 +1858,12 @@ void revZipSetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_archive = find_zip_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(find_archive_by_name(t_path)))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1856,7 +1873,7 @@ void revZipSetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
@@ -1872,14 +1889,14 @@ void revZipSetItemAttributes(char *p_arguments[], int p_argument_count, char **r
 			if (zip_file_set_external_attributes(t_archive, t_index, 0, t_madeby, t_attributes) != 0)
 			{
 				std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 				t_error = False;
 			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1897,7 +1914,7 @@ void revZipDeleteItem(char *p_arguments[], int p_argument_count, char **r_result
 
 	if (p_argument_count != 2)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1907,7 +1924,7 @@ void revZipDeleteItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			t_result = strdup("ziperr,illegal path");
+			t_result = revzip_result("ziperr,illegal path");
 			t_error = False;
 		}
 	}
@@ -1920,12 +1937,12 @@ void revZipDeleteItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_archive = find_zip_by_name( t_path );
 		if( !t_archive )
 		{
-			t_result = strdup("ziperr,archive not open");
+			t_result = revzip_result("ziperr,archive not open");
 			t_error = False;
 		}
 		else if (revzip_archive_busy(find_archive_by_name(t_path)))
 		{
-			t_result = strdup("ziperr,archive busy");
+			t_result = revzip_result("ziperr,archive busy");
 			t_error = False;
 		}
 	}
@@ -1935,7 +1952,7 @@ void revZipDeleteItem(char *p_arguments[], int p_argument_count, char **r_result
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			t_result = strdup("ziperr,file not found");
+			t_result = revzip_result("ziperr,file not found");
 			t_error = False;
 		}
 		else
@@ -1943,14 +1960,14 @@ void revZipDeleteItem(char *p_arguments[], int p_argument_count, char **r_result
 			if (zip_delete(t_archive, t_index) != 0)
 			{
 				std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
 				t_error = False;
 			}
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -1968,7 +1985,7 @@ void revZipEnumerateItems(char *p_arguments[], int p_argument_count, char **r_re
 
 	if (p_argument_count != 1)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -1978,8 +1995,8 @@ void revZipEnumerateItems(char *p_arguments[], int p_argument_count, char **r_re
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			//t_result = strdup("ziperr,illegal path");
-			t_result = strdup("");
+			//t_result = revzip_result("ziperr,illegal path");
+			t_result = revzip_result("");
 			t_error = False;
 		}
 	}
@@ -1991,8 +2008,8 @@ void revZipEnumerateItems(char *p_arguments[], int p_argument_count, char **r_re
 		t_archive = find_zip_by_name( t_path );
 		if( !t_archive )
 		{
-			//t_result = strdup("ziperr,archive not open");
-			t_result = strdup("");
+			//t_result = revzip_result("ziperr,archive not open");
+			t_result = revzip_result("");
 			t_error = False;
 		}
 	}
@@ -2020,7 +2037,7 @@ void revZipEnumerateItems(char *p_arguments[], int p_argument_count, char **r_re
 					continue;
 
 				std::string t_outerr = "ziperr," + std::string((zip_strerror(t_archive)));
-				t_result = strdup(t_outerr.c_str());
+				t_result = revzip_result(t_outerr.c_str());
                 // SN-2015-06-02: [[ CID 90610 ]] Quit the loop if an error is
                 //  encountered - and set t_error to the right value.
 				t_error = True;
@@ -2040,13 +2057,13 @@ void revZipEnumerateItems(char *p_arguments[], int p_argument_count, char **r_re
 		
 		if( !t_str_names.empty() && t_error == False)
 		{
-			t_result = strdup(t_str_names.c_str());
+			t_result = revzip_result(t_str_names.c_str());
 			t_error = False;
 		}
 	}
 
 	if( t_result == NULL )
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -2064,7 +2081,7 @@ void revZipDescribeItem(char *p_arguments[], int p_argument_count, char **r_resu
 
 	if (p_argument_count != 2)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -2074,8 +2091,8 @@ void revZipDescribeItem(char *p_arguments[], int p_argument_count, char **r_resu
 		t_path = utilityProcessPath(p_arguments[0]);
 		if( t_path == NULL )
 		{
-			//t_result = strdup("ziperr,illegal path");
-			t_result = strdup("");
+			//t_result = revzip_result("ziperr,illegal path");
+			t_result = revzip_result("");
 			t_error = False;
 		}
 	}
@@ -2090,8 +2107,8 @@ void revZipDescribeItem(char *p_arguments[], int p_argument_count, char **r_resu
 		t_record = find_archive_by_name( t_path );
 		if( !t_record )
 		{
-			//t_result = strdup("ziperr,archive not open");
-			t_result = strdup("");
+			//t_result = revzip_result("ziperr,archive not open");
+			t_result = revzip_result("");
 			t_error = False;
 		}
 		else
@@ -2103,8 +2120,8 @@ void revZipDescribeItem(char *p_arguments[], int p_argument_count, char **r_resu
 		t_index = zip_name_locate(t_archive, p_arguments[1], ZIP_FL_NOCASE);
 		if( t_index == -1 )
 		{
-			//t_result = strdup("ziperr,file not found");
-			t_result = strdup("");
+			//t_result = revzip_result("ziperr,file not found");
+			t_result = revzip_result("");
 			t_error = False;
 		}
 		else
@@ -2167,13 +2184,13 @@ void revZipDescribeItem(char *p_arguments[], int p_argument_count, char **r_resu
 					t_strstream << "unknown";
 				}
 				t_strstream << std::ends;
-				t_result = strdup(t_strstream.str() . c_str());
+				t_result = revzip_result(t_strstream.str() . c_str());
 			}
 		}
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 	
 	if( t_path )
 		free(t_path);
@@ -2190,7 +2207,7 @@ void revZipSetProgressCallback(char *p_arguments[], int p_argument_count, char *
 
 	if (p_argument_count > 1)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 
@@ -2205,7 +2222,7 @@ void revZipSetProgressCallback(char *p_arguments[], int p_argument_count, char *
 	}
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 
 	*r_pass = False;
 	*r_err = t_error;
@@ -2219,19 +2236,19 @@ void revZipCancel(char *p_arguments[], int p_argument_count, char **r_result, Bo
 	
 	if (p_argument_count != 0)
 	{
-		t_result = strdup("ziperr,illegal arguments");
+		t_result = revzip_result("ziperr,illegal arguments");
 		t_error = True;
 	}
 	else if (!s_operation_in_progress)
 	{
-		t_result = strdup("ziperr,no current operation");
+		t_result = revzip_result("ziperr,no current operation");
 	}
 
 	if (t_result == NULL)
 		s_operation_cancelled = true;
 
 	if (t_result == NULL)
-		t_result = strdup("");
+		t_result = revzip_result("");
 		
 	*r_pass = False;
 	*r_err = t_error;

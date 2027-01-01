@@ -63,6 +63,7 @@ void PushEmptySet(void)
 void DuplicateSet(void)
 {
     EnsureSetStackDepth(1);
+    EnsureRoomInSetStack();
     
     s_sets[s_set_count] = s_sets[s_set_count - 1];
     s_set_count++;
@@ -92,7 +93,7 @@ int IsIndexInSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    if ((s_sets[s_set_count - 1] & (1 << p_index)) != 0)
+    if ((s_sets[s_set_count - 1] & (1u << p_index)) != 0)
         return 1;
     
     return 0;
@@ -103,7 +104,7 @@ void IncludeIndexInSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    s_sets[s_set_count - 1] |= (1 << p_index);
+    s_sets[s_set_count - 1] |= (1u << p_index);
 }
 
 void ExcludeIndexFromSet(intptr_t p_index)
@@ -111,5 +112,5 @@ void ExcludeIndexFromSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    s_sets[s_set_count - 1] &= ~(1 << p_index);
+    s_sets[s_set_count - 1] &= ~(1u << p_index);
 }

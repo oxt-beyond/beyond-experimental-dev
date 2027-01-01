@@ -29,13 +29,6 @@
 // The same with a string that was made for it (and that the engine frees)
 #define LIVECODE_ERROR_MADE(x) { *r_err = True; *r_pass = False; *r_result = x; return; }
 
-#define LIVECODE_WRITEVARIABLE(var,number) { \
-SetVariable(p_arguments[ number ],var, &success); \
-if (success == EXTERNAL_FAILURE) { \
-LIVECODE_ERROR("Could not write variable"); \
-} \
-}
-
 #define LIVECODE_ARG(argn) { if(p_argument_count < argn) { 	LIVECODE_ERROR("Incorrect number of arguments"); }}
 
 #define LIVECODE_RETURN_THIS_STRING(x) { \
@@ -369,12 +362,15 @@ LIVECODE_FUNCTION(mergJSONDecode)
 	int tLength = 1;
     char *tExpandableKeysPtr;
     
-    int success;
+    int success = EXTERNAL_SUCCESS;
+    const char *tProblem = NULL;
     int tSize;
     switch (json_typeof(tJSON)) {
         case JSON_ARRAY:
             if (json_array_size(tJSON) == 0) {
-                LIVECODE_WRITEVARIABLE("", 1);
+                SetVariable(p_arguments[1], "", &success);
+                if (success == EXTERNAL_FAILURE)
+                    tProblem = "Could not write variable";
             } else {
                 tSize = json_array_size(tJSON);
                 ExternalString* tArray = malloc(tSize * sizeof(ExternalString));
@@ -407,16 +403,15 @@ LIVECODE_FUNCTION(mergJSONDecode)
                 }
 				free(tArray);
 
-				if (success == EXTERNAL_FAILURE) {
-					free(tExpandableKeys);
-					json_decref(tJSON);
-					LIVECODE_ERROR("could not set array");
-				}
+				if (success == EXTERNAL_FAILURE)
+					tProblem = "could not set array";
             }
             break;
         case JSON_OBJECT:
             if (json_object_size(tJSON) == 0) {
-                LIVECODE_WRITEVARIABLE("", 1);
+                SetVariable(p_arguments[1], "", &success);
+                if (success == EXTERNAL_FAILURE)
+                    tProblem = "Could not write variable";
             } else {
                 tSize = json_object_size(tJSON);
 				ExternalString* tArray = malloc(tSize * sizeof(ExternalString));
@@ -458,12 +453,18 @@ LIVECODE_FUNCTION(mergJSONDecode)
         default:
         {
             char * tTemp = getPrimitiveString(tJSON);
-            LIVECODE_WRITEVARIABLE(tTemp, 1);
+            SetVariable(p_arguments[1], tTemp, &success);
+            if (success == EXTERNAL_FAILURE)
+                tProblem = "Could not write variable";
             free(tTemp);
         }
             break;
     }
     json_decref(tJSON);
+    if (tProblem != NULL) {
+        free(tExpandableKeys);
+        LIVECODE_ERROR(tProblem);
+    }
     LIVECODE_RETURN_THIS_STRING(tExpandableKeys);
 }
 
