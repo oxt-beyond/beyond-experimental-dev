@@ -32,6 +32,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "stack.h"
 
+#ifdef _MOBILE
+#include "redraw.h"
+
+#include "mbldc.h"
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // Going to a card that was visited (cardlst.h): cardlst.cpp knows which one that is.
@@ -39,10 +45,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 static void gotocurrent(void)
 {
 	OXTStack *sptr = OXTRecentCardsGetCurrent()->getstack();
+#ifdef _MOBILE
+	OXTEffectsToAnotherStack t_effects;
+	if (!OXTRedrawIsScreenLocked())
+		t_effects.begin(sptr);
+#endif
 	if (sptr != OXTDefaultStackGet() && OXTDefaultStackGet()->hcstack())
 		OXTDefaultStackGet()->close();
 	sptr->setcard(OXTRecentCardsGetCurrent(), False, False);
 	sptr->openrect(sptr->getrect(), WM_LAST, NULL, WP_DEFAULT, OP_NONE);
+#ifdef _MOBILE
+	t_effects.finish(false);
+#endif
 	// (A handler of its messages may have deleted it)
 	if (!sptr->isdeleted())
 		OXTDefaultStackSet(sptr);

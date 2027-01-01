@@ -48,6 +48,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "region.h"
 
 #include "globals.h"
+#include "currentstacks.h"
+#include "redraw.h"
 
 #include "resolution.h"
 
@@ -154,6 +156,69 @@ void OXTMobileStackWindow::Draw(OXTRegionRef p_dirty_region)
 	
 	if (t_scaled_region != nil)
 		OXTRegionDestroy(t_scaled_region);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+void OXTEffectsToAnotherStack::begin(OXTStack *p_stack)
+{
+	OXTStack *t_shown = static_cast<OXTScreenDC *>(OXTscreen)->getshownstack();
+	if (!OXTEffectsAreWaiting() || p_stack == t_shown)
+		return;
+
+	// (With nothing on the screen there is no picture, and the effects end at once)
+	if (t_shown == nil)
+		t_shown = OXTDefaultStackGet();
+	t_shown->snapshotwindow(t_shown->getcurcard()->getrect());
+	p_stack->takewindowsnapshot(t_shown);
+
+	// An open stack forgets the effects that are waiting when it goes to a card while
+	// the screen is locked, and so does one that goes to another card as it opens
+	m_stack = p_stack;
+	m_effects = OXTEffectsTake();
+	OXTRedrawLockScreen();
+}
+
+void OXTEffectsToAnotherStack::finish(bool p_failed)
+{
+	if (m_effects == nil)
+		return;
+
+	OXTRedrawUnlockScreen();
+
+	// (Those that a handler has asked for in the meantime are shown after them)
+	OXTEffectList *t_later = OXTEffectsTake();
+	OXTEffectsAdd(m_effects);
+	OXTEffectsAdd(t_later);
+	m_effects = nil;
+
+	if (m_stack->isdeleted())
+		return;
+
+	// A handler may have gone on to yet another stack
+	OXTStack *t_front = OXTOpenStacksGet(0);
+	if (t_front == nil || (p_failed && t_front == static_cast<OXTScreenDC *>(OXTscreen)->getshownstack() && t_front != m_stack))
+	{
+		OXTEffectsForget();
+		return;
+	}
+	if (t_front != m_stack)
+		t_front->takewindowsnapshot(m_stack);
+
+	OXTObjectKeeper t_keeper(t_front);
+
+	// An open stack comes to the front at the next update of the screen only, and until
+	// then nothing of it is drawn
+	// MW-2011-10-17: [[ Bug 9811 ]] Make sure we configure the new card now.
+	OXTRedrawDisableScreenUpdates();
+	if (t_front->getflag(F_VISIBLE))
+		t_front->getstackwindow() . Raise();
+	t_front->view_configure(True);
+	OXTRedrawEnableScreenUpdates();
+
+	Boolean t_abort;
+	if (!t_front->isdeleted())
+		t_front->effectrect(t_front->getcurcard()->getrect(), t_abort);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
