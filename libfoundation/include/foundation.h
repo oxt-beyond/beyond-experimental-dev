@@ -2922,6 +2922,13 @@ OXT_DLLEXPORT bool OXTStringGetNumericValue(OXTStringRef self, double &r_value);
 OXT_DLLEXPORT bool OXTStringSetIsNotNumeric(OXTStringRef self);
 OXT_DLLEXPORT bool OXTStringIsNotNumeric(OXTStringRef self);
 
+// OXT-Beyond: where an integer is made of a text that is a number, such as "2.7", it is rounded (3)
+// if nobody had asked for the number before, and its fraction is cut off (2) if somebody had. Scripts
+// may go by either. A text that was rounded is marked, so that it still is after its number has been
+// asked for. Only an immutable string can be marked, and OXTStringSetNumericValue takes the mark away.
+OXT_DLLEXPORT bool OXTStringSetIsRounded(OXTStringRef self);
+OXT_DLLEXPORT bool OXTStringIsRounded(OXTStringRef self);
+
 enum OXTStringLineEndingStyle
 {
     kOXTStringLineEndingStyleLF,
