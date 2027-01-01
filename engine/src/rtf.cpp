@@ -749,8 +749,9 @@ RTFStatus RTFReader::WriteUnicodeChar(int4 p_value)
 	RTFStatus t_status;
 	if ((p_value & 0xFFFF) == 0x2028 || (p_value & 0xFFFF) == 0x2029)
 	{
-		EndCell();
-		t_status = EndLine();
+		t_status = EndCell();
+		if (t_status == kRTFStatusSuccess)
+			t_status = EndLine();
 	}
 	else
 		t_status = WriteChar(p_value & 0xFFFF, kOXTTextEncodingUTF16);
