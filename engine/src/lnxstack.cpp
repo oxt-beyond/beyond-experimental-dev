@@ -156,27 +156,13 @@ void OXTLinuxStackWindow::Draw(OXTRegionRef p_region)
 	DrawOnScreen((OXTRegionRef)*t_scaled_region);
 }
 
-static bool filter_expose(GdkEvent *p_event, void *p_window)
-{
-    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
-}
-
 void OXTLinuxStackWindow::DrawOnScreen(OXTRegionRef p_region)
 {
 	// What has to be drawn besides p_region, if anything
 	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> t_update_region;
 
-    GdkEvent *t_event;
-    while (((OXTScreenDC*)OXTscreen)->GetFilteredEvent(filter_expose, t_event, m_handle))
-    {
-        if (!t_update_region)
-            OXTMust(OXTRegionCreate(&t_update_region));
-        
-        // OXT-Beyond: (a large window has places that an OXTRectangle has no room for)
-        const GdkRectangle& t_area = t_event->expose.area;
-        OXTGRegionAddRect((OXTGRegionRef)*t_update_region, OXTGIntegerRectangleMake(t_area.x, t_area.y, t_area.width, t_area.height));
-    }
-    
+	static_cast<OXTScreenDC *>(OXTscreen)->TakeExposed(m_handle, &t_update_region);
+	
 	if (t_update_region)
 	{
 		OXTRegionAddRegion(*t_update_region, p_region);
