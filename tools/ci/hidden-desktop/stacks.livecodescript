@@ -80,7 +80,13 @@ on look pWhat
          exit look
       end if
    end repeat
-   say URL ("binfile:" & $OXT_FOLDER & "/seen" & sLook)
+   -- (a virus scanner can have the file first)
+   repeat until the milliseconds - tStart > 5000
+      put URL ("binfile:" & $OXT_FOLDER & "/seen" & sLook) into tLine
+      if tLine is not empty then exit repeat
+      wait 5 milliseconds with messages
+   end repeat
+   say tLine
 end look
 
 on makeOne pName, pRect, pColor

@@ -56,6 +56,7 @@ jobs:
               python tools\ci\hidden-desktop\hidden.py $which\standalone-community.exe said\$which-$scale.txt --manifest
               if ($LASTEXITCODE -ne 0) { $failed = 1 }
             }
+            if ($scale -eq 150) { Write-Host "::group::What it was"; Get-Content said\old-150.txt | Write-Host; Write-Host "::endgroup::" }
             git diff --no-index --stat said\old-$scale.txt said\new-$scale.txt
             git --no-pager diff --no-index -U2 said\old-$scale.txt said\new-$scale.txt
             if ($LASTEXITCODE -ne 0) { $failed = 1 } else { Write-Host "the same at $scale percent" }

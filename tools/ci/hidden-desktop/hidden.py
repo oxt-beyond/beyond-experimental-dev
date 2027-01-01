@@ -89,8 +89,10 @@ def windows_of(desktop, pid):
             found.append(window)
         return True
     user.EnumDesktopWindows(desktop, each, 0)
-    # (what has neither a title nor a place on the screen is the engine's own business)
-    return [about(x) for x in found if user.IsWindowVisible(w.HWND(x)) or text_of(x, user.GetWindowTextW) in ('One', 'Two')]
+    # (what has neither a title nor a place on the screen is the engine's own business, and
+    # Windows 11 adds some of its own, "UAC...")
+    return [about(x) for x in found if (user.IsWindowVisible(w.HWND(x)) or text_of(x, user.GetWindowTextW) in ('One', 'Two'))
+            and not (text_of(x, user.GetWindowTextW) + text_of(x, user.GetClassNameW)).startswith('UAC')]
 
 
 def write(path, text):
