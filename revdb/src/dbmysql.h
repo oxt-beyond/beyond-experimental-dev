@@ -49,8 +49,8 @@ public:
 protected:
 	Bool getRowData();
 	Bool getFieldsInformation();
-	MYSQL_RES *mysql_res;
-	int libraryRecordNum;
+	MYSQL_RES *mysql_res = nullptr;
+	int libraryRecordNum = 0;
 };
 
 class DBConnection_MYSQL: public CDBConnection
@@ -74,6 +74,6 @@ public:
 protected:
 	bool ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count);
 	Bool connectFailed();
-	MYSQL mysql;
+	MYSQL mysql = {};
 };
 #endif

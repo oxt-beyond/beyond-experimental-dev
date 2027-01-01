@@ -38,6 +38,11 @@ on TestPostgreSQLFailedConnections
    __TestDriver "postgresql", 2000
 end TestPostgreSQLFailedConnections
 
+on TestODBCFailedConnections
+   -- 400 bytes each (iODBC's own) would be 8 MB
+   __TestDriver "odbc", 20000
+end TestODBCFailedConnections
+
 private command __TestDriver pDriver, pTimes
    local tBefore, tAfter
    TestSkipIfNot "platform", "linux"
@@ -79,3 +84,53 @@ private function __Resident
    filter tStatus with "VmRSS:*"
    return word 2 of tStatus
 end __Resident
+
+-- A connection that is not even tried is no connection of the client library,
+-- which could be asked for its error.
+on TestPostgreSQLConnectionsThatAreNotTried
+   local tAnswer
+   TestSkipIfNot "database", "postgresql"
+   TestLoadExternal "revdb"
+   put revOpenDatabase("postgresql", "127.0.0.1:1") into tAnswer
+   TestAssert "without a database", tAnswer is empty
+   put revOpenDatabase("postgresql", "127.0.0.1:1", "d") into tAnswer
+   TestAssert "without a user", tAnswer is empty
+   put revOpenDatabase("postgresql", "127.0.0.1:1", "d", "u") into tAnswer
+   TestAssert "without a password", tAnswer is empty
+end TestPostgreSQLConnectionsThatAreNotTried
+
+-- A program that was built without "SSL & Encryption" has no SSL library beside
+-- it. An engine in a folder of its own is such a one (_no_ssl_library.livecodescript).
+on TestSSLWithoutItsLibrary
+   local tFolder, tEngine, tStack, tAnswers
+   TestSkipIfNot "platform", "linux"
+   TestSkipIfNot "database", "mysql"
+   TestSkipIfNot "database", "postgresql"
+   if the environment is "server" then
+      throw "SKIP the server engine runs no stacks with -ui"
+   end if
+
+   set the itemDelimiter to ":"
+   put item 2 to -1 of the address into tEngine
+   put the tempName into tFolder
+   create folder tFolder
+   put url ("binfile:" & tEngine) into url ("binfile:" & tFolder & "/engine")
+   repeat for each item tModule in "revdb.so:dbmysql.so:dbpostgresql.so"
+      put url ("binfile:" & TestGetBinariesPath() & "/" & tModule) into url ("binfile:" & tFolder & "/" & tModule)
+   end repeat
+   get shell("chmod +x" && quote & tFolder & "/engine" & quote)
+   set the itemDelimiter to slash
+   put the effective filename of me into tStack
+   put "_no_ssl_library.livecodescript" into item -1 of tStack
+   put shell(quote & tFolder & "/engine" & quote && "-ui" && quote & tStack & quote && quote & tFolder & quote) into tAnswers
+   TestDiagnostic "the other engine wrote:" && tAnswers
+   repeat for each item tFile in "engine/revdb.so/dbmysql.so/dbpostgresql.so"
+      delete file (tFolder & slash & tFile)
+   end repeat
+   delete folder tFolder
+
+   TestAssert "MySQL says that there is none", "mysql Unable to load SSL library" is among the lines of tAnswers
+   TestAssert "and so does PostgreSQL", \
+         "postgresql revdb,unable to load SSL library" is among the lines of tAnswers
+   TestAssert "the program goes on", the last line of tAnswers is "done"
+end TestSSLWithoutItsLibrary

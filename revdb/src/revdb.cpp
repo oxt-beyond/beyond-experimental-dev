@@ -1923,7 +1923,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 
 		if (t_cursor == NULL)
 		{
-			if (strcmp(t_connection -> getErrorMessage(), DBNoMemory) == 0)
+			if (strcmp(t_connection -> getErrorMessage(kDBErrorStaysUnread), DBNoMemory) == 0)
 			{
 				GiveResult(NULL, p_return_string, p_error);
 				return;

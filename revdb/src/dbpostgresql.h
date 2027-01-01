@@ -121,7 +121,7 @@ public:
 protected:
 	Bool getRowData();
 	Bool getFieldsInformation();
-	PGresult *POSTGRESQL_res;
+	PGresult *POSTGRESQL_res = nullptr;
 };
 
 class DBConnection_POSTGRESQL: public CDBConnection
@@ -142,7 +142,7 @@ public:
 	int getConnectionType(void) { return -1; }
 	int getVersion(void) { return 2; }
 protected:
-	PGconn *dbconn;
+	PGconn *dbconn = nullptr;
 	PGresult *ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count);
 private:
 };
