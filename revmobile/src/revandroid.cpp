@@ -163,6 +163,12 @@ void sys_close(int fd)
 	close(fd);
 }
 
+// Ends the connection: whoever reads from it finds its end
+void sys_hang_up(int fd)
+{
+	shutdown(fd, SHUT_RDWR);
+}
+
 #elif defined(_WINDOWS)
 
 typedef CRITICAL_SECTION sys_lock_t;
@@ -273,6 +279,12 @@ int sys_read(int fd, char *buf, int len)
 void sys_close(int fd)
 {
 	closesocket(fd);
+}
+
+// Ends the connection: whoever reads from it finds its end
+void sys_hang_up(int fd)
+{
+	shutdown(fd, 2); // SD_BOTH, which winsock.h has no name for
 }
 
 #endif
@@ -417,14 +429,17 @@ static void *device_tracking_thread(void *context)
 		while(t_continue)
 		{
 			char t_header[5];
+			t_header[4] = '\0';
 			
-			if (sys_read(t_socket, t_header, 4) < 0)
+			if (sys_read(t_socket, t_header, 4) != 4)
 				t_continue = false;
 			
-			int t_length;
+			// The length of the list, in four hexadecimal digits. (With a
+			// sign in front it would be far more than these can say.)
+			unsigned int t_length;
 			t_length = 0;
 			if (t_continue)
-				if (sscanf(t_header, "%04x", &t_length) != 1)
+				if (sscanf(t_header, "%4x", &t_length) != 1 || t_length > 0xffff)
 					t_continue = false;
 			
 			char *t_buffer;
@@ -432,11 +447,16 @@ static void *device_tracking_thread(void *context)
 			if (t_continue)
 			{	
 				t_buffer = (char *)malloc(t_length + 1);
-				if (t_buffer != nil)
+				if (t_buffer != nil &&
+					sys_read(t_socket, t_buffer, (int)t_length) == (int)t_length)
 					t_buffer[t_length] = '\0';
-				if (t_buffer == nil ||
-					sys_read(t_socket, t_buffer, t_length) != t_length)
+				else
+				{
+					// A part of the list is none
+					free(t_buffer);
+					t_buffer = nil;
 					t_continue = false;
+				}
 			}
 			
 			// Only update the string inside the lock
@@ -457,6 +477,12 @@ static void *device_tracking_thread(void *context)
 				free(t_buffer);
 			sys_leave_lock(&s_global_lock);
 		}
+		
+		// The next connection gets a socket of its own
+		sys_enter_lock(&s_global_lock);
+		sys_close(t_socket);
+		s_tracking_socket = -1;
+		sys_leave_lock(&s_global_lock);
 	}
 }
 
@@ -476,14 +502,13 @@ static void stop_tracking_thread(void)
 	if (!s_tracking_enabled)
 		return;
 	
-	// Inside the lock we disable tracking and close the socket. This breaks
-	// any pending IO and forces the thread to leave its looping.
+	// Inside the lock we disable tracking and end the connection. This breaks
+	// any pending IO and forces the thread to leave its looping. The thread
+	// closes the socket: closed here, its number could be a file that someone
+	// else has opened by the time the thread reads from it again.
 	sys_enter_lock(&s_global_lock);
 	if (s_tracking_socket != -1)
-	{
-		sys_close(s_tracking_socket);
-		s_tracking_socket = -1;
-	}
+		sys_hang_up(s_tracking_socket);
 	s_tracking_enabled = false;
 	sys_leave_lock(&s_global_lock);
 	
@@ -517,6 +542,7 @@ bool revAndroidSetADBPath(OXTVariableRef *argv, uint32_t argc, OXTVariableRef re
 
 	if (*t_path != '\0')
 	{
+		free(s_adb_path);
 		s_adb_path = strdup(t_path);
 		start_tracking_thread();
 		
