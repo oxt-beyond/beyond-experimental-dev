@@ -351,6 +351,7 @@ The damaged scripts:
 And for the random programs, which need no options (the tool sets them):
 
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --minutes 5
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --minutes 5 --kind objects --xvfb
 
 What each option is for:
 
@@ -391,12 +392,18 @@ The flags: `-fsanitize=float-cast-overflow` is not in `-fsanitize=undefined`, an
 
 ## Random programs
 
-`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. A program that ends the engine, or that does not end, is a finding.
+`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. Those of the kind `objects` change groups, fields, pictures, menus and windows in all the ways that the language has for them, and then tell what is in the stacks, draw it, save it and open it again. A program that ends the engine, or that does not end, is a finding.
 
 With `--against` it gives the same programs to a second engine and also names each one that gives something else there. Do this for every change to the script language, with the engine from before your change, and with that of the newest release. It takes seconds:
 
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind behaviors
+
+And for every change to objects:
+
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000 --kind objects
+
+The engine has no windows here. On Linux with Xvfb installed, `--xvfb` gives it a screen, and menus and windows open there.
 
 What is found is made as short as it can be, and written to the folder `random-programs-findings`, with what each engine gave. That can take a while for a program that does not end, so each finding is also printed at once with its seed and number, and it is made shorter for ten minutes at most (`--shorten-minutes`). Each run prints its seed. The same seed makes the same programs, and `--only SEED:NUMBER` runs one of them again.
 
