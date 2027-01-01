@@ -54,7 +54,8 @@ end most
 
 on goOn
    local tNames, tName, tShape, tShapes, tRead, tWorked, tNumber
-   put "shell,setregistry,deleteregistry,setresource,copyresource,deleteresource,mcisendstring,replacetext,hostnametoaddress,hostaddresstoname,openprocesses,mcencrypt,flushevents,hostaddress,tempname,uuid,existence,exists" into tNames
+   -- (base64encode makes its text longer each time: a Mac finds memory for that for many minutes)
+   put "base64encode,shell,setregistry,deleteregistry,setresource,copyresource,deleteresource,mcisendstring,replacetext,hostnametoaddress,hostaddresstoname,openprocesses,mcencrypt,flushevents,hostaddress,tempname,uuid,existence,exists" into tNames
    put the functionNames & return & "nestingValue" into tShapes
    repeat for each line tName in tShapes
       add 1 to tNumber
