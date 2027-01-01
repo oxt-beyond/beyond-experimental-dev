@@ -35,7 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-settings.h"
 #include "object.h"
 #include "stack.h"
-#include "cdata.h"
 #include "objptr.h"
 #include "field.h"
 #include "object.h"
@@ -1627,11 +1626,8 @@ void OXTObject::SetId(OXTExecContext& ctxt, uint32_t p_new_id)
 	// id's.
 	// If the object is not a card, but has a card as parent, we need to
 	// reset the card's objptr id for it.
-	if (gettype() == CT_CARD)
-	{
-		OXTCdataSetCard(t_stack, obj_id, p_new_id);
-	}
-	else if (parent -> gettype() == CT_CARD)
+	idchanges(p_new_id);
+	if (parent -> gettype() == CT_CARD)
 		parent.GetAs<OXTCard>()->resetid(obj_id, p_new_id);
 
 	// MW-2012-10-10: [[ IdCache ]] If the object is in the cache, then remove
