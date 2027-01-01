@@ -84,7 +84,7 @@ class MPlayer
 		
 	private:
 		bool m_playing ;
-		char * m_filename ;
+		OXTAutoMallocPointer<char> m_filename ;
 		uint4 m_osd_level ;
 		OXTStack *m_stack ;
 		GdkWindow *m_window;
