@@ -85,4 +85,30 @@ if 'colour' in part:
             if 'SPY' in os.environ:
                 open(os.environ['SPY'], 'a').write('### %s%s\n' % (what, ', in front before' if front else ''))
             show('colour: ' + what + (', in front before' if front else ''), 'answer color with "10,120,230"', *keys, kind='colours')
+if 'escape' in part:
+    # Whether a window gets the Escape key after a colour panel, and after one that was left for another program and come back to
+    FRONT = 'on run argv\ntell application "System Events" to set frontmost of (first application process whose unix id is (item 1 of argv as integer)) to true\nend run'
+    FINDER = 'tell application "System Events" to set frontmost of (first application process whose name is "Finder") to true'
+    def escape(what):
+        test.do('set the script of this card of stack "Exchange" to "on escapeKey" & return & "set the cGot of stack " & quote & "Exchange" & quote & " to the cGot of stack " & quote & "Exchange" & quote & " & " & quote & "x" & quote & return & "end escapeKey"\nset the cGot of stack "Exchange" to empty\nfocus on nothing\nsay the result')
+        test.desk.script(FRONT, test.engine.proc.pid); time.sleep(1)
+        for i in range(2):
+            test.desk.script('tell application "System Events" to key code 53'); time.sleep(0.5)
+        print('%-50s the window got %s of 2 Escape keys' % (what, len(test.do('say the cGot of stack "Exchange"'))), flush=True)
+    escape('before any panel')
+    def away(*keys):
+        from concurrent.futures import ThreadPoolExecutor
+        test.desk.script(FRONT, test.engine.proc.pid)
+        with ThreadPoolExecutor(1) as pool:
+            said = pool.submit(test.do, 'put empty into it\nanswer color with "10,120,230"\nsay it & "|" & the result')
+            end = time.time() + 12
+            while test.desk.opened(test.engine.proc.pid, 'colours') is None and time.time() < end: pass
+            time.sleep(1.5)
+            for key in keys:
+                if key in (FRONT, FINDER): print('   ', 'to Finder' if key == FINDER else 'back', test.desk.script(key, test.engine.proc.pid)); time.sleep(2)
+                else: test.press(key); time.sleep(0.5)
+            return said.result(timeout=20)
+    print('a panel:', away(53), flush=True); escape('after a colour panel')
+    print('a panel that is left and come back to:', away(FINDER, FRONT, 53), flush=True); escape('after one that was left and come back to')
+    print('once more a panel:', away(53), flush=True); escape('after one more')
 test.close()
