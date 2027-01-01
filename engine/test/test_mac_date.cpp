@@ -28,6 +28,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dateformat.h"
 
+#if defined(TARGET_PLATFORM_MACOS_X)
+
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <math.h>
@@ -184,3 +186,5 @@ TEST(MacDate, WhatIsNoTime)
 				t_new.minute >= 0 && t_new.minute < 60 && t_new.second >= 0 && t_new.second < 60 && t_new.bias == 0) << t_time << ": " << TextOf(t_new);
 	}
 }
+
+#endif

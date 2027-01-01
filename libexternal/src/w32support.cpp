@@ -23,15 +23,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <revolution/support.h>
 #include <core.h>
 
-char *string_from_utf16(const unsigned short *p_utf16_string, int p_utf16_length)
+char *string_from_utf16(const unsigned short *p_utf16_string, int p_utf16_length, int *r_length)
 {
 	char *t_string;
 	t_string = (char *)malloc(p_utf16_length + 1);
 	if (t_string == NULL)
 		return NULL;
 
-	WideCharToMultiByte(1252, 0, (LPCWSTR)p_utf16_string, p_utf16_length, t_string, p_utf16_length, NULL, NULL);
-	t_string[p_utf16_length] = '\0';
+	int t_length;
+	t_length = WideCharToMultiByte(1252, 0, (LPCWSTR)p_utf16_string, p_utf16_length, t_string, p_utf16_length, NULL, NULL);
+	t_string[t_length] = '\0';
+	if (r_length != NULL)
+		*r_length = t_length;
 	return t_string;
 }
 
