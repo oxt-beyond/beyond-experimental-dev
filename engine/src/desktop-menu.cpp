@@ -416,7 +416,8 @@ void OXTButton::macopenmenu(void)
 		case WM_OPTION:
             // MW-2014-07-29: [[ Bug 12990 ]] If menuhistory is not set, then make sure we don't highlight
             //   an item (Platform layer indices start at 0, so map no item to UINDEX_MAX).
-			if (OXTPlatformPopUpMenu(m_system_menu, OXTInputGetMouseStack() -> getwindow(), OXTPointMake(tmenux, tmenuy), menuhistory == 0 ? UINDEX_MAX : menuhistory - 1))
+			// (A key opens it as well, with the mouse in none of the windows)
+			if (OXTPlatformPopUpMenu(m_system_menu, getstack() -> getwindow(), OXTPointMake(tmenux, tmenuy), menuhistory == 0 ? UINDEX_MAX : menuhistory - 1))
 			{
 				setmenuhistoryprop(s_popup_menuitem + 1);
 				
@@ -457,7 +458,7 @@ void OXTButton::macopenmenu(void)
 		case WM_CASCADE:
 		case WM_POPUP:
             // MW-2014-07-29: [[ Bug 12990 ]] Popups always popup without an item selected.
-			if (OXTPlatformPopUpMenu(m_system_menu, OXTInputGetMouseStack() -> getwindow(), OXTPointMake(tmenux, tmenuy), UINDEX_MAX))
+			if (OXTPlatformPopUpMenu(m_system_menu, (menumode == WM_POPUP ? OXTInputGetMouseStack() : getstack()) -> getwindow(), OXTPointMake(tmenux, tmenuy), UINDEX_MAX))
 			{
 				setmenuhistoryprop(s_popup_menuitem + 1);
 
