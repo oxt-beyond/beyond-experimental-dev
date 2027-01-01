@@ -2154,8 +2154,9 @@ bool OXTChunk::set(OXTExecContext &ctxt, Preposition_type p_type, OXTValueRef p_
                       p_type == PT_AFTER ? kOXTVariableSetAfter :
                       kOXTVariableSetBefore;
             
+            // (Without a place to go on with, the variable itself says where)
             OXTContainer *t_element = nil;
-            if (!getelement(ctxt, t_element))
+            if (m_place != nil && !getelement(ctxt, t_element))
                 return false;
             if (t_element != nil)
                 t_element -> set(ctxt, p_value, t_style);
@@ -2284,8 +2285,9 @@ bool OXTChunk::set(OXTExecContext &ctxt, Preposition_type p_type, OXTExecValue p
                       p_type == PT_AFTER ? kOXTVariableSetAfter :
                       kOXTVariableSetBefore;
             
+            // (Without a place to go on with, the variable itself says where)
             OXTContainer *t_element = nil;
-            if (!getelement(ctxt, t_element))
+            if (m_place != nil && !getelement(ctxt, t_element))
                 return false;
             if (t_element != nil)
                 t_element -> give_value(ctxt, p_value, t_style);

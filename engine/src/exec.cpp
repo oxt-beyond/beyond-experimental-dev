@@ -1992,7 +1992,8 @@ bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
     {
         if (!OXTValueCopy(self . valueref_value, r_dest . valueref_value))
         {
-            r_dest = OXTExecValue();
+            r_dest . type = kOXTExecValueTypeNone;
+            r_dest . valueref_value = nil;
             return false;
         }
     }
