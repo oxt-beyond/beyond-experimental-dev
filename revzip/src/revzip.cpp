@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <zip.h>
 
 #include <revolution/external.h>
+#include <revolution/scripttext.h>
 #include <revolution/support.h>
 
 #if defined(_MACOSX)
@@ -214,16 +215,23 @@ static bool revzip_progress_message(const char *p_archive_path, const char *p_it
 		return false;
 
 	// SN-2014-11-17: [[ Bug 14032 ]] The path is kept in UTF-8
-	std::ostringstream t_message;
-	t_message << s_progress_callback << " \"" << p_archive_path << "\", \""
-			  << (p_item != NULL ? p_item : "") << "\", \""
-			  << (p_type == 0 ? "unpacking" : "packing") << "\", "
-			  << p_item_progress << ", " << p_item_total << ", "
-			  << p_global_progress << ", " << p_global_total;
+	// (Both can have any character in them)
+	char *t_path = script_expression_of_text(p_archive_path);
+	char *t_item = script_expression_of_text(p_item);
+	if (t_path != NULL && t_item != NULL)
+	{
+		std::ostringstream t_message;
+		t_message << s_progress_callback << " " << t_path << ", " << t_item << ", \""
+				  << (p_type == 0 ? "unpacking" : "packing") << "\", "
+				  << p_item_progress << ", " << p_item_total << ", "
+				  << p_global_progress << ", " << p_global_total;
 
-	// SN-2014-11-17: [[ Bug 14032 ]] The name of the callback, and the path, are UTF-8 encoded
-	int t_return_value;
-	SendCardMessageUTF8(t_message.str().c_str(), &t_return_value);
+		// SN-2014-11-17: [[ Bug 14032 ]] The name of the callback, and the path, are UTF-8 encoded
+		int t_return_value;
+		SendCardMessageUTF8(t_message.str().c_str(), &t_return_value);
+	}
+	free(t_path);
+	free(t_item);
 
 	return !s_operation_cancelled;
 }

@@ -520,9 +520,27 @@ command checkRevBrowser pUrl
    check "revBrowser: htmltext is the page", tHtml contains "<title>OXT media check</title>", char 1 to 120 of tHtml
    put revBrowserExecuteScript(tId, "result = document.getElementById('h').textContent;") into tText
    check "revBrowser: the page's JavaScript ran (revBrowserExecuteScript)", tText is "script ran: 3", tText
+   checkRevBrowserTexts tId
    checkDesktopName "revBrowser"
    revBrowserClose tId
 end checkRevBrowser
+
+-- A text of the page comes to a handler as it is, with the quotes and the
+-- lines that it has, and so does an address
+command checkRevBrowserTexts pId
+   local tText, tAddress
+   put "say" && quote & "hi" & quote into tText
+   revBrowserAddJavaScriptHandler pId, "oxtReport"
+   put empty into sEvents
+   get revBrowserExecuteScript(pId, "liveCode.oxtReport('say \x22hi\x22'); liveCode.oxtReport('two\nlines');")
+   check "revBrowser: a page's text with quotes comes as it is", waitFor("oxtReport:" && tText & space & return, 10), sEvents
+   check "revBrowser: and one with two lines", waitFor("oxtReport: two" & return & "lines" & space & return, 10), sEvents
+   put empty into sEvents
+   put "data:text/html,<title>x</title>" & tText into tAddress
+   revBrowserNavigate pId, tAddress
+   -- (a browser can write a space and a quote in an address as %20 and %22)
+   check "revBrowser: an address with quotes comes too", waitFor("browserDocumentComplete:" && pId && "data:text/html,", 30), sEvents
+end checkRevBrowserTexts
 
 command checkPlayer pFile
    put empty into sEvents
