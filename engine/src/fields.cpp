@@ -1294,7 +1294,8 @@ Exec_stat OXTField::seltext(findex_t si, findex_t ei, Boolean focus, Boolean upd
 	if (focus && !(state & CS_KFOCUSED))
 	{
 		OXTControlGetHost() -> SetKeyFocus(getstack(), this);
-		if (!(state & CS_KFOCUSED) || isdeleted())
+		// (A handler of openField may take its group from the card, which closes it)
+		if (!(state & CS_KFOCUSED) || isdeleted() || !stillopen())
 			return ES_NORMAL;
 
 		// OXT-Beyond: a field with autoTab selects all of its text when it gets

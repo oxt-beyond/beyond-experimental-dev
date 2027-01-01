@@ -974,8 +974,9 @@ Boolean OXTField::mdown(uint2 which)
 					//    we don't do any of the selection stuff.
 					state |= CS_MOUSEDOWN;
 					OXTControlGetHost() -> SetKeyFocus(getstack(), this);
-					// (A handler of openField may delete it too)
-					if (isdeleted() || !(state & CS_KFOCUSED))
+					// (A handler of openField may delete it too, or take its group
+					// from the card, which closes it)
+					if (isdeleted() || !(state & CS_KFOCUSED) || !stillopen())
 					{
 						state &= ~CS_MFOCUSED;
 						return False;

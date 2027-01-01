@@ -675,6 +675,37 @@ on TestDeleteWhatHasTheFocus
          "one+own+shared two+shared three+shared four at one"
 end TestDeleteWhatHasTheFocus
 
+-- A field whose group leaves the card is closed, and nothing in it is laid out. The engine
+-- went on to select in it, and ended (also 0.2.10)
+on TestAGroupLeavesTheCardWhenItsFieldGetsTheFocus
+   local tHow
+   repeat for each item tHow in "select text,press the mouse"
+      create stack "test"
+      set the defaultStack to "test"
+      create field "f"
+      put "one two" into field "f"
+      group field "f"
+      set the name of group 1 to "g"
+      set the script of group "g" to "on openField" & return & \
+            "remove group" && quote & "g" & quote && "from this card" & return & "end openField"
+      if tHow is "select text" then
+         select text of field "f"
+      else
+         drag from the loc of field "f" to the loc of field "f"
+      end if
+      TestAssertIs tHow & ": the card is without the group", the number of controls, 0
+      TestAssertIs "   and nothing is selected", the selectedChunk, empty
+
+      place background "g" onto this card
+      set the script of group "g" to empty
+      select after text of field "f"
+      type "x"
+      TestAssertIs "   and when it is back the field takes the focus and keys", \
+            the short name of the focusedObject && field "f", "f one twox"
+      delete stack "test"
+   end repeat
+end TestAGroupLeavesTheCardWhenItsFieldGetsTheFocus
+
 on TestDeleteMoreWhenTheFocusChanges
    local tAction, tState
    _Check "the next field", "stack 'test'", \
