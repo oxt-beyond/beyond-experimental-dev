@@ -56,7 +56,13 @@ class FailureLines(unittest.TestCase):
         self.assertEqual(explained(FAILED), [
             'not ok - the result # expected: "can\'t resolve hostname" # got: ""',
             'not ok - without a reason',
-            'not ok - the result # expected: "a" # got: "b"'])
+            'not ok - the result # expected: "a" # got: "b" # a third line'])
+
+    def test_a_long_list_is_cut(self):
+        """A test of a table of cases has a line for each that differs."""
+        line = explained('not ok - x\n' + ''.join('# case %d\n' % n for n in range(1, 500)))[0]
+        self.assertTrue(line.startswith('not ok - x # case 1 # case 2 # case 3 '))
+        self.assertEqual(line.count('#'), run_engine_tests.DIAGNOSTICS)
 
     def test_a_long_text_is_cut(self):
         line = explained('not ok - x\n# expected: "%s"\n#      got: ""\n' % ('a' * 5000))[0]

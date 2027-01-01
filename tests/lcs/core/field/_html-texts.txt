@@ -1,0 +1,109 @@
+# What a field makes of a text in HTML, for html-texts.livecodescript: the text (^ is the end of a line)
+# ==> the htmlText of the field (| is the end of a line)
+plain words ==> <p>plain words</p>
+one^two^^three ==> <p>one two three</p>
+<p>one</p><p>two</p> ==> <p>one</p>|<p>two</p>
+<p>one</p>^<p>two</p>^ ==> <p>one</p>|<p>two</p>
+<p>one^two</p> ==> <p>one two</p>
+<p>one^^^two ==> <p>one two</p>
+one<br>two ==> <p>one</p>|<p>two</p>
+one<br/>two</br>three ==> <p>onetwothree</p>
+<p align="center">one<br>two</p> ==> <p align="center">one</p>|<p align="center">two</p>
+<hr>after a rule ==> <p>after a rule</p>
+<p>one<p>two<p>three ==> <p>one</p>|<p>two</p>|<p>three</p>
+a < b & c &lt; d ==> <p>a &lt; b &amp; c &lt; d</p>
+&amp;&lt;&gt;&quot;&nbsp;&copy;&eacute;&euro;&hellip; ==> <p>&amp;&lt;&gt;"&nbsp;&copy;&eacute;&euro;&hellip;</p>
+&#65;&#x42;&#8364;&#128512;&#0;&#xD83D; ==> <p>AB&euro;&#128512;&#0;&#55357;</p>
+&nosuch;&;&#;&#x;&amp ==> <p>&amp;nosuch;&amp;;&#0;&#0;&amp;amp</p>
+<b>bold</b> <i>italic</i> <u>under</u> <strike>struck</strike> ==> <p><b>bold</b> <i>italic</i> <u>under</u> <strike>struck</strike></p>
+<strong>bold</strong> <em>italic</em> ==> <p><b>bold</b> <i>italic</i></p>
+<b><i>both</b> italic</i> plain ==> <p><i><b>both</b></i> italic plain</p>
+<b>no end ==> <p><b>no end</b></p>
+no start</b> after ==> <p>no start after</p>
+<B>big letters</B><FONT COLOR="RED">red</FONT> ==> <p><b>big letters</b><font color="#FF0000">red</font></p>
+<condensed>narrow</condensed> <expanded>wide</expanded> ==> <p><condensed>narrow</condensed> <expanded>wide</expanded></p>
+<box>box</box> <threedbox>relief</threedbox> ==> <p><box>box</box> <threedbox>relief</threedbox></p>
+<sub>low</sub> <sup>high</sup> <sub shift="3">lower</sub> <sup shift="-7">higher</sup> ==> <p><sub shift="4">low</sub> <sup shift="-4">high</sup> <sub shift="3">lower</sub> <sup shift="-7">higher</sup></p>
+<font face="Courier" size="14" color="#FF0000" bgcolor="blue">all</font> ==> <p><font face="Courier" size="14" color="#FF0000" bgcolor="#0000FF">all</font></p>
+<font size="+2">larger</font><font size="-1">smaller</font><font size="x">other</font> ==> <p><font size="20">larger</font><font size="12">smaller</font>other</p>
+<font color="nosuchcolor">colour</font><font color="">empty</font><font color=red>bare</font> ==> <p>colourempty<font color="#FF0000">bare</font></p>
+<font size="12"><font size="18">inner</font>outer</font>none ==> <p><font size="18">inner</font><font size="12">outer</font>none</p>
+<font>nothing</font> ==> <p>nothing</p>
+<span metadata="what &amp; &quot;who&quot;">with metadata</span> ==> <p><span metadata="what & &quot;who&quot;">with metadata</span></p>
+<span>without</span><span metadata="">empty</span> ==> <p>withoutempty</p>
+<a href="http://openxtalk.org">link</a> <a name="place">name</a> <a>neither</a> ==> <p><a href="http://openxtalk.org">link</a> <a name="place">name</a> <a>neither</a></p>
+<a href="x"><b>bold link</b></a> ==> <p><a href="x"><b>bold link</b></a></p>
+<h1>one</h1><h2>two</h2><h3>three</h3><h4>four</h4><h5>five</h5><h6>six</h6> ==> <p><b><font size="34">one</font></b></p>|<p><b><font size="24">two</font></b></p>|<p><b><font size="18">three</font></b></p>|<p><b><font size="14">four</font></b></p>|<p><i><b><font size="12">five</font></b></i></p>|<p><b><font size="10">six</font></b></p>
+<h1>one <i>slanted</i></h1>after ==> <p><b><font size="34">one <i>slanted</i></font></b></p>|<p>after</p>
+<h2>one<p>two</h2>three ==> <p><b><font size="24">one</font></b></p>|<p><b><font size="24">two</font></b></p>|<p>three</p>
+<blockquote>quote</blockquote><dt>term</dt><dd>text</dd> ==> <p>quote</p>|<p>term</p>|<p>text</p>
+<pre>one^  two^^three</pre>^four^five ==> <p>one</p>|<p>  two</p>|<p></p>|<p>three four five</p>
+<pre><b>one^two</b></pre> ==> <p><b>one</b></p>|<p>two</p>
+<pre>one<br>two</pre> ==> <p>one</p>|<p>two</p>
+<ul><li>one</li><li>two</li></ul>after ==> <ul type="disc">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ul><p>after</p>
+<ol><li>one</li><li>two</li></ol> ==> <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
+<ul>^<li>one</li>^<li>two</li>^</ul>^after ==> <ul type="disc">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ul><p>after</p>
+<ul><li>one<li>two</ul>three ==> <ul type="disc">|<li>|<p>one</p>|</li>|</ul><p>twothree</p>
+<ol type="a"><li>one</li></ol><ol type="A"><li>one</li></ol><ol type="i"><li>one</li></ol><ol type="I"><li>one</li></ol> ==> <ol type="a">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ol><ol type="i">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ol>
+<ul type="circle"><li>one</li></ul><ul type="square"><li>one</li></ul><ul type="disc"><li>one</li></ul><ul type="other"><li>one</li></ul> ==> <ul type="circle">|<li>|<p>one</p>|</li>|</ul><ul type="square">|<li>|<p>one</p>|</li>|</ul><ul type="disc">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ul>
+<ol start="5"><li>five</li><li>six</li></ol> ==> <ol type="1">|<li value="5"><p>five</p>|</li>|<li>|<p>six</p>|</li>|</ol>
+<ol start="-2"><li>less</li></ol><ol start="x"><li>zero</li></ol> ==> <ol type="1">|<li value="65534"><p>less</p>|</li>|<li>|<p>zero</p>|</li>|</ol>
+<ol><li value="7">seven</li><li>eight</li><li value="3">three</li></ol> ==> <ol type="1">|<li value="7"><p>seven</p>|</li>|<li>|<p>eight</p>|</li>|<li value="3"><p>three</p>|</li>|</ol>
+<ul><li>one<ul><li>inner</li></ul></li><li>two</li></ul> ==> <ul type="disc">|<li>|<p>one</p>|</li>|<ul type="disc">|<li>|<p>inner</p>|</li>|</ul><li>|<p>two</p>|</li>|</ul>
+<ul><li>one</li><ol><li>inner</li><li>second</li></ol><li>two</li></ul> ==> <ul type="disc">|<li>|<p>one</p>|</li>|<ol type="1">|<li>|<p>inner</p>|</li>|<li>|<p>second</p>|</li>|</ol><li>|<p>two</p>|</li>|</ul>
+<ul><li><p>one</p><p>more</p></li><li>two</li></ul> ==> <ul type="disc">|<li>|<p>one</p>|<p>more</p>|</li>|<li>|<p>two</p>|</li>|</ul>
+<ul><p>outside an item</p><li>one</li></ul> ==> <ul type="disc">|<li>|<p>one</p>|</li>|</ul>
+<ul><li>one<br>more</li></ul> ==> <ul type="disc">|<li>|<p>one</p>|<p>more</p>|</li>|</ul>
+<ul></ul>empty<ul><li></li></ul> ==> <p>empty</p>
+<li>alone</li> ==> <p>alone</p>
+</ul></li></ol>ends alone ==> <p>ends alone</p>
+<ol><li>one</ul><li>two</ol> ==> <p>one</p>|<p>two</p>
+<ul><li>1<ul><li>2<ul><li>3<ul><li>4<ul><li>5<ul><li>6<ul><li>7<ul><li>8<ul><li>9<ul><li>10</ul></ul></ul></ul></ul></ul></ul></ul></ul></ul> ==> <ul type="disc">|<li>|<p>1</p>|</li>|<ul type="disc">|<li>|<p>2</p>|</li>|<ul type="disc">|<li>|<p>3</p>|</li>|<ul type="disc">|<li>|<p>4</p>|</li>|<ul type="disc">|<li>|<p>5</p>|</li>|<ul type="disc">|<li>|<p>6</p>|</li>|<ul type="disc">|<li>|<p>7</p>|</li>|<ul type="disc">|<li>|<p>8</p>|</li>|<ul type="disc">|<li>|<p>9</p>|</li>|</ul></ul></ul></ul></ul></ul></ul></ul></ul><p>10</p>
+<p align="left">l</p><p align="right">r</p><p align="center">c</p><p align="justify">j</p><p align="top">t</p> ==> <p align="left">l</p>|<p align="right">r</p>|<p align="center">c</p>|<p align="justify">j</p>|<p>t</p>
+<p firstindent="10" leftindent="20" rightindent="30">indents</p> ==> <p firstindent="10" leftindent="20" rightindent="30">indents</p>
+<p listindent="15">list indent</p> ==> <p listindent="15">list indent</p>
+<p spaceabove="4" spacebelow="5">spaces</p> ==> <p spaceabove="4" spacebelow="5">spaces</p>
+<p tabstops="40,80,120">tabs</p> ==> <p tabstops="40,80,120">tabs</p>
+<p tabstops="40,80" tabalign="left,right,center,decimal">aligned tabs</p> ==> <p tabstops="40,80">aligned tabs</p>
+<p tabstops="x">no tabs</p><p tabstops="">none</p> ==> <p>no tabs</p>|<p tabstops="">none</p>
+<p borderwidth="2" bordercolor="red" padding="3">border</p> ==> <p borderwidth="2" bordercolor="#FF0000" padding="3">border</p>
+<p bgcolor="yellow">filled</p> ==> <p bgcolor="#FFFF00">filled</p>
+<p hgrid vgrid>grid</p><p nohgrid novgrid>none</p> ==> <p hgrid vgrid>grid</p>|<p nohgrid novgrid>none</p>
+<p wrap>wraps</p><p nowrap>does not</p> ==> <p wrap>wraps</p>|<p nowrap>does not</p>
+<p hidden>hidden</p> ==> <p hidden>hidden</p>
+<p metadata="of the line">line</p> ==> <p metadata="of the line">line</p>
+<p align="center" align="right">twice</p> ==> <p align="right">twice</p>
+<p ALIGN=center>bare</p><p align='right'>single</p><p align = "center" >spaced</p> ==> <p align="center">bare</p>|<p align="right">single</p>|<p>spaced</p>
+<p align="center>no end ==> <p></p>
+<p align ==> <p></p>
+<p other="1" align="right" other>unknown</p> ==> <p align="right">unknown</p>
+<img src="1001"> ==> <p><img src="1001" char=" "></p>
+<img src="1001" char="x">y ==> <p><img src="1001" char="x">y</p>
+<img src="nosuch" char="&#8364;&amp;ab"> ==> <p><img src="nosuch" char="&euro;&ab"></p>
+before <img> after ==> <p>before   after</p>
+a<img src="5"><b>b<img src="6"></b> ==> <p>a<img src="5" char=" "><b>b<img src="6" char=" "></b></p>
+<table><tr><td>one</td><td>two</td></tr></table> ==> <p>onetwo</p>
+<html><head><title>title</title></head><body>body</body></html> ==> <p>titlebody</p>
+<nosuchtag>text</nosuchtag> ==> <p>text</p>
+<!-- a comment -->after<!-- <b> -->bold ==> <p>after --&gt;bold</p>
+<>empty</> ==> <p>empty</p>
+< b>space</ b> ==> <p>&lt; b&gt;space</p>
+<b ==> <p></p>
+< ==> <p>&lt;</p>
+& ==> <p>&amp;</p>
+text< ==> <p>text&lt;</p>
+text& ==> <p>text&amp;</p>
+<b>one</b>^<i>two</i>^three ==> <p><b>one</b> <i>two</i> three</p>
+<b>^one^</b>^two ==> <p><b>one</b> two</p>
+<p>^one^</p> ==> <p>one</p>
+one&#13;two&#10;three&#9;four ==> <p>one&#13;two&#10;three&#9;four</p>
+<p></p> ==> <p></p>
+<p></p><p></p> ==> <p></p>|<p></p>
+^ ==> <p></p>
+<br> ==> <p></p>
+<br><br>x ==> <p></p>|<p>x</p>
+<b></b> ==> <p></p>
+<p><b>one</b></p><p><b>two</p><p>three</b></p> ==> <p><b>one</b></p>|<p><b>two</b></p>|<p>three</p>
+<font color="red">one<p>two</font>three ==> <p><font color="#FF0000">one</font></p>|<p>twothree</p>
+<p align="right">one<h1>two</h1>three</p> ==> <p align="right">one</p>|<p><b><font size="34">two</font></b></p>|<p>three</p>
+<tt>code</tt><code>code</code><big>big</big><small>small</small> ==> <p>codecodebigsmall</p>
