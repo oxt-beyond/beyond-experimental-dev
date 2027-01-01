@@ -18,7 +18,7 @@ int main(int argc, char **argv)
 {
 	@autoreleasepool {
 		int way = atoi(argv[1]), late = atoi(argv[2]); [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; Run(0.3);
-		NSWindow *w[2] = { nil, nil };
+		static NSWindow *w[2];
 		void (^open)(void) = ^{ for (int i = 0; i < 2; i++) { w[i] = [[NSWindow alloc] initWithContentRect: NSMakeRect(200 + i * 50, 200 + i * 50, 300, 200) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; [w[i] makeKeyAndOrderFront: nil]; } };
 		if (late) { open(); Run(1); system("osascript -e 'tell application \"TextEdit\" to activate'"); Run(1.5); }
 		NSString *before = Seen();
