@@ -40,15 +40,15 @@ Code its authors knew to be wrong or incomplete. 62 notes, by part of the reposi
 - [engine/src/em-main.cpp:117](engine/src/em-main.cpp#L117) `FIXME should probably be UTF-8`
 - [engine/src/em-preamble.js:69](engine/src/em-preamble.js#L69) `FIXME Should this be moved into the engine?`
 - [engine/src/em-preamble.js:93](engine/src/em-preamble.js#L93) `FIXME Can we cache the capsule locally?`
-- [engine/src/em-system.cpp:416](engine/src/em-system.cpp#L416) `FIXME Implement CreateAlias() using symlink(2)`
-- [engine/src/em-system.cpp:427](engine/src/em-system.cpp#L427) `FIXME Implement ResolveAlias() using readlink(2)`
-- [engine/src/em-system.cpp:437](engine/src/em-system.cpp#L437) `FIXME use get_current_dir_name() once it's available in Emscripten's`
-- [engine/src/em-system.cpp:533](engine/src/em-system.cpp#L533) `FIXME use scandirat() once it's available in emscripten's libc`
-- [engine/src/em-system.cpp:746](engine/src/em-system.cpp#L746) `FIXME Implement GetFreeDiskSpace()`
-- [engine/src/em-system.cpp:755](engine/src/em-system.cpp#L755) `FIXME Implement GetDevices()`
-- [engine/src/em-system.cpp:764](engine/src/em-system.cpp#L764) `FIXME Implement GetDrives()`
-- [engine/src/em-system.cpp:924](engine/src/em-system.cpp#L924) `FIXME Implement OpenDevice()`
-- [engine/src/em-system.cpp:977](engine/src/em-system.cpp#L977) `FIXME Implement ResolvePath()`
+- [engine/src/em-system.cpp:417](engine/src/em-system.cpp#L417) `FIXME Implement CreateAlias() using symlink(2)`
+- [engine/src/em-system.cpp:428](engine/src/em-system.cpp#L428) `FIXME Implement ResolveAlias() using readlink(2)`
+- [engine/src/em-system.cpp:438](engine/src/em-system.cpp#L438) `FIXME use get_current_dir_name() once it's available in Emscripten's`
+- [engine/src/em-system.cpp:534](engine/src/em-system.cpp#L534) `FIXME use scandirat() once it's available in emscripten's libc`
+- [engine/src/em-system.cpp:747](engine/src/em-system.cpp#L747) `FIXME Implement GetFreeDiskSpace()`
+- [engine/src/em-system.cpp:756](engine/src/em-system.cpp#L756) `FIXME Implement GetDevices()`
+- [engine/src/em-system.cpp:765](engine/src/em-system.cpp#L765) `FIXME Implement GetDrives()`
+- [engine/src/em-system.cpp:925](engine/src/em-system.cpp#L925) `FIXME Implement OpenDevice()`
+- [engine/src/em-system.cpp:978](engine/src/em-system.cpp#L978) `FIXME Implement ResolvePath()`
 - [engine/src/em-url.js:301](engine/src/em-url.js#L301) `FIXME this isn't quite correct; we don't correctly`
 - [engine/src/globals.cpp:354](engine/src/globals.cpp#L354) `FIXME use OXTProperListRef`
 - [engine/src/oxtsemaphore.h:67](engine/src/oxtsemaphore.h#L67) `FIXME mark as explicit`
@@ -334,11 +334,11 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/mblandroidcalendar.cpp:176](engine/src/mblandroidcalendar.cpp#L176) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroidcalendar.cpp:195](engine/src/mblandroidcalendar.cpp#L195) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroiddialog.cpp:148](engine/src/mblandroiddialog.cpp#L148) `TODO - java -> stringref conversion`
-- [engine/src/mblandroidjava.cpp:802](engine/src/mblandroidjava.cpp#L802) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:849](engine/src/mblandroidjava.cpp#L849) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:1326](engine/src/mblandroidjava.cpp#L1326) `TODO`
-- [engine/src/mblandroidjava.cpp:1331](engine/src/mblandroidjava.cpp#L1331) `TODO`
-- [engine/src/mblandroidjava.cpp:1336](engine/src/mblandroidjava.cpp#L1336) `TODO`
+- [engine/src/mblandroidjava.cpp:805](engine/src/mblandroidjava.cpp#L805) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:852](engine/src/mblandroidjava.cpp#L852) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:1329](engine/src/mblandroidjava.cpp#L1329) `TODO`
+- [engine/src/mblandroidjava.cpp:1334](engine/src/mblandroidjava.cpp#L1334) `TODO`
+- [engine/src/mblandroidjava.cpp:1339](engine/src/mblandroidjava.cpp#L1339) `TODO`
 - [engine/src/mblandroidstore.cpp:466](engine/src/mblandroidstore.cpp#L466) `TODO - handle errors`
 - [engine/src/mblandroidstore.cpp:580](engine/src/mblandroidstore.cpp#L580) `TODO - handle errors`
 - [engine/src/mixin-refcounted.h:58](engine/src/mixin-refcounted.h#L58) `TODO: atomic ops`
@@ -384,7 +384,7 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/paragraf.cpp:1290](engine/src/paragraf.cpp#L1290) `TODO: find out if ICU break iterator makes this redundant`
 - [engine/src/paragraf.cpp:1335](engine/src/paragraf.cpp#L1335) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:1346](engine/src/paragraf.cpp#L1346) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:918](engine/src/paragraf.h#L918) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.h:919](engine/src/paragraf.h#L919) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -597,7 +597,7 @@ Work left for later. 382 notes, by part of the repository:
 - [libgraphics/src/context.cpp:928](libgraphics/src/context.cpp#L928) `TODO: Handle sub-pixel case!`
 - [libgraphics/src/graphics-internal.h:479](libgraphics/src/graphics-internal.h#L479) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/graphics-internal.h:485](libgraphics/src/graphics-internal.h#L485) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/lnxtext.cpp:657](libgraphics/src/lnxtext.cpp#L657) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:769](libgraphics/src/lnxtext.cpp#L769) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
 <a id="todo-stack-scripts"></a>

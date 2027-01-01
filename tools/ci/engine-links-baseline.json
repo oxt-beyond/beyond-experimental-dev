@@ -438,6 +438,7 @@
   "src/mac-clipboard.mm",
   "src/mac-clipsound.mm",
   "src/mac-color.mm",
+  "src/mac-control.cpp",
   "src/mac-core.mm",
   "src/mac-cursor.mm",
   "src/mac-dialog.mm",

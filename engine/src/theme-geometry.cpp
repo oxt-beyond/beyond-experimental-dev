@@ -67,6 +67,11 @@ inline int32_t Moved(int32_t p_place, int32_t p_way)
 	return (int32_t)((uint32_t)p_place + (uint32_t)p_way);
 }
 
+inline int32_t MovedBack(int32_t p_place, int32_t p_way)
+{
+	return (int32_t)((uint32_t)p_place - (uint32_t)p_way);
+}
+
 } // anonymous namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -132,7 +137,7 @@ static OXTThemeStretch OXTThemePlaceThumb(const OXTThemeStretch& p_track, const 
 
 	t_thumb . start = Moved(t_thumb . start, OXTRealToInteger<int32_t>(p_track . length * (p_values . thumbpos - p_values . startvalue) / t_range));
 	t_range = fabs(t_range);
-	t_thumb . length = OXTRealToInteger<uint2>(p_values . thumbsize * p_track . length / t_range);
+	t_thumb . length = (uint2)OXTRealToInteger<int32_t>(p_values . thumbsize * p_track . length / t_range);
 	if (t_thumb . length < p_shortest)
 	{
 		// It is longer than it should be, so it goes less far
@@ -141,7 +146,7 @@ static OXTThemeStretch OXTThemePlaceThumb(const OXTThemeStretch& p_track, const 
 			t_gone = p_values . thumbpos + p_values . thumbsize - p_values . startvalue;
 		else
 			t_gone = p_values . startvalue + p_values . thumbsize - p_values . thumbpos;
-		t_thumb . start = Moved(t_thumb . start, OXTRealToInteger<int32_t>(-((p_shortest - t_thumb . length) * t_gone / t_range)));
+		t_thumb . start = MovedBack(t_thumb . start, OXTRealToInteger<int32_t>((p_shortest - t_thumb . length) * t_gone / t_range));
 		t_thumb . start = OXTMax(t_thumb . start, p_track . start);
 		t_thumb . length = p_shortest;
 	}
@@ -378,10 +383,8 @@ OXTThemeMacTrack OXTThemeMacScrollbarGetTrack(const OXTRectangle& p_rect, const 
 	//   means we know the size of the thumb (viewsize) and thus can work-around the HiDPI rendering glitch.
 	int32_t t_length;
 	t_length = OXTThemeMacGetLength(p_rect);
-	double t_thumb;
-	t_thumb = p_values . thumbsize / fabs(t_range) * t_length;
-	t_track . thumb = OXTRealToInteger<int32_t>(t_thumb);
-	t_track . length = Moved(t_length, OXTRealToInteger<int32_t>(-t_thumb));
+	t_track . thumb = OXTRealToInteger<int32_t>(p_values . thumbsize / fabs(t_range) * t_length);
+	t_track . length = MovedBack(t_length, t_track . thumb);
 	t_track . value = OXTRealToInteger<int32_t>((p_values . thumbpos - p_values . startvalue) * t_track . length / t_way);
 	return t_track;
 }

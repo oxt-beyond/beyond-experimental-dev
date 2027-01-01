@@ -898,19 +898,19 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 					{
 					case 'c':
 						{
-							int1 c = OXTRealToInteger<int1>(t_number);
+							int1 c = (int1)OXTRealToInteger<int4>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int1));
 							break;
 						}
 					case 'C':
 						{
-							uint1 c = OXTRealToInteger<uint1>(t_number);
+							uint1 c = (uint1)OXTRealToInteger<int4>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(uint1));
 							break;
 						}
 					case 's':
 						{
-							int2 c = OXTRealToInteger<int2>(t_number);
+							int2 c = (int2)OXTRealToInteger<int4>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}
@@ -946,7 +946,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 						}
 					case 'n':
 						{
-							int2 c = OXTSwapInt16HostToNetwork(OXTRealToInteger<int2>(t_number));
+							int2 c = OXTSwapInt16HostToNetwork((int2)OXTRealToInteger<int4>(t_number));
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}

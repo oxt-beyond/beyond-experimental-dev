@@ -33,6 +33,8 @@ constant kLetters = "abcdefghijklmnopqrstuvwxyz"
 constant kZeroWidthSpace = 0x200B
 constant kEthiopicWordspace = 0x1361
 constant kRightToLeft = 0x202E
+constant kBeh = 0x0628
+constant kZeroWidthJoiner = 0x200D
 
 on TestSetup
    -- (with -ui the engine has no fonts on Linux)
@@ -267,6 +269,27 @@ on TestSpaceBeforeTheWord
    TestAssertIs "the spaces end a line if their block has no other end", line 1 of tLines, space
    TestAssertIs "and the next one ends behind the mark", line 2 of tLines, codepoint 2 to 12 of tText
 end TestSpaceBeforeTheWord
+
+-- An Arabic letter that the next one joins is narrower than one that ends a word, and a
+-- zero width space between them does not part them. So what stands up to such a mark can
+-- be too wide for a line in which the whole word fits
+on TestMarkInAJoinedLetter
+   local tText, tPart, tWidth, tPartWidth
+   put "abcdef" & numToCodepoint(kZeroWidthSpace) & numToCodepoint(kBeh) & numToCodepoint(kZeroWidthSpace) into tPart
+   put tPart & numToCodepoint(kZeroWidthJoiner) into tText
+   _Make "left", tPart
+   set the dontWrap of field "Text" to true
+   put the formattedWidth of field "Text" into tPartWidth
+   set the text of field "Text" to tText
+   put the formattedWidth of field "Text" into tWidth
+   if tPartWidth <= tWidth + 1 then
+      TestSkip "a word that is narrower than its first part", "no font here joins the letter"
+      exit TestMarkInAJoinedLetter
+   end if
+   set the dontWrap of field "Text" to false
+   set the width of field "Text" to tWidth + 1
+   TestAssertIs "the word fits in a line", the number of lines of the formattedText of field "Text", 1
+end TestMarkInAJoinedLetter
 
 -- The milliseconds that the field takes for a paragraph of pLength characters, the
 -- quickest of three

@@ -373,7 +373,7 @@ static const char *OXTAndroidNameOfCodepage(uint32_t p_codepage)
 	{
 		{ 437, "IBM437" },
 		{ 850, "IBM850" },
-		{ 874, "cp874" },
+		{ 874, "windows-874" },
 		{ 932, "Shift_JIS" },
 		{ 936, "GBK" },
 		{ 949, "windows-949" },

@@ -260,6 +260,16 @@ mergeInto(LibraryManager.library, {
 		{{{ makeSetValue('r_length', '0', 'host.length', 'i32') }}};
 	},
 
+	// Japanese text of Windows (code page 932) as UTF-16, which has no more
+	// units than the text has bytes. Gives how many
+	OXTEmscriptenSystemDecodeJapanese: function(bytes, byte_count, units) {
+		// (this is what the web calls that code page)
+		var text = new TextDecoder('shift_jis').decode(HEAPU8.slice(bytes, bytes + byte_count));
+		for (var i = 0; i < text.length; i++)
+			HEAPU16[(units >> 1) + i] = text.charCodeAt(i);
+		return text.length;
+	},
+
 	// The home folder (/openxtalk, which holds the documents, desktop,
 	// preferences and support folders) is kept in the browser's storage
 	// for the page's site (IndexedDB), so that what a stack writes there

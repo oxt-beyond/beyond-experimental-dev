@@ -170,6 +170,11 @@ names. `tools/old-handler-names.txt` lists them by the old names.
   `send "revUpdateGeometry" to tStack in 250 milliseconds`. It is what a
   stack's own script may handle, and what others look for in the
   `pendingMessages`.
+- **What looks for a handler by a name that somebody typed** has to know both.
+  `the revAvailableHandlers` and the "handlers" of `the revScriptDescription`
+  have the names that the handlers are written with. The description has the
+  second ones under "aliases", and "Go to definition" in the Script Editor and
+  the message box look there too.
 - **Scripts that an earlier engine runs** stay with the old names: the
   extensions and plugins (people install them in other versions), the Data
   Grid's, which go into standalones as they are, and the parser of the

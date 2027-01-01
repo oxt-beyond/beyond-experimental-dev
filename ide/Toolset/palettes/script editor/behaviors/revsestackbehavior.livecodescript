@@ -1374,18 +1374,26 @@ function seMatchingDefinitions pText, pObject, pHandler
          end if
       end if
       
-      if tDescription[tIndex]["description"]["handlers"][pText] is an array then
+      -- OXT-Beyond: a script can give its handlers other names
+      -- (alias "rev*" for "oxt*"), and the text may be one of those
+      local tName
+      put pText into tName
+      if tDescription[tIndex]["description"]["handlers"][tName] is not an array then
+         put tDescription[tIndex]["description"]["aliases"][pText] into tName
+      end if
+      
+      if tDescription[tIndex]["description"]["handlers"][tName] is an array then
          local tType
-         if tDescription[tIndex]["description"]["handlers"][pText]["is_private"] then
-            put "private" && tDescription[tIndex]["description"]["handlers"][pText]["type"] into tType
+         if tDescription[tIndex]["description"]["handlers"][tName]["is_private"] then
+            put "private" && tDescription[tIndex]["description"]["handlers"][tName]["type"] into tType
          else
-            put tDescription[tIndex]["description"]["handlers"][pText]["type"] into tType
+            put tDescription[tIndex]["description"]["handlers"][tName]["type"] into tType
          end if
          
          put "handler", \
                tType, \
-               pText, \
-               tDescription[tIndex]["description"]["handlers"][pText]["start_line"], \
+               tName, \
+               tDescription[tIndex]["description"]["handlers"][tName]["start_line"], \
                tDescription[tIndex]["object"] & return after tMatches
       end if
    end repeat
