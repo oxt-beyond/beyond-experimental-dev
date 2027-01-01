@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <cmath>
 
 #include <revolution/external.h>
+#include <revolution/scripttext.h>
 
 #include "revbrowser.h"
 
@@ -110,7 +111,8 @@ public:
 	int GetCallbackDepth(int p_id);
 	
 	bool Callback(int p_instance_id, const char *p_message, const char *p_url = NULL);
-	bool Callback(int p_id, const char *p_message, char **p_args, uint32_t p_arg_count, bool &r_pass);
+	// (the id of the browser comes before the texts, or behind them)
+	bool Callback(int p_id, const char *p_message, char **p_args, uint32_t p_arg_count, bool &r_pass, bool p_id_is_last = false);
 
 	void SetActiveInstanceId(int t_id);
 
@@ -286,55 +288,6 @@ int BrowserInstances::GetCallbackDepth(int p_id)
 		return 0;
 }
 
-bool is_escape_char(char p_char)
-{
-	return p_char == '"';
-}
-
-// IM-2014-03-06: [[ revBrowserCEF ]] Handle double-quote in strings by generating LC expression
-// that evaluates to the original string (using string concatenation with the "quote" constant)
-bool OXTCStringQuote(const char *p_string, char *&r_quoted)
-{
-	if (p_string == nil || p_string[0] == '\0')
-		return OXTCStringClone("\"\"", r_quoted);
-
-	bool t_success;
-	t_success = true;
-
-	char *t_quoted;
-	t_quoted = nil;
-
-	while (t_success && *p_string)
-	{
-		if (!is_escape_char(*p_string))
-		{
-			const char *t_run_start;
-			t_run_start = p_string;
-
-			uint32_t t_run_length;
-
-			while (*p_string != '\0' && !is_escape_char(*p_string))
-				p_string++;
-
-			t_run_length = p_string - t_run_start;
-
-			t_success = OXTCStringAppendFormat(t_quoted, t_quoted == nil ? "\"%*.*s\"" : "&\"%*.*s\"", t_run_length, t_run_length, t_run_start);
-		}
-		else if (*p_string == '"')
-		{
-			t_success = OXTCStringAppend(t_quoted, t_quoted == nil ? "quote" : "&quote");
-			p_string++;
-		}
-	}
-
-	if (t_success)
-		r_quoted = t_quoted;
-	else if (t_quoted != nil)
-		OXTCStringFree(t_quoted);
-
-	return t_success;
-}
-
 #define OXTSCRIPT_CALLBACK "\
 local tID=%d;\
 local tWinID=%d\
@@ -348,10 +301,10 @@ exit repeat;\
 end if;\
 end repeat;\
 end if;\
-send \"%s tID%s\" to this card of XBrowservar"
+send \"%s %s\" to this card of XBrowservar"
 
 // IM-2014-03-06: [[ revBrowserCEF ]] Create script to call handler with the given parameters
-bool revBrowserCreateCallbackScript(int p_id, int p_window_id, const char *p_message, char **p_args, uint32_t p_arg_count, char *&r_script)
+bool revBrowserCreateCallbackScript(int p_id, int p_window_id, const char *p_message, char **p_args, uint32_t p_arg_count, bool p_id_is_last, char *&r_script)
 {
 	bool t_success;
 	t_success = true;
@@ -364,19 +317,29 @@ bool revBrowserCreateCallbackScript(int p_id, int p_window_id, const char *p_mes
 
 	for (uint32_t i = 0; t_success && i < p_arg_count; i++)
 	{
-		char *t_quoted_string;
-		t_quoted_string = nil;
+		char *t_text;
+		t_text = script_expression_of_text(p_args[i]);
 
-		t_success = OXTCStringQuote(p_args[i], t_quoted_string);
+		t_success = t_text != nil;
 		if (t_success)
 		{
 			t_success = OXTCStringAppendFormat(t_locals, ", tArg%d", i);
 			if (t_success)
-				t_success = OXTCStringAppendFormat(t_assigns, "put %s into tArg%d;", t_quoted_string, i);
+				t_success = OXTCStringAppendFormat(t_assigns, "put %s into tArg%d;", t_text, i);
 		}
 
-		if (t_quoted_string != nil)
-			OXTCStringFree(t_quoted_string);
+		free(t_text);
+	}
+
+	char *t_params;
+	t_params = nil;
+	if (t_success)
+	{
+		// (without the comma that the first one has before it)
+		if (p_id_is_last && t_locals != nil)
+			t_success = OXTCStringFormat(t_params, "%s, tID", t_locals + 2);
+		else
+			t_success = OXTCStringFormat(t_params, "tID%s", t_locals != nil ? t_locals : "");
 	}
 
 	char *t_script;
@@ -387,8 +350,10 @@ bool revBrowserCreateCallbackScript(int p_id, int p_window_id, const char *p_mes
 		// IM-2014-03-13: [[ revBrowserCEF ]] fix const ptr compile error
 		const char *t_locals_str = t_locals ? t_locals : "";
 		const char *t_assigns_str = t_assigns ? t_assigns : "";
-		t_success = OXTCStringFormat(t_script, OXTSCRIPT_CALLBACK, p_id, p_window_id, t_locals_str, t_assigns_str, p_message, t_locals_str);
+		t_success = OXTCStringFormat(t_script, OXTSCRIPT_CALLBACK, p_id, p_window_id, t_locals_str, t_assigns_str, p_message, t_params);
 	}
+	if (t_params)
+		OXTCStringFree(t_params);
 	if (t_locals)
 		OXTCStringFree(t_locals);
 	if (t_assigns)
@@ -405,7 +370,7 @@ bool revBrowserCreateCallbackScript(int p_id, int p_window_id, const char *p_mes
 	return t_success;
 }
 
-bool BrowserInstances::Callback(int p_id, const char *p_message, char **p_args, uint32_t p_arg_count, bool &r_pass)
+bool BrowserInstances::Callback(int p_id, const char *p_message, char **p_args, uint32_t p_arg_count, bool &r_pass, bool p_id_is_last)
 {
 	bool t_success;
 	t_success = true;
@@ -427,7 +392,7 @@ bool BrowserInstances::Callback(int p_id, const char *p_message, char **p_args, 
 	t_script = nil;
 
 	if (t_success)
-		t_success = revBrowserCreateCallbackScript(p_id, t_instance->browser->GetWindowId(), p_message, p_args, p_arg_count, t_script);
+		t_success = revBrowserCreateCallbackScript(p_id, t_instance->browser->GetWindowId(), p_message, p_args, p_arg_count, p_id_is_last, t_script);
 
 	bool t_pass;
 	if (t_success)
@@ -471,96 +436,23 @@ void BrowserInstances::SendMessage(BrowserInstance *p_instance, const char *p_me
 	r_pass = t_pass;
 }
 
+// What a page does, for the script: "browserOver 1,theId", or "XBrowser_Over theId,1" as
+// the commands of old (XBrowser_Open) have it. True when it can go on.
 bool BrowserInstances::Callback(int p_id, const char *p_message, const char *p_argument)
 {
-
-	static const char *s_message_template =
-"global XBrowservar;\
-if XBrowservar is empty or the windowId of XBrowservar is not %d then;\
-repeat for each line tLine in the openStacks;\
-if the windowId of stack tLine is %d then;\
-put the long id of stack tLine into XBrowservar;\
-exit repeat;\
-end if;\
-end repeat;\
-end if;\
-send \"%s%s\" && %d to this card of XBrowservar";
-
-	static const char *s_xbrowser_message_template_with_argument =
-"global XBrowservar;\
-if XBrowservar is empty or the windowId of XBrowservar is not %d then;\
-repeat for each line tLine in the openStacks;\
-if the windowId of stack tLine is %d then;\
-put the long id of stack tLine into XBrowservar;\
-exit repeat;\
-end if;\
-end repeat;\
-end if;\
-send \"XBrowser_%s\" && quote & \"%s\" & quote, %d to this card of XBrowservar";
-
-	static const char *s_message_template_with_argument =
-"global XBrowservar;\
-if XBrowservar is empty or the windowId of XBrowservar is not %d then;\
-repeat for each line tLine in the openStacks;\
-if the windowId of stack tLine is %d then;\
-put the long id of stack tLine into XBrowservar;\
-exit repeat;\
-end if;\
-end repeat;\
-end if;\
-send \"browser%s\" && %d, quote & \"%s\" & quote to this card of XBrowservar";
-
 	BrowserInstance *t_instance;
 	if (!FindInstanceById(p_id, t_instance))
 		return true;
 
-	int t_retval;
-	if (t_instance -> stack_id != NULL)
-		SetGlobalUTF8("XBrowservar", t_instance -> stack_id, &t_retval);
-	else
-		SetGlobalUTF8("XBrowservar", "", &t_retval);
-
-	int t_window_id;
-	t_window_id = t_instance -> browser -> GetWindowId();
-
 	char *t_message;
-    t_message = nil;
-    
-    // AL-2013-11-01 [[ Bug 11289 ]] Use libcore methods to prevent potential buffer overflows in revbrowser
-	if (p_argument == NULL)
-		OXTCStringFormat(t_message, s_message_template, t_window_id, t_window_id, t_instance -> xbrowser_callbacks ? "XBrowser_" : "browser", p_message, p_id);
-	else
-	{
-		if (t_instance -> xbrowser_callbacks)
-			OXTCStringFormat(t_message, s_xbrowser_message_template_with_argument, t_window_id, t_window_id, p_message, p_argument, p_id);
-		else
-			OXTCStringFormat(t_message, s_message_template_with_argument, t_window_id, t_window_id, p_message, p_id, p_argument);
-	}
-
-	SetGlobalUTF8(t_instance -> xbrowser_callbacks ? "XBrowserCancel" : "browserCancel", "FALSE", &t_retval);
-	
-	t_instance -> callback_depth += 1;
-	SendCardMessageUTF8(t_message, &t_retval);
-	t_instance -> callback_depth -= 1;
-	
-    OXTCStringFree (t_message);
-    
-	if (t_instance -> stack_id != NULL)
-		free(t_instance -> stack_id);
-
-	t_instance -> stack_id = GetGlobalUTF8("XBrowservar", &t_retval);
+	t_message = nil;
+	if (!OXTCStringFormat(t_message, "%s%s", t_instance -> xbrowser_callbacks ? "XBrowser_" : "browser", p_message))
+		return true;
 
 	bool t_pass;
-
-	char *t_cancel;
-	t_cancel = GetGlobal(t_instance -> xbrowser_callbacks ? "XBrowserCancel" : "browserCancel", &t_retval);
-	if (t_cancel != NULL)
-	{
-		t_pass = !StrToBool(t_cancel);
-		free(t_cancel);
-	}
-	else
-		t_pass = true;
+	t_pass = true;
+	Callback(p_id, t_message, (char **)&p_argument, p_argument != NULL ? 1 : 0, t_pass, t_instance -> xbrowser_callbacks);
+	OXTCStringFree(t_message);
 
 	return t_pass;
 }

@@ -807,7 +807,7 @@ on ulNextHttpLoadRequest pIP
             delete local laConnectID[pIP]
          else
             ##use send to ensure this thread  finishes before next request
-            send "ulNextHttpLoadRequest" && quote & pIP & quote to me in 1 milliseconds
+            send "ulNextHttpLoadRequest pIP" to me in 1 milliseconds
          end if
          ------------------------------
       end if
@@ -887,7 +887,7 @@ on ulHttpEarlyCleanUp x, pUrl, pErr
    if tLoadReq then
       ulSendMessage pUrl ##added 091002
       ##use send to ensure this thread finishes before next request starts
-      send "ulNextHttpLoadRequest" && quote & tConnectHost & quote to me in 1 milliseconds
+      send "ulNextHttpLoadRequest tConnectHost" to me in 1 milliseconds
    end if
 end ulHttpEarlyCleanUp
 
@@ -1125,7 +1125,7 @@ on ulHttpLateCleanUp x
          put empty into lvBlockingUrl
       end if
       ##use send to ensure current request finishes completely
-      send "ulNextHttpLoadRequest" && quote & tConnectHost & quote to me in 1 milliseconds
+      send "ulNextHttpLoadRequest tConnectHost" to me in 1 milliseconds
    end if
    
 end ulHttpLateCleanUp
@@ -2285,7 +2285,7 @@ on ulNextFtpLoadRequest pIP
         delete local laConnectID[pIP]
       else
         ##use send .. in
-        send "ulNextFtpLoadRequest" && quote & pIP & quote to me in 1 milliseconds
+        send "ulNextFtpLoadRequest pIP" to me in 1 milliseconds
       end if
       ----------------------------------
     end if
@@ -2374,7 +2374,7 @@ on ulFtpEarlyExit pSocket,pUrl,pErr
   ulCleanUpFtp pSocket
   if tLoadReq then
     ulSendMessage pUrl ##added 091002
-    send "ulNextFtpLoadRequest" && quote & tConnectHost & quote to me in 1 milliseconds
+    send "ulNextFtpLoadRequest tConnectHost" to me in 1 milliseconds
   end if
 end ulFtpEarlyExit
 --------------------------
@@ -2467,7 +2467,7 @@ on ulFtpStartPoint x
   #start timer routine for closing ftp connection
   if laStopUnit[x] = 0 then
     put "1" into laStopUnit[x]
-    send "ulFtpStopWatch " & x to me in 50 milliseconds
+    send "ulFtpStopWatch x" to me in 50 milliseconds
   end if
   ##do cleanup here
   ##first close file if necessary
@@ -2500,7 +2500,7 @@ on ulFtpStartPoint x
   delete local laCancelled[tUrlHolder]
   #change dc 210702
   if tLoadReq then
-    send "ulNextFtpLoadRequest" && quote & tConnectHost & quote to me in 1 milliseconds
+    send "ulNextFtpLoadRequest tConnectHost" to me in 1 milliseconds
   end if
   
 end ulFtpStartPoint
@@ -3353,7 +3353,7 @@ on ulFtpStopWatch x
       break
     case  laStopUnit[x]=1
       add laStopUnit[x] to laStopSec[x]
-      send "ulFtpStopWatch " & x to me in 1 sec
+      send "ulFtpStopWatch x" to me in 1 sec
       break
     case laStopUnit[x] = 0
       break
@@ -3942,7 +3942,8 @@ on ulSendMessage pUrl
       put item -1 of laMessg[pUrl] into omessg  ##modified dc 220905
       replace quote with empty in omessg
       if there is a xmessg then
-        send omessg && quote & pUrl & quote & "," & laUrlLoadStatus[pUrl]  to xmessg in 0 milliseconds
+        -- OXT-Beyond: (an address can have quotes in it, and the status more items than one)
+        send omessg && "pUrl," & laUrlLoadStatus[pUrl] to xmessg in 0 milliseconds
       end if
     end if
   end if
@@ -4469,7 +4470,7 @@ function libUrlFtpCommand pCommand, pHost, pUser, pPass
       put ulFtpCommand(pCommand, tSocket) into tFtpReply
       if laStopUnit[tSocket] = 0 then
          put "1" into laStopUnit[tSocket]
-         send "ulFtpStopWatch " & tSocket to me in 50 milliseconds
+         send "ulFtpStopWatch tSocket" to me in 50 milliseconds
       end if
       delete local lvFtpCommandSocket
       return tFtpReply
@@ -4535,7 +4536,7 @@ function ulOpenSocket x
    if the result is not empty then
       return the result
    end if
-   send "ulSocketTimeout" && x to me in 500 milliseconds
+   send "ulSocketTimeout x" to me in 500 milliseconds
    put the result into lvSocketOpenMessageID[x]
    
    repeat until lvSocketToken[x] is not empty
@@ -4567,7 +4568,7 @@ on ulSocketTimeout x
   if the milliseconds - lvSocketOpenStart[x] > the socketTimeoutInterval then
     put "timeout" into lvSocketToken[x]
   else
-    send "ulSocketTimeout" && x to me in 500 milliseconds
+    send "ulSocketTimeout x" to me in 500 milliseconds
     put the result into lvSocketOpenMessageID[x]
   end if
 end ulSocketTimeout

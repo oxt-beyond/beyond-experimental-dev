@@ -147,7 +147,7 @@ bytes_needed_in_a_handler(void)
 /* The most that the engine's functions take of the browser's stack for each
  * byte that they take of the C stack. (Chrome came to 3 to 6 for most scripts,
  * and to 14 with all of the engine optimized. Functions that keep next to
- * nothing on the C stack would come to more: OXTCallStackMark.) */
+ * nothing on the C stack would come to more: OXTCallStackIsNearlyFullHere.) */
 static const uint32_t kMostForAByte = 16;
 
 /* The least that the C stack has held at a handler since it was last tried

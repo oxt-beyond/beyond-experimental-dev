@@ -159,8 +159,9 @@ for GTK 3 as Linux's default (stage 4).
   * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
-    gives, and its call that brings the engine to the front after it was a background
-    program;
+    gives, and its call that brings the engine to the front: with all of its windows, and
+    also before it has any, or after it was a background program. Each of the newer ones
+    lacks one of these;
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
@@ -250,10 +251,13 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
-Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
-`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
-(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
-have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
+Places in the text of a field have 32 bits, down a paragraph and along a line, and so have the
+keys' (`OXTParagraphCursorRect` in `paragraf.h`), so a paragraph can be higher, and a line that
+is not wrapped wider, than 32,767 pixels. `OXTFieldPlaceFromReal` (`field.h`) makes such a place
+from a real number, and keeps it within what can be added up. What is drawn is cropped first
+(`OXTParagraphFillRect`, `OXTParagraphDrawEdge`), as a canvas takes places of 16 bits. A width can
+be less than nothing in between, as that of an empty line with a `firstIndent` below 0 is, so it
+has a sign everywhere. The test `core/field/long-texts` holds this.
 
 ### Beside the stages: faster fields
 

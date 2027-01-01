@@ -35,6 +35,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptcontexts.h"
 #include "startup.h"
 
+#include "../../libexternal/include/revolution/scripttext.h"
+
 #include <cstring>
 
 // The older table. (Its type is in externalv0.cpp, and in the source of each external)
@@ -1338,6 +1340,29 @@ TEST_F(externals, older_messages)
 	EXPECT_EQ(kCafeUtf8, text_from(kGetGlobalUtf8, "gHeard"));
 	EXPECT_EQ(kFailed, status_from(kCardMessage, "get 1 / 0"));
 	OXTeerror->clear();
+}
+
+// What an external puts into a message for a text (scripttext.h) gives the text as it is
+TEST_F(externals, older_messages_have_any_text)
+{
+	std::string t_many;
+	for (int i = 0; i < 150; i++)
+		t_many += std::string(kCafeUtf8) + "\"";
+	const std::string t_texts[] = {"plain", "", "say \"hi\"", "\"", "\"\"", "two\nlines", "\n", "\r\n", "a\rb",
+		"it's 100% \\ & {1}", kCafeUtf8, std::string(100, '"'), std::string(101, '"'), std::string(5000, '\n'),
+		t_many, t_many + "a", t_many + "ab"};
+	for (const std::string& t_text : t_texts)
+	{
+		char *t_expression = script_expression_of_text(t_text.c_str());
+		ASSERT_NE(nullptr, t_expression);
+		std::string t_message = std::string("global gHeard; put ") + t_expression + " into gHeard";
+		free(t_expression);
+		EXPECT_EQ(kSucceeded, status_from(kCardMessageUtf8, t_message.c_str())) << t_text;
+		EXPECT_EQ(t_text, text_from(kGetGlobalUtf8, "gHeard"));
+	}
+	char *t_nothing = script_expression_of_text(nullptr);
+	EXPECT_STREQ("\"\"", t_nothing);
+	free(t_nothing);
 }
 
 namespace

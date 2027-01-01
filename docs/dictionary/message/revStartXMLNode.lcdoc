@@ -30,6 +30,9 @@ end revStartXMLNode
 Parameters:
 pNodeName (string):
 A string containing the name of the XML element currently being parsed.
+An element that has the name of a <constant(glossary)>, such as `one`,
+`empty` or `quote`, comes as the value of that constant. The
+<revEndXMLNode> message of every element has its name.
 
 pNodeAttributes (string):
 A string containing the attributes of the XML element currently being
@@ -54,6 +57,7 @@ you don't want <message|messages> sent, no <revStartXMLNode>
 References: call (command), oxtXMLDeleteNode (command),
 function (control structure), oxtXMLCreateTreeFromFile (function),
 current card (glossary), tag (glossary), message (glossary),
-function (glossary), XML (glossary), XML document (glossary),
-revXMLStartTree (message)
+function (glossary), constant (glossary), XML (glossary),
+XML document (glossary), revXMLStartTree (message),
+revEndXMLNode (message)
 

@@ -170,6 +170,34 @@ on TestMagnifyShowsThePixels
    end repeat
 end TestMagnifyShowsThePixels
 
+-- A script can make Magnify larger than the part of the image that it shows. Nothing is drawn
+-- below the part then, as beside it: stray colours could be there
+on TestMagnifyLargerThanThePart
+   local tPixels, tBeside, tBelow, tX, tY, tOther
+   -- (On a phone Magnify is as large as the screen)
+   TestSkipIf "mobile"
+   _Prepare
+   set the magnify of image "one" of card 1 of stack kStack to true
+   set the width of stack "Magnify" to 480
+   set the height of stack "Magnify" to 480
+   set the rect of magnifier 1 of card 1 of stack "Magnify" to 0, 0, 480, 480
+   export snapshot from card 1 of stack "Magnify" to tPixels as raw argb
+   TestAssertIs "Magnify can be larger", the number of bytes in tPixels, 480 * 480 * 4
+   put byte (100 * 480 + 64) * 4 + 1 to (100 * 480 + 64) * 4 + 4 of tPixels into tX
+   TestAssertIs "   and shows the part as before", byteToNum(byte 2 of tX), 255
+   put byte (100 * 480 + 400) * 4 + 1 to (100 * 480 + 400) * 4 + 4 of tPixels into tBeside
+   put 0 into tOther
+   repeat with tY = 260 to 476 step 8
+      repeat with tX = 4 to 476 step 8
+         put byte (tY * 480 + tX) * 4 + 1 to (tY * 480 + tX) * 4 + 4 of tPixels into tBelow
+         if tBelow is not tBeside then
+            add 1 to tOther
+         end if
+      end repeat
+   end repeat
+   TestAssertIs "   and nothing below it, as there is nothing beside it", tOther, 0
+end TestMagnifyLargerThanThePart
+
 -- What is drawn in Magnify is drawn in the image, a point for each eight there
 on TestMagnifyPaints
    local tFile

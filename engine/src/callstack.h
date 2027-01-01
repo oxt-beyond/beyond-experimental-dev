@@ -77,16 +77,50 @@ private:
 // thread, which has a stack of its own.
 bool OXTCallStackIsNearlyFull(void *p_here);
 
-// What a function that asks this for its caller has as its variable. In a page it is in
-// the frame of the caller, and has a size: what is taken of the browser's stack is
-// estimated from what is taken of the C stack (em-callstack.cpp), and there are functions
-// that keep hundreds of bytes on the one and next to nothing on the other.
+// The same for the function that asks, where nothing but the thread that runs scripts
+// comes. A running script asks it for each expression. So there is nothing to call for it,
+// and it is one comparison (but in a page, where the browser's stack can be full before
+// the other).
+//
+// (What asks it for its own caller is OXT_ASKS_FOR_ITS_CALLER: in a page it has to be a
+// part of that one.)
 #if defined(__EMSCRIPTEN__)
-#define OXT_CALL_STACK_MARKED inline __attribute__((always_inline))
-struct OXTCallStackMark { char bytes[64]; };
+#define OXT_ASKS_FOR_ITS_CALLER inline __attribute__((always_inline))
+
+OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
+{
+	// (This is in the frame of the function that asks, and it has a size: what is taken of
+	// the browser's stack is estimated from what is taken of the C stack, and there are
+	// functions that keep hundreds of bytes on the one and next to nothing on the other:
+	// em-callstack.cpp)
+	char t_here[64];
+	return OXTCallStackIsNearlyFull(t_here);
+}
 #else
-#define OXT_CALL_STACK_MARKED inline ATTRIBUTE_NOINLINE
-struct OXTCallStackMark { char bytes[1]; };
+#define OXT_ASKS_FOR_ITS_CALLER inline
+
+// (Where the last 128 KB of the stack begin, or nil when it is not known where it ends)
+#if defined(__GNUC__)
+__attribute__((visibility("hidden")))
+#endif
+extern const char *g_call_stack_last_part;
+
+OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
+{
+	// (Not the address of a variable, if the compiler has something else: one that guards
+	// the stack does so in each function that gives that away, and it takes longer than to
+	// compare. And GCC needs a register of the caller's for its frame address, but none for
+	// the place where the frame begins.)
+#if defined(__GNUC__) && !defined(__clang__)
+	const void *t_here = __builtin_dwarf_cfa();
+#elif defined(__GNUC__)
+	const void *t_here = __builtin_frame_address(0);
+#else
+	char t_variable;
+	const void *t_here = &t_variable;
+#endif
+	return reinterpret_cast<uintptr_t>(t_here) < reinterpret_cast<uintptr_t>(g_call_stack_last_part);
+}
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////

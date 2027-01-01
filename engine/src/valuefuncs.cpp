@@ -378,22 +378,14 @@ Parse_stat OXTTextDecode::parse(OXTScriptPoint& sp, Boolean the)
 void OXTTextDecode::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
     OXTAutoDataRef t_data;
-    m_data->eval(ctxt, &t_data);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_TEXTDECODE_BADDATA);
+    if (!ctxt . EvalExprAsDataRef(m_data, EE_TEXTDECODE_BADDATA, &t_data))
         return;
-    }
     
     OXTAutoStringRef t_encoding;
     if (m_encoding != NULL)
     {
-        m_encoding->eval(ctxt, &t_encoding);
-        if (ctxt.HasError())
-        {
-            ctxt.LegacyThrow(EE_TEXTDECODE_BADENCODING);
+        if (!ctxt . EvalExprAsStringRef(m_encoding, EE_TEXTDECODE_BADENCODING, &t_encoding))
             return;
-        }
     }
     else
     {
@@ -424,22 +416,14 @@ Parse_stat OXTTextEncode::parse(OXTScriptPoint& sp, Boolean the)
 void OXTTextEncode::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
     OXTAutoStringRef t_string;
-    m_string->eval(ctxt, &t_string);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_TEXTENCODE_BADTEXT);
+    if (!ctxt . EvalExprAsStringRef(m_string, EE_TEXTENCODE_BADTEXT, &t_string))
         return;
-    }
     
     OXTAutoStringRef t_encoding;
     if (m_encoding != NULL)
     {
-        m_encoding->eval(ctxt, &t_encoding);
-        if (ctxt.HasError())
-        {
-            ctxt.LegacyThrow(EE_TEXTENCODE_BADENCODING);
+        if (!ctxt . EvalExprAsStringRef(m_encoding, EE_TEXTENCODE_BADENCODING, &t_encoding))
             return;
-        }
     }
     else
     {
@@ -470,20 +454,12 @@ Parse_stat OXTNormalizeText::parse(OXTScriptPoint& sp, Boolean the)
 void OXTNormalizeText::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
     OXTAutoStringRef t_text;
-    m_text->eval(ctxt, &t_text);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_NORMALIZETEXT_BADTEXT);
+    if (!ctxt . EvalExprAsStringRef(m_text, EE_NORMALIZETEXT_BADTEXT, &t_text))
         return;
-    }
     
     OXTAutoStringRef t_form;
-    m_form->eval(ctxt, &t_form);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_NORMALIZETEXT_BADFORM);
+    if (!ctxt . EvalExprAsStringRef(m_form, EE_NORMALIZETEXT_BADFORM, &t_form))
         return;
-    }
     
     OXTStringsEvalNormalizeText(ctxt, *t_text, *t_form, r_value.stringref_value);
     r_value.type = kOXTExecValueTypeStringRef;
@@ -509,20 +485,12 @@ Parse_stat OXTCodepointProperty::parse(OXTScriptPoint &sp, Boolean the)
 void OXTCodepointProperty::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
     OXTAutoStringRef t_codepoint;
-    m_codepoint->eval(ctxt, &t_codepoint);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_CODEPOINTPROPERTY_BADCODEPOINT);
+    if (!ctxt . EvalExprAsStringRef(m_codepoint, EE_CODEPOINTPROPERTY_BADCODEPOINT, &t_codepoint))
         return;
-    }
     
     OXTAutoStringRef t_property;
-    m_property->eval(ctxt, &t_property);
-    if (ctxt.HasError())
-    {
-        ctxt.LegacyThrow(EE_CODEPOINTPROPERTY_BADPROPERTY);
+    if (!ctxt . EvalExprAsStringRef(m_property, EE_CODEPOINTPROPERTY_BADPROPERTY, &t_property))
         return;
-    }
     
     OXTStringsEvalCodepointProperty(ctxt, *t_codepoint, *t_property, r_value.valueref_value);
     r_value.type = kOXTExecValueTypeValueRef;
