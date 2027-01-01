@@ -692,7 +692,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(filename, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*filename, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 		if ((stat = IO_write_uint4(starttime, stream)) != IO_NORMAL)
 			return stat;
@@ -703,7 +703,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 	}
 	return savepropsets(stream, p_version);
@@ -717,8 +717,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 		return stat;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(filename, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_filename;
+	if ((stat = IO_read_stringref_new(&t_filename, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	filename.Reset(*t_filename);
 	uint32_t t_starttime, t_endtime;
 	if ((stat = IO_read_uint4(&t_starttime, stream)) != IO_NORMAL)
 		return stat;
@@ -732,8 +734,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 	rate = (real8)trate * 10.0 / MAXINT4;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(userCallbackStr, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_callbacks;
+	if ((stat = IO_read_stringref_new(&t_callbacks, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	userCallbackStr.Reset(*t_callbacks);
 	return loadpropsets(stream, version);
 }
 
