@@ -246,7 +246,8 @@ void OXTScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
         return;
     
     OXTAutoStringRef t_text;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)p_utf8_string, strlen(p_utf8_string), kOXTStringEncodingUTF8, false, &t_text);
+    if (!OXTStringCreateWithBytes((byte_t*)p_utf8_string, strlen(p_utf8_string), kOXTStringEncodingUTF8, false, &t_text))
+        return;
     
     // OXT-Beyond: What was shown while it was composed is not part of the text. Some
     // input methods take it back only after this (IBus, that of GNOME: the accent of a dead
@@ -289,8 +290,11 @@ void OXTScreenDC::IME_OnPreeditChanged(GtkIMContext* p_context)
     gtk_im_context_get_preedit_string(p_context, &t_utf8_string, NULL, &t_cursor_pos);
     
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)t_utf8_string, strlen(t_utf8_string), kOXTStringEncodingUTF8, false, &t_string);
+    bool t_success;
+    t_success = OXTStringCreateWithBytes((byte_t*)t_utf8_string, strlen(t_utf8_string), kOXTStringEncodingUTF8, false, &t_string);
     g_free(t_utf8_string);
+    if (!t_success)
+        return;
     
     // Do the insert
     t_field->startcomposition();

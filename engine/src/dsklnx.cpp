@@ -137,6 +137,7 @@ static iconv_t fetch_converter(const char *p_encoding)
 
         ConverterRecord *t_record;
         t_record = new (nothrow) ConverterRecord;
+        OXTMust(t_record != NULL);
         t_record -> next = s_records;
         t_record -> encoding = p_encoding;
         t_record -> converter = t_converter;
@@ -238,8 +239,7 @@ static void print_crash_message(int p_signal)
     }
 
     OXTAutoStringRefAsSysString t_cmd;
-    /* UNCHECKED */ t_cmd.Lock(OXTStartupGetEnginePath());
-    fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, p_signal);
+    fprintf(stderr, "%s exiting on signal %d\n", t_cmd.Lock(OXTStartupGetEnginePath()) ? *t_cmd : "The engine", p_signal);
 }
 
 // OXT-Beyond: the signals that tell the engine to end: TERM and, for an engine
@@ -868,9 +868,9 @@ public:
         struct utsname u;
         uname(&u);
         OXTAutoStringRef t_sysname, t_release;
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.sysname, &t_sysname);
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.release, &t_release);
-        return OXTStringFormat(r_string, "%@ %@", *t_sysname, *t_release);
+        return OXTStringCreateWithSysString(u.sysname, &t_sysname) &&
+            OXTStringCreateWithSysString(u.release, &t_release) &&
+            OXTStringFormat(r_string, "%@ %@", *t_sysname, *t_release);
     }
 
     virtual bool GetMachine(OXTStringRef& r_string)
@@ -885,8 +885,8 @@ public:
         struct utsname u;
         uname(&u);
         OXTAutoStringRef t_nodename;
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.nodename, &t_nodename);
-        return OXTStringFormat(r_address, "%@:%@", *t_nodename, OXTStartupGetEnginePath());
+        return OXTStringCreateWithSysString(u.nodename, &t_nodename) &&
+            OXTStringFormat(r_address, "%@:%@", *t_nodename, OXTStartupGetEnginePath());
     }
 
     virtual uint32_t GetProcessId(void)
@@ -1150,7 +1150,11 @@ public:
             if (gnome_vfs_initialized())
             {
                 OXTAutoStringRefAsSysString t_document_sys;
-                /* UNCHECKED */ t_document_sys.Lock(p_document);
+                if (!t_document_sys.Lock(p_document))
+                {
+                    OXTScriptResultSet("not supported");
+                    return;
+                }
 
                 p_mime_type = gnome_vfs_get_mime_type_for_name(*t_document_sys);
                 p_gvfs = gnome_vfs_mime_get_default_application_for_uri(*t_document_sys, p_mime_type);
@@ -1181,9 +1185,13 @@ public:
         if (OXTLinuxHasLibGnome())
         {
             OXTAutoStringRefAsSysString t_document_sys;
-            /* UNCHECKED */ t_document_sys.Lock(p_document);
-            if (!gnome_url_show(*t_document_sys, &err))
+            if (!t_document_sys.Lock(p_document))
+                OXTScriptResultSet("not supported");
+            else if (!gnome_url_show(*t_document_sys, &err))
+            {
                 OXTScriptResultSet(err->message);
+                g_error_free(err);
+            }
         }
         else
         {

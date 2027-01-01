@@ -122,20 +122,6 @@ static uint4 cmap_scale[17] =
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTScreenDC::setupcolors()
-{
-	ncolors = OXTU_min(gdk_visual_get_colormap_size(vis), MAX_CELLS);
-	colors = new (nothrow) OXTColor[ncolors];
-    colornames = new (nothrow) OXTStringRef[ncolors];
-	allocs = new (nothrow) int2[ncolors];
-	int2 i;
-	for (i = 0 ; i < ncolors ; i++)
-	{
-        colornames[i] = OXTValueRetain(kOXTEmptyString);
-		allocs[i] = 0;
-	}
-}
-
 GdkScreen* OXTScreenDC::getscreen()
 {
 	return gdk_visual_get_screen(vis);
@@ -211,20 +197,19 @@ public:
 		const char *t_value;
 		t_value = getenv(m_name);
 		m_value = t_value != NULL ? strdup(t_value) : NULL;
-		if (m_value != NULL)
+		if (m_value)
 			unsetenv(m_name);
 	}
 
 	~OXTLinuxHideVariable(void)
 	{
-		if (m_value != NULL)
-			setenv(m_name, m_value, 1);
-		free(m_value);
+		if (m_value)
+			setenv(m_name, *m_value, 1);
 	}
 
 private:
 	const char *m_name;
-	char *m_value;
+	OXTAutoMallocPointer<char> m_value;
 };
 
 // What GDK 3 reads while it opens a display, and the engine has its own way with:
@@ -347,18 +332,18 @@ Boolean OXTScreenDC::open()
     bool t_community;
     t_community = OXTlicenseparameters.license_class == kOXTLicenseClassCommunity;
     
-    /* UNCHECKED */ OXTStringCreateMutable(0, &t_class_name);
-    /* UNCHECKED */ OXTStringAppendFormat(*t_class_name, "%s%s_%s", OXTapplicationstring, t_community ? "community" : "", OXT_BUILD_ENGINE_SHORT_VERSION);
-    /* UNCHECKED */ OXTStringFindAndReplaceChar(*t_class_name, '.', '_', kOXTStringOptionCompareExact);
-    /* UNCHECKED */ OXTStringFindAndReplaceChar(*t_class_name, '-', '_', kOXTStringOptionCompareExact);
+    OXTMust(OXTStringCreateMutable(0, &t_class_name) &&
+        OXTStringAppendFormat(*t_class_name, "%s%s_%s", OXTapplicationstring, t_community ? "community" : "", OXT_BUILD_ENGINE_SHORT_VERSION) &&
+        OXTStringFindAndReplaceChar(*t_class_name, '.', '_', kOXTStringOptionCompareExact) &&
+        OXTStringFindAndReplaceChar(*t_class_name, '-', '_', kOXTStringOptionCompareExact));
     // OXT-Beyond: the IDE's class takes its launcher's suffix, as its
     // windows' does (OXTLinuxAppendWindowClassSuffix in lnxmisc.cpp)
     if (OXTModeGetEnvironmentType() == kOXTModeEnvironmentTypeEditor)
     {
         extern bool OXTLinuxAppendWindowClassSuffix(OXTStringRef x_class);
-        /* UNCHECKED */ OXTLinuxAppendWindowClassSuffix(*t_class_name);
+        OXTMust(OXTLinuxAppendWindowClassSuffix(*t_class_name));
     }
-    /* UNCHECKED */ t_class_name_utf8.Lock(*t_class_name);
+    OXTMust(t_class_name_utf8.Lock(*t_class_name));
     
     // Used to load the icon and other desktop properties
     gdk_set_program_class(*t_class_name_utf8);
@@ -430,7 +415,6 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
 #endif
-                    setupcolors();
                     break;
                 }
                     
@@ -458,7 +442,6 @@ Boolean OXTScreenDC::open()
                 case GDK_VISUAL_DIRECT_COLOR:
                 {
 #ifndef _LINUX_GTK3
-                    GdkColor defs[256];
                     cmap = gdk_colormap_new(vis, TRUE);
 #endif
                     guint32 t_redmask, t_greenmask, t_bluemask;
@@ -484,6 +467,10 @@ Boolean OXTScreenDC::open()
 					uint4 rmsk = (1 << redbits) - 1;
 					uint4 gmsk = (1 << greenbits) - 1;
 					uint4 bmsk = (1 << bluebits) - 1;
+					// (a visual of 30 bits has more than 256)
+					OXTAutoArray<GdkColor> defs;
+					if (!defs . New(gdk_visual_get_colormap_size(vis)))
+						return False;
 					for(int i = 0 ; i < gdk_visual_get_colormap_size(vis) ; i++)
 					{
 						defs[i].pixel = (i << redshift & t_redmask)
@@ -493,7 +480,7 @@ Boolean OXTScreenDC::open()
 						defs[i].green = (i & gmsk) * g_scale;
 						defs[i].blue  = (i & bmsk) * b_scale;
 					}
-                    gdk_colors_store(cmap, defs, gdk_visual_get_colormap_size(vis));
+                    gdk_colors_store(cmap, defs . Ptr(), gdk_visual_get_colormap_size(vis));
 #endif
                 }
                 [[fallthrough]];
@@ -504,22 +491,21 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, TRUE);
 #endif
-                    setupcolors();
 #ifndef _LINUX_GTK3
-                    GdkColor *t_colors;
-                    if (!OXTMemoryNewArray(ncolors, t_colors))
+                    int t_color_count;
+                    t_color_count = OXTU_min(gdk_visual_get_colormap_size(vis), MAX_CELLS);
+                    OXTAutoArray<GdkColor> t_colors;
+                    if (!t_colors . New(t_color_count))
                     {
                       return False;
                     }
                     
-                    for (int i = 0 ; i < ncolors ; i++)
+                    for (int i = 0 ; i < t_color_count ; i++)
                     {
-                        colors[i].red = colors[i].green = colors[i].blue = i * MAXUINT2 / ncolors;
-                        t_colors[i].red = t_colors[i].green = t_colors[i].blue = i * MAXUINT2 / ncolors;
+                        t_colors[i].red = t_colors[i].green = t_colors[i].blue = i * MAXUINT2 / t_color_count;
                         t_colors[i].pixel = i;
                     }
-                    gdk_colors_store(cmap, t_colors, ncolors);
-                    OXTMemoryDelete(t_colors);
+                    gdk_colors_store(cmap, t_colors . Ptr(), t_color_count);
 #endif
                     break;
                 }
@@ -530,7 +516,6 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
 #endif
-                    setupcolors();
                     OXTInterfaceChangePrivateColors(true);
                     break;
                 }
@@ -590,7 +575,6 @@ Boolean OXTScreenDC::open()
 		}
 		else
 		{
-			setupcolors();
 		}
 	}
 	

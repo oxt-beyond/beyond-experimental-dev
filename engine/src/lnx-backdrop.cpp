@@ -196,8 +196,9 @@ void OXTScreenDC::configurebackdrop(const OXTColor& p_colour, OXTPatternRef p_pa
 	freepixmap(m_backdrop_pixmap);
     m_backdrop_pixmap = NULL;
 	
-	if (p_pattern != nil)
-		/* UNCHECKED */ OXTPatternToX11Pixmap(p_pattern, m_backdrop_pixmap);
+	// (without a pixmap it has the colour)
+	if (p_pattern != nil && !OXTPatternToX11Pixmap(p_pattern, m_backdrop_pixmap))
+		m_backdrop_pixmap = NULL;
 		
 	if ( backdrop == DNULL ) 
 		createbackdrop_window();

@@ -392,7 +392,7 @@ void OXTScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
         t_codepoint = 0;
     OXTAutoStringRef t_text;
     if (t_codepoint != 0)
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)&t_codepoint, sizeof(t_codepoint), kOXTStringEncodingUTF32, false, &t_text);
+        OXTMust(OXTStringCreateWithBytes((byte_t*)&t_codepoint, sizeof(t_codepoint), kOXTStringEncodingUTF32, false, &t_text));
     else
         t_text = OXTValueRetain(kOXTEmptyString);
     

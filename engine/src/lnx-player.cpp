@@ -62,15 +62,18 @@ Boolean OXTPlayer::x11_prepare(void)
 {
     if ( m_player == NULL )
         m_player = new (nothrow) MPlayer();
+    if ( m_player == NULL )
+        return False;
     
     // OK-2009-01-09: [[Bug 1161]] - File resolving code standardized between image and player.
     // OXTPlayer::init appears to duplicate the filename buffer, so freeing it after the call should be ok.
     OXTAutoStringRef t_filename;
-    getstack() -> resolve_filename(filename, &t_filename);
-    
-    Boolean t_success;
     OXTAutoStringRefAsCString t_filename_cstring;
-    /* UNCHECKED */ t_filename_cstring . Lock(*t_filename);
+    if (!getstack() -> resolve_filename(filename, &t_filename) ||
+        !t_filename_cstring . Lock(*t_filename))
+        return False;
+
+    Boolean t_success;
     t_success = (m_player -> init(*t_filename_cstring, getstack(), x11_getvideorect()));
     
     m_controller_time = 0;

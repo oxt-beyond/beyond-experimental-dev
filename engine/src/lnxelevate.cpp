@@ -360,15 +360,12 @@ static bool read_cstring_from_fd(int fd, char*& r_cstring)
 	if (!read_uint32_from_fd(fd, t_length))
 		return false;
 	
-	char *t_string;
+	OXTAutoMallocPointer<char> t_string;
 	t_string = (char *)malloc(t_length);
-	if (read(fd, t_string, t_length) != t_length)
-	{
-		free(t_string);
+	if (!t_string || read(fd, *t_string, t_length) != t_length)
 		return false;
-	}
 	
-	r_cstring = t_string;
+	r_cstring = t_string . Release();
 	
 	return true;
 }
@@ -412,23 +409,23 @@ int OXTSystemElevatedMain(int argc, char* argv[])
 		return -1;
 
 	// The arguments read from the FIFO are encoded in the system encoding
-	char **t_args;
-	t_args = (char **)malloc(sizeof(char *) * (t_arg_count + 1));
-	memset(t_args, 0, (t_arg_count + 1) * sizeof(char *));
+	// (execvp wants a nil at the end. A command that some of its arguments are missing from is
+	// not run.)
+	OXTAutoArray<char *> t_args;
+	if (t_arg_count == UINT32_MAX || !t_args . New(t_arg_count + 1))
+		return -1;
 	for(uint32_t i = 0; i < t_arg_count; i++)
 	{
 		if (!read_cstring_from_fd(fileno(stdin), t_args[i]))
-			break;
+			return -1;
 	}
-	t_args[t_arg_count] = nil;
 
 	// Here we are in the child, so we can send our pid along
 	write_uint32_to_fd(fileno(stdout), getpid());
 
 	// And exec to the new process image
-	execvp(t_args[0], t_args);
+	execvp(t_args[0], t_args . Ptr());
 
 	// we will only reach here if the execvp call fails
-	free(t_args);
 	return -1;
 }

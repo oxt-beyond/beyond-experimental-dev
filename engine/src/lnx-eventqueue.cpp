@@ -134,6 +134,7 @@ void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
         m_has_abort_key = true;
 
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
+    OXTMust(t_node != NULL);
     t_node->appendto(pendingevents);
 }
 
