@@ -62,6 +62,7 @@
 #include "desktop-dc.h"
 
 #include "platform.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -144,20 +145,6 @@ Boolean OXTScreenDC::close(Boolean force)
     
     OXTPlatformReleaseWindow(backdrop_window);
 	
-	// COCOA-TODO: Is this still needed?
-	if (ncolors != 0)
-	{
-		int2 i;
-		for (i = 0 ; i < ncolors ; i++)
-		{
-			if (colornames[i] != NULL)
-				OXTValueRelease(colornames[i]);
-		}
-		delete colors;
-		delete colornames;
-		delete allocs;
-	}
-	
 	return True;
 }
 
@@ -207,12 +194,10 @@ void OXTScreenDC::platform_boundrect(OXTRectangle &rect, Boolean title, Window_m
 {
 	OXTRectangle srect;
 	
-	if (mode >= WM_MODAL)
-	{
-		OXTDisplay t_display;
-		/* UNCHECKED */ getnearestdisplay(rect, t_display);
+	// (There is no display while the one of a Mac without a screen of its own is unplugged)
+	OXTDisplay t_display;
+	if (mode >= WM_MODAL && getnearestdisplay(rect, t_display))
 		srect = t_display . workarea;
-	}
 	else
 		srect = OXTInterfaceWindowSettings() . bounding_rect;
 	
@@ -586,9 +571,9 @@ uint2 OXTScreenDC::querymods()
 
 bool OXTScreenDC::getkeysdown(OXTListRef &r_list)
 {	
-	OXTPlatformKeyCode *t_codes;
+	OXTAutoMallocPointer<OXTPlatformKeyCode> t_codes;
 	uindex_t t_code_count;
-	if (!OXTPlatformGetKeyState(t_codes, t_code_count))
+	if (!OXTPlatformGetKeyState(&t_codes, t_code_count))
 		return false;
 	
     bool t_success;
@@ -596,9 +581,8 @@ bool OXTScreenDC::getkeysdown(OXTListRef &r_list)
     t_success = OXTListCreateMutable(',', &t_list);
     
 	for(uindex_t i = 0; t_success && i < t_code_count; i++)
-		t_success = OXTListAppendUnsignedInteger(*t_list, t_codes[i]);
+		t_success = OXTListAppendUnsignedInteger(*t_list, (*t_codes)[i]);
 	
-	free(t_codes);
     if (t_success)
         t_success = OXTListCopy(*t_list, r_list);
     
@@ -901,10 +885,17 @@ OXTDragAction OXTScreenDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actio
 	t_image_bitmap = nil;
 	if (p_image != nil)
 	{
+		// (An image that can't be drawn is not shown beside the pointer. What is dragged is)
 		OXTImageBitmap *t_bitmap = nil;
-		/* UNCHECKED */ p_image -> lockbitmap(t_bitmap, true);
-		/* UNCHECKED */ OXTImageCopyBitmap(t_bitmap, t_image_bitmap);
-		p_image -> unlockbitmap(t_bitmap);
+		if (p_image -> lockbitmap(t_bitmap, true))
+		{
+			if (!OXTImageCopyBitmap(t_bitmap, t_image_bitmap))
+			{
+				OXTNoMemoryTellScript();
+				t_image_bitmap = nil;
+			}
+			p_image -> unlockbitmap(t_bitmap);
+		}
 	}
 	
 	OXTPlatformDragOperation t_op;

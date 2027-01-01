@@ -387,10 +387,6 @@ protected:
 
 	static bool s_application_is_active;
 
-	OXTColor *colors;
-	OXTStringRef *colornames;
-	int2 *allocs;
-	int2 ncolors;
 	Boolean modalclosed;
 	Boolean lockmods;
 	uint2 redshift;

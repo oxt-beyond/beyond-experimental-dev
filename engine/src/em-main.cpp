@@ -245,7 +245,6 @@ OXTProperListRef OXTEmscriptenSystemGetJavascriptHandlersOfStack(void *p_stack)
 	return t_list.Take();
 }
 
-extern void OXTEngineFreeScriptParameters(OXTParameter* p_params);
 extern bool OXTEngineConvertToScriptParameters(OXTExecContext& ctxt, OXTProperListRef p_arguments, OXTParameter*& r_script_params);
 
 extern Exec_stat _OXTEngineExecDoDispatch(OXTExecContext &ctxt, int p_handler_type, OXTNameRef p_message, OXTObjectPtr *p_target, OXTParameter *p_parameters);
