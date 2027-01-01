@@ -170,6 +170,8 @@ on TestAParagraphThatIsVeryHigh
    TestAssertIs "the same place at the end of a text that is not high", the formattedRect of the last char of field "Text", tLast
    TestAssert "the same lines are drawn", _Picture(the long id of field "Text") is tBelow
 
+   -- (a click needs a window)
+   TestSkipIfNot "ui"
    set the text of field "Text" to tText
    set the vScroll of field "Text" to 200000
    put the formattedRect of the last char of field "Text" into tPlace
@@ -199,6 +201,8 @@ on TestALineThatIsVeryWide
    put the formattedRect of the last char of field "Text" into tPlace
    TestAssert "its last char is in the field:" && tPlace, item 1 of tPlace > 20 and item 3 of tPlace <= 420
    TestAssert "its end is drawn", _Picture(the long id of field "Text") is not tEmpty
+   -- (a click needs a window)
+   TestSkipIfNot "ui"
    focus on field "Text"
    click at item 3 of tPlace + 4, (item 2 of tPlace + item 4 of tPlace) div 2
    TestAssertIs "a click behind its last char", word 4 of the selectedChunk, the number of chars of tText

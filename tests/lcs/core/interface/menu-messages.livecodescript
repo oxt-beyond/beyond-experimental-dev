@@ -214,6 +214,8 @@ private command _TestCases pMenus
          if tMenu begins with "popup" then set the screenMouseLoc to globalLoc("90,70")
          else set the screenMouseLoc to globalLoc("50,90")
          wait 50 milliseconds with messages
+         -- (Linux says at once which item is under it then, and the keys go there)
+         if the platform is "Linux" then replace "item1" with "item2" in tDone
       end if
       put empty into gMenuMessages
       click at 60,40
@@ -277,7 +279,7 @@ on TestAnItemOfAnOptionMenuIsClicked
 end TestAnItemOfAnOptionMenuIsClicked
 
 -- The mouse itself is somewhere while a script clicks: here it rests where the menu opens. What the script
--- clicks and types is the same then. (On Windows the menu closed at once, or its item was chosen: Windows
+-- clicks and types does the same then. (On Windows the menu closed at once, or its item was chosen: Windows
 -- says where the mouse is when a window opens under it.)
 on TestTheMouseRestsWhereTheMenuOpens
    TestSkipIf "platform", "android,iphone"
