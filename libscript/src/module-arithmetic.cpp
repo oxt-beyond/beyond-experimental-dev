@@ -489,7 +489,9 @@ extern "C" OXT_DLLEXPORT_DEF OXTValueRef OXTArithmeticExecParseListOfStringAsLis
             return OXTValueRetain(kOXTNull);
         }
         
-        if (!OXTProperListPushElementOntoBack(*t_output, OXTArithmeticExecParseStringAsNumber((OXTStringRef)t_element)))
+        OXTAutoValueRef t_number;
+        t_number.Give(OXTArithmeticExecParseStringAsNumber((OXTStringRef)t_element));
+        if (!OXTProperListPushElementOntoBack(*t_output, *t_number))
             return OXTValueRetain(kOXTNull);
     }
     

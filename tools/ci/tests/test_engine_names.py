@@ -310,7 +310,7 @@ def stack_scripts():
 
 def row_names(path):
     """The rows of an external's table: command or function, name, and what is called."""
-    return re.findall(r'^[ \t]*EXTERNAL_DECLARE_(\w+)\([ \t]*"(\w+)",[ \t]*(\w+)', read(path), re.M)
+    return re.findall(r'^[ \t]*EXTERNAL_DECLARE_(\w+)\([ \t]*"(\w+)",[ \t]*(\w+(?:<\w+>)?)', read(path), re.M)
 
 
 class HandlersTest(unittest.TestCase):

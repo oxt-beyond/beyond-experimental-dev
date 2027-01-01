@@ -81,7 +81,8 @@ static bool ScannerIsCommentPrefix(ScannerRef self)
 
 static bool ScannerIsMultilineCommentPrefix(ScannerRef self)
 {
-	if (self -> input_buffer[self -> input_frontier] == '/' &&
+	if (self -> input_limit - self -> input_frontier > 1 &&
+		self -> input_buffer[self -> input_frontier] == '/' &&
 		self -> input_buffer[self -> input_frontier + 1] == '*')
 		return true;
 	
@@ -91,7 +92,8 @@ static bool ScannerIsMultilineCommentPrefix(ScannerRef self)
 // MW-2013-06-14: [[ ExternalsApiV5 ]] Add support for /* ... */ style multi-line comments.
 static bool ScannerIsMultilineCommentSuffix(ScannerRef self)
 {
-	if (self -> input_buffer[self -> input_frontier] == '*' &&
+	if (self -> input_limit - self -> input_frontier > 1 &&
+		self -> input_buffer[self -> input_frontier] == '*' &&
 		self -> input_buffer[self -> input_frontier + 1] == '/')
 		return true;
 	
@@ -366,7 +368,9 @@ static bool ScannerConsume(ScannerRef self)
 		}
 		while(t_type == kTokenTypeNone);
 		
-		t_success = StringCreateWithNativeChars(self -> input_buffer + t_start + 1, self -> input_frontier - t_start - 2, t_value);
+		// (One without an end has no value)
+		if (t_type == kTokenTypeString)
+			t_success = StringCreateWithNativeChars(self -> input_buffer + t_start + 1, self -> input_frontier - t_start - 2, t_value);
 	}
 	else if (ScannerIsComma(self))
 	{
