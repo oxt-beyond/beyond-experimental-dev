@@ -944,6 +944,15 @@ jobs:
         run: python3 tools/ci/mac_panels_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
+      # What a player says of a film, what it shows at which time, and what it
+      # tells a script while it plays, also when it is taken away meanwhile
+      # (tools/ci/mac_player_check.py, which makes the films). Two minutes
+      - name: Players
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_player_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):

@@ -149,6 +149,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 25
         run: python3 tools/ci/mac_panels_check.py --engine "$E"
+      - name: Players
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 25
+        run: python3 tools/ci/mac_player_check.py --engine "$E"
       - name: Clipboard exchange check
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 15

@@ -132,6 +132,10 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15
         run: mkdir -p /tmp/w; python3 tools/ci/mac_panels_check.py --engine "$E"
+      - name: Players
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_player_check.py --engine "$E"
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15

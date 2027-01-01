@@ -145,6 +145,8 @@ private:
     uint32_t CMTimeToLCTime(CMTime cm_time);
     
     void SeekToTimeAndWait(uint32_t p_lc_time);
+    AVAssetTrack *GetFileTrack(uindex_t index);
+    AVPlayerItemTrack *GetItemTrack(uindex_t index);
     
     void HandleCurrentTimeChanged(void);
 	
@@ -222,6 +224,7 @@ private:
     bool m_finished : 1;
     bool m_has_invalid_filename : 1;
     bool m_mirrored : 1;
+    bool m_has_waited_for_tracks : 1;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -407,6 +410,7 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
 
     m_has_invalid_filename = false;
     m_mirrored = false;
+    m_has_waited_for_tracks = false;
 }
 
 OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
@@ -807,9 +811,9 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 	if (m_player == nil)
 	{
 		/* SETUP PLAYER */
-    	m_player = [[AVPlayer alloc] init];
-    	if (m_display_link != nullptr)
-    		CVDisplayLinkSetOutputCallback(m_display_link, OXTAVFoundationPlayer::MyDisplayLinkCallback, this);
+		m_player = [[AVPlayer alloc] init];
+		if (m_display_link != nullptr)
+			CVDisplayLinkSetOutputCallback(m_display_link, OXTAVFoundationPlayer::MyDisplayLinkCallback, this);
 
 		NSDictionary* t_settings = @{ (id)kCVPixelBufferPixelFormatTypeKey : [NSNumber numberWithInt:kCVPixelFormatType_32ARGB] };
 		// AVPlayerItemVideoOutput is available in OSX version >= 10.8
@@ -882,6 +886,7 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 		(void)OXTAVPlayerSetupPanningFilter(m_player, m_panning_filter);
 
     m_has_invalid_filename = false;
+    m_has_waited_for_tracks = false;
 
     [[m_player currentItem] addOutput:m_player_item_video_output];
     SetHasVideo([[[[m_player currentItem] asset] tracksWithMediaType:AVMediaTypeVideo] count] != 0);
@@ -1691,16 +1696,58 @@ void OXTAVFoundationPlayer::CountTracks(uindex_t& r_count)
 
 bool OXTAVFoundationPlayer::FindTrackWithId(uint32_t p_id, uindex_t& r_index)
 {
+    AVAssetTrack *t_track;
+    for (uindex_t i = 0; (t_track = GetFileTrack(i)) != nil; i++)
+        if ((uint32_t)[t_track trackID] == p_id)
+        {
+            r_index = i;
+            return true;
+        }
+    return false;
+}
+
+// The track of the file that has this number, of those that CountTracks counts, or nil
+AVAssetTrack *OXTAVFoundationPlayer::GetFileTrack(uindex_t p_index)
+{
     NSArray *t_tracks;
     t_tracks = [[[m_player currentItem] asset] tracks];
+    return p_index < [t_tracks count] ? [t_tracks objectAtIndex: p_index] : nil;
+}
+
+// What the player makes of that track, or nil if there is none. It has none of them until it is ready
+// to play the file, which this waits for. (A script that asked right after it had set the filename got
+// the first of none, and that ended the engine)
+AVPlayerItemTrack *OXTAVFoundationPlayer::GetItemTrack(uindex_t p_index)
+{
+    AVAssetTrack *t_file_track;
+    t_file_track = GetFileTrack(p_index);
+    if (t_file_track == nil)
+        return nil;
     
-    AVAssetTrack *t_assetTrack;
-    t_assetTrack = [[[m_player currentItem] asset] trackWithTrackID: p_id];
-    if (t_assetTrack == nil)
-        return false;
-    r_index = [t_tracks indexOfObject:t_assetTrack];
-    return true;
+    AVPlayerItem *t_item;
+    t_item = [m_player currentItem];
+    if ([t_item status] == AVPlayerItemStatusUnknown && !m_has_waited_for_tracks &&
+        OXTMacPlatformIsEventCheckingEnabled())
+    {
+        // (Once for each file, and not without an end: a server can stop in the middle of one)
+        m_has_waited_for_tracks = true;
+        const double k_seconds = 10.0;
+        CFAbsoluteTime t_end;
+        t_end = CFAbsoluteTimeGetCurrent() + k_seconds;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(k_seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            OXTPlatformBreakWait();
+        });
+        
+        [t_item addObserver: m_observer forKeyPath: @"status" options: 0 context: nil];
+        while ([t_item status] == AVPlayerItemStatusUnknown && CFAbsoluteTimeGetCurrent() < t_end)
+            OXTPlatformPlayerWaitForEvent();
+        [t_item removeObserver: m_observer forKeyPath: @"status" context: nil];
+    }
     
+    for (AVPlayerItemTrack *t_track in [t_item tracks])
+        if ([[t_track assetTrack] trackID] == [t_file_track trackID])
+            return t_track;
+    return nil;
 }
 
 void OXTAVFoundationPlayer::SetTrackProperty(uindex_t p_index, OXTPlatformPlayerTrackProperty p_property, OXTPlatformPropertyType p_type, void *p_value)
@@ -1708,23 +1755,14 @@ void OXTAVFoundationPlayer::SetTrackProperty(uindex_t p_index, OXTPlatformPlayer
 	if (p_property != kOXTPlatformPlayerTrackPropertyEnabled)
 		return;
     
-    NSArray *t_tracks;
-    t_tracks = [[m_player currentItem] tracks];
-    
     // PM-2015-03-23: [[ Bug 15052 ]] Make sure we actually set the enabledTracks
-    AVPlayerItemTrack *t_playerItemTrack;
-    t_playerItemTrack = (AVPlayerItemTrack *)[t_tracks objectAtIndex:p_index];
-    [t_playerItemTrack setEnabled:*(bool *)p_value];
+    [GetItemTrack(p_index) setEnabled:*(bool *)p_value];
 }
 
 void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayerTrackProperty p_property, OXTPlatformPropertyType p_type, void *r_value)
 {
-    // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
-    NSArray *t_player_item_tracks;
-    t_player_item_tracks = [[m_player currentItem] tracks];
-    AVPlayerItemTrack *t_player_item_track = (AVPlayerItemTrack *)[t_player_item_tracks objectAtIndex:p_index];
-    // PM-2014-07-10: [[ Bug 12757 ]] Get the AVAssetTrack from t_player_item_track
-    AVAssetTrack *t_asset_track = t_player_item_track . assetTrack;
+    AVAssetTrack *t_asset_track;
+    t_asset_track = GetFileTrack(p_index);
     
 	switch(p_property)
 	{
@@ -1755,8 +1793,12 @@ void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayer
         }
 			break;
 		case kOXTPlatformPlayerTrackPropertyEnabled:
-        // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
-			*(bool *)r_value = [t_player_item_track isEnabled];
+        {
+            // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
+            AVPlayerItemTrack *t_item_track;
+            t_item_track = GetItemTrack(p_index);
+			*(bool *)r_value = t_item_track != nil ? [t_item_track isEnabled] : [t_asset_track isEnabled];
+        }
 			break;
 	}
 }
