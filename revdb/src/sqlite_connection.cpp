@@ -343,7 +343,7 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 
 	if (t_is_blob)
 	{
-		if (!p_output . ensure(2 * t_parameter_value . length))
+		if (!p_output . ensure(2 * (size_t)t_parameter_value . length))
 			return false;
 
 		char *t_buffer;
@@ -358,7 +358,7 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 	else if (t_parameter_value . isbinary)
 	{
 		// According to documentation in sqlitedecode.cpp, this is the required size of output buffer
-		if (!p_output . ensure((int)(2 + (257 * (int64_t)t_parameter_value . length) / 254)))
+		if (!p_output . ensure((size_t)(2 + (257 * (int64_t)t_parameter_value . length) / 254)))
 			return false;
 		p_output . advance(sqlite_encode_binary((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, (unsigned char *)p_output . getFrontier()));
 	}
@@ -372,12 +372,12 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 			t_end = t_start + t_parameter_value . length;
 		while ((t_quote = (const char *)memchr(t_start, '\'', t_end - t_start)) != NULL)
 		{
-			if (!p_output . append(t_start, (int)(t_quote + 1 - t_start)) ||
+			if (!p_output . append(t_start, t_quote + 1 - t_start) ||
 				!p_output . append("'", 1))
 				return false;
 			t_start = t_quote + 1;
 		}
-		if (!p_output . append(t_start, (int)(t_end - t_start)))
+		if (!p_output . append(t_start, t_end - t_start))
 			return false;
 	}
 

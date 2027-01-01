@@ -6,3 +6,4 @@
 - Fields: a line wider than 32,767 pixels, in a text that isn't wrapped, is drawn whole, can be scrolled to its end and clicked everywhere, and has the right `formattedWidth`. It was blank from there on, and the numbers began again at 65,536 (oxt-beyond/beyond-experimental-dev#109)
 - Fields: an empty line with a `firstIndent` below 0 no longer makes the `formattedWidth` of its field about 65,500. The field could be scrolled to there, and the background of such a line and the lines of `showLines` were not drawn (oxt-beyond/beyond-experimental-dev#109)
 - Fields: a selection that ends in a line wider than the field, centered or at the right, ends there on the screen too. All of that line looked selected, but not on a Mac with Apple silicon (oxt-beyond/beyond-experimental-dev#109)
+- Databases: a query that gets longer than two gigabytes by the values in it gives the error that there is no memory for it (oxt-beyond/beyond-experimental-dev#109)
