@@ -491,6 +491,9 @@ bool OXTCefHandleGetTitle(CefRefPtr<CefBrowser> p_browser, CefString &r_return_v
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The answers to what the browser asks the page. None gets through where the browser is closed, and
+// nobody waits for one then.
+
 bool OXTCefSendStringResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_success, const CefString &p_return_value)
 {
 	bool t_success;
@@ -586,7 +589,8 @@ public:
 	{
 		if (p_name == m_name)
 		{
-			/* UNCHECKED */ OXTCefSendHandlerMessage(CefV8Context::GetCurrentContext()->GetBrowser(), m_name, p_args);
+			// (Nobody hears of it where the browser is closed)
+			OXTCefSendHandlerMessage(CefV8Context::GetCurrentContext()->GetBrowser(), m_name, p_args);
 			
 			r_retval = CefV8Value::CreateNull();
 			
@@ -630,7 +634,7 @@ public:
 		t_known = m_handler_lists.find(p_browser->GetIdentifier());
 		if (t_known != m_handler_lists.end())
 		{
-			/* UNCHECKED */ InstallLiveCodeHandlers(p_browser, p_context, t_known->second);
+			InstallLiveCodeHandlers(p_browser, p_context, t_known->second);
 			return;
 		}
 		
@@ -668,7 +672,7 @@ public:
 			
 			if (t_success && t_return_value->IsInt())
 			{
-				/* UNCHECKED */ OXTCefSendIntResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value->GetIntValue());
+				OXTCefSendIntResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value->GetIntValue());
 				return true;
 			}
 			
@@ -678,7 +682,7 @@ public:
 			
 			if (t_success)
 				t_return_string = t_return_value->GetStringValue();
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_string);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_string);
 			
 			return true;
 		}
@@ -691,7 +695,7 @@ public:
 			t_args_list = p_message->GetArgumentList();
 			t_success = OXTCefHandleCallScript(p_browser, t_args_list->GetString(0), t_args_list->GetList(1), t_return_value);
 			
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
@@ -702,7 +706,7 @@ public:
 			
 			t_success = OXTCefHandleGetSelectedText(p_browser, t_return_value);
 			
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
@@ -713,13 +717,13 @@ public:
 			
 			t_success = OXTCefHandleGetTitle(p_browser, t_return_value);
 			
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
 		else if (t_message_name == OXT_CEFMSG_SET_JS_HANDLER_LIST)
 		{
-			/* UNCHECKED */ SetLiveCodeHandlers(p_browser, p_message->GetArgumentList()->GetList(0));
+			SetLiveCodeHandlers(p_browser, p_message->GetArgumentList()->GetList(0));
 			
 			return true;
 		}
@@ -853,6 +857,7 @@ private:
 		return true;
 	}
 	
+	// False if there is no page to give them to, as of the next
 	bool SetLiveCodeHandlers(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefListValue> p_handlers)
 	{
 		// OXT-Beyond: kept for the documents the main frame has next (see
@@ -875,7 +880,8 @@ private:
 		return InstallLiveCodeHandlers(p_browser, t_context, p_handlers);
 	}
 	
-	// The page's liveCode object, made anew with the handlers of the list
+	// The page's liveCode object, made anew with the handlers of the list. (A
+	// page that has a "liveCode" of its own, which can't be deleted, keeps that)
 	bool InstallLiveCodeHandlers(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefV8Context> p_context, CefRefPtr<CefListValue> p_handlers)
 	{
 		bool t_success;
@@ -919,7 +925,7 @@ private:
 // IM-2014-03-13: [[ revBrowserCEF ]] create the app handler
 bool OXTCefCreateApp(CefRefPtr<CefApp> &r_app)
 {
-	OXTCefRenderApp *t_app;
+	CefRefPtr<CefApp> t_app;
 	t_app = new (nothrow) OXTCefRenderApp();
 	
 	if (t_app == nil)

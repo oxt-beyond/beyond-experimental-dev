@@ -399,4 +399,9 @@ public:
  std::string  msg_;
 };
 
+// OXT-Beyond: thrown where SQLite has no memory, as std::bad_alloc is where the C++ library has none.
+// (Not that one itself: without RTTI it would be defined here too, the C++ library would use ours, and
+// the driver could not be taken out of memory again. So who catches it asks for anything else, "...")
+class DbNoMemory {};
+
 #endif

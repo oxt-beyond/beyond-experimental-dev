@@ -16,7 +16,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | --- | --- |
 | [FIXME](#fixme) | 62 |
 | [HACK](#hack) | 30 |
-| [TODO](#todo) | 402 |
+| [TODO](#todo) | 401 |
 
 ## FIXME
 
@@ -214,9 +214,9 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 
 ## TODO
 
-Work left for later. 402 notes, by part of the repository:
+Work left for later. 401 notes, by part of the repository:
 
-[engine](#todo-engine) (221), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (10), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
+[engine](#todo-engine) (221), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (9), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
 
 <a id="todo-engine"></a>
 
@@ -239,8 +239,8 @@ Work left for later. 402 notes, by part of the repository:
 - [engine/src/canvas.lcb:2349](engine/src/canvas.lcb#L2349) `TODO - implement image operations`
 - [engine/src/clipboardlock.cpp:42](engine/src/clipboardlock.cpp#L42) `TODO: atomic operations`
 - [engine/src/clipboardlock.cpp:57](engine/src/clipboardlock.cpp#L57) `TODO: atomic operations`
-- [engine/src/customprinter-context.cpp:306](engine/src/customprinter-context.cpp#L306) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/customprinter-context.cpp:544](engine/src/customprinter-context.cpp#L544) `TODO: Make the rasterization scale depend in some way on current scaling,`
+- [engine/src/customprinter-context.cpp:308](engine/src/customprinter-context.cpp#L308) `TODO - fix half pixels lost when insetting by odd integers`
+- [engine/src/customprinter-context.cpp:542](engine/src/customprinter-context.cpp#L542) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:147](engine/src/desktop-dc.cpp#L147) `COCOA-TODO: Is this still needed?`
 - [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
@@ -344,7 +344,7 @@ Work left for later. 402 notes, by part of the repository:
 - [engine/src/mixin-refcounted.h:58](engine/src/mixin-refcounted.h#L58) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:66](engine/src/mixin-refcounted.h#L66) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:74](engine/src/mixin-refcounted.h#L74) `TODO: atomic ops`
-- [engine/src/mode_development_startup.cpp:169](engine/src/mode_development_startup.cpp#L169) `TODO: Script Wiping`
+- [engine/src/mode_development_startup.cpp:161](engine/src/mode_development_startup.cpp#L161) `TODO: Script Wiping`
 - [engine/src/module-canvas.cpp:1850](engine/src/module-canvas.cpp#L1850) `TODO - handle case of missing normal density image`
 - [engine/src/module-canvas.cpp:2027](engine/src/module-canvas.cpp#L2027) `TODO - ask Mark how to combine hash values`
 - [engine/src/module-canvas.cpp:2397](engine/src/module-canvas.cpp#L2397) `TODO - ask Mark how to combine hash values`
@@ -388,10 +388,10 @@ Work left for later. 402 notes, by part of the repository:
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
 - [engine/src/platform.h:479](engine/src/platform.h#L479) `TODO-REVIEW: Perhaps these would be better classed as metrics?`
 - [engine/src/platform.h:722](engine/src/platform.h#L722) `COCOA-TODO: Add other drag operation types.`
-- [engine/src/player-platform.cpp:1316](engine/src/player-platform.cpp#L1316) `COCOA-TODO`
-- [engine/src/player-platform.cpp:1441](engine/src/player-platform.cpp#L1441) `COCOA-TODO: OXTPlayer::getnodes();`
-- [engine/src/player-platform.cpp:1447](engine/src/player-platform.cpp#L1447) `COCOA-TODO: OXTPlayer::gethotspots();`
-- [engine/src/player-platform.cpp:1981](engine/src/player-platform.cpp#L1981) `TODO: Update this ugly way of adding the inner shadow 'manually'`
+- [engine/src/player-platform.cpp:1300](engine/src/player-platform.cpp#L1300) `COCOA-TODO`
+- [engine/src/player-platform.cpp:1429](engine/src/player-platform.cpp#L1429) `COCOA-TODO: OXTPlayer::getnodes();`
+- [engine/src/player-platform.cpp:1435](engine/src/player-platform.cpp#L1435) `COCOA-TODO: OXTPlayer::gethotspots();`
+- [engine/src/player-platform.cpp:1953](engine/src/player-platform.cpp#L1953) `TODO: Update this ugly way of adding the inner shadow 'manually'`
 - [engine/src/player-popups.cpp:139](engine/src/player-popups.cpp#L139) `TODO: Update this ugly way of adding the inner shadow 'manually'`
 - [engine/src/player-popups.cpp:418](engine/src/player-popups.cpp#L418) `TODO: This popup_closed is for the volume, not the rate`
 - [engine/src/player-popups.cpp:480](engine/src/player-popups.cpp#L480) `TODO: Update this ugly way of adding the inner shadow 'manually'`
@@ -593,18 +593,17 @@ Work left for later. 402 notes, by part of the repository:
 
 <a id="todo-libbrowser"></a>
 
-### TODO: libbrowser (10)
+### TODO: libbrowser (9)
 
-- [libbrowser/src/libbrowser_android.cpp:605](libbrowser/src/libbrowser_android.cpp#L605) `TODO - implement (not needed when used with native layers)`
-- [libbrowser/src/libbrowser_android.cpp:611](libbrowser/src/libbrowser_android.cpp#L611) `TODO - implement (not needed when used with native layers)`
-- [libbrowser/src/libbrowser_cef.cpp:515](libbrowser/src/libbrowser_cef.cpp#L515) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
-- [libbrowser/src/libbrowser_cef.cpp:1404](libbrowser/src/libbrowser_cef.cpp#L1404) `TODO - Implement OnDownload callback`
-- [libbrowser/src/libbrowser_cef.cpp:2226](libbrowser/src/libbrowser_cef.cpp#L2226) `TODO - IMPLEMENT`
+- [libbrowser/src/libbrowser_android.cpp:576](libbrowser/src/libbrowser_android.cpp#L576) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_android.cpp:582](libbrowser/src/libbrowser_android.cpp#L582) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_cef.cpp:440](libbrowser/src/libbrowser_cef.cpp#L440) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
+- [libbrowser/src/libbrowser_cef.cpp:2031](libbrowser/src/libbrowser_cef.cpp#L2031) `TODO - IMPLEMENT`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:189](libbrowser/src/libbrowser_cef_lnx.cpp#L189) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:199](libbrowser/src/libbrowser_cef_lnx.cpp#L199) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:206](libbrowser/src/libbrowser_cef_lnx.cpp#L206) `TODO - implement`
 - [libbrowser/src/libbrowser_cefprocess.cpp:169](libbrowser/src/libbrowser_cefprocess.cpp#L169) `TODO - IMPLEMENT`
-- [libbrowser/src/libbrowser_osx_webview.mm:485](libbrowser/src/libbrowser_osx_webview.mm#L485) `TODO - obtain directly from mainFrame dataSource data`
+- [libbrowser/src/libbrowser_osx_webview.mm:454](libbrowser/src/libbrowser_osx_webview.mm#L454) `TODO - obtain directly from mainFrame dataSource data`
 
 <a id="todo-libgraphics"></a>
 
@@ -694,8 +693,8 @@ Work left for later. 402 notes, by part of the repository:
 
 ### TODO: revdb (2)
 
-- [revdb/src/odbc_connection.cpp:440](revdb/src/odbc_connection.cpp#L440) `TODO: adjust this for putting data-at-execution into action.`
-- [revdb/src/sqlite_cursor.cpp:312](revdb/src/sqlite_cursor.cpp#L312) `TODO: get column characteristics`
+- [revdb/src/odbc_connection.cpp:473](revdb/src/odbc_connection.cpp#L473) `TODO: adjust this for putting data-at-execution into action.`
+- [revdb/src/sqlite_cursor.cpp:313](revdb/src/sqlite_cursor.cpp#L313) `TODO: get column characteristics`
 
 <a id="todo-extensions"></a>
 

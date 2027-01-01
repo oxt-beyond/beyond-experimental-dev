@@ -69,6 +69,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <X11/Xlib.h>
 
 #include <deque>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -648,24 +649,25 @@ private:
 		else if (p_fields[0] == "js" && p_fields.size() >= 2)
 		{
 			// [<handler>, [<parameters>]]
-			OXTBrowserListRef t_call = nil;
-			if (!OXTBrowserListCreateFromJSON(p_fields[1].c_str(), t_call))
+			OXTBrowserAutoList t_call;
+			if (!OXTBrowserListCreateFromJSON(p_fields[1].c_str(), &t_call))
 				return;
 
-			char *t_handler = nil;
+			// (The name is a copy, as CEF's in libbrowser_cef.cpp. The
+			// parameters are the list's.)
+			OXTBrowserAutoString t_handler;
 			OXTBrowserListRef t_params = nil;
 			uint32_t t_size = 0;
-			if (OXTBrowserListGetSize(t_call, t_size) && t_size == 2 &&
-			    OXTBrowserListGetUTF8String(t_call, 0, t_handler) &&
-			    OXTBrowserListGetList(t_call, 1, t_params) &&
-			    IsJavaScriptHandler(t_handler))
-				OnJavaScriptCall(t_handler, t_params);
+			OXTBrowserValueType t_type;
+			if (!OXTBrowserListGetSize(*t_call, t_size) || t_size != 2 ||
+			    !OXTBrowserListGetType(*t_call, 0, t_type) || t_type != kOXTBrowserValueTypeUTF8String ||
+			    !OXTBrowserListGetList(*t_call, 1, t_params))
+				return;
 
-			// The name is a copy (OXTBrowserValueGetUTF8String), as CEF's
-			// (libbrowser_cef.cpp), whether the call was taken or not
-			if (t_handler != nil)
-				OXTCStringFree(t_handler);
-			OXTBrowserListRelease(t_call);
+			if (!OXTBrowserListGetUTF8String(*t_call, 0, &t_handler))
+				OXTBrowserTellNoMemory();
+			else if (IsJavaScriptHandler(*t_handler))
+				OnJavaScriptCall(*t_handler, t_params);
 		}
 	}
 
@@ -700,7 +702,8 @@ private:
 	{
 		std::string t_script = std::string(p_property) + " = \"" + (p_hidden ? "hidden" : "") + "\"";
 		std::string t_value;
-		/* UNCHECKED */ Call("eval", t_script.c_str(), nil, t_value);
+		// (A page that has no body has no scroll bars to hide)
+		Call("eval", t_script.c_str(), nil, t_value);
 	}
 };
 
@@ -766,17 +769,12 @@ public:
 
 	virtual bool CreateBrowser(void *p_display, void *p_parent_view, OXTBrowser *&r_browser)
 	{
-		OXTWebKitGtkBrowser *t_browser = new (nothrow) OXTWebKitGtkBrowser();
-		if (t_browser == nil)
+		OXTBrowserAuto<OXTWebKitGtkBrowser *> t_browser;
+		&t_browser = new (nothrow) OXTWebKitGtkBrowser();
+		if (*t_browser == nil || !t_browser->Init(m_helper, (Display *)p_display))
 			return false;
 
-		if (!t_browser->Init(m_helper, (Display *)p_display))
-		{
-			t_browser->Release();
-			return false;
-		}
-
-		r_browser = t_browser;
+		r_browser = t_browser.Take();
 		return true;
 	}
 
@@ -787,17 +785,11 @@ private:
 
 bool OXTWebKitGtkBrowserFactoryCreate(OXTBrowserFactoryRef &r_factory)
 {
-	OXTWebKitGtkBrowserFactory *t_factory = new (nothrow) OXTWebKitGtkBrowserFactory();
-	if (t_factory == nil)
+	std::unique_ptr<OXTWebKitGtkBrowserFactory> t_factory(new (nothrow) OXTWebKitGtkBrowserFactory());
+	if (t_factory == nil || !t_factory->Initialize())
 		return false;
 
-	if (!t_factory->Initialize())
-	{
-		delete t_factory;
-		return false;
-	}
-
-	r_factory = t_factory;
+	r_factory = t_factory.release();
 	return true;
 }
 

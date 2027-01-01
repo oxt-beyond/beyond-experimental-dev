@@ -148,6 +148,38 @@ TEST(bsdiff, a_patch_that_ends_early_is_not)
 	}
 }
 
+// Each of its numbers in turn, as one that nothing can have so many bytes of
+TEST(bsdiff, a_patch_whose_numbers_are_wrong_is_not)
+{
+	// (The seventh and the tenth are where it goes on in the old file: that can be anywhere)
+	for (size_t t_number : { 0, 1, 2, 3, 4, 5, 7, 8 })
+		for (int32_t t_value : { -1, -4, INT32_MIN, INT32_MAX })
+		{
+			std::string t_text = patch();
+			t_text.replace(t_number * 4, 4, number(t_value));
+			Input t_patch(t_text), t_old("abcdefgh");
+			// (so much memory is not asked for in vain)
+			if (t_number < 4 && t_value > 0)
+				continue;
+			Output t_new;
+			EXPECT_FALSE(OXTBsDiffApply(&t_patch, &t_old, &t_new)) << t_number << ": " << t_value;
+			EXPECT_EQ(t_new.text, "") << t_number << ": " << t_value;
+		}
+}
+
+TEST(bsdiff, what_is_outside_the_old_file_is_zero)
+{
+	for (int32_t t_skip : { 100, -100, INT32_MAX, INT32_MIN })
+	{
+		std::string t_text = patch();
+		t_text.replace(6 * 4, 4, number(t_skip));
+		Input t_patch(t_text), t_old("abcdefgh");
+		Output t_new;
+		EXPECT_TRUE(OXTBsDiffApply(&t_patch, &t_old, &t_new)) << t_skip;
+		EXPECT_EQ(t_new.text, std::string("bcdexy\0\0\0", 9)) << t_skip;
+	}
+}
+
 TEST(bsdiff, an_old_file_without_a_size_is_no_base)
 {
 	Input t_patch(patch()), t_old("abcdefgh", false);

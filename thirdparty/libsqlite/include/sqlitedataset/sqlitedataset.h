@@ -98,7 +98,7 @@ protected:
   result_set result;
   result_set exec_res;
 
-  char* errmsg;
+  std::string errmsg;
   
   sqlite3* handle();
 

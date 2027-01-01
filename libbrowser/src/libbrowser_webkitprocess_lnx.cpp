@@ -48,6 +48,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <string.h>
 #include <unistd.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -578,7 +579,7 @@ struct OXTPendingCall
 
 static void OXTOnJavaScriptDone(void *p_view, void *p_result, gpointer p_data)
 {
-	OXTPendingCall *t_call = (OXTPendingCall *)p_data;
+	std::unique_ptr<OXTPendingCall> t_call((OXTPendingCall *)p_data);
 	GError *t_error = nullptr;
 	void *t_result = p_webkit_web_view_run_javascript_finish(p_view, p_result, &t_error);
 	if (t_result == nullptr)
@@ -591,7 +592,6 @@ static void OXTOnJavaScriptDone(void *p_view, void *p_result, gpointer p_data)
 			p_g_free(t_text);
 		p_webkit_javascript_result_unref(t_result);
 	}
-	delete t_call;
 }
 
 static void OXTEvaluate(const std::string &p_id, const std::string &p_script)
@@ -601,9 +601,9 @@ static void OXTEvaluate(const std::string &p_id, const std::string &p_script)
 	// function itself). A direct eval at the top level runs the script in
 	// the page's global scope, as CEF's.
 	std::string t_script = "String(eval(" + OXTQuoteJS(p_script) + "))";
-	OXTPendingCall *t_call = new OXTPendingCall;
+	std::unique_ptr<OXTPendingCall> t_call(new OXTPendingCall);
 	t_call->id = p_id;
-	p_webkit_web_view_run_javascript(s_view, t_script.c_str(), nullptr, OXTOnJavaScriptDone, t_call);
+	p_webkit_web_view_run_javascript(s_view, t_script.c_str(), nullptr, OXTOnJavaScriptDone, t_call.release());
 }
 
 static void OXTGetSource(const std::string &p_id)

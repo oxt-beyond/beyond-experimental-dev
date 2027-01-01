@@ -257,7 +257,7 @@ private:
 	};
 
 	uint32_t m_platform;
-	OXTExpression *m_params;
+	OXTAutoPointer<OXTExpression> m_params;
 };
 
 class OXTIdeSign: public OXTStatement
@@ -279,7 +279,7 @@ private:
 	};
 
 	uint32_t m_platform;
-	OXTExpression *m_params;
+	OXTAutoPointer<OXTExpression> m_params;
 };
 
 class OXTIdeDiet: public OXTStatement
@@ -301,7 +301,7 @@ private:
 	};
 
 	uint32_t m_platform;
-	OXTExpression *m_params;
+	OXTAutoPointer<OXTExpression> m_params;
 };
 
 class OXTIdeDmgDump: public OXTStatement
@@ -314,7 +314,7 @@ public:
 	virtual void exec_ctxt(OXTExecContext& p_ctxt);
 
 private:
-	OXTExpression *m_filename;
+	OXTAutoPointer<OXTExpression> m_filename;
 };
 
 class OXTIdeDmgBuild: public OXTStatement
@@ -327,8 +327,8 @@ public:
 	virtual void exec_ctxt(OXTExecContext& p_ctxt);
 
 private:
-	OXTExpression *m_items;
-	OXTExpression *m_filename;
+	OXTAutoPointer<OXTExpression> m_items;
+	OXTAutoPointer<OXTExpression> m_filename;
 };
 
 class OXTIdeExtract: public OXTStatement
@@ -341,9 +341,9 @@ public:
 	virtual void exec_ctxt(OXTExecContext& p_ctxt);
 	
 private:
-	OXTExpression *m_filename;
-	OXTExpression *m_segment_name;
-	OXTExpression *m_section_name;
+	OXTAutoPointer<OXTExpression> m_filename;
+	OXTAutoPointer<OXTExpression> m_segment_name;
+	OXTAutoPointer<OXTExpression> m_section_name;
 };
 
 //////////

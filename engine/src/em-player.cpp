@@ -45,6 +45,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "em-async.h"
 #include "jsobject.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -95,16 +96,15 @@ static const real64_t kOXTWebPlayerLoadTimeout = 15.0;
 struct OXTWebPlayerCallback
 {
 	double time;
-	OXTNameRef message;
-	OXTStringRef parameter;
+	OXTNewAutoNameRef message;
+	OXTAutoStringRef parameter;
 };
 
 struct OXTWebPlayer
 {
-	uint32_t id;
-	OXTJSObjectRef element;
-	OXTWebPlayerCallback *callbacks;
-	uindex_t callback_count;
+	uint32_t id = 0;
+	OXTAutoJSObjectRef element;
+	OXTAutoArrayZeroedNonPod<OXTWebPlayerCallback> callbacks;
 };
 
 static uint32_t s_web_player_next_id = 1;
@@ -125,19 +125,6 @@ web_duration(double p_seconds)
 	return (OXTPlayerDuration)(p_seconds * kOXTWebPlayerTimeScale + 0.5);
 }
 
-static void
-web_freecallbacks(OXTWebPlayer *p_web)
-{
-	for (uindex_t i = 0; i < p_web->callback_count; i++)
-	{
-		OXTValueRelease(p_web->callbacks[i].message);
-		OXTValueRelease(p_web->callbacks[i].parameter);
-	}
-	delete[] p_web->callbacks;
-	p_web->callbacks = nil;
-	p_web->callback_count = 0;
-}
-
 OXTPlayer *
 OXTPlayer::web_find(uint32_t p_id)
 {
@@ -152,7 +139,7 @@ OXTPlayer::web_find(uint32_t p_id)
 bool
 OXTPlayer::web_haselement(void)
 {
-	return m_web != nil && m_web->element != nil;
+	return m_web != nil && m_web->element.IsSet();
 }
 
 /* Makes the player's element, and puts it over the stack's canvas */
@@ -164,26 +151,20 @@ OXTPlayer::web_create(void)
 		m_web = new (nothrow) OXTWebPlayer;
 		if (m_web == nil)
 			return false;
-		m_web->id = 0;
-		m_web->element = nil;
-		m_web->callbacks = nil;
-		m_web->callback_count = 0;
 	}
 
-	if (m_web->element != nil)
+	if (m_web->element.IsSet())
 		return true;
 
 	m_web->id = s_web_player_next_id++;
-	OXTJSObjectRef t_element;
-	t_element = OXTEmscriptenJSObjectFromID(OXTEmscriptenPlayerCreate(m_web->id));
-	if (t_element == nil)
+	m_web->element.Give(OXTEmscriptenJSObjectFromID(OXTEmscriptenPlayerCreate(m_web->id)));
+	if (!m_web->element.IsSet())
 	{
 		OXTEmscriptenPlayerDestroy(m_web->id);
 		return false;
 	}
-	m_web->element = t_element;
 
-	SetNativeView(t_element);
+	SetNativeView(*m_web->element);
 	return true;
 }
 
@@ -201,15 +182,12 @@ OXTPlayer::web_release(void)
 	if (m_web == nil)
 		return;
 
-	if (m_web->element != nil)
+	if (m_web->element.IsSet())
 	{
 		SetNativeView(nil);
 		OXTEmscriptenPlayerDestroy(m_web->id);
-		OXTValueRelease(m_web->element);
-		m_web->element = nil;
 	}
 
-	web_freecallbacks(m_web);
 	delete m_web;
 	m_web = nil;
 }
@@ -239,8 +217,8 @@ bool
 OXTPlayer::system_prepare(void)
 {
 	OXTAutoStringRef t_path;
-	if (!resolveplayerfilename(filename, &t_path))
-		t_path = filename;
+	if (!resolveplayerfilename(*filename, &t_path))
+		t_path.Reset(*filename);
 
 	if (!web_create())
 		return false;
@@ -510,33 +488,24 @@ OXTPlayer::system_getpreferredrect(void)
 void
 OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
 {
-	OXTValueAssign(userCallbackStr, p_callbacks);
+	userCallbackStr.Reset(p_callbacks);
 	web_synccallbacks();
 }
 
 /* The callbacks property: lines of a time and a message, with an optional
- * parameter after the message (by default, the time) */
-void
-OXTPlayer::web_synccallbacks(void)
+ * parameter after the message (by default, the time). False is only for want of
+ * memory: a line that can't be read is left out. */
+static bool
+web_parsecallbacks(OXTStringRef p_callbacks, OXTAutoArrayZeroedNonPod<OXTWebPlayerCallback> &x_callbacks)
 {
-	if (m_web == nil)
-		return;
+	if (OXTStringIsEmpty(p_callbacks))
+		return true;
 
-	web_freecallbacks(m_web);
-
-	uindex_t t_count = 0;
 	OXTAutoProperListRef t_list;
-	if (!OXTStringIsEmpty(userCallbackStr) &&
-	    OXTStringSplitByDelimiter(userCallbackStr, kOXTLineEndString, kOXTStringOptionCompareExact, &t_list))
-		t_count = OXTProperListGetLength(*t_list);
+	if (!OXTStringSplitByDelimiter(p_callbacks, kOXTLineEndString, kOXTStringOptionCompareExact, &t_list))
+		return false;
 
-	if (t_count > 0)
-		m_web->callbacks = new (nothrow) OXTWebPlayerCallback[t_count];
-	if (m_web->callbacks == nil)
-		t_count = 0;
-
-	uindex_t t_used = 0;
-	for (uindex_t i = 0; i < t_count; i++)
+	for (uindex_t i = 0; i < OXTProperListGetLength(*t_list); i++)
 	{
 		OXTStringRef t_line;
 		t_line = static_cast<OXTStringRef>(OXTProperListFetchElementAtIndex(*t_list, i));
@@ -545,57 +514,59 @@ OXTPlayer::web_synccallbacks(void)
 		if (!OXTStringFirstIndexOfChar(t_line, ',', 0, kOXTStringOptionCompareExact, t_comma))
 			continue;
 
-		OXTAutoStringRef t_time_string, t_rest;
-		OXTAutoNumberRef t_time;
-		if (!OXTStringCopySubstring(t_line, OXTRangeMake(0, t_comma), &t_time_string) ||
-		    !OXTStringCopySubstring(t_line, OXTRangeMakeMinMax(t_comma + 1, OXTStringGetLength(t_line)), &t_rest))
-			continue;
-
 		/* The message, then its parameter after a space */
-		uindex_t t_start = 0, t_length = OXTStringGetLength(*t_rest);
-		while (t_start < t_length && isspace(OXTStringGetCharAtIndex(*t_rest, t_start)))
+		uindex_t t_start = t_comma + 1, t_length = OXTStringGetLength(t_line);
+		while (t_start < t_length && isspace(OXTStringGetCharAtIndex(t_line, t_start)))
 			t_start++;
 		uindex_t t_space = t_start;
-		while (t_space < t_length && !isspace(OXTStringGetCharAtIndex(*t_rest, t_space)))
+		while (t_space < t_length && !isspace(OXTStringGetCharAtIndex(t_line, t_space)))
 			t_space++;
-
-		OXTAutoStringRef t_message, t_parameter;
-		OXTNewAutoNameRef t_message_name;
-		if (!OXTStringCopySubstring(*t_rest, OXTRangeMakeMinMax(t_start, t_space), &t_message) ||
-		    OXTStringIsEmpty(*t_message) ||
-		    !OXTNameCreate(*t_message, &t_message_name))
+		if (t_space == t_start)
 			continue;
-		if (t_space < t_length)
-		{
-			if (!OXTStringCopySubstring(*t_rest, OXTRangeMakeMinMax(t_space, t_length), &t_parameter))
-				continue;
-		}
-		else
-			t_parameter = *t_time_string;
 
-		OXTWebPlayerCallback &t_callback = m_web->callbacks[t_used];
+		OXTAutoStringRef t_time_string, t_message;
+		if (!OXTStringCopySubstring(t_line, OXTRangeMake(0, t_comma), &t_time_string) ||
+		    !OXTStringCopySubstring(t_line, OXTRangeMakeMinMax(t_start, t_space), &t_message) ||
+		    !x_callbacks.Extend(x_callbacks.Size() + 1))
+			return false;
+
+		OXTWebPlayerCallback &t_callback = x_callbacks[x_callbacks.Size() - 1];
+		OXTAutoNumberRef t_time;
 		if (OXTNumberParse(*t_time_string, &t_time))
 			t_callback.time = OXTNumberFetchAsReal(*t_time);
-		else
-			t_callback.time = 0;
-		t_callback.message = OXTValueRetain(*t_message_name);
-		t_callback.parameter = OXTValueRetain(*t_parameter);
-		t_used++;
+		if (!OXTNameCreate(*t_message, &t_callback.message))
+			return false;
+		if (t_space == t_length)
+			t_callback.parameter = *t_time_string;
+		else if (!OXTStringCopySubstring(t_line, OXTRangeMakeMinMax(t_space, t_length), &t_callback.parameter))
+			return false;
 	}
-	m_web->callback_count = t_used;
+	return true;
+}
 
-	if (m_web->element == nil)
+void
+OXTPlayer::web_synccallbacks(void)
+{
+	if (m_web == nil)
 		return;
 
-	double *t_times = nil;
-	if (t_used > 0)
-		t_times = new (nothrow) double[t_used];
-	if (t_times == nil)
-		t_used = 0;
-	for (uindex_t i = 0; i < t_used; i++)
+	m_web->callbacks.Delete();
+
+	OXTAutoArray<double> t_times;
+	if (!web_parsecallbacks(*userCallbackStr, m_web->callbacks) ||
+	    !t_times.New(m_web->callbacks.Size()))
+	{
+		/* (without some of them it would seem that the others are all there are) */
+		m_web->callbacks.Delete();
+		OXTNoMemoryTellScript();
+	}
+
+	if (!m_web->element.IsSet())
+		return;
+
+	for (uindex_t i = 0; i < m_web->callbacks.Size(); i++)
 		t_times[i] = web_seconds(m_web->callbacks[i].time);
-	OXTEmscriptenPlayerSetCallbacks(m_web->id, t_times, t_used);
-	delete[] t_times;
+	OXTEmscriptenPlayerSetCallbacks(m_web->id, t_times.Ptr(), m_web->callbacks.Size());
 }
 
 /* The element's video is inside the player's border */
@@ -729,14 +700,14 @@ OXTPlayer::web_handleevent(uint32_t p_event)
 
 		default:
 			if (p_event >= kOXTEmscriptenPlayerEventCallback && m_web != nil &&
-			    p_event - kOXTEmscriptenPlayerEventCallback < m_web->callback_count)
+			    p_event - kOXTEmscriptenPlayerEventCallback < m_web->callbacks.Size())
 			{
 				OXTWebPlayerCallback &t_callback = m_web->callbacks[p_event - kOXTEmscriptenPlayerEventCallback];
 				OXTParameter *t_param = new (nothrow) OXTParameter;
 				if (t_param != nil)
 				{
-					t_param->setvalueref_argument(t_callback.parameter);
-					OXTscreen->addmessage(this, t_callback.message, 0, t_param);
+					t_param->setvalueref_argument(*t_callback.parameter);
+					OXTscreen->addmessage(this, *t_callback.message, 0, t_param);
 				}
 			}
 			break;

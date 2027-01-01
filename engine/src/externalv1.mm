@@ -130,6 +130,14 @@ extern "C" OXTExternalError OXTValueFromObjcValue(id src, OXTValueRef &var)
     return kOXTExternalErrorNone;
 }
 
+static void OXTObjcRelease(id p_object)
+{
+    [p_object release];
+}
+
+// The objects that go into an NSArray or an NSDictionary, which makes its own of them
+typedef OXTAutoCustomPointerArray<id, OXTObjcRelease> OXTAutoObjcObjects;
+
 // Convert a LiveCode array into an NSArray. The returned NSArray is alloc'd.
 extern "C" OXTExternalError OXTArrayToObjcArray(OXTArrayRef src, NSArray*& r_dst)
 {
@@ -149,14 +157,9 @@ extern "C" OXTExternalError OXTArrayToObjcArray(OXTArrayRef src, NSArray*& r_dst
     if (t_error == kOXTExternalErrorNone)
         t_count = OXTArrayGetCount(src);
     
-    id *t_objects;
-    t_objects = nil;
-    if (t_error == kOXTExternalErrorNone)
-    {
-        t_objects = (id *)calloc(sizeof(id), t_count);
-        if (t_objects == nil)
-            t_error = kOXTExternalErrorOutOfMemory;
-    }
+    OXTAutoObjcObjects t_objects;
+    if (t_error == kOXTExternalErrorNone && !t_objects . New(t_count))
+        t_error = kOXTExternalErrorOutOfMemory;
     
     uintptr_t t_iterator;
     t_iterator = 0;
@@ -189,18 +192,13 @@ extern "C" OXTExternalError OXTArrayToObjcArray(OXTArrayRef src, NSArray*& r_dst
     NSArray *t_array;
     if (t_error == kOXTExternalErrorNone)
     {
-        t_array = [[NSArray alloc] initWithObjects: t_objects count: t_count];
+        t_array = [[NSArray alloc] initWithObjects: t_objects . Ptr() count: t_count];
         if (t_array == nil)
             t_error = kOXTExternalErrorOutOfMemory;
     }
     
     if (t_error == kOXTExternalErrorNone)
         r_dst = t_array;
-    
-    // We free the objects array since its copied by NSArray.
-    for(uint32_t i = 0; i < t_count; i++)
-        [t_objects[i] release];
-    free(t_objects);
     
     return t_error;
 }
@@ -249,15 +247,10 @@ extern "C" OXTExternalError OXTArrayToObjcDictionary(OXTArrayRef p_input, NSDict
     if (t_error == kOXTExternalErrorNone)
         t_count = OXTArrayGetCount(p_input);
     
-    id *t_keys, *t_values;
-    t_keys = t_values = nil;
-    if (t_error == kOXTExternalErrorNone)
-    {
-        t_keys = (id *)calloc(sizeof(id), t_count);
-        t_values = (id *)calloc(sizeof(id), t_count);
-        if (t_keys == nil || t_values == nil)
-            t_error = kOXTExternalErrorOutOfMemory;
-    }
+    OXTAutoObjcObjects t_keys, t_values;
+    if (t_error == kOXTExternalErrorNone &&
+        (!t_keys . New(t_count) || !t_values . New(t_count)))
+        t_error = kOXTExternalErrorOutOfMemory;
     
     uintptr_t t_iterator;
     t_iterator = 0;
@@ -286,22 +279,13 @@ extern "C" OXTExternalError OXTArrayToObjcDictionary(OXTArrayRef p_input, NSDict
     NSDictionary *t_dictionary;
     if (t_error == kOXTExternalErrorNone)
     {
-        t_dictionary = [[NSDictionary alloc] initWithObjects: t_values forKeys: t_keys count: t_count];
+        t_dictionary = [[NSDictionary alloc] initWithObjects: t_values . Ptr() forKeys: t_keys . Ptr() count: t_count];
         if (t_dictionary == nil)
             t_error = kOXTExternalErrorOutOfMemory;
     }
     
     if (t_error == kOXTExternalErrorNone)
         r_dst = t_dictionary;
-    
-    // Only release the created
-    for(uint32_t i = 0; i < t_count; i++)
-    {
-        [t_keys[i] release];
-        [t_values[i] release];
-    }
-    free(t_keys);
-    free(t_values);
     
     return t_error;
 }

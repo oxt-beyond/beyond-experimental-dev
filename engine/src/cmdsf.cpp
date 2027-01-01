@@ -58,6 +58,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "socket.h"
 #include "oxtssl.h"
+#include "nomemory.h"
 
 #include "iquantization.h"
 #include "variable.h"
@@ -1004,6 +1005,11 @@ void OXTExport::exec_clip(OXTExecContext &ctxt, OXTObject *p_object, OXTStringRe
 		size_t t_file_size;
 		if (!static_cast<OXTAudioClip *>(p_object) -> exportfile(t_container, t_file, t_file_size))
 		{
+			if (OXTNoMemoryIsWhy())
+			{
+				ctxt . Throw();
+				return;
+			}
 			ctxt . SetTheResultToStaticCString("export: the audioClip's samples can't be written as a sound file");
 			return;
 		}

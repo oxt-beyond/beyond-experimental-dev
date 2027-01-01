@@ -1632,8 +1632,7 @@ bool OXTU_unicodetomultibyte(OXTDataRef p_input, uinteger_t p_charset, OXTDataRe
 bool OXTU_disjointrangeinclude(OXTInterval*& x_ranges, int& x_count, int p_from, int p_to)
 {
 	OXTInterval *t_new_ranges;
-	t_new_ranges = (OXTInterval *)malloc(sizeof(OXTInterval) * (x_count + 1));
-	if (t_new_ranges == NULL)
+	if (!OXTMemoryNewArray(x_count + 1, t_new_ranges))
 		return false;
 	
 	int t_new_count;

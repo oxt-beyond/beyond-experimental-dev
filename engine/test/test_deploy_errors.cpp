@@ -50,4 +50,14 @@ TEST(deploy_errors, the_last_one_is_given_once)
 	EXPECT_EQ(OXTDeployCatch(), kOXTDeployErrorNone);
 }
 
+TEST(deploy_errors, no_memory_stays_the_reason)
+{
+	EXPECT_FALSE(OXTDeployThrow(kOXTDeployErrorNoMemory));
+	EXPECT_FALSE(OXTDeployThrow(kOXTDeployErrorWindowsBadAppIcon));
+	EXPECT_EQ(OXTDeployCatch(), kOXTDeployErrorNoMemory);
+	EXPECT_EQ(OXTDeployCatch(), kOXTDeployErrorNone);
+	EXPECT_FALSE(OXTDeployThrow(kOXTDeployErrorWindowsBadAppIcon));
+	EXPECT_EQ(OXTDeployCatch(), kOXTDeployErrorWindowsBadAppIcon);
+}
+
 #endif

@@ -94,3 +94,15 @@ on TestAStylesheetIsReadThroughALink
    end repeat
    revXMLDeleteTree tTree
 end TestAStylesheetIsReadThroughALink
+
+-- Links that lead back to themselves are followed as far as the system does.
+on TestALinkToItself
+   local tName
+   _Link "loop.xml", sFolder & "/loop.xml"
+   _Link "two.xml", sFolder & "/one.xml"
+   _Link "one.xml", sFolder & "/two.xml"
+   repeat for each item tName in "loop.xml,one.xml"
+      TestAssertIs "a tree from" && tName, \
+            line 1 of revXMLCreateTreeFromFile(sFolder & slash & tName, false, true, false), "xmlerr, can't parse xml"
+   end repeat
+end TestALinkToItself

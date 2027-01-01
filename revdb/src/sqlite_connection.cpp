@@ -33,12 +33,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <errno.h>
 #include <stdint.h>
 
-#include <sstream>
-
 #include <revolution/support.h>
 
+// (The SQLite library throws on an error, and so does the C++ library without memory: what isn't
+// caught ends the program)
 DBConnection_SQLITE::DBConnection_SQLITE() :
-	mErrorStr(0),
 	mIsError(false)
 {
 	connectionType = CT_SQLITE;
@@ -50,7 +49,6 @@ DBConnection_SQLITE::DBConnection_SQLITE() :
 
 DBConnection_SQLITE::~DBConnection_SQLITE()
 {
-	setErrorStr(0);
 	disconnect();
 }
 
@@ -72,15 +70,18 @@ Bool DBConnection_SQLITE::connect(char **args, int numargs)
 
 	// MW-2014-01-29: [[ Sqlite382 ]] We only need a minimum of one argument.
 	if(!isConnected && numargs >= 1) {
-		char *fname;
-		string bhash;
-		string mash;
+		ExternalOwned<char> fname;
 
 		// MW-2008-07-29: [[ Bug 6429 ]] Can't connect to databases with accents in the path.
 		//   This occurs because the SQLite functions expect UTF-8 and we are currently passing
 		//   then native encoded strings. The os_path_to_native_utf8 function returns a native
 		//   path encoded as UTF-8.
-		fname = os_path_to_native_utf8(args[0]);
+		fname.reset(os_path_to_native_utf8(args[0]));
+		if (!fname)
+		{
+			setNoMemory();
+			return False;
+		}
 		
         bool t_use_uri = false;
         
@@ -118,7 +119,7 @@ Bool DBConnection_SQLITE::connect(char **args, int numargs)
 
 		try
 		{
-			mDB.setDatabase(fname);
+			mDB.setDatabase(fname.get());
 			if(mDB.connect(t_use_uri) == DB_CONNECTION_NONE)
 			{
 				ret = False;
@@ -138,8 +139,10 @@ Bool DBConnection_SQLITE::connect(char **args, int numargs)
 			mIsError = true;
 			setErrorStr(e.getMsg());
 		}
-
-		free(fname);
+		catch(...) // (DbNoMemory, or C++'s own)
+		{
+			setNoMemory();
+		}
 	}
 	return ret;
 }
@@ -183,16 +186,17 @@ Bool DBConnection_SQLITE::sqlExecute(char *query, DBString *args, int numargs, u
 
 		MDEBUG("args=%d, numargs=%d\n", args != 0);
 
+		ExternalOwned<char> t_made_query;
 		if(numargs > 0)
 		{
 			int newsize;
-			newquery = BindVariables(query, qlength, args, numargs, newsize);
+			t_made_query.reset(BindVariables(query, qlength, args, numargs, newsize));
+			newquery = t_made_query.get();
+			if (newquery == NULL)
+				return False;
 		}
 
 		int rv = basicExec(newquery, &affectedrows);
-        
-        if (numargs > 0)
-            free(newquery);
 
 		if(rv != SQLITE_OK)
 		{
@@ -242,22 +246,31 @@ DBCursor *DBConnection_SQLITE::sqlQuery(char *query, DBString *args, int numargs
 	qlength = (unsigned int)strlen(query);
 	//execute query and check for error
 
+	ExternalOwned<char> t_made_query;
 	if(numargs) {
 		int newsize;
-		newquery = BindVariables(query, qlength, args, numargs, newsize);
+		t_made_query.reset(BindVariables(query, qlength, args, numargs, newsize));
+		newquery = t_made_query.get();
+		if (newquery == NULL)
+			return NULL;
 	}
 
 	try {
-		ret = new (nothrow) DBCursor_SQLITE(mDB, m_enable_binary);
+		ret = new DBCursor_SQLITE(mDB, m_enable_binary);
 		Dataset *ds = ret->getDataset();
 
 		ds->query(newquery);
 		//try to open cursor..on error delete invalid cursor object and exit with error
 		if(!ret->open((DBConnection *)this)) {
+			if (ret->isOutOfMemory())
+				setNoMemory();
+			else
+			{
+				mIsError = true;
+				setErrorStr("Unable to open query");
+			}
 			delete ret;
 			ret = 0;
-			mIsError = true;
-			setErrorStr("Unable to open query");
 		} else
 			addCursor(ret); //add to cursor list
 
@@ -267,10 +280,11 @@ DBCursor *DBConnection_SQLITE::sqlQuery(char *query, DBString *args, int numargs
 		setErrorStr(e.getMsg());
 		delete ret;
 		ret = 0;
+	} catch(...) { // (DbNoMemory, or C++'s own)
+		setNoMemory();
+		delete ret;
+		ret = 0;
 	}
-
-	if (numargs)
-		free(newquery);
 
 	return ret;
 }
@@ -287,94 +301,14 @@ char *DBConnection_SQLITE::getErrorMessage(Bool p_last)
     // AL-2013-11-08 [[ Bug 11149 ]] Make sure most recent error string is available to revDatabaseConnectResult
 	if(p_last || mIsError)
     {
-        if (mErrorStr != 0)
+        if (m_error != 0)
         {
             mIsError = false;
-            return mErrorStr;
+            return m_error;
         }
     }
     
     return (char*)DBNullValue;
-}
-
-char *replaceString(const char *p_string, const char *p_find, const char *p_replace)
-{
-
-
-	// Loop through p_string and work out how many ocurrences of p_find there are. From this, calculate
-	// the amount of memory required for the output buffer
-	const char *t_current_string;
-	t_current_string = p_string;
-
-	const char *t_matched_string;
-	t_matched_string = NULL;
-
-	int t_matches;
-	t_matches = 0;
-
-	while (t_current_string != NULL)
-	{
-		t_matched_string = strstr(t_current_string, p_find);
-		if (t_matched_string == NULL)
-			break;
-
-		t_matches++;
-		t_current_string = t_matched_string + strlen(p_find);
-	}
-
-	char *t_output_buffer;
-	if (t_matches == 0)
-		t_output_buffer = strdup(p_string);
-	else
-	{
-		int t_buffer_length;
-		t_buffer_length = (int)strlen(p_string) - (t_matches * (int)strlen(p_find)) + (t_matches * (int)strlen(p_replace)) + 1;
-		t_output_buffer = (char *)malloc(t_buffer_length);
-		t_output_buffer[t_buffer_length - 1] = '\0';
-	}
-
-    // Set these back to their original values to begin the find loop again
-	t_matched_string = NULL;
-	t_current_string = p_string;
-	
-	// Keep a copy of the output buffer so that the original variable can be incremented to keep track of where we are.
-	char *t_output_buffer_copy;
-	t_output_buffer_copy = t_output_buffer;
-	
-	bool t_matches_present;
-	t_matches_present = (t_matches != 0);
-	
-	while (t_matches > 0)
-	{
-		// Find the string to match in the current string
-		t_matched_string = strstr(t_current_string, p_find);
-		
-		// Copy from the beginning of the current string to where the match was found into the output buffer
-		memcpy(t_output_buffer, t_current_string, (t_matched_string - t_current_string));
-		
-		// Update the current string and output buffer so that they point to the string to be replaced
-		t_output_buffer = t_output_buffer + (t_matched_string - t_current_string);
-		t_current_string = t_matched_string;
-		
-		// Copy the string to replace into the output buffer, overwriting the string to find
-		strcpy(t_output_buffer, p_replace);
-		
-		// Update the output buffer by the length of the string we just copied into it
-		t_output_buffer = t_output_buffer + strlen(p_replace);
-		
-		// Update the current string by the length of the find string so that the search can resume
-		t_current_string = t_current_string + strlen(p_find);
-		
-		t_matches--;
-	}
-	
-	// If there were any matches present, the bit of the string after the last match will not have been copied, do this here.
-	if (t_matches_present)
-	{
-		strcpy(t_output_buffer, t_matched_string + 1);
-	}
-
-	return t_output_buffer_copy;
 }
 
 static char num2nibble(int p_nibble)
@@ -398,93 +332,56 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 	DBString t_parameter_value;
 	t_parameter_value = t_query_metadata -> arguments[p_placeholder - 1];
 
-	void *t_escaped_string;
-	t_escaped_string = NULL;
+	// MW-2014-01-29: [[ Sqlite382 ]] A binary value is a BLOB literal, X'<hex>', if the connection
+	//   was opened so. Otherwise it is encoded, and quoted as a text is.
+	bool t_is_blob;
+	t_is_blob = t_parameter_value . isbinary &&
+		((DBConnection_SQLITE *)t_query_metadata -> connection) -> IsBinaryEnabled();
 
-	size_t t_escaped_string_length;
-	t_escaped_string_length = 0;
-	
-	// MW-2014-01-29: [[ Sqlite382 ]] If true the value needs quoting, otherwise it is
-	//   already quoted appropriately.
-	bool t_needs_quotes;
-	t_needs_quotes = true;
-	if (t_parameter_value . isbinary)
+	if (!p_output . append(t_is_blob ? "X'" : "'", t_is_blob ? 2 : 1))
+		return false;
+
+	if (t_is_blob)
 	{
-		DBConnection_SQLITE *t_conn;
-		t_conn = (DBConnection_SQLITE *)t_query_metadata -> connection;
-		
-		if (t_conn -> IsBinaryEnabled())
+		if (!p_output . ensure(2 * t_parameter_value . length))
+			return false;
+
+		char *t_buffer;
+		t_buffer = p_output . getFrontier();
+		for(int i = 0; i < t_parameter_value . length; i++)
 		{
-			// MW-2014-01-29: [[ Sqlite382 ]] Encode the binary as BLOB literal - X'<hex>'. Thus
-			//   the length of the escaped string is 3 + 2 * size.;
-			t_escaped_string_length = 3 + 2 * t_parameter_value . length;
-			t_escaped_string = malloc(t_escaped_string_length);
-			t_needs_quotes = false;
-			
-			// Quote the binary!
-			char *t_buffer;
-			t_buffer = (char *)t_escaped_string;
-			
-			*t_buffer++ = 'X';
-			*t_buffer++ = '\'';
-			for(int i = 0; i < t_parameter_value . length; i++)
-			{
-				char t_high_nibble, t_low_nibble;
-				t_high_nibble = num2nibble(((unsigned)t_parameter_value . sptr[i] & 0xff) >> 4);
-				t_low_nibble = num2nibble(((unsigned)t_parameter_value . sptr[i]) & 0xf);
-				*t_buffer++ = t_high_nibble;
-				*t_buffer++ = t_low_nibble;
-			}
-			*t_buffer++ = '\'';
+			*t_buffer++ = num2nibble(((unsigned)t_parameter_value . sptr[i] & 0xff) >> 4);
+			*t_buffer++ = num2nibble(((unsigned)t_parameter_value . sptr[i]) & 0xf);
 		}
-		else
-		{
-			// According to documentation in sqlitedecode.cpp, this is the required size of output buffer
-			t_escaped_string = malloc(2 + (257 * (int64_t)t_parameter_value . length) / 254);
-			t_escaped_string_length = sqlite_encode_binary((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, (unsigned char *)t_escaped_string);
-		}
+		p_output . advance(2 * t_parameter_value . length);
+	}
+	else if (t_parameter_value . isbinary)
+	{
+		// According to documentation in sqlitedecode.cpp, this is the required size of output buffer
+		if (!p_output . ensure((int)(2 + (257 * (int64_t)t_parameter_value . length) / 254)))
+			return false;
+		p_output . advance(sqlite_encode_binary((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, (unsigned char *)p_output . getFrontier()));
 	}
 	else
 	{
-		if (t_parameter_value . length != 0)
+		// A text goes as far as its first null char, and each quote in it is doubled
+		const char *t_start, *t_end, *t_quote;
+		t_start = t_parameter_value . sptr;
+		t_end = (const char *)memchr(t_start, '\0', t_parameter_value . length);
+		if (t_end == NULL)
+			t_end = t_start + t_parameter_value . length;
+		while ((t_quote = (const char *)memchr(t_start, '\'', t_end - t_start)) != NULL)
 		{
-			// Null terminate the value
-			char *t_value;
-			t_value = (char *)malloc(t_parameter_value . length + 1);
-			memcpy(t_value, t_parameter_value . sptr, t_parameter_value . length);
-			t_value[t_parameter_value . length] = '\0';
-
-			// Escape quotes by manually replacing then with the string "''"
-			t_escaped_string = replaceString(t_value, "\'\0", "\'\'\0");
-			t_escaped_string_length = strlen((const char *)t_escaped_string);
-
-			free(t_value);
+			if (!p_output . append(t_start, (int)(t_quote + 1 - t_start)) ||
+				!p_output . append("'", 1))
+				return false;
+			t_start = t_quote + 1;
 		}
+		if (!p_output . append(t_start, (int)(t_end - t_start)))
+			return false;
 	}
 
-	if (t_needs_quotes)
-	{
-		p_output . ensure((int)t_escaped_string_length + 2);
-		memcpy(p_output . getFrontier(), "'", 1);
-		p_output . advance(1);
-	}
-	else
-		p_output . ensure((int)t_escaped_string_length);
-
-	if (t_escaped_string != NULL)
-	{
-		memcpy(p_output . getFrontier(), t_escaped_string, t_escaped_string_length);
-		p_output . advance((int)t_escaped_string_length);
-	}
-
-	if (t_needs_quotes)
-	{
-		memcpy(p_output . getFrontier(), "'", 1);
-		p_output . advance(1);
-	}
-	
-	free(t_escaped_string);
-	return true;
+	return p_output . append("'", 1);
 }
 
 
@@ -507,11 +404,12 @@ char *DBConnection_SQLITE::BindVariables(char *p_query, int p_query_length, DBSt
 		DBBuffer t_query_buffer(t_parsed_query_length + 1);
 
 		// (A placeholder that has no value is left out, which SQLite gives an error for)
-		processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata);
-
-		t_query_buffer . ensure(1);
-		*t_query_buffer . getFrontier() = '\0';
-		t_query_buffer . advance(1);
+		if (!processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata) ||
+			!t_query_buffer . append("\0", 1))
+		{
+			setNoMemory();
+			return NULL;
+		}
 
 		t_parsed_query_length = t_query_buffer . getSize();
 		t_parsed_query = t_query_buffer . grab();
@@ -528,7 +426,7 @@ void DBConnection_SQLITE::getTables(char *buffer, int *bufsize)
 	char **result;
 	int rows;
 	int rv;
-	char *errmsg;
+	char *errmsg = NULL;
 	int maxlen = *bufsize;
 	int usedlen = 0;
 	char *bufptr = buffer;
@@ -590,7 +488,7 @@ void DBConnection_SQLITE::getTables(char *buffer, int *bufsize)
 			*(bufptr - 1) = '\0';
 	}
 	sqlite3_free_table(result);
-	*bufsize = usedlen + 1;
+	*bufsize = rv != SQLITE_NOMEM ? usedlen + 1 : -1;
 }
 
 int exec_callback(void *p_context, int p_column_count, char **p_values, char **p_names) 
@@ -613,7 +511,7 @@ void dataChangeCallback(void *p_context, int p_statement_type, char const *p_dat
 
 int DBConnection_SQLITE::basicExec(const char *q, unsigned int *rows)
 {
-	char *err;
+	char *err = NULL;
 	int t_return_value = 0;
 
 	if (rows == NULL)
@@ -643,7 +541,12 @@ int DBConnection_SQLITE::basicExec(const char *q, unsigned int *rows)
 	if (t_return_value != SQLITE_OK) 
 	{
 		mIsError = true;
-		setErrorStr(err);
+		if (err != NULL)
+			setErrorStr(err);
+		else if (t_return_value == SQLITE_NOMEM)
+			setNoMemory();
+		else
+			setErrorStr(sqlite3_errstr(t_return_value));
 		sqlite3_free(err);
 	}
 
@@ -654,14 +557,13 @@ void DBConnection_SQLITE::setErrorStr(const char *msg)
 {
 	MDEBUG("\nsetErrorStr(%s)\n", msg);
 
-	if(mErrorStr != 0) {
-		free(mErrorStr);
-		mErrorStr = 0;
-	}
+	errorMessageSet(msg);
+}
 
-	if(msg) {
-		mErrorStr = strdup(msg);
-	}
+void DBConnection_SQLITE::setNoMemory()
+{
+	mIsError = true;
+	setErrorStr(DBNoMemory);
 }
 
 void DBConnection_SQLITE::transBegin() 

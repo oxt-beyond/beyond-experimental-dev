@@ -116,48 +116,35 @@ void OXTSensorGetSensorAvailable(OXTExecContext& ctxt, intenum_t p_sensor, bool&
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// One value of a reading
+static bool OXTSensorStoreNumber(OXTArrayRef x_reading, OXTNameRef p_key, double p_value)
+{
+    OXTAutoNumberRef t_value;
+    return OXTNumberCreateWithReal(p_value, &t_value) &&
+        OXTArrayStoreValue(x_reading, false, p_key, *t_value);
+}
+
 static bool __OXTSensorGetDetailedLocationArray(const OXTSensorLocationReading& p_reading, OXTArrayRef& r_detailed_location)
 {
     OXTAutoArrayRef t_location_array;
-    /* UNCHECKED */ OXTArrayCreateMutable(&t_location_array);
-    
-    OXTAutoNumberRef t_latitude;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.latitude, &t_latitude);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("latitude"), *t_latitude);
-    
-    OXTAutoNumberRef t_longitude;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.longitude, &t_longitude);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("longitude"), *t_longitude);
-    
-    OXTAutoNumberRef t_altitude;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.altitude, &t_altitude);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("altitude"), *t_altitude);
+    if (!OXTArrayCreateMutable(&t_location_array) ||
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("latitude"), p_reading.latitude) ||
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("longitude"), p_reading.longitude) ||
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("altitude"), p_reading.altitude))
+        return false;
     
     // MM-2013-02-21: Add speed and course to detailed location readings.
-    if (p_reading.speed >= 0.0f)
-    {
-        OXTAutoNumberRef t_speed;
-        /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.speed, &t_speed);
-        /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("speed"), *t_speed);
-    }
-    if (p_reading.course >= 0.0f)
-    {
-        OXTAutoNumberRef t_course;
-        /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.course, &t_course);
-        /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("course"), *t_course);
-    }
+    if (p_reading.speed >= 0.0f &&
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("speed"), p_reading.speed))
+        return false;
+    if (p_reading.course >= 0.0f &&
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("course"), p_reading.course))
+        return false;
     
-    OXTAutoNumberRef t_timestamp;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.timestamp, &t_timestamp);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("timestamp"), *t_timestamp);
-    
-    OXTAutoNumberRef t_horizontal_accuracy;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.horizontal_accuracy, &t_horizontal_accuracy);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("horizontal accuracy"), *t_horizontal_accuracy);
-    
-    OXTAutoNumberRef t_vertical_accuracy;
-    /* UNCHECKED */ OXTNumberCreateWithReal(p_reading.vertical_accuracy, &t_vertical_accuracy);
-    /* UNCHECKED */ OXTArrayStoreValue(*t_location_array, false, OXTNAME("vertical accuracy"), *t_vertical_accuracy);
+    if (!OXTSensorStoreNumber(*t_location_array, OXTNAME("timestamp"), p_reading.timestamp) ||
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("horizontal accuracy"), p_reading.horizontal_accuracy) ||
+        !OXTSensorStoreNumber(*t_location_array, OXTNAME("vertical accuracy"), p_reading.vertical_accuracy))
+        return false;
     
     r_detailed_location = t_location_array.Take();
     
@@ -169,7 +156,8 @@ void OXTSensorGetDetailedLocationOfDevice(OXTExecContext& ctxt, OXTArrayRef &r_d
 	OXTSensorLocationReading t_reading;
     if (OXTSystemGetLocationReading(t_reading, true))
     {
-        __OXTSensorGetDetailedLocationArray(t_reading, r_detailed_location);
+        if (!__OXTSensorGetDetailedLocationArray(t_reading, r_detailed_location))
+            ctxt.Throw();
     }
 }
 
@@ -249,41 +237,21 @@ void OXTSensorGetDetailedHeadingOfDevice(OXTExecContext& ctxt, OXTArrayRef &r_de
     if (OXTSystemGetHeadingReading(t_reading, true))
     {
         OXTAutoArrayRef t_heading_array;
-		/* UNCHECKED */ OXTArrayCreateMutable(&t_heading_array);
-
-		OXTAutoNumberRef t_heading;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.heading, &t_heading);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("heading"), *t_heading);
-              
-		OXTAutoNumberRef t_magnetic_heading;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.magnetic_heading, &t_magnetic_heading);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("magnetic heading"), *t_magnetic_heading);
-
-		OXTAutoNumberRef t_true_heading;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.true_heading, &t_true_heading);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("true heading"), *t_true_heading);
+        if (!OXTArrayCreateMutable(&t_heading_array) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("heading"), t_reading.heading) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("magnetic heading"), t_reading.magnetic_heading) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("true heading"), t_reading.true_heading) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("x"), t_reading.x) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("y"), t_reading.y) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("z"), t_reading.z) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("timestamp"), t_reading.timestamp) ||
+            !OXTSensorStoreNumber(*t_heading_array, OXTNAME("accuracy"), t_reading.accuracy))
+        {
+            ctxt.Throw();
+            return;
+        }
         
-		OXTAutoNumberRef t_x;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.x, &t_x);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("x"), *t_x);
-   
-		OXTAutoNumberRef t_y;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.y, &t_y);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("y"), *t_y);
-
-		OXTAutoNumberRef t_z;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.z, &t_z);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("z"), *t_z);
-		
-		OXTAutoNumberRef t_timestamp;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.timestamp, &t_timestamp);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("timestamp"), *t_timestamp);
-              
-		OXTAutoNumberRef t_accuracy;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.accuracy, &t_accuracy);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_heading_array, false, OXTNAME("accuracy"), *t_accuracy);
-        
-        r_detailed_heading = OXTValueRetain(*t_heading_array);
+        r_detailed_heading = t_heading_array.Take();
     }
 }
 
@@ -302,26 +270,18 @@ void OXTSensorGetDetailedAccelerationOfDevice(OXTExecContext& ctxt, OXTArrayRef 
     OXTSensorAccelerationReading t_reading;
     if (OXTSystemGetAccelerationReading(t_reading, true))
     {
-		OXTAutoArrayRef t_acceleration_array;
-		/* UNCHECKED */ OXTArrayCreateMutable(&t_acceleration_array);
-
-		OXTAutoNumberRef t_x;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.x, &t_x);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_acceleration_array, false, OXTNAME("x"), *t_x);
-   
-		OXTAutoNumberRef t_y;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.y, &t_y);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_acceleration_array, false, OXTNAME("y"), *t_y);
-
-		OXTAutoNumberRef t_z;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.z, &t_z);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_acceleration_array, false, OXTNAME("z"), *t_z);
-		
-		OXTAutoNumberRef t_timestamp;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.timestamp, &t_timestamp);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_acceleration_array, false, OXTNAME("timestamp"), *t_timestamp);
+        OXTAutoArrayRef t_acceleration_array;
+        if (!OXTArrayCreateMutable(&t_acceleration_array) ||
+            !OXTSensorStoreNumber(*t_acceleration_array, OXTNAME("x"), t_reading.x) ||
+            !OXTSensorStoreNumber(*t_acceleration_array, OXTNAME("y"), t_reading.y) ||
+            !OXTSensorStoreNumber(*t_acceleration_array, OXTNAME("z"), t_reading.z) ||
+            !OXTSensorStoreNumber(*t_acceleration_array, OXTNAME("timestamp"), t_reading.timestamp))
+        {
+            ctxt.Throw();
+            return;
+        }
         
-        r_detailed_acceleration = OXTValueRetain(*t_acceleration_array);
+        r_detailed_acceleration = t_acceleration_array.Take();
 	}
 }
 
@@ -340,26 +300,18 @@ void OXTSensorGetDetailedRotationRateOfDevice(OXTExecContext& ctxt, OXTArrayRef 
     OXTSensorRotationRateReading t_reading;
     if (OXTSystemGetRotationRateReading(t_reading, true))
     {
-		OXTAutoArrayRef t_rotation_array;
-		/* UNCHECKED */ OXTArrayCreateMutable(&t_rotation_array);
-
-		OXTAutoNumberRef t_x;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.x, &t_x);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_rotation_array, false, OXTNAME("x"), *t_x);
-   
-		OXTAutoNumberRef t_y;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.y, &t_y);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_rotation_array, false, OXTNAME("y"), *t_y);
-
-		OXTAutoNumberRef t_z;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.z, &t_z);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_rotation_array, false, OXTNAME("z"), *t_z);
-		
-		OXTAutoNumberRef t_timestamp;
-		/* UNCHECKED */ OXTNumberCreateWithReal(t_reading.timestamp, &t_timestamp);
-		/* UNCHECKED */ OXTArrayStoreValue(*t_rotation_array, false, OXTNAME("timestamp"), *t_timestamp);
+        OXTAutoArrayRef t_rotation_array;
+        if (!OXTArrayCreateMutable(&t_rotation_array) ||
+            !OXTSensorStoreNumber(*t_rotation_array, OXTNAME("x"), t_reading.x) ||
+            !OXTSensorStoreNumber(*t_rotation_array, OXTNAME("y"), t_reading.y) ||
+            !OXTSensorStoreNumber(*t_rotation_array, OXTNAME("z"), t_reading.z) ||
+            !OXTSensorStoreNumber(*t_rotation_array, OXTNAME("timestamp"), t_reading.timestamp))
+        {
+            ctxt.Throw();
+            return;
+        }
         
-        r_detailed_rotation_rate = OXTValueRetain(*t_rotation_array);
+        r_detailed_rotation_rate = t_rotation_array.Take();
 	}
 }
 

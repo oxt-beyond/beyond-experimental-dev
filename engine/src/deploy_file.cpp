@@ -46,6 +46,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <unistd.h>
 #endif
 
+#if defined(_MACOSX) || defined(_LINUX)
+#include <sys/stat.h>
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void OXTDeployByteSwap32(bool p_to_network, uint32_t& x)
@@ -217,13 +221,27 @@ bool OXTDeployFileMeasure(OXTDeployFileRef p_file, uint32_t& r_size)
 	return true;
 }
 
+bool OXTDeployFileMakeExecutable(OXTStringRef p_path)
+{
+#if defined(_MACOSX) || defined(_LINUX)
+	// OK-2010-02-22: [[Bug 8624]] - Standalones not being made executable if they contain accented chars in path.
+	OXTAutoStringRefAsUTF8String t_utf8_path;
+	if (!t_utf8_path . Lock(p_path))
+		return OXTDeployThrow(kOXTDeployErrorNoMemory);
+	chmod(*t_utf8_path, 0755);
+#endif
+	return true;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 static OXTDeployError s_deploy_last_error;
 
 bool OXTDeployThrow(OXTDeployError status)
 {
-	s_deploy_last_error = status;
+	// (Where a step had no memory that stays the reason, whatever the one it is part of says)
+	if (s_deploy_last_error != kOXTDeployErrorNoMemory)
+		s_deploy_last_error = status;
 	return false;
 }
 

@@ -713,7 +713,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(filename, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*filename, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 		if ((stat = IO_write_uint4(starttime, stream)) != IO_NORMAL)
 			return stat;
@@ -724,7 +724,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 	}
 	return savepropsets(stream, p_version);
@@ -738,8 +738,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 		return stat;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(filename, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_filename;
+	if ((stat = IO_read_stringref_new(&t_filename, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	filename.Reset(*t_filename);
 	uint32_t t_starttime, t_endtime;
 	if ((stat = IO_read_uint4(&t_starttime, stream)) != IO_NORMAL)
 		return stat;
@@ -753,8 +755,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 	rate = (real8)trate * 10.0 / MAXINT4;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(userCallbackStr, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_callbacks;
+	if ((stat = IO_read_stringref_new(&t_callbacks, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	userCallbackStr.Reset(*t_callbacks);
 	return loadpropsets(stream, version);
 }
 
@@ -780,7 +784,7 @@ IO_stat OXTAudioClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(samples, sizeof(int1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*samples, sizeof(int1), size, stream)) != IO_NORMAL)
 		return stat;
 	if ((stat = IO_write_uint2(format, stream)) != IO_NORMAL)
 		return stat;
@@ -808,9 +812,9 @@ IO_stat OXTAudioClip::load(IO_handle stream, uint32_t version)
 	{
 		// (A damaged stack can say more than there is memory for)
 		samples = new (nothrow) int1[size];
-		if (samples == NULL)
+		if (!samples)
 			return checkloadstat(IO_ERROR);
-		if ((stat = IO_read(samples, size, stream)) != IO_NORMAL)
+		if ((stat = IO_read(*samples, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if ((stat = IO_read_uint2(&format, stream)) != IO_NORMAL)
@@ -849,7 +853,7 @@ IO_stat OXTVideoClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(frames, sizeof(uint1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*frames, sizeof(uint1), size, stream)) != IO_NORMAL)
 		return stat;
 	if (flags & F_FRAME_RATE)
 		if ((stat = IO_write_uint2(framerate, stream)) != IO_NORMAL)
@@ -870,8 +874,11 @@ IO_stat OXTVideoClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
+		// (As above)
 		frames = new (nothrow) uint1[size];
-		if ((stat = IO_read(frames, size, stream)) != IO_NORMAL)
+		if (!frames)
+			return checkloadstat(IO_ERROR);
+		if ((stat = IO_read(*frames, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if (flags & F_FRAME_RATE)
