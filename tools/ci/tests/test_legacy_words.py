@@ -497,15 +497,18 @@ class TheEngine(unittest.TestCase):
                       '&& t_pattern == nil;', self.back)
 
     def test_a_buttons_fill_as_the_button_draws_it(self):
-        # OXTButton::draw's t_fill_rev and t_fill_hilite, and the loff,
-        # white and indicator they are made of, against getwordsbackcolor's,
+        # OXTButton::drawbackground's t_fill_rev and t_fill_hilite, and the
+        # loff, white and indicator they are made of (OXTButton::drawbutton
+        # and OXTButton::draw), against getwordsbackcolor's,
         # for every state of a button that is not a menu (so macoption, a
         # Mac option menu, is false)
-        draw = c_function(read('engine', 'src', 'buttondraw.cpp'), 'OXTButton::draw')
+        source = read('engine', 'src', 'buttondraw.cpp')
+        draw = ''.join(c_function(source, 'OXTButton::' + name) for name in ('draw', 'drawbutton', 'drawbackground'))
+        draw = re.sub(r'\bd\.', '', draw)
         at = draw.index('loff = 1;')
         draw_loff = c_expression(draw[draw.rindex('if (', 0, at) + 2:at])
-        draw_indicator = c_expression(the_expression(draw, 'Boolean indicator').replace('getstyleint(flags)', 'style'))
-        draw_white = c_expression(the_expression(draw, 'Boolean white'))
+        draw_indicator = c_expression(the_expression(draw, 'indicator').replace('getstyleint(flags)', 'style'))
+        draw_white = c_expression(the_expression(draw, 'white'))
         draw_rev = c_expression(the_expression(draw, 'bool t_fill_rev'))
         draw_hilite = c_expression(the_expression(draw, 'bool t_fill_hilite'))
         my_indicator = c_expression(the_expression(self.back, 'bool t_indicator'))

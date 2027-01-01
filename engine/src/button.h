@@ -105,6 +105,11 @@ struct OXTInterfaceButtonIcon;
 #define MENUCONTROL_ITEM 1
 #define MENUCONTROL_SEPARATOR 2
 
+// What the parts of OXTButton::draw and of OXTButton::drawtabs share (buttondraw.cpp)
+struct OXTButtonDrawing;
+struct OXTButtonLines;
+struct OXTButtonTabs;
+
 class OXTButtonMenuHandler
 {
 public:
@@ -347,6 +352,23 @@ public:
 	bool tabselectonmouseup();
 	// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
 	virtual void draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_sprite);
+	// The parts of draw
+	void drawbutton(OXTDC *dc, OXTButtonDrawing& d);
+	bool drawthemedmenu(OXTDC *dc, OXTButtonDrawing& d);
+	void drawbackground(OXTDC *dc, const OXTButtonDrawing& d);
+	void drawdefault(OXTDC *dc, const OXTRectangle& p_rect);
+	void drawstyle(OXTDC *dc, OXTButtonDrawing& d);
+	void draw3dborder(OXTDC *dc, OXTButtonDrawing& d);
+	bool setlabelcolor(OXTDC *dc, const OXTButtonDrawing& d);
+	bool drawiconwithgravity(OXTDC *dc);
+	bool drawname(OXTDC *dc, OXTButtonDrawing& d, OXTStringRef p_label);
+	void placename(const OXTButtonDrawing& d, OXTButtonLines& n);
+	void placeicon(OXTButtonDrawing& d, OXTButtonLines& n);
+	void placeline(const OXTButtonDrawing& d, OXTButtonLines& n, bool p_is_first);
+#if defined(_MACOSX)
+	bool haswhitelabel(const OXTButtonDrawing& d);
+#endif
+	void drawnamefocus(OXTDC *dc, OXTRectangle trect);
 	void drawlabel(OXTDC *dc, int2 sx, int sy, uint2 t, const OXTRectangle &srect, OXTStringRef p_label, uint2 fstyle, uindex_t p_mnemonic);
 	void drawcheck(OXTDC *dc, OXTRectangle &srect, Boolean white);
 	void drawradio(OXTDC *dc, OXTRectangle &srect, Boolean white);
@@ -355,6 +377,14 @@ public:
 	void drawcascade(OXTDC *dc, OXTRectangle &srect);
 	void drawcombo(OXTDC *dc, OXTRectangle &srect);
 	void drawtabs(OXTDC *dc, OXTRectangle &srect);
+	// The parts of drawtabs
+	void measuretabs(const OXTRectangle& srect, OXTButtonTabs& t);
+	void drawthemedtab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i, bool disabled);
+	void drawmactab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i);
+	void drawplaintab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i);
+	void drawtabtext(OXTDC *dc, const OXTButtonTabs& t, OXTStringRef t_tab, OXTRange t_range, bool disabled);
+	void drawmactabpane(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t);
+	void drawplaintabpane(OXTDC *dc, OXTRectangle& srect, const OXTButtonTabs& t);
 	// OXT-Beyond: the web theme's face for a push button or a tab panel
 	// that would take its colour from the card (buttondraw.cpp)
 	bool getwebthemeface(OXTContextType p_type, OXTColor &r_face);
