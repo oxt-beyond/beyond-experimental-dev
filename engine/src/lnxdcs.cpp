@@ -317,6 +317,34 @@ GdkVisual *OXTLinuxGetScreenVisual(GdkDisplay *p_display)
     return gdk_screen_get_system_visual(t_screen);
 }
 
+// OXT-Beyond: The visual with alpha that the windows have where something
+// composites them: the display's first. GTK 3 takes another one here too, one
+// that suits OpenGL, while metacity gives its frames the first one. Where a
+// window and its frame have two visuals, the server keeps a picture of its own
+// for the window. With metacity a window that was maximized then was black where
+// it had grown, until something in it was drawn again.
+static GdkVisual *OXTLinuxGetAlphaVisual(GdkDisplay *p_display)
+{
+    GdkScreen *t_screen = gdk_display_get_default_screen(p_display);
+    GdkVisual *t_alpha = gdk_screen_get_rgba_visual(t_screen);
+#ifdef _LINUX_GTK3
+    x11::Display *t_xdisplay = x11::gdk_x11_display_get_xdisplay(p_display);
+    x11::XVisualInfo t_info;
+    if (t_alpha != nullptr && x11::XMatchVisualInfo(t_xdisplay, x11::XDefaultScreen(t_xdisplay), 32, TrueColor, &t_info) != 0)
+    {
+        // (with the colours where the engine's pictures have them)
+        guint32 t_red, t_green, t_blue;
+        gdk_visual_get_red_pixel_details(t_alpha, &t_red, NULL, NULL);
+        gdk_visual_get_green_pixel_details(t_alpha, &t_green, NULL, NULL);
+        gdk_visual_get_blue_pixel_details(t_alpha, &t_blue, NULL, NULL);
+        GdkVisual *t_first = x11::gdk_x11_screen_lookup_visual(t_screen, t_info.visualid);
+        if (t_first != nullptr && t_info.red_mask == t_red && t_info.green_mask == t_green && t_info.blue_mask == t_blue)
+            return t_first;
+    }
+#endif
+    return t_alpha;
+}
+
 Boolean OXTScreenDC::open()
 {
 	// We require GDK in order to do any windowing at all
@@ -534,7 +562,7 @@ Boolean OXTScreenDC::open()
         if (gdk_screen_is_composited(t_screen))
         {
             // Get an RGBA visual to use
-            vis = gdk_screen_get_rgba_visual(t_screen);
+            vis = OXTLinuxGetAlphaVisual(dpy);
 #ifndef _LINUX_GTK3
             cmap = gdk_screen_get_rgba_colormap(t_screen);
 #endif

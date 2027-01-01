@@ -40,6 +40,9 @@ in a session without a D-Bus bus, and then
     composites the windows: GDK 3 has a "system visual" of its own choice, and
     what another library puts into the window (a browser's) then was refused
     by the X server;
+  * where something does, it has the display's first visual with alpha, which
+    metacity gives the frames: with GDK 3's choice a window that was maximized
+    there was black where it had grown;
   * it quits with exit status 0.
 
 It is started once more on a desktop whose settings change while it runs:
@@ -113,6 +116,8 @@ none. Exit status 0 when every check passed, 1 otherwise.
 """
 
 import argparse
+import ctypes
+import ctypes.util
 import glob
 import os
 import re
@@ -227,6 +232,40 @@ def visual_check(screen, window):
     seen = [tuple(re.findall(r'^\s*(?:Visual|Colormap): (0x[0-9a-f]+)', said, re.M)) for said in (screen, window)]
     return (len(seen[0]) == 2 and seen[0] == seen[1], "its window has the screen's visual and colormap",
             'the screen has %s, the window %s' % tuple(' and '.join(s) or 'none' for s in seen))
+
+
+class Compositor:
+    """What a program that composites the windows is to the others: the owner of
+    a selection (_NET_WM_CM_S0). Here it does no more than that, and knows which
+    visual the display's first one with alpha is."""
+
+    class Visual(ctypes.Structure):
+        _fields_ = [('visual', ctypes.c_void_p), ('visualid', ctypes.c_ulong), ('screen', ctypes.c_int),
+                    ('depth', ctypes.c_int), ('kind', ctypes.c_int), ('masks', ctypes.c_ulong * 3),
+                    ('colormap_size', ctypes.c_int), ('bits_per_rgb', ctypes.c_int)]
+
+    TRUE_COLOR = 4
+
+    def __init__(self, display):
+        self.x = ctypes.CDLL(ctypes.util.find_library('X11') or 'libX11.so.6')
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        for name in ('XDefaultRootWindow', 'XCreateSimpleWindow', 'XInternAtom'):
+            getattr(self.x, name).restype = ctypes.c_ulong
+        self.display = ctypes.c_void_p(self.x.XOpenDisplay(display.encode()))
+        if not self.display:
+            raise RuntimeError('the display %s did not open' % display)
+        number = ctypes.c_ulong
+        window = self.x.XCreateSimpleWindow(self.display, number(self.x.XDefaultRootWindow(self.display)),
+                                            -9, -9, 1, 1, 0, number(0), number(0))
+        self.x.XSetSelectionOwner(self.display, number(self.x.XInternAtom(self.display, b'_NET_WM_CM_S0', 0)),
+                                  number(window), number(0))
+        found = self.Visual()
+        self.alpha = (found.visualid if self.x.XMatchVisualInfo(self.display, 0, 32, self.TRUE_COLOR, ctypes.byref(found))
+                      else None)
+        self.x.XSync(self.display, 0)
+
+    def close(self):
+        self.x.XCloseDisplay(self.display)
 
 
 def xwininfo(display, *args):
@@ -771,6 +810,36 @@ def run_resize(engine):
     return [(ok, 'a window that is resized: %s' % what, detail) for ok, what, detail in results]
 
 
+def composited_check(alpha, window):
+    """The check of a composited window's visual, in what xwininfo said of it."""
+    seen = re.search(r'^\s*Visual: 0x([0-9a-f]+)', window, re.M)
+    return (alpha is not None and seen is not None and int(seen.group(1), 16) == alpha,
+            "it has the display's first visual with alpha",
+            'that is %s, and the window has %s' % (hex(alpha) if alpha else 'none',
+                                                   '0x' + seen.group(1) if seen else 'none'))
+
+
+def run_composited(engine):
+    """The check of a window on a screen whose windows are composited."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-composited-')
+    procs = []
+    results = []
+    compositors = []
+    try:
+        env, lines_file = start_engine(engine, work, procs, (), lambda display: compositors.append(Compositor(display)))
+        if not wait_for(lines_file, 'READY', procs[0]):
+            raise RuntimeError('its lines were %s' % read_lines(lines_file)[:3])
+        window = [line[len('WINDOW '):] for line in read_lines(lines_file) if line.startswith('WINDOW ')][0]
+        results.append(composited_check(compositors[0].alpha, xwininfo(env['DISPLAY'], '-id', window)))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        for compositor in compositors:
+            compositor.close()
+        end(procs, work)
+    return [(ok, 'a window that is composited: %s' % what, detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
@@ -844,6 +913,8 @@ def main(argv=None):
         lines.append('SKIP a window that is resized: openbox, xprop or xwininfo is not installed')
     if not shutil.which('xwininfo'):
         lines.append("SKIP the window's visual: xwininfo is not installed")
+    elif gtk == 3:
+        results += run_composited(engine)
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')
               for ok, what, detail in results]
     failed = [r for r in results if not r[0]]

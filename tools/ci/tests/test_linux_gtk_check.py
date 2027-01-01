@@ -97,6 +97,12 @@ class JudgeTest(unittest.TestCase):
             self.assertFalse(lgc.visual_check(screen, window)[0])
         self.assertFalse(lgc.visual_check('', '')[0])
 
+    def test_the_visual_of_a_window_that_is_composited(self):
+        window = '\n  Depth: 32\n  Visual: 0x%x\n  Visual Class: TrueColor\n'
+        self.assertTrue(lgc.composited_check(0x40, window % 0x40)[0])
+        for alpha, said in ((0x40, window % 0x213), (None, window % 0x21), (0x40, 'xwininfo: error: No window'), (0x4, window % 0x40)):
+            self.assertFalse(lgc.composited_check(alpha, said)[0])
+
 
 RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
