@@ -1041,7 +1041,7 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 		// syntax new in OXT-Beyond may be (OXTNewSyntax), so every script
 		// that compiled before compiles as it did, and never in text that
 		// is worked out only if it compiles (m_literal_arrays)
-		if (opensText())		if (opensText() && m_literal_arrays)
+		if (opensText() && m_literal_arrays)
 		{
 			if (OXTNewSyntax::Read())
 				return readtext(startptr);
@@ -1484,10 +1484,8 @@ OXTExpression *OXTScriptPoint::insertbinop(OXTExpression *nfact,
 	return nfact;
 }
 
-bool OXTScriptPoint::istoodeep(void *p_here)
+bool OXTScriptPoint::errortoodeep(void)
 {
-	if (!OXTCallStackIsNearlyFull(p_here))
-		return false;
 	adderror(PE_OUTOFMEMORY);
 	return true;
 }

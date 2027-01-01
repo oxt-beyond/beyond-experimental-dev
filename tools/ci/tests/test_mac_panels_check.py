@@ -48,7 +48,7 @@ class Screen:
         self.kinds.append(kind)
         return 'A title' if self.panels > 0 else None
 
-    def press(self, action):
+    def press(self, process, action):
         self.pressed.append(action)
         if action == mpc.RETURN and self.too_early > 0:
             self.too_early -= 1
@@ -155,10 +155,12 @@ class ScreenTest(unittest.TestCase):
             self.assertIsNone(mpc.Panels().opened(7, 'panel'))
 
     def test_what_is_pressed(self):
-        for action, word in ((mpc.MORE, 'shift down'), ('name', 'keystroke'), (mpc.RETURN, 'CGEventPost')):
+        for action, word in ((mpc.MORE, 'shift down'), ('name', 'keystroke'), (mpc.RETURN, 'CGEventPost'),
+                             (mpc.AWAY, '"Finder"')):
             with self.script() as ran:
-                self.assertTrue(mpc.Panels().press(action))
+                self.assertTrue(mpc.Panels().press(7, action))
             self.assertIn(word, ran.call_args[0][0][4])
+        self.assertEqual(ran.call_args[0][0][5:], ['7'])
 
     def test_a_text_in_a_script(self):
         self.assertEqual(mpc.expression('/tmp/a b'), '"/tmp/a b"')

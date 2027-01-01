@@ -29,13 +29,13 @@ numbers are those of 1 January 2027.
 | Variables that all of the engine shares | None (there were 306) | Done, `engine_map.py` holds it |
 | Headers that include each other in circles | None | Done, `engine_map.py` holds it |
 | Language and compilers | C++17 everywhere, Visual Studio 2022 | Done |
-| Layers: a file needs only what is below it | 414 of the 462 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
+| Layers: a file needs only what is below it | 415 of the 463 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
 | Compiler warnings in our own code | None (there were 304 on the Mac and up to 697 on Android) | Done, `compiler_warnings.py` stops a new one |
-| A tool that searches the code for faults | One runs on every change; 133 findings are left, where there were 235 | One runs on every change, with no open finding |
+| A tool that searches the code for faults | One runs on every change and finds nothing (there were 235 findings) | Done, `static_analysis.py` stops a new one |
 | What C++ leaves undefined, as far as the tests get to it | None on Linux (there were about 80 places) | Done, `asan.yml` runs them all every night |
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
-| Calls whose failure is not looked at (`UNCHECKED`) | 1,829 | 0 |
+| Calls whose failure is not looked at (`UNCHECKED`) | None in the engine, its libraries and its externals (there were 1,829 in the engine alone) | Done, `unchecked_calls.py` stops a new one |
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
@@ -45,7 +45,7 @@ To count some of them again:
 
 ```sh
 python3 tools/ci/tests/engine_map.py report --out /tmp/engine-map.md
-grep -ro UNCHECKED engine/src | wc -l
+python3 tools/ci/unchecked_calls.py count
 grep -rnE '^\s*delete\b|OXTValueRelease\(' engine/src | wc -l
 ```
 
@@ -53,28 +53,23 @@ grep -rnE '^\s*delete\b|OXTValueRelease\(' engine/src | wc -l
 
 Since 1 January 2027 many parts are worked on at the same time. They change many of the same
 lists and pages, so each merge would have given all the others a conflict and another round
-of every check. Fifteen parts therefore go in together, in pull request [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108): what it
-becomes is built and tested once. It is merged with a merge commit, and GitHub then marks the
-pull requests that are in it as merged.
+of every check. They go in together instead, in two joint pull requests: what they become is
+built and tested once. Each is merged with a merge commit.
 
 | Pull request | What it is | Waits for |
 | --- | --- | --- |
-| [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108) | **Stage 2, and the fourteen pull requests below** | Its checks |
-| [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | In 108 |
-| [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96), [102](https://github.com/oxt-beyond/beyond-experimental-dev/pull/102) | More of the engine's lines are tested: the longest functions, old file formats, wrong and failing statements, visual effects, numbers in files, ports and secure sockets | In 108 |
-| [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3 | In 108 |
-| [97](https://github.com/oxt-beyond/beyond-experimental-dev/pull/97) | What a script gets when Windows has no VBScript: tests and words, no code | In 108 |
-| [98](https://github.com/oxt-beyond/beyond-experimental-dev/pull/98), [99](https://github.com/oxt-beyond/beyond-experimental-dev/pull/99), [101](https://github.com/oxt-beyond/beyond-experimental-dev/pull/101), [104](https://github.com/oxt-beyond/beyond-experimental-dev/pull/104) | Faults that the tests found: RTF, HTML and server pages (98); the canvas, the paint tools, images and HyperCard pictures (99); externals, widgets, apps for the Mac and Windows (101); menus, scrollbars and the arrow keys (104) | In 108 |
-| [100](https://github.com/oxt-beyond/beyond-experimental-dev/pull/100) | GTK 3: a window that a user made smaller follows at once | In 108 |
-| [103](https://github.com/oxt-beyond/beyond-experimental-dev/pull/103) | The fault finder's results outside `engine/`: 99 of the 101 are gone | In 108 |
-| [105](https://github.com/oxt-beyond/beyond-experimental-dev/pull/105) | The engine is as fast as Experimental 4: two places that had become slower are not any more | In 108 |
-| [106](https://github.com/oxt-beyond/beyond-experimental-dev/pull/106) | A run of everything under the sanitizer for undefined behavior, and what it found | In 108 |
-| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107), with what follows it, in a second joint pull request | **All that is left of the stages below.** Stage 3: memory and failures in libfoundation (107), the values and scripts, fields, the files that talk to the system, printing, players, externals and the builders, and stacks, windows and buttons. Stage 4: the Mac's names of today for about 100 constants, and about 60 more old calls. Stage 5: the longest functions. Beside them the fault finder's results in `engine/`, a second set of tests and more faults that the tests found | 108. The parts are put together and tested on top of it while it has its checks, and go in right after it |
+| [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108) | The first joint one: stage 2, and 90, 93, 94 and 96 to 106 | **Merged** |
+| [109](https://github.com/oxt-beyond/beyond-experimental-dev/pull/109) | **The second joint one, with all that was left of the stages below**, and with 107. Its text lists the parts | Its checks |
+| No number yet | The fault finder reads the files of every system, and not only what Linux compiles; what it found there is repaired | 109 |
+| No number yet | Clicks and keys that come while a script waits | 109 |
+| No number yet | The browser widget on Android: its messages come on a thread of Java's, and are to wait for the engine's | 109 |
+| No number yet | The IDE's colors, with that of the menu that is open in a menu bar; and the IDE's own stacks | 109 |
 | After the next release | GTK 3 as Linux's default. It is decided: one release after the next. The next one's update check has to know both file names first, and does | That release |
 
-The pull requests that went in before these are 79 (the engine's files have OXT names), 82
-(the script language is a library), 85 (the layers are the same on every system and checked
-on each), 91 (stage 1) and 95 (old calls of the Mac and of Java).
+Those that wait for 109 do not wait for each other. The pull requests that went in before
+these are 79 (the engine's files have OXT names), 82 (the script language is a library), 85
+(the layers are the same on every system and checked on each), 91 (stage 1) and 95 (old calls
+of the Mac and of Java).
 
 Merge with "Create a merge commit": `.git-blame-ignore-revs` names commits that only
 rename, and squashing would lose them.
@@ -83,12 +78,8 @@ rename, and squashing would lose them.
 
 They were agreed on 31 December 2026, all five and in this order. On 1 January 2027 it was
 agreed to go straight from one to the next without waiting for a release, and to do at the
-same time what does not touch the same files. Five parts run beside the main line: OpenSSL
-(stage 4), the Mac's and Java's old calls (stage 4), tests of what is not tested yet, memory
-and failures (stage 3, not in the files of stacks, buttons and windows), and the longest
-functions (stage 5, the same).
-The numbers of pull requests are guesses. The last eight steps took 4.5 hours each on
-average, from opened to merged.
+same time what does not touch the same files. All five are done with pull request 109, but
+for GTK 3 as Linux's default (stage 4).
 
 ### 1. No warnings, and a fault finder (done with pull request 91)
 
@@ -102,9 +93,10 @@ average, from opened to merged.
   build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. (Java has its
   own compiler, which still marks five calls of `new Integer()` and `new Long()` as old.)
 * **The fault finder** is Clang's static analyzer. A job of "Build (Linux)" runs it over
-  every file of ours. Everything that it found was read, and about 30 faults are repaired.
-  The rest is a list that only gets shorter: mostly ways that need a computer without memory
-  (stage 3 ends those), or that something else in the engine rules out.
+  every file of ours. Everything that it found was read. About 30 were faults, others were ways
+  that need a computer without memory, which stage 3 has ended, and where something else in the
+  engine rules a way out, the code says so to the tool (`__clang_analyzer__`). It finds nothing
+  any more, and a new finding stops the build.
 * **The sanitizer for undefined behavior** (`-fsanitize=undefined`) watches an engine while
   it runs. All tests run on such an engine every night, and so do damaged scripts and random
   programs; any report fails the run. The first run found about 80 places. Most of them made
@@ -112,7 +104,7 @@ average, from opened to merged.
   `OXTRealToInteger` gives the same answer, and is what to use for a number that comes from
   a script or a file ([Testing](testing.md#undefinedbehaviorsanitizer) says more).
 
-### 2. The stack window, and code that is there twice (done with stage 2's pull request)
+### 2. The stack window, and code that is there twice (done with pull request 108)
 
 * **The window** has a class of its own, `OXTStackWindow` (`stack-window.h`), with a class made
   from it for Windows, macOS, Linux, the web page and phones. The server has the plain one,
@@ -127,7 +119,7 @@ average, from opened to merged.
   and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
-### 3. Memory and failures (about 3, one part of the engine at a time)
+### 3. Memory and failures (done)
 
 * The answer is there, and so is the page that says who owns what: [Memory: who owns it, and
   what happens when there is none](memory-and-failures.md). A large block that can't be had
@@ -135,9 +127,9 @@ average, from opened to merged.
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
   the canvas, and all the rest that is not one system's or a window's. So are stacks, their
-  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 80 are
-  left, most of them in `revbrowser`. `python3 tools/ci/unchecked_calls.py count` says how
-  many, and CI fails if a pull request adds one.
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, and those
+  that are left are in tests. `python3 tools/ci/unchecked_calls.py count` says how many, and CI
+  fails if a pull request adds one.
 * Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
   (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
   fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
@@ -147,7 +139,7 @@ average, from opened to merged.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
-### 4. Old system calls (about 3)
+### 4. Old system calls (done, but for GTK 3 as the default)
 
 * **OpenSSL's old calls are gone.** `encrypt`, `decrypt` and the signing of an app for
   Windows use the calls of OpenSSL 3. The results of some 50,000 cases are those of the
@@ -167,8 +159,9 @@ average, from opened to merged.
   * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
-    gives, and its call that brings the engine to the front after it was a background
-    program;
+    gives, and its call that brings the engine to the front: with all of its windows, and
+    also before it has any, or after it was a background program. Each of the newer ones
+    lacks one of these;
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
@@ -258,10 +251,13 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
-Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
-`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
-(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
-have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
+Places in the text of a field have 32 bits, down a paragraph and along a line, and so have the
+keys' (`OXTParagraphCursorRect` in `paragraf.h`), so a paragraph can be higher, and a line that
+is not wrapped wider, than 32,767 pixels. `OXTFieldPlaceFromReal` (`field.h`) makes such a place
+from a real number, and keeps it within what can be added up. What is drawn is cropped first
+(`OXTParagraphFillRect`, `OXTParagraphDrawEdge`), as a canvas takes places of 16 bits. A width can
+be less than nothing in between, as that of an empty line with a `firstIndent` below 0 is, so it
+has a sign everywhere. The test `core/field/long-texts` holds this.
 
 ### Beside the stages: faster fields
 
@@ -297,6 +293,11 @@ end where it was: `core/field/words-too-wide` looks at that.
 
 The tests of what was not tested before found about 60. These are left:
 
+* On Windows, Linux, Android and the web, text of an odd size loses a pixel on its way through
+  a field's `rtfText`: 13 pixels are written as 9.5 points, and those are read as 12. Written
+  as 10 points they would stay 13 (`pixels_to_half_points` in `fieldrtf.cpp`, rounded up, and
+  `core/field/rtf-round-trips` looks at it). But then nearly every `rtfText` has another number
+  in it than it always had, and other programs show that text half a point larger.
 * A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
   4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When

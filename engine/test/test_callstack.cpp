@@ -23,10 +23,11 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "callstack.h"
 
-#if defined(_WIN32)
-#include <windows.h>
-#else
+#if !defined(__WINDOWS__)
 #include <pthread.h>
+#include <stdlib.h>
+#else
+#include <windows.h>
 #endif
 
 namespace
@@ -98,7 +99,7 @@ struct OnAStack
 	void *context;
 };
 
-#if defined(_WIN32)
+#if defined(__WINDOWS__)
 DWORD WINAPI run_on_a_stack(void *p_context)
 #else
 void *run_on_a_stack(void *p_context)
@@ -112,7 +113,7 @@ void *run_on_a_stack(void *p_context)
 bool call_on_a_stack(size_t p_size, void (*p_function)(void *), void *p_context)
 {
 	OnAStack t_call = { p_function, p_context };
-#if defined(_WIN32)
+#if defined(__WINDOWS__)
 	HANDLE t_thread = CreateThread(nullptr, p_size, run_on_a_stack, &t_call, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
 	if (t_thread == nullptr)
 		return false;
@@ -120,13 +121,20 @@ bool call_on_a_stack(size_t p_size, void (*p_function)(void *), void *p_context)
 	CloseHandle(t_thread);
 	return true;
 #else
+	// (In memory of its own. When only the size is asked for, the system can give the thread
+	// a larger one that another thread has left: glibc does, up to four times as large)
+	void *t_memory = nullptr;
+	if (posix_memalign(&t_memory, 64 * kKilobyte, p_size) != 0)
+		return false;
 	pthread_attr_t t_attributes;
 	pthread_t t_thread;
 	pthread_attr_init(&t_attributes);
-	bool t_called = pthread_attr_setstacksize(&t_attributes, p_size) == 0 &&
+	bool t_called = pthread_attr_setstack(&t_attributes, t_memory, p_size) == 0 &&
 		pthread_create(&t_thread, &t_attributes, run_on_a_stack, &t_call) == 0;
 	pthread_attr_destroy(&t_attributes);
-	return t_called && pthread_join(t_thread, nullptr) == 0;
+	t_called = t_called && pthread_join(t_thread, nullptr) == 0;
+	free(t_memory);
+	return t_called;
 #endif
 }
 
@@ -136,13 +144,14 @@ struct Taken
 	bool full_at_once;
 	size_t nearly_full;
 	size_t too_deep;
+	void (*begin)(void *) = OXTCallStackBegin;
 };
 
 void measure_stack(void *p_context)
 {
 	Taken *r_taken = static_cast<Taken *>(p_context);
 	char t_here;
-	OXTCallStackBegin(&t_here);
+	r_taken -> begin(&t_here);
 	OXTCallStackSetRecursionLimit(100 * kMegabyte, &t_here);
 	r_taken -> full_at_once = OXTCallStackIsNearlyFull(&t_here) || OXTHandlersAreTooDeep(&t_here);
 	r_taken -> nearly_full = fill_stack(&t_here);
@@ -285,6 +294,9 @@ TEST_F(callstack, a_small_one_can_be_used_as_well)
 	const size_t kSizes[] = { 128 * kKilobyte, 256 * kKilobyte, 512 * kKilobyte, kMegabyte, 2 * kMegabyte };
 	for (size_t t_size : kSizes)
 	{
+		// (a thread can have the number of one that has ended, and a stack in its place)
+		OXTCallStackBegin(end());
+
 		Taken t_taken = {};
 		if (!call_on_a_stack(t_size, measure_stack, &t_taken))
 		{
@@ -304,31 +316,38 @@ TEST_F(callstack, a_small_one_can_be_used_as_well)
 // (the main loop says it again at each message, from functions that are more or less deep)
 TEST_F(callstack, can_begin_again_and_on_another_one)
 {
-	char t_here;
-	OXTCallStackBegin(&t_here);
-	size_t t_taken = fill_stack(&t_here);
+	for (void (*t_begin)(void *) : { OXTCallStackBegin, OXTCallStackBeginAgain })
+	{
+		SCOPED_TRACE(t_begin == OXTCallStackBegin ? "begin" : "begin again");
 
-	char t_there[2000];
-	OXTCallStackBegin(t_there);
-	EXPECT_EQ(0u, OXTCallStackGetTaken(t_there));
-	OXTCallStackBegin(&t_here);
-	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
-	EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+		char t_here;
+		t_begin(&t_here);
+		size_t t_taken = fill_stack(&t_here);
 
-	Taken t_of_another = {};
-	ASSERT_TRUE(call_on_a_stack(512 * kKilobyte, measure_stack, &t_of_another));
-	EXPECT_LT(t_of_another . nearly_full, 512 * kKilobyte);
+		char t_there[2000];
+		t_begin(t_there);
+		EXPECT_EQ(0u, OXTCallStackGetTaken(t_there));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
 
-	OXTCallStackBegin(&t_here);
-	EXPECT_FALSE(OXTCallStackIsNearlyFull(&t_here));
-	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
-	EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+		Taken t_of_another = {};
+		t_of_another . begin = t_begin;
+		ASSERT_TRUE(call_on_a_stack(512 * kKilobyte, measure_stack, &t_of_another));
+		EXPECT_LT(t_of_another . nearly_full, 512 * kKilobyte);
+		EXPECT_GT(t_of_another . nearly_full, 256 * kKilobyte);
 
-	// On none that the system knows, and back
-	OXTCallStackBegin(end());
-	EXPECT_FALSE(OXTCallStackIsNearlyFull(with(kMegabyte)));
-	OXTCallStackBegin(&t_here);
-	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		t_begin(&t_here);
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(&t_here));
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+		EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+		// On none that the system knows, and back
+		t_begin(end());
+		EXPECT_FALSE(OXTCallStackIsNearlyFull(with(kMegabyte)));
+		t_begin(&t_here);
+		EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+	}
 }
 
 TEST_F(callstack, is_never_nearly_full_when_its_end_is_not_known)

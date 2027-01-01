@@ -64,19 +64,7 @@ IO_stat OXTDispatch::startup(void)
 
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
-    OXTAutoStringRef t_startdir;
-    OXTS_getcurdir(&t_startdir);
-	
-    OXTMust(OXTStringConvertToCString(*t_startdir, startdir) &&
-           OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
-
-
-	char *eptr;
-	eptr = strrchr(enginedir, PATH_SEPARATOR);
-	if (eptr != NULL)
-		*eptr = '\0';
-	else
-		*enginedir = '\0';
+	setstartfolders();
     
     if (!OXTStartupHasUI() && OXTStartupCountStacks() > 0 && OXTlicenseparameters . license_class == kOXTLicenseClassCommunity)
     {

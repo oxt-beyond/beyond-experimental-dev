@@ -64,8 +64,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int2 sx, int2 sy,
-                          int2 dx, int2 dy, uint2 w, uint2 h)
+void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int32_t sx, int32_t sy,
+                          int32_t dx, int32_t dy, int32_t w, int32_t h)
 {
 	if (d == nil)
 		return;

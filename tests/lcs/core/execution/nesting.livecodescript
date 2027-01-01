@@ -509,6 +509,80 @@ on TestEveryDepthOfStatements
    _CheckEveryDepth "try", empty, "try" & return, tMiddle, "end try" & return, empty
 end TestEveryDepthOfStatements
 
+-- A handler is read where there is room, and then it is called by so many others that there is
+-- less of it: what was read can be too much to run there.
+private command _CheckWithLessRoom pWhat, pBefore, pOpen, pMiddle, pClose, pAfter
+   local tCount, tMost, tFound, tErrors, tWrong
+   -- (as often as it can be read, which is not the same in each engine)
+   put 9000 into tCount
+   repeat until _CanBeRead(pBefore & _Row(pOpen, tCount) & pMiddle & _Row(pClose, tCount) & pAfter)
+      put tCount div 2 into tCount
+   end repeat
+   dispatch function "nestingMost" to stack "NestingLessRoom"
+   put the result into tMost
+   put 0 into tErrors
+   repeat for each item tPart in "0,0.5,0.8,0.9,0.95,0.98,0.99"
+      try
+         dispatch function "nestingDown" to stack "NestingLessRoom" with trunc(tMost * tPart)
+         if the result is not 1 then
+            put tPart & ":" && char 1 to 80 of the result & return after tWrong
+         end if
+      catch tFound
+         add 1 to tErrors
+         if tPart is 0 then
+            put tPart & ":" && line 1 of tFound & return after tWrong
+         end if
+      end try
+   end repeat
+   TestAssertIs pWhat && "is right, or an error, with less room", tWrong, empty
+   TestDiagnostic pWhat & ":" && tCount && "in each other," && tErrors && "errors, up to" && tMost && "handlers deep"
+end _CheckWithLessRoom
+
+private function _CanBeRead pStatements
+   set the script of stack "NestingLessRoom" to "local sCalls" & return & \
+         "function nestingDown pHandlers" & return & \
+         "   local tFound, tArray" & return & \
+         "   add 1 to sCalls" & return & \
+         "   if pHandlers > 0 then return nestingDown(pHandlers - 1)" & return & \
+         pStatements & return & \
+         "   return tFound" & return & \
+         "end nestingDown" & return & \
+         "function nestingMost" & return & \
+         "   put 0 into sCalls" & return & \
+         "   try" & return & \
+         "      get nestingDown(1000000)" & return & \
+         "   end try" & return & \
+         "   return sCalls" & return & \
+         "end nestingMost" & return & \
+         "function nestingValue pValue" & return & \
+         "   return pValue" & return & \
+         "end nestingValue"
+   return the result is empty
+end _CanBeRead
+
+on TestExpressionsWithLessRoom
+   local tLimit
+   if the platform is among the items of "HTML5,android,iphone" then
+      throw "SKIP a page and a phone have a smaller stack than the recursionLimit here"
+   end if
+   put the recursionLimit into tLimit
+   create invisible stack "NestingLessRoom"
+   set the recursionLimit to 7500000
+   _CheckWithLessRoom "a function", "put ", "abs(", 1, ")", " into tFound"
+   _CheckWithLessRoom "the function of", "put ", "the abs of ", 1, empty, " into tFound"
+   _CheckWithLessRoom "a function with more parameters", "put ", "max(1,", 1, ")", " into tFound"
+   _CheckWithLessRoom "a function of a text", "put ", "textEncode(", 1, \
+         comma & quote & "UTF-8" & quote & ")", " into tFound"
+   _CheckWithLessRoom "a function of a script", "put ", "nestingValue(", 1, ")", " into tFound"
+   _CheckWithLessRoom "a sum in parentheses", "put (", "0+(", 1, ")", ") into tFound"
+   _CheckWithLessRoom "a part whose number has a part", "put ", "char (", 1, ") of 1111", " into tFound"
+   _CheckWithLessRoom "an array in an array", "put the number of elements of ", "[", empty, "]", " into tFound"
+   _CheckWithLessRoom "an index in an index", "put 1 into tArray[1]" & return & "put ", \
+         "tArray[", 1, "]", " into tFound"
+   set the recursionLimit to tLimit
+   delete stack "NestingLessRoom"
+end TestExpressionsWithLessRoom
+
 function nestingValue pValue
    return pValue
 end nestingValue

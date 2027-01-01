@@ -249,10 +249,8 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 		t_block_fits = t_block -> fit(t_frontier_width, p_max_width < t_frontier_width ? 0 : p_max_width - t_frontier_width, t_new_break_index, t_break_fits);
         
         // (what has no width, such as a zero width space in a block of its own,
-        // fits behind any word, even behind one that is too wide. Before the
-        // first block there is none, also when a tab ends outside of the line)
-        if (t_break_block == NULL && t_frontier_width > p_max_width
-            && (t_block != m_FirstBlock || this == m_Parent->GetFirstSegment()))
+        // fits behind any word, even behind one that is too wide)
+        if (t_break_block == NULL && t_frontier_width > p_max_width)
             t_word_too_wide = true;
 
         bool t_continue;
@@ -336,25 +334,10 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 	if (t_word_too_wide && this == m_Parent->GetFirstSegment()
 		&& !(t_may_have_marks && FindBreakInWord(p_max_width, t_break_block, t_break_index)))
 		m_Parent->m_word_too_wide = true;
-
-    // If this is not the first segment of the line and there is no room for its
-    // first word, all of it goes to the next line (assuming the segment was
-    // created using a tab).
-    // OXT-Beyond: this was so only when no place to break was found in it, as in
-    // a text of one block. In one of more blocks, one was found behind the first
-    // word of the second block, and all up to there ran out of the field. (An
-    // image behind a tab stays where it is, as before, if it begins in the field.)
-    bool t_no_room_behind_tab;
-    t_no_room_behind_tab = (t_word_too_wide || t_frontier_width > p_max_width)
-        && this != m_Parent->GetFirstSegment()
-        && prev()->GetLastBlock()->GetCodepointAtIndex(prev()->GetLastBlock()->GetLength() - 1) == '\t';
-    bool t_need_break_line;
-    t_need_break_line = t_no_room_behind_tab && t_word_too_wide
-        && (t_frontier_width > p_max_width || !t_break_block->IsImage());
-
+    
     // MW-2014-01-06: [[ Bug 11628 ]] We have a break block and index, so now extend the
 	//   break index through any space chars.
-	while(!t_need_break_line)
+	for(;;)
 	{
 		// Consume all spaces after the break index.
         // AL-2014-03-21: [[ Bug 11958 ]] Break index is paragraph index, not block index.
@@ -394,16 +377,13 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 	do
 	{
 		findex_t t_line_break_index;
-		if (t_block -> GetFirstLineBreak(t_line_break_index))
+		if (t_block -> GetFirstLineBreak(t_break_index, t_line_break_index))
 		{
 			// If the explicit line break is the same as the break, then make sure we
 			// mark it as explicit so that line breaks at ends of lines work.
-			if (t_line_break_index <= t_break_index)
-			{
-				t_is_explicit_line_break = true;
-				t_break_index = t_line_break_index;
-				t_break_block = t_block;
-			}
+			t_is_explicit_line_break = true;
+			t_break_index = t_line_break_index;
+			t_break_block = t_block;
 			break;
 		}
 		t_block = t_block -> next();
@@ -413,9 +393,9 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
     // If the break index is before the end of the block *or* if we are explicit and it
 	// is at the end of the block, split the block. [ The latter rule means there is an
 	// empty block to have as a line ].
-    bool t_need_break_segment = !t_need_break_line && (t_break_block != m_LastBlock || t_break_index != m_LastBlock->GetOffset() + m_LastBlock->GetLength());
-    bool t_need_break_block = !t_need_break_line && (t_break_index < t_break_block -> GetOffset() + t_break_block -> GetLength() ||
-    (t_is_explicit_line_break && t_break_index == t_break_block -> GetOffset() + t_break_block -> GetLength()));
+    bool t_need_break_segment = t_break_block != m_LastBlock || t_break_index != m_LastBlock->GetOffset() + m_LastBlock->GetLength();
+    bool t_need_break_block = t_break_index < t_break_block -> GetOffset() + t_break_block -> GetLength() ||
+    (t_is_explicit_line_break && t_break_index == t_break_block -> GetOffset() + t_break_block -> GetLength());
     
 	if (t_need_break_block)
     {
@@ -426,9 +406,13 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
             m_LastBlock = m_LastBlock->next();
     }
     
-    // (The pieces of a text together can be a little wider than each by itself)
+    // If this is not the first segment of the line and there were no suitable
+    // breaking locations before we ran out of space, split the line before
+    // this segment (assuming the segment was created using a tab)
+    bool t_need_break_line = false;
     if (!t_need_break_segment && !t_need_break_block
-        && t_no_room_behind_tab && t_frontier_width > p_max_width)
+        && t_frontier_width > p_max_width && this != m_Parent->GetFirstSegment()
+        && prev()->GetLastBlock()->GetCodepointAtIndex(prev()->GetLastBlock()->GetLength() - 1) == '\t')
     {
         t_need_break_line = true;
     }

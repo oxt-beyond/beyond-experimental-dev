@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 package com.runrev.android;
 
 import android.content.BroadcastReceiver;
@@ -28,11 +32,12 @@ public class PushReceiver extends BroadcastReceiver
     public void onReceive(Context context, Intent intent)
     {
         Log.i(TAG, "received action:" + intent.getAction());
-        if (intent.getAction().equals("com.google.android.c2dm.intent.REGISTRATION"))
+        // OXT-Beyond: (an intent need not say what it is for)
+        if ("com.google.android.c2dm.intent.REGISTRATION".equals(intent.getAction()))
         {
             handleRegistration(context, intent);
         }
-        else if (intent.getAction().equals("com.google.android.c2dm.intent.RECEIVE"))
+        else if ("com.google.android.c2dm.intent.RECEIVE".equals(intent.getAction()))
         {
             handleMessage(context, intent);
         }

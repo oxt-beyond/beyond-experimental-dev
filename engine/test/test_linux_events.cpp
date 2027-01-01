@@ -41,6 +41,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <dlfcn.h>
 
+#include <array>
 #include <vector>
 
 extern "C" void initialise_required_weak_link_glib();
@@ -206,25 +207,26 @@ TEST_F(LinuxEvents, WhatIsToBeDrawnOfAWindow)
 	GObject *t_window = static_cast<GObject *>(t_new(G_TYPE_OBJECT, nullptr));
 	GObject *t_other = static_cast<GObject *>(t_new(G_TYPE_OBJECT, nullptr));
 
-	auto t_queue = [this](GdkEventType p_kind, GObject *p_window, int p_x)
+	auto t_queue = [this](GdkEventType p_kind, GObject *p_window, int p_x, int p_width = 30)
 	{
 		GdkEvent *t_event = gdk_event_new(p_kind);
 		t_event->expose.window = static_cast<GdkWindow *>(g_object_ref(p_window));
 		t_event->expose.area.x = p_x;
 		t_event->expose.area.y = 20;
-		t_event->expose.area.width = 30;
+		t_event->expose.area.width = p_width;
 		t_event->expose.area.height = 40;
 		m_screen->EnqueueEvent(t_event);
 	};
+	typedef std::array<int, 4> Rect;
 	auto t_take = [this](GObject *p_window)
 	{
 		OXTRegionRef t_region = nil;
 		m_screen->TakeExposed(reinterpret_cast<GdkWindow *>(p_window), t_region);
 		if (t_region == nil)
-			return OXTU_make_rect(-1, -1, 0, 0);
-		OXTRectangle t_rect = OXTRectangleFromOXTGIntegerRectangle(OXTGRegionGetBounds(reinterpret_cast<OXTGRegionRef>(t_region)));
+			return Rect({-1, -1, 0, 0});
+		OXTGIntegerRectangle t_rect = OXTGRegionGetBounds(reinterpret_cast<OXTGRegionRef>(t_region));
 		OXTRegionDestroy(t_region);
-		return t_rect;
+		return Rect({t_rect.origin.x, t_rect.origin.y, t_rect.size.width, t_rect.size.height});
 	};
 
 	t_queue(GDK_EXPOSE, t_window, 100);
@@ -235,12 +237,16 @@ TEST_F(LinuxEvents, WhatIsToBeDrawnOfAWindow)
 	EXPECT_EQ(4u, t_window->ref_count);
 	EXPECT_EQ(2u, t_other->ref_count);
 
-	EXPECT_TRUE(OXTU_equal_rect(OXTU_make_rect(10, 20, 120, 40), t_take(t_window)));
+	EXPECT_EQ(Rect({10, 20, 120, 40}), t_take(t_window));
 	EXPECT_EQ(1u, t_window->ref_count);
 	EXPECT_EQ(2u, t_other->ref_count);
 
 	// (there is no region when there is nothing to be drawn)
-	EXPECT_TRUE(OXTU_equal_rect(OXTU_make_rect(-1, -1, 0, 0), t_take(t_window)));
+	EXPECT_EQ(Rect({-1, -1, 0, 0}), t_take(t_window));
+
+	// (a window can be larger than the engine's own rectangles)
+	t_queue(GDK_EXPOSE, t_window, 50000, 20000);
+	EXPECT_EQ(Rect({50000, 20, 20000, 40}), t_take(t_window));
 
 	EXPECT_EQ(Kinds({GDK_KEY_PRESS, GDK_EXPOSE}), Left());
 	EXPECT_EQ(1u, t_other->ref_count);

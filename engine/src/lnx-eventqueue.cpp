@@ -135,8 +135,9 @@ void OXTScreenDC::TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region)
         if (x_region == nil)
             OXTMust(OXTRegionCreate(x_region));
         
+        // (a large window has places that an OXTRectangle has no room for)
         const GdkRectangle& t_area = t_event->expose.area;
-        OXTRegionIncludeRect(x_region, OXTU_make_rect(t_area.x, t_area.y, t_area.width, t_area.height));
+        OXTGRegionAddRect((OXTGRegionRef)x_region, OXTGIntegerRectangleMake(t_area.x, t_area.y, t_area.width, t_area.height));
         
         // (It has a hold on the window, which never went when nobody let go of it)
         gdk_event_free(t_event);

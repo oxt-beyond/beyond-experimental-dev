@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 #include "param.h"
 #include "globals.h"
+#include "nomemory.h"
 #include "inputstate.h"
 #include "interface-settings.h"
 #include "dragdrop.h"
@@ -910,15 +911,17 @@ void OXTScrollbar::update(real8 newpos, OXTNameRef mess)
 			redrawall();
 		}
 		OXTAutoStringRef t_data;
-		OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data);
-		switch (message_with_valueref_args(mess, *t_data))
+		if (OXTOrTellScript(OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data)))
 		{
-		case ES_NOT_HANDLED:
-		case ES_PASS:
-			if (!OXTNameIsEqualToCaseless(mess, OXTM_scrollbar_drag))
-				message_with_valueref_args(OXTM_scrollbar_drag, *t_data);
-		default:
-			break;
+			switch (message_with_valueref_args(mess, *t_data))
+			{
+			case ES_NOT_HANDLED:
+			case ES_PASS:
+				if (!OXTNameIsEqualToCaseless(mess, OXTM_scrollbar_drag))
+					message_with_valueref_args(OXTM_scrollbar_drag, *t_data);
+			default:
+				break;
+			}
 		}
 
 		if (linked_control != NULL)

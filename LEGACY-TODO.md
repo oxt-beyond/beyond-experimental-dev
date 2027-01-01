@@ -145,10 +145,10 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 - [engine/src/fonttext-desktop.cpp:48](engine/src/fonttext-desktop.cpp#L48) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
 - [engine/src/fonttext-freetype.cpp:34](engine/src/fonttext-freetype.cpp#L34) `Another ugly hack - this time, to avoid incoming strings being coerced`
 - [engine/src/fonttext-win32.cpp:39](engine/src/fonttext-win32.cpp#L39) `Another ugly hack - this time, to avoid incoming strings being coerced`
-- [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
+- [engine/src/line.h:56](engine/src/line.h#L56) `Dirty hack`
 - [engine/src/mac-dialog.mm:428](engine/src/mac-dialog.mm#L428) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
 - [engine/src/mac-dialog.mm:449](engine/src/mac-dialog.mm#L449) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
-- [engine/src/paragraf.h:192](engine/src/paragraf.h#L192) `Dirty hack until we have a proper styled text object...`
+- [engine/src/paragraf.h:201](engine/src/paragraf.h#L201) `Dirty hack until we have a proper styled text object...`
 
 <a id="hack-ide"></a>
 
@@ -272,10 +272,10 @@ Work left for later. 397 notes, by part of the repository:
 - [engine/src/externalv1.h:366](engine/src/externalv1.h#L366) `V6-TODO: These methods are not valid for V6, the array interface needs rethinking at a later`
 - [engine/src/fieldh.cpp:456](engine/src/fieldh.cpp#L456) `TODO: TextIsExplicitLineBreak`
 - [engine/src/fieldh.cpp:520](engine/src/fieldh.cpp#L520) `TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged`
-- [engine/src/fields.cpp:335](engine/src/fields.cpp#L335) `TODO: this will become useful again for surrogate pairs`
-- [engine/src/fieldtext-painting.cpp:1446](engine/src/fieldtext-painting.cpp#L1446) `TODO: vertical alignment`
-- [engine/src/fieldtext-painting.cpp:2232](engine/src/fieldtext-painting.cpp#L2232) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
-- [engine/src/fieldtext-places.cpp:890](engine/src/fieldtext-places.cpp#L890) `into its middle (inherited from LiveCode, whose TODO this was).`
+- [engine/src/fields.cpp:336](engine/src/fields.cpp#L336) `TODO: this will become useful again for surrogate pairs`
+- [engine/src/fieldtext-painting.cpp:1464](engine/src/fieldtext-painting.cpp#L1464) `TODO: vertical alignment`
+- [engine/src/fieldtext-painting.cpp:2250](engine/src/fieldtext-painting.cpp#L2250) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
+- [engine/src/fieldtext-places.cpp:891](engine/src/fieldtext-places.cpp#L891) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:543](engine/src/graphicscontext.cpp#L543) `TODO`
 - [engine/src/ibmp.cpp:2256](engine/src/ibmp.cpp#L2256) `TODO - color parsing code is incomplete - ignores the key type`
 - [engine/src/ibmp.cpp:2902](engine/src/ibmp.cpp#L2902) `TODO`
@@ -377,9 +377,9 @@ Work left for later. 397 notes, by part of the repository:
 - [engine/src/object.h:1592](engine/src/object.h#L1592) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
 - [engine/src/oxtio.cpp:288](engine/src/oxtio.cpp#L288) `TODO[2017-02-06] Refactor so that this doesn't allocate any`
 - [engine/src/paragraf.cpp:1115](engine/src/paragraf.cpp#L1115) `TODO: truncation if the paragraph would be too long`
-- [engine/src/paragraf.cpp:1361](engine/src/paragraf.cpp#L1361) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.cpp:1372](engine/src/paragraf.cpp#L1372) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:925](engine/src/paragraf.h#L925) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.cpp:1362](engine/src/paragraf.cpp#L1362) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.cpp:1373](engine/src/paragraf.cpp#L1373) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.h:939](engine/src/paragraf.h#L939) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -463,13 +463,13 @@ Work left for later. 397 notes, by part of the repository:
 - [libfoundation/src/foundation-locale.cpp:122](libfoundation/src/foundation-locale.cpp#L122) `TODO: maybe a smarter way of caching pattern-based formatters to allow`
 - [libfoundation/src/foundation-locale.cpp:475](libfoundation/src/foundation-locale.cpp#L475) `TODO: implement`
 - [libfoundation/src/foundation-objc.mm:967](libfoundation/src/foundation-objc.mm#L967) `TODO: Check how things work with protocol class methods`
-- [libfoundation/src/foundation-pickle.cpp:259](libfoundation/src/foundation-pickle.cpp#L259) `TODO: Implement record typeinfo reader.`
-- [libfoundation/src/foundation-pickle.cpp:260](libfoundation/src/foundation-pickle.cpp#L260) `TODO: Implement error typeinfo reader.`
-- [libfoundation/src/foundation-pickle.cpp:326](libfoundation/src/foundation-pickle.cpp#L326) `r_value = OXTValueRetain(kOXTZero); // TODO - this needs to be real zero`
-- [libfoundation/src/foundation-pickle.cpp:330](libfoundation/src/foundation-pickle.cpp#L330) `r_value = OXTValueRetain(kOXTOne); // TODO - this needs to be real one`
-- [libfoundation/src/foundation-pickle.cpp:334](libfoundation/src/foundation-pickle.cpp#L334) `r_value = OXTValueRetain(kOXTMinusOne); // TODO - this needs to be real minus one`
-- [libfoundation/src/foundation-pickle.cpp:699](libfoundation/src/foundation-pickle.cpp#L699) `TODO: Write out record typeinfo.`
-- [libfoundation/src/foundation-pickle.cpp:700](libfoundation/src/foundation-pickle.cpp#L700) `TODO: Write out error typeinfo.`
+- [libfoundation/src/foundation-pickle.cpp:260](libfoundation/src/foundation-pickle.cpp#L260) `TODO: Implement record typeinfo reader.`
+- [libfoundation/src/foundation-pickle.cpp:261](libfoundation/src/foundation-pickle.cpp#L261) `TODO: Implement error typeinfo reader.`
+- [libfoundation/src/foundation-pickle.cpp:327](libfoundation/src/foundation-pickle.cpp#L327) `r_value = OXTValueRetain(kOXTZero); // TODO - this needs to be real zero`
+- [libfoundation/src/foundation-pickle.cpp:331](libfoundation/src/foundation-pickle.cpp#L331) `r_value = OXTValueRetain(kOXTOne); // TODO - this needs to be real one`
+- [libfoundation/src/foundation-pickle.cpp:335](libfoundation/src/foundation-pickle.cpp#L335) `r_value = OXTValueRetain(kOXTMinusOne); // TODO - this needs to be real minus one`
+- [libfoundation/src/foundation-pickle.cpp:700](libfoundation/src/foundation-pickle.cpp#L700) `TODO: Write out record typeinfo.`
+- [libfoundation/src/foundation-pickle.cpp:701](libfoundation/src/foundation-pickle.cpp#L701) `TODO: Write out error typeinfo.`
 - [libfoundation/src/foundation-private.h:939](libfoundation/src/foundation-private.h#L939) `TODO[C++11] Obsolete this macro by using std::reverse from`
 - [libfoundation/src/foundation-string.cpp:1825](libfoundation/src/foundation-string.cpp#L1825) `TODO[2017-03-29] This could be optimised by _not_ copying the`
 - [libfoundation/src/foundation-string.cpp:4024](libfoundation/src/foundation-string.cpp#L4024) `TODO: Implement properly, based on properties of the needle string.`
@@ -495,8 +495,8 @@ Work left for later. 397 notes, by part of the repository:
 
 - [tests/_compilertestrunner.livecodescript:183](tests/_compilertestrunner.livecodescript#L183) `TODO the marker position should come from the position`
 - [tests/_testlib.livecodescript:879](tests/_testlib.livecodescript#L879) `TODO: make externals tests work in standalone test builder`
-- [tests/lcb/stdlib/char.lcb:281](tests/lcb/stdlib/char.lcb#L281) `test diagnostic "TODO 'y' is not in 'xyz'"`
-- [tests/lcb/stdlib/sort.lcb:42](tests/lcb/stdlib/sort.lcb#L42) `TODO allow generation of *any* codepoint`
+- [tests/lcb/stdlib/char.lcb:282](tests/lcb/stdlib/char.lcb#L282) `test diagnostic "TODO 'y' is not in 'xyz'"`
+- [tests/lcb/stdlib/sort.lcb:46](tests/lcb/stdlib/sort.lcb#L46) `TODO allow generation of *any* codepoint`
 - [tests/lcb/stdlib/string.lcb:96](tests/lcb/stdlib/string.lcb#L96) `test diagnostic "TODO case sensitivity options"`
 - [tests/lcs/checkup/checkup.livecodescript:128](tests/lcs/checkup/checkup.livecodescript#L128) `"not ok - known # TODO later" & return & "# 241,9,1,TestOne" & return`
 - [tests/lcs/core/development/_make-apps.livecodescript:20](tests/lcs/core/development/_make-apps.livecodescript#L20) `installers. The first argument is a folder. Its file "todo" has an array with what`
@@ -540,14 +540,14 @@ Work left for later. 397 notes, by part of the repository:
 - [revbrowser/src/cefbrowser.cpp:1566](revbrowser/src/cefbrowser.cpp#L1566) `TODO - IMPLEMENT`
 - [revbrowser/src/cefbrowser.cpp:1571](revbrowser/src/cefbrowser.cpp#L1571) `TODO - IMPLEMENT`
 - [revbrowser/src/cefbrowser.cpp:1577](revbrowser/src/cefbrowser.cpp#L1577) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1723](revbrowser/src/cefbrowser.cpp#L1723) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1781](revbrowser/src/cefbrowser.cpp#L1781) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1909](revbrowser/src/cefbrowser.cpp#L1909) `TODO - get result of search`
-- [revbrowser/src/cefbrowser.cpp:1953](revbrowser/src/cefbrowser.cpp#L1953) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1958](revbrowser/src/cefbrowser.cpp#L1958) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1978](revbrowser/src/cefbrowser.cpp#L1978) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1983](revbrowser/src/cefbrowser.cpp#L1983) `TODO - IMPLEMENT`
-- [revbrowser/src/cefbrowser.cpp:1988](revbrowser/src/cefbrowser.cpp#L1988) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1726](revbrowser/src/cefbrowser.cpp#L1726) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1784](revbrowser/src/cefbrowser.cpp#L1784) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1912](revbrowser/src/cefbrowser.cpp#L1912) `TODO - get result of search`
+- [revbrowser/src/cefbrowser.cpp:1956](revbrowser/src/cefbrowser.cpp#L1956) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1961](revbrowser/src/cefbrowser.cpp#L1961) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1981](revbrowser/src/cefbrowser.cpp#L1981) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1986](revbrowser/src/cefbrowser.cpp#L1986) `TODO - IMPLEMENT`
+- [revbrowser/src/cefbrowser.cpp:1991](revbrowser/src/cefbrowser.cpp#L1991) `TODO - IMPLEMENT`
 - [revbrowser/src/cefbrowser_lnx.cpp:264](revbrowser/src/cefbrowser_lnx.cpp#L264) `TODO - implement`
 - [revbrowser/src/cefprocess.cpp:169](revbrowser/src/cefprocess.cpp#L169) `TODO - IMPLEMENT`
 
@@ -563,11 +563,11 @@ Work left for later. 397 notes, by part of the repository:
 - [toolchain/lc-compile-ffi-java/src/generate.g:1023](toolchain/lc-compile-ffi-java/src/generate.g#L1023) `TODO: use appropriate modifiers`
 - [toolchain/lc-compile/src/check.g:225](toolchain/lc-compile/src/check.g#L225) `TODO`
 - [toolchain/lc-compile/src/check.g:1695](toolchain/lc-compile/src/check.g#L1695) `TODO: Remove - we don't restrict types anymore - caveat coder!`
-- [toolchain/lc-compile/src/emit.cpp:1335](toolchain/lc-compile/src/emit.cpp#L1335) `TODO: Sort out context`
-- [toolchain/lc-compile/src/emit.cpp:1343](toolchain/lc-compile/src/emit.cpp#L1343) `TODO: Sort out iterate`
-- [toolchain/lc-compile/src/emit.cpp:1351](toolchain/lc-compile/src/emit.cpp#L1351) `TODO: Sort out iterate`
-- [toolchain/lc-compile/src/emit.cpp:1517](toolchain/lc-compile/src/emit.cpp#L1517) `TODO: Real / Integer types.`
-- [toolchain/lc-compile/src/generate.g:1839](toolchain/lc-compile/src/generate.g#L1839) `TODO`
+- [toolchain/lc-compile/src/emit.cpp:1345](toolchain/lc-compile/src/emit.cpp#L1345) `TODO: Sort out context`
+- [toolchain/lc-compile/src/emit.cpp:1353](toolchain/lc-compile/src/emit.cpp#L1353) `TODO: Sort out iterate`
+- [toolchain/lc-compile/src/emit.cpp:1361](toolchain/lc-compile/src/emit.cpp#L1361) `TODO: Sort out iterate`
+- [toolchain/lc-compile/src/emit.cpp:1527](toolchain/lc-compile/src/emit.cpp#L1527) `TODO: Real / Integer types.`
+- [toolchain/lc-compile/src/generate.g:1843](toolchain/lc-compile/src/generate.g#L1843) `TODO`
 - [toolchain/lc-compile/src/syntax-gen.c:528](toolchain/lc-compile/src/syntax-gen.c#L528) `TODO: Check whether node is already a child of target.`
 
 <a id="todo-ide"></a>
@@ -600,7 +600,7 @@ Work left for later. 397 notes, by part of the repository:
 - [libbrowser/src/libbrowser_cef_lnx.cpp:199](libbrowser/src/libbrowser_cef_lnx.cpp#L199) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:206](libbrowser/src/libbrowser_cef_lnx.cpp#L206) `TODO - implement`
 - [libbrowser/src/libbrowser_cefprocess.cpp:169](libbrowser/src/libbrowser_cefprocess.cpp#L169) `TODO - IMPLEMENT`
-- [libbrowser/src/libbrowser_osx_webview.mm:466](libbrowser/src/libbrowser_osx_webview.mm#L466) `TODO - obtain directly from mainFrame dataSource data`
+- [libbrowser/src/libbrowser_osx_webview.mm:465](libbrowser/src/libbrowser_osx_webview.mm#L465) `TODO - obtain directly from mainFrame dataSource data`
 
 <a id="todo-libgraphics"></a>
 
@@ -674,9 +674,9 @@ Work left for later. 397 notes, by part of the repository:
 
 ### TODO: revxml (3)
 
-- [revxml/src/revxml.cpp:2533](revxml/src/revxml.cpp#L2533) `TODO !!!`
-- [revxml/src/revxml.cpp:2536](revxml/src/revxml.cpp#L2536) `TODO !!!`
-- [revxml/src/revxml.cpp:2539](revxml/src/revxml.cpp#L2539) `TODO !!!`
+- [revxml/src/revxml.cpp:2570](revxml/src/revxml.cpp#L2570) `TODO !!!`
+- [revxml/src/revxml.cpp:2573](revxml/src/revxml.cpp#L2573) `TODO !!!`
+- [revxml/src/revxml.cpp:2576](revxml/src/revxml.cpp#L2576) `TODO !!!`
 
 <a id="todo-prebuilt"></a>
 

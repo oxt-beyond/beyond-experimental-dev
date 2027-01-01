@@ -20,7 +20,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 A mouse that is moved and clicked on the screen, and what it does to the objects of a stack.
 */
 
-local sLibrary, sHasArrows
+local sLibrary
 
 on TestSetup
    local tProblem

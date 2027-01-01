@@ -433,6 +433,19 @@ TEST_F(process_table, a_process_that_ends_while_it_is_read)
 	OXTUnixCloseProcess(0);
 }
 
+// ...and the handler leaves errno as it was, as what it interrupts can be about to look
+// at it
+TEST_F(process_table, the_error_of_what_a_signal_interrupts)
+{
+	pid_t t_pid = StartScript("exit 3");
+	Add(OXTprocesses, m_a, t_pid);
+	// (the system says that there is no such process once somebody has waited for it)
+	EXPECT_EQ(waitpid(t_pid, nullptr, 0), t_pid);
+	errno = EAGAIN;
+	OXTUnixNoteEndedProcesses();
+	EXPECT_EQ(errno, EAGAIN);
+}
+
 TEST_F(process_table, close)
 {
 	OXTUnixPipe t_input, t_output;

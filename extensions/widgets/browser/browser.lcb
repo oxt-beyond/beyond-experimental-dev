@@ -699,7 +699,7 @@ end handler
 private handler setProperty(in pProperty as String, in pValue as any)
 	put pValue into mProperties[pProperty]
 	if mBrowser is not nothing then
-		/* UNCHECKED */ browserSetProperty(mBrowser, pProperty, pValue)
+		browserSetProperty(mBrowser, pProperty, pValue)
 	end if
 end handler
 

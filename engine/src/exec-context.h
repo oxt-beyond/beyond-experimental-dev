@@ -600,6 +600,12 @@ public:
     bool EvalExprAsInt(OXTExpression *expr, Exec_errors error, integer_t& r_int);
 	bool EvalOptionalExprAsInt(OXTExpression *expr, integer_t default_value, Exec_errors error, integer_t& r_int);
     
+    // OXT-Beyond: a place in a text, which is rounded as EvalExprAsInt does it, but may be one that
+    // has no room in an integer_t: "char 1 to 5000000000 of tText". After an error, which HasError
+    // tells of, it is 0. (It is the result, and not a parameter, as who asks is on the stack while
+    // the expression calls a handler: see OXT_NOT_DURING_CALLS)
+    int64_t EvalExprAsPlace(OXTExpression *expr, Exec_errors error);
+    
     bool EvalExprAsBool(OXTExpression *expr, Exec_errors error, bool& r_bool);
 	
     bool EvalExprAsNonStrictBool(OXTExpression *expr, Exec_errors error, bool& r_bool);
@@ -670,40 +676,17 @@ private:
 };
 
 // OXT-Beyond: Whether there is no room on the stack to go on to one more thing in a thing (an
-//   array in an array, an expression in parentheses in another). Then the error is thrown too.
-bool OXTExecIsTooDeep(OXTExecContext& ctxt, void *p_here);
-OXT_CALL_STACK_MARKED bool OXTExecIsTooDeep(OXTExecContext& ctxt)
+//   array in an array, a call in the parameter of a call). Then the error is thrown too. That
+//   there was room to read a script says nothing about it: it is run where others have called
+//   it, and which takes more of the stack, to read a thing or to run it, is not the same with
+//   each compiler. (EvalExprAs... and EvaluateExpression ask it for each expression.)
+OXT_ASKS_FOR_ITS_CALLER bool OXTExecIsTooDeep(OXTExecContext& ctxt)
 {
-	OXTCallStackMark t_here;
-	return OXTExecIsTooDeep(ctxt, &t_here);
+	if (!OXTCallStackIsNearlyFullHere())
+		return false;
+	ctxt . LegacyThrow(EE_RECURSION_LIMIT);
+	return true;
 }
-
-// The same for a value that is worked out for another one: an operand, a parameter, an index.
-// That can take more of the stack than it took to read it, and it is so frequent that it has to
-// cost next to nothing. So p_here is what the caller has on the stack anyway, and nothing is
-// asked in a page, where it costs more: what needs it there has OXTExecIsTooDeepInAPage.
-inline bool OXTExecIsTooDeepForAValue(OXTExecContext& ctxt, void *p_here)
-{
-#if defined(__EMSCRIPTEN__)
-	return false;
-#else
-	return OXTCallStackIsNearlyFull(p_here) && OXTExecIsTooDeep(ctxt, p_here);
-#endif
-}
-
-// An element in an index, or a call in a parameter, in a page
-#if defined(__EMSCRIPTEN__)
-OXT_CALL_STACK_MARKED bool OXTExecIsTooDeepInAPage(OXTExecContext& ctxt)
-{
-	OXTCallStackMark t_here;
-	return OXTExecIsTooDeep(ctxt, &t_here);
-}
-#else
-inline bool OXTExecIsTooDeepInAPage(OXTExecContext& ctxt)
-{
-	return false;
-}
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

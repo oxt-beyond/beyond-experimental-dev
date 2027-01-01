@@ -40,6 +40,8 @@ script.
 | `no-rows.bmp` | a BMP 5 pixels wide with no rows | (0.2.9) loaded, as an image 5 pixels wide and 0 high. `the text` of it crashed the engine, or gave what lay in memory, and a stack saved with it could not be opened again: an image of no colours is one with a colour for each pixel, and those were not there |
 | `no-width.xpm` | an XPM with no width and 5 rows | (0.2.9) the same |
 | `no-rows.xwd` | an XWD 5 pixels wide with no rows | (0.2.9) the same |
+| `too-tall.bmp` | a BMP with no width and 2,147,483,648 rows, one more than an image can have | (0.2.10) was taken for a picture like `no-width.bmp`, though no image can be made of it |
+| `too-tall.xwd` | an XWD with no width and 4,294,967,295 rows | (0.2.10) the same |
 | `line-of-128.xbm` | a whole XBM, 168 x 2, whose first line of pixels is 128 characters: a comma after a number that ends at the 127th | (0.2.9) loaded. The reader takes 127 characters of a line at a time, and after the number at their end it read on past the end of its buffer (valgrind reports it) |
 | `xpm-1-defines.xbm` | a whole XBM, 8 x 1, with the three `#define`s that only the first XPM format has besides: its format, colours and characters a pixel | (0.2.9) loaded, though the reader told the compiler that they could not be there; what it did then was up to the compiler, and built by Clang it can crash |
 | `65536-characters-a-pixel.xpm` | an XPM 65,536 pixels wide and 1 high, of 65,536 characters a pixel, whose row is 2 characters | (0.2.9) crashed: the row's 4,294,967,296 characters wrapped round to 0, so the 2 were enough, and the pixels were read from far past them |
@@ -81,7 +83,8 @@ size they had: an XBM as before, and the BMP and XWDs with black for each
 pixel that the file does not hold, or that names no colour of it. (The
 pixels of 24 bits an XWD has are still read as 32.) A picture with no width
 or no rows is still an image of that size, with no data; a stack saved with
-it opens again, in 0.2.9 too. With the `paintCompression` "png" or "jpeg",
+it opens again, in 0.2.9 too. One with more than 2,147,483,647 rows, or as
+many pixels across, is not taken. With the `paintCompression` "png" or "jpeg",
 the engine keeps a BMP, XPM or XWD as one of those: a picture that they
 cannot hold (one with no pixels, or over 1,000,000 or 65,500 pixels wide)
 is not taken now, where it left the image blank, and the stack it was saved

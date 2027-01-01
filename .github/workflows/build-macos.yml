@@ -827,8 +827,9 @@ jobs:
       # Last: that folder is the build output itself, so the tarballs above
       # must have been made before the test programs are put there. The
       # programs' own output is in xcodebuild's; the results are printed.
+      # (On an Intel Mac they take 18 to 26 minutes, and more on a slow one)
       - name: C++ unit tests
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: |
           git submodule update --init libcpptest/googletest
           status=0
@@ -1055,7 +1056,7 @@ jobs:
       # seconds, as the machine is.
       - name: Engine tests
         timeout-minutes: 90
-        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --on-screen --log engine-tests.log
 
       # The newest release (or release candidate), for the comparison below,
       # as the Linux and Windows builds have it. It is one of both

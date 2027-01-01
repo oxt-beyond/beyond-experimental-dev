@@ -668,8 +668,9 @@ TEST_F(MacPrograms, FilesForEventsAreLikeCarbons)
 
 	AEDesc t_none;
 	EXPECT_EQ(OXTMacCreateEventFile((f + "missing").c_str(), t_none), fnfErr);
-	EXPECT_EQ(t_none.descriptorType, (DescType)typeNull);
-	EXPECT_EQ(t_none.dataHandle, (AEDataStorage)NULL);
+	// (what is in one need not begin where such a thing does, so nothing may refer to it)
+	EXPECT_TRUE(t_none.descriptorType == typeNull);
+	EXPECT_TRUE(t_none.dataHandle == NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

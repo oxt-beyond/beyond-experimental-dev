@@ -140,9 +140,10 @@ Then:
    with the printerOutput set to "file:", a PDF of a page in its documents
    folder. The last of the probe's own checks are handlers that call each
    other without end: they must be stopped with the recursionLimit's error,
-   and the engine must go on. When the probe writes "PROBE ready", this
-   script clicks the button, types "abc" into the field, and calls the
-   stack's handlers from the page (document.liveCode.findStackWithName):
+   also when that is set to more than there is, and the engine must go on.
+   When the probe writes "PROBE ready", this script clicks the button, types
+   "abc" into the field, and calls the stack's handlers from the page
+   (document.liveCode.findStackWithName):
    probeFromJS(21) must return 42, probeReport() "abc|abc|1", and
    probeReport("keys"), with Shift held down, "down|65505"; with w pressed,
    and let go of while Shift is held, no key may stay down. It taps the

@@ -224,12 +224,6 @@ public:
 	//   strings.
 	OXTStringRef getlinktext();
 	OXTStringRef getimagesource();
-
-	// OXT-Beyond: whether an image is shown in the place of its text
-	bool IsImage(void) const
-	{
-		return (flags & F_HAS_IMAGE) != 0 && atts->image != NULL;
-	}
 	OXTStringRef getmetadata(void);
 
 	void sethilite(Boolean on);
@@ -433,7 +427,7 @@ public:
 	codepoint_t GetCodepointAtIndex(findex_t p_index) const;
 	
 	// Finds the first linebreak character in the block
-	bool GetFirstLineBreak(findex_t &r_index);
+	bool GetFirstLineBreak(findex_t p_limit, findex_t &r_index);
 	
 	// Returns true if the block's text was stored in Unicode format (required
 	// when reading the existing (non-Unicode) stack file format)

@@ -174,15 +174,15 @@ private function _LetterLeft pLetter
    return item 1 of the formattedRect of char pLetter of field "Text" + 2
 end _LetterLeft
 
--- Clicks at a letter of a line, counted from the one that is at the top of the field. (Only
--- a stack with a window can be clicked in, and with -ui none has one: each test that clicks
--- skips itself there)
+-- Clicks at a letter of a line, counted from the one that is at the top of the field
 private command _ClickAtLetter pLetter, pLine
    click at _LetterLeft(pLetter), the top of field "Text" + _Top(pLine) + sHigh div 2
 end _ClickAtLetter
 
 on TestClicksInTallParagraphs
+   -- (a click needs a stack that is open, which it is not with -ui)
    TestSkipIfNot "ui"
+
    local tFixed, tLine, tPlace, tNear
    repeat for each item tFixed in "true,false"
       _SetText tFixed, numToChar(11)
@@ -430,6 +430,7 @@ on TestLargeSpaceAroundParagraphs
    _SetText true, return
    set the text of field "Text" to _Lines(3, return)
    put the formattedHeight of field "Text" into tOne
+   set the lockText of field "Text" to true
    repeat for each item tSpace in "1000,32767,32768,40000,60000"
       set the spaceAbove of line 2 of field "Text" to tSpace
       TestAssertIs "the spaceAbove", the spaceAbove of line 2 of field "Text", tSpace
@@ -437,6 +438,11 @@ on TestLargeSpaceAroundParagraphs
       TestAssertIs "the place of the line with a space of" && tSpace, \
             item 2 of the formattedRect of char kChars + 1 of field "Text", \
             item 2 of the formattedRect of char 1 of field "Text" + 100 + tSpace
+      if not (the environment ends with "command line") then
+         set the scroll of field "Text" to tSpace
+         _ClickAtLetter 1, 2
+         TestAssertIs "a click at it with a space of" && tSpace, word 2 of the clickCharChunk, kChars + 1
+      end if
       set the spaceAbove of line 2 of field "Text" to empty
 
       set the spaceBelow of line 2 of field "Text" to tSpace
@@ -445,24 +451,11 @@ on TestLargeSpaceAroundParagraphs
    end repeat
 end TestLargeSpaceAroundParagraphs
 
-on TestClickBelowALargeSpace
-   TestSkipIfNot "ui"
-   local tSpace
-   _SetText true, return
-   set the text of field "Text" to _Lines(3, return)
-   set the lockText of field "Text" to true
-   repeat for each item tSpace in "1000,32767,32768,40000,60000"
-      set the spaceAbove of line 2 of field "Text" to tSpace
-      set the scroll of field "Text" to tSpace
-      _ClickAtLetter 1, 2
-      TestAssertIs "a click at the line with a space of" && tSpace, word 2 of the clickCharChunk, kChars + 1
-   end repeat
-end TestClickBelowALargeSpace
-
 -- A click puts the insertion point there, and the mouse selects from there on. (This is the
 -- last of the tests: without the repair it does not end)
 on TestClickBetweenTallParagraphs
    TestSkipIfNot "ui"
+
    local tFixed, tLine, tSpeed, tFrom
    put the dragSpeed into tSpeed
    set the dragSpeed to 0

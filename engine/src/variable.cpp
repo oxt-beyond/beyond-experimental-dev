@@ -1851,10 +1851,6 @@ bool OXTVarref::resolve(OXTExecContext& ctxt, OXTContainer& r_container)
         if (!t_builder.AppendNameSpan(t_old_path))
             return false;
             
-    // OXT-Beyond: a[a[a[...
-    if (OXTExecIsTooDeepInAPage(ctxt))
-        return false;
-
     for(uindex_t i = 0; i < dimensions; i++)
 	{
         OXTAutoValueRef t_value;

@@ -1,6 +1,6 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens: all parts that are there, with the repairs (5).
+# other, before it opens: all parts that are there at 12:15, with the repairs (6).
 name: Windows, the second joint state, early
 
 on:
@@ -230,7 +230,7 @@ jobs:
         run: python tools/ci/windows_exchange_check.py --engine $env:new --log logs\exchange.log
       - name: Engine tests
         if: ${{ matrix.what == 'Engine tests' }}
-        run: python tools/ci/run_engine_tests.py --bin "win-$env:ARCH-bin" --arch $env:ARCH --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log logs\engine-tests.log
+        run: python tools/ci/run_engine_tests.py --bin "win-$env:ARCH-bin" --arch $env:ARCH --jobs 4 --on-screen --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log logs\engine-tests.log
       - name: Depth
         if: ${{ matrix.what == 'Depth' }}
         run: |
