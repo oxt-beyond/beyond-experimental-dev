@@ -29,7 +29,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 ### FIXME: engine (33)
 
 - [engine/installer-armv6-hf.link:187](engine/installer-armv6-hf.link#L187) `FIXME: Why do we need it? When there is no .bss section, we don't`
-- [engine/src/dispatch.cpp:537](engine/src/dispatch.cpp#L537) `FIXME This is horrible`
+- [engine/src/dispatch.cpp:538](engine/src/dispatch.cpp#L538) `FIXME This is horrible`
 - [engine/src/em-dc-mainloop.cpp:58](engine/src/em-dc-mainloop.cpp#L58) `FIXME these functions are pretty much the same for every X_init()`
 - [engine/src/em-event.js:702](engine/src/em-event.js#L702) `FIXME Maybe this should be done in the engine?`
 - [engine/src/em-event.js:901](engine/src/em-event.js#L901) `FIXME not supported`
@@ -250,7 +250,7 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/desktop.cpp:627](engine/src/desktop.cpp#L627) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:208](engine/src/dispatch.cpp#L208) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:247](engine/src/dispatch.cpp#L247) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:531](engine/src/dispatch.cpp#L531) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
+- [engine/src/dispatch.cpp:532](engine/src/dispatch.cpp#L532) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
 - [engine/src/dispatchsearch.cpp:85](engine/src/dispatchsearch.cpp#L85) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1267](engine/src/dskmac.cpp#L1267) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1274](engine/src/dskmac.cpp#L1274) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
@@ -301,8 +301,8 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/java/com/runrev/android/nativecontrol/NativeControl.java:84](engine/src/java/com/runrev/android/nativecontrol/NativeControl.java#L84) `TODO - rework and implement`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1150](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1150) `TODO 삭제 대상`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1439](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1439) `TODO  삭제 대상`
-- [engine/src/lnx-window.cpp:703](engine/src/lnx-window.cpp#L703) `TODO: initial input focus`
-- [engine/src/lnx-window.cpp:711](engine/src/lnx-window.cpp#L711) `TODO: is this just another way of ensuring on-top-ness?`
+- [engine/src/lnx-window.cpp:704](engine/src/lnx-window.cpp#L704) `TODO: initial input focus`
+- [engine/src/lnx-window.cpp:712](engine/src/lnx-window.cpp#L712) `TODO: is this just another way of ensuring on-top-ness?`
 - [engine/src/lnxans.cpp:588](engine/src/lnxans.cpp#L588) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:119](engine/src/lnxcursor.cpp#L119) `TODO: do we need to do this?`
 - [engine/src/lnxdcs.cpp:674](engine/src/lnxdcs.cpp#L674) `TODO - We may need to do clipboard persistance here`
@@ -409,7 +409,7 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/sha1.cpp:24](engine/src/sha1.cpp#L24) `TODO: can we do this in an endian-proof way?`
 - [engine/src/socket_events-win32.cpp:118](engine/src/socket_events-win32.cpp#L118) `TODO - look in to this further:`
 - [engine/src/srvcgi.cpp:1090](engine/src/srvcgi.cpp#L1090) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
-- [engine/src/stack.cpp:1573](engine/src/stack.cpp#L1573) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/stack.cpp:1574](engine/src/stack.cpp#L1574) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/stack2.cpp:998](engine/src/stack2.cpp#L998) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/stackcache.cpp:219](engine/src/stackcache.cpp#L219) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:281](engine/src/stackcache.cpp#L281) `if defined(__ARM__) && 0 // TODO`
