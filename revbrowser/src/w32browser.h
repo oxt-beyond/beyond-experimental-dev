@@ -164,6 +164,8 @@ public:
 
 	void Init(void);
 protected:
+	bool CreateEventsAndUI(void);
+
 	int instID;
 	CDummyBrowser *dummybrowser;
 	HWND hostwindow;

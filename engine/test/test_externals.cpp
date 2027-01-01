@@ -1100,7 +1100,8 @@ enum
 	kGetFieldByIdUtf8, kSetFieldByNameUtf8, kSetFieldByNumberUtf8, kSetFieldByIdUtf8, kShowImageByNameUtf8,
 	kShowImageByNumberUtf8, kShowImageByIdUtf8, kGetVariableUtf8, kSetVariableUtf8, kGetVariableText,
 	kGetVariableData, kSetVariableText, kSetVariableData, kGetArrayText, kGetArrayData, kSetArrayText, kSetArrayData,
-	kLoadModule, kUnloadModule, kFindInModule, kDisplay, kToUtf8, kFromUtf8, kModulePath, kEnd
+	kLoadModule, kUnloadModule, kFindInModule, kDisplay, kToUtf8, kFromUtf8, kModulePath,
+	kEndWait, kEnd
 };
 
 enum { kSucceeded = 0, kFailed = 1, kNotThere = 2 };
@@ -1397,6 +1398,9 @@ TEST_F(externals, older_event_loop)
 	ask(kSetIdleFunction, (void *)do_when_idle);
 
 	ask(kSetIdleFunction, nil);
+
+	// A wait that is ended when none is going on
+	EXPECT_EQ(kSucceeded, status_from(kEndWait));
 }
 
 TEST_F(externals, older_windows_and_modules)

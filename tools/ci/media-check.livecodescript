@@ -521,6 +521,7 @@ command checkRevBrowser pUrl
    put revBrowserExecuteScript(tId, "result = document.getElementById('h').textContent;") into tText
    check "revBrowser: the page's JavaScript ran (revBrowserExecuteScript)", tText is "script ran: 3", tText
    checkRevBrowserTexts tId
+   checkRevBrowserParameters tId
    checkDesktopName "revBrowser"
    revBrowserClose tId
 end checkRevBrowser
@@ -541,6 +542,31 @@ command checkRevBrowserTexts pId
    -- (a browser can write a space and a quote in an address as %20 and %22)
    check "revBrowser: an address with quotes comes too", waitFor("browserDocumentComplete:" && pId && "data:text/html,", 30), sEvents
 end checkRevBrowserTexts
+
+-- A call that lacks a parameter is an error that a script can catch, and the
+-- browser goes on
+command checkRevBrowserParameters pId
+   local tResult, tErrors
+   put 0 into tErrors
+   try
+      put revBrowserGet(pId) into tResult
+   catch tResult
+      if tResult contains "wrong number of parameters" then add 1 to tErrors
+   end try
+   try
+      revBrowserNavigate pId
+   catch tResult
+      if tResult contains "wrong number of parameters" then add 1 to tErrors
+   end try
+   try
+      XBrowser_Navigate
+   catch tResult
+      if tResult contains "wrong number of parameters" then add 1 to tErrors
+   end try
+   put revBrowserExecuteScript(pId, "result = 6 * 7;") into tResult
+   check "revBrowser: a call that lacks a parameter is an error", \
+         tErrors is 3 and tResult is 42, tErrors && "of 3 errors," && tResult
+end checkRevBrowserParameters
 
 command checkPlayer pFile
    put empty into sEvents
