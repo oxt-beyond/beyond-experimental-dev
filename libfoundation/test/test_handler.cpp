@@ -354,3 +354,46 @@ TEST(handler, can_be_let_go_of_while_it_runs)
         EXPECT_EQ(s_released_handler, nullptr);
     }
 }
+
+/* Who calls a handler with a list gets the arguments as the handler left them, in a list that
+ * nobody else has. */
+TEST(handler, arguments_come_back_in_a_list_of_the_callers_own)
+{
+    static const OXTHandlerCallbacks kCallbacks =
+    {
+        sizeof(TestHandler),
+        test_handler_release,
+        [](void *p_context, OXTValueRef *p_arguments, uindex_t p_argument_count, OXTValueRef& r_value) -> bool
+        {
+            OXTValueAssign<OXTValueRef>(p_arguments[0], OXTSTR("after"));
+            return test_handler_invoke(p_context, p_arguments, p_argument_count, r_value);
+        },
+        nil,
+        nil,
+    };
+    
+    for (auto t_call : {OXTHandlerTryToInvokeWithList, OXTHandlerTryToExternalInvokeWithList})
+    {
+        for (bool t_fails : {false, true})
+        {
+            OXTHandlerTypeFieldInfo t_field = {kOXTStringTypeInfo, kOXTHandlerTypeFieldModeInOut};
+            TestHandler t_context = {0, t_fails, nil};
+            OXTAutoTypeInfoRef t_type;
+            OXTAutoHandlerRef t_handler;
+            ASSERT_TRUE(OXTHandlerTypeInfoCreate(&t_field, 1, kOXTStringTypeInfo, &t_type));
+            ASSERT_TRUE(OXTHandlerCreate(*t_type, &kCallbacks, &t_context, &t_handler));
+            
+            OXTValueRef t_before = OXTSTR("before");
+            OXTAutoProperListRef t_arguments;
+            ASSERT_TRUE(OXTProperListCreate(&t_before, 1, &t_arguments));
+            
+            OXTAutoValueRef t_result;
+            OXTAutoErrorRef t_error;
+            t_error.Give(t_call(*t_handler, InOut(t_arguments), &t_result));
+            EXPECT_EQ(*t_error != nil, t_fails);
+            EXPECT_EQ(*t_result, t_fails ? nil : OXTSTR("after"));
+            EXPECT_EQ(OXTProperListFetchElementAtIndex(*t_arguments, 0), t_fails ? OXTSTR("before") : OXTSTR("after"));
+            EXPECT_EQ(OXTValueGetRetainCount(*t_arguments), 1u);
+        }
+    }
+}
