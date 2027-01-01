@@ -1,5 +1,5 @@
 # For this branch only, not for main: how much of the stack one thing in a thing takes
-# on Windows, when it is read and when it is worked out (2).
+# on Windows, when it is read and when it is worked out (3).
 name: Windows, things in things, early
 
 on:
@@ -38,8 +38,13 @@ jobs:
           $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
           gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name "second-win-$env:ARCH-bin" --dir dl-new
           & $seven x -y -onew "dl-new\win-$env:ARCH-bin.zip" | Select-Object -Last 3
-          gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern "*-win-$env:ARCH-binaries.zip" --dir dl-old
-          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          if ($env:ARCH -eq 'x86') {
+            gh run download 53107776901 --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-bin --dir dl-old
+            Get-ChildItem dl-old | Out-String | Write-Host
+          } else {
+            gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern "*-win-$env:ARCH-binaries.zip" --dir dl-old
+          }
+          if (Test-Path dl-old\*.zip) { & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3 } else { Move-Item dl-old old }
           $new = (Get-ChildItem new -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
           $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
           "new=$new" >> $env:GITHUB_ENV
