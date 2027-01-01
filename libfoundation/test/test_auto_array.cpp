@@ -16,7 +16,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // The lists that the engine fills bit by bit (OXTAutoArray and
 // OXTAutoValueRefArrayBase, both with OXTMemoryExtendArray): they get room for
-// more elements than were asked for, and nobody can tell.
+// more elements than were asked for, and nobody can tell. The last test is of the owner of
+// a single value (OXTAutoValueRef and its like).
 
 #include "gtest/gtest.h"
 
@@ -241,4 +242,35 @@ TEST(auto_array, values_taken_as_list)
     ASSERT_TRUE(t_array.Push(kOXTTrue));
     EXPECT_EQ(t_array.Count(), 1u);
     EXPECT_EQ(t_array[0], (OXTValueRef)kOXTTrue);
+}
+
+// An owner whose value is replaced by something that is in it, which nothing else holds: the
+// new one has to be kept before the old one is let go of
+TEST(auto_value, reset_to_what_is_in_the_old_value)
+{
+    OXTAutoArrayRef t_array;
+    ASSERT_TRUE(OXTArrayCreateMutable(&t_array));
+    {
+        OXTAutoStringRef t_text;
+        ASSERT_TRUE(OXTStringFormat(&t_text, "a text that only the array %s", "holds"));
+        ASSERT_TRUE(OXTArrayStoreValueAtIndex(*t_array, 1, *t_text));
+    }
+
+    OXTValueRef t_element = nil;
+    OXTAutoValueRef t_value(*t_array);
+    t_array.Reset();
+    ASSERT_TRUE(OXTArrayFetchValueAtIndex((OXTArrayRef)*t_value, 1, t_element));
+    ASSERT_EQ(OXTValueGetRetainCount(t_element), 1u);
+
+    t_value.Reset(t_element);
+    EXPECT_EQ(*t_value, t_element);
+    EXPECT_EQ(OXTValueGetRetainCount(t_element), 1u);
+    EXPECT_TRUE(OXTStringIsEqualToCString((OXTStringRef)*t_value, "a text that only the array holds",
+                                          kOXTStringOptionCompareExact));
+
+    // Its own value again, and then none
+    t_value.Reset(t_element);
+    EXPECT_EQ(OXTValueGetRetainCount(t_element), 1u);
+    t_value.Reset();
+    EXPECT_FALSE(t_value.IsSet());
 }
