@@ -604,8 +604,9 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
 						char *coldata = newcursor -> getFieldDataBinary(3, colsize);
 						if (newcursor -> getFieldType(3) == FT_WSTRING)
 						{
-							coldata = string_from_utf16((unsigned short *)coldata, colsize);
-							colsize = colsize / 2;
+							int t_length;
+							coldata = string_from_utf16((unsigned short *)coldata, colsize / 2, &t_length);
+							colsize = t_length;
 						}
 						else
 							coldata = strdup(coldata);
