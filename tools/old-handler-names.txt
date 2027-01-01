@@ -399,7 +399,6 @@ revSetXMLAttribute
 revShowPrintDialog
 revSourceObject
 revSpeak
-revSpeakToFile
 revspeech_version
 revSpeechVoices
 revStackBiggerThanPaper

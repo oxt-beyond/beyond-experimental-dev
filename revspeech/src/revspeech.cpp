@@ -451,9 +451,6 @@ EXTERNAL_BEGIN_DECLARATIONS("revSpeech")
 	EXTERNAL_DECLARE_COMMAND_UTF8("oxtSetSpeechVoice", revSpeechVoice)
 #endif
 	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechProvider", revSpeechProvider)
-#ifdef FEATURE_REVSPEAKTOFILE
-	EXTERNAL_DECLARE_COMMAND("oxtSpeakToFile", revSpeakToFile)
-#endif
 
 	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_FUNCTION("revspeech_version", REVSpeech_Version)
