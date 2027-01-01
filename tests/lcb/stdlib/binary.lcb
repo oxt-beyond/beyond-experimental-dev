@@ -1,0 +1,72 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond, a fork of LiveCode Community.
+
+LiveCode is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+LiveCode is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
+
+module com.livecode.binary.tests
+
+use com.livecode.binary
+use com.livecode.byte
+use com.livecode.__INTERNAL._testlib
+
+-- Two bytes with these codes
+handler TwoBytes(in pFirst as Integer, in pSecond as Integer) returns Data
+	return the byte with code pFirst & the byte with code pSecond
+end handler
+
+public handler TestConcatenate()
+	variable tData as Data
+	put the byte with code 1 & the byte with code 0 & the byte with code 255 into tData
+	test "three bytes" when the number of bytes in tData is 3
+	test "the first" when the code of (byte 1 of tData) is 1
+	test "one that is zero" when the code of (byte 2 of tData) is 0
+	test "the last" when the code of (byte 3 of tData) is 255
+	test "nothing behind it" when tData & the empty data is tData
+	test "nothing in front" when the empty data & tData is tData
+end handler
+
+public handler TestPutBeforeAndAfter()
+	variable tData as Data
+	variable tCopy as Data
+	put the byte with code 2 into tData
+	put tData into tCopy
+	put the byte with code 1 before tData
+	test "before" when tData is TwoBytes(1, 2)
+	put the byte with code 3 after tData
+	test "after" when tData is TwoBytes(1, 2) & the byte with code 3
+	test "the copy is as it was" when tCopy is the byte with code 2
+	put tData after tData
+	test "itself after itself" when tData is (TwoBytes(1, 2) & TwoBytes(3, 1) & TwoBytes(2, 3))
+end handler
+
+public handler TestCompare()
+	variable tLow as Data
+	variable tHigh as Data
+	put TwoBytes(1, 127) into tLow
+	put TwoBytes(1, 128) into tHigh
+	test "is" when tLow is TwoBytes(1, 127)
+	test "is (other)" when not (tLow is tHigh)
+	test "is not" when tLow is not tHigh
+	test "is not (same)" when not (tLow is not TwoBytes(1, 127))
+	test "less" when tLow < tHigh
+	test "less (other way)" when not (tHigh < tLow)
+	test "less (same)" when not (tLow < TwoBytes(1, 127))
+	test "greater" when tHigh > tLow
+	test "greater (other way)" when not (tLow > tHigh)
+	test "the beginning is less" when the byte with code 1 < tLow
+	test "nothing is less" when the empty data < tLow
+end handler
+
+end module
