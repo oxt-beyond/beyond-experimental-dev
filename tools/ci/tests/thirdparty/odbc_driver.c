@@ -80,7 +80,14 @@ enum Failure
 	kLongValuesOfNoLength, /* (the same, and how long they are is not said) */
 	kWholeCharacters, /* (a piece of text does not end in a character) */
 	kNumbersAndTimes, /* (longer than their columns' sizes, in one piece) */
-	kColumnsOfNoSize /* (as SQL Server's nvarchar(max)) */
+	kColumnsOfNoSize, /* (as SQL Server's nvarchar(max)) */
+	/* what it refuses, or does not say (REFUSALS in test_iodbc.py) */
+	kNoStatement,
+	kNoCursorOfThatType,
+	kColumnsNotCounted,
+	kRecordsCounted, /* (as it says when it is asked) */
+	kRecordsNotCounted, /* (although it says so) */
+	kNotSaidWhetherCounted
 };
 
 static int Failing(int which)
@@ -103,10 +110,12 @@ static void Log(const char *call)
 
 static struct { char state[6]; char text[1500]; } s_errors[4];
 static int s_error_count, s_errors_read;
+/* the kind of handle that gives them, or 0: every one */
+static int s_errors_of;
 
 static void ClearErrors(void)
 {
-	s_error_count = s_errors_read = 0;
+	s_error_count = s_errors_read = s_errors_of = 0;
 }
 
 static void AddError(const char *state, const char *text, int length)
@@ -135,14 +144,33 @@ static int Give(void *to, int size, SQLSMALLINT *length, const char *text)
 	return i < count;
 }
 
-static SQLRETURN GiveError(int which, SQLCHAR *state, SQLINTEGER *native, SQLCHAR *text, SQLSMALLINT size, SQLSMALLINT *length)
+static SQLRETURN GiveError(int of, int which, SQLCHAR *state, SQLINTEGER *native, SQLCHAR *text, SQLSMALLINT size, SQLSMALLINT *length)
 {
-	if (which >= s_error_count)
+	if (which >= s_error_count || (s_errors_of != 0 && s_errors_of != of))
 		return SQL_NO_DATA;
 	Give(state, 6, NULL, s_errors[which].state);
 	if (native != NULL)
 		*native = 70 + which;
 	return Give(text, size, length, s_errors[which].text) ? SQL_SUCCESS_WITH_INFO : SQL_SUCCESS;
+}
+
+/* A refusal, of which only the handle that was asked says why */
+static SQLRETURN Refuse(int of, const char *text)
+{
+	ClearErrors();
+	AddError("HY000", text, 0);
+	s_errors_of = of;
+	return SQL_ERROR;
+}
+
+static SQLRETURN RefuseStatement(void)
+{
+	return Refuse(SQL_HANDLE_DBC, "[Pretend]no statement");
+}
+
+static SQLRETURN RefuseCursorType(void)
+{
+	return Refuse(SQL_HANDLE_STMT, "[Pretend]no cursor of that type");
 }
 
 /* ------------------------------------------------------ the three rows */
@@ -254,6 +282,8 @@ static int Value(int column, int as_wide, unsigned char *bytes, Wide *wide)
 SQLRETURN SQL_API SQLAllocHandle(SQLSMALLINT type, SQLHANDLE from, SQLHANDLE *handle)
 {
 	Log("SQLAllocHandle");
+	if (type == SQL_HANDLE_STMT && Failing(kNoStatement))
+		return RefuseStatement();
 	ClearErrors();
 	*handle = (SQLHANDLE) (size_t) (0x100 * type);
 	return SQL_SUCCESS;
@@ -299,7 +329,7 @@ SQLRETURN SQL_API TEXT(SQLSetConnectAttr)(SQLHDBC connection, SQLINTEGER which, 
 SQLRETURN SQL_API TEXT(SQLGetDiagRec)(SQLSMALLINT type, SQLHANDLE handle, SQLSMALLINT which, SQLCHAR *state, SQLINTEGER *native, SQLCHAR *text, SQLSMALLINT size, SQLSMALLINT *length)
 {
 	Log("SQLGetDiagRec");
-	return GiveError(which - 1, state, native, text, size, length);
+	return GiveError(type, which - 1, state, native, text, size, length);
 }
 
 SQLRETURN SQL_API SQLEndTran(SQLSMALLINT type, SQLHANDLE handle, SQLSMALLINT how)
@@ -317,6 +347,8 @@ SQLRETURN SQL_API SQLFetchScroll(SQLHSTMT statement, SQLSMALLINT orientation, SQ
 SQLRETURN SQL_API TEXT(SQLSetStmtAttr)(SQLHSTMT statement, SQLINTEGER which, SQLPOINTER value, SQLINTEGER length)
 {
 	Log("SQLSetStmtAttr");
+	if (which == SQL_ATTR_CURSOR_TYPE && Failing(kNoCursorOfThatType))
+		return RefuseCursorType();
 	if (which == SQL_ATTR_CURSOR_TYPE && Failing(kCursorTypeChanges))
 	{
 		AddError("01S02", "[Pretend]option value changed", 0);
@@ -361,6 +393,8 @@ SQLRETURN SQL_API SQLAllocConnect(SQLHENV env, SQLHDBC *connection)
 SQLRETURN SQL_API SQLAllocStmt(SQLHDBC connection, SQLHSTMT *statement)
 {
 	Log("SQLAllocStmt");
+	if (Failing(kNoStatement))
+		return RefuseStatement();
 	*statement = (SQLHSTMT) (size_t) 0x300;
 	return SQL_SUCCESS;
 }
@@ -380,7 +414,7 @@ SQLRETURN SQL_API SQLFreeConnect(SQLHDBC connection)
 SQLRETURN SQL_API TEXT(SQLError)(SQLHENV env, SQLHDBC connection, SQLHSTMT statement, SQLCHAR *state, SQLINTEGER *native, SQLCHAR *text, SQLSMALLINT size, SQLSMALLINT *length)
 {
 	Log("SQLError");
-	return GiveError(s_errors_read++, state, native, text, size, length);
+	return GiveError(statement != SQL_NULL_HSTMT ? SQL_HANDLE_STMT : SQL_HANDLE_DBC, s_errors_read++, state, native, text, size, length);
 }
 
 SQLRETURN SQL_API TEXT(SQLSetConnectOption)(SQLHDBC connection, SQLUSMALLINT which, SQLULEN value)
@@ -392,6 +426,8 @@ SQLRETURN SQL_API TEXT(SQLSetConnectOption)(SQLHDBC connection, SQLUSMALLINT whi
 SQLRETURN SQL_API SQLSetStmtOption(SQLHSTMT statement, SQLUSMALLINT which, SQLULEN value)
 {
 	Log("SQLSetStmtOption");
+	if (which == SQL_CURSOR_TYPE && Failing(kNoCursorOfThatType))
+		return RefuseCursorType();
 	return SQL_SUCCESS;
 }
 
@@ -471,7 +507,9 @@ SQLRETURN SQL_API TEXT(SQLGetInfo)(SQLHDBC connection, SQLUSMALLINT which, SQLPO
 		case SQL_DATA_SOURCE_NAME: case SQL_DRIVER_NAME: case SQL_DRIVER_VER: case SQL_DATABASE_NAME: case SQL_USER_NAME:
 			text = "pretend"; break;
 		case SQL_STATIC_CURSOR_ATTRIBUTES2:
-			*(SQLUINTEGER *) value = 0;
+			if (Failing(kNotSaidWhetherCounted))
+				return SQL_ERROR;
+			*(SQLUINTEGER *) value = Failing(kRecordsCounted) || Failing(kRecordsNotCounted) ? SQL_CA2_CRC_EXACT : 0;
 			return SQL_SUCCESS;
 		default:
 			if (value != NULL)
@@ -556,6 +594,9 @@ SQLRETURN SQL_API SQLBindParameter(SQLHSTMT statement, SQLUSMALLINT which, SQLSM
 SQLRETURN SQL_API TEXT(SQLTables)(SQLHSTMT statement, SQLCHAR *catalog, SQLSMALLINT catalog_length, SQLCHAR *schema, SQLSMALLINT schema_length, SQLCHAR *table, SQLSMALLINT table_length, SQLCHAR *type, SQLSMALLINT type_length)
 {
 	Log("SQLTables");
+	/* (the driver manager's answer, where there is one) */
+	if (statement == SQL_NULL_HSTMT)
+		return SQL_INVALID_HANDLE;
 	ClearErrors();
 	s_row = 0;
 	return SQL_SUCCESS;
@@ -564,6 +605,8 @@ SQLRETURN SQL_API TEXT(SQLTables)(SQLHSTMT statement, SQLCHAR *catalog, SQLSMALL
 SQLRETURN SQL_API SQLNumResultCols(SQLHSTMT statement, SQLSMALLINT *count)
 {
 	Log("SQLNumResultCols");
+	if (Failing(kColumnsNotCounted))
+		return SQL_ERROR;
 	*count = COLUMNS;
 	return SQL_SUCCESS;
 }
@@ -571,6 +614,8 @@ SQLRETURN SQL_API SQLNumResultCols(SQLHSTMT statement, SQLSMALLINT *count)
 SQLRETURN SQL_API SQLRowCount(SQLHSTMT statement, SQLLEN *count)
 {
 	Log("SQLRowCount");
+	if (Failing(kRecordsNotCounted))
+		return SQL_ERROR;
 	*count = 3;
 	return SQL_SUCCESS;
 }
