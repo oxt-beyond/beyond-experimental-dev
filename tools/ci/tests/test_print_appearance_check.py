@@ -811,7 +811,7 @@ class EngineSource(unittest.TestCase):
         self.assertIn('return !s_light_appearance_forced && OXTMacPlatformAppAppearanceIsDark();',
                       body(system, 'bool OXTPlatformGetSystemAppearanceIsDark(void)'))
         self.assertIn('if (OXTPlatformLightAppearanceIsForced() || !OXTMacPlatformSystemStyleIsDark())', system)
-        theme = body(source('mac-theme.mm'), 'bool OXTPlatformGetControlThemePropColor(')
+        theme = body(source('mac-theme.mm'), 'static bool OXTMacThemeGetColor(')
         self.assertRegex(theme, r'if \(OXTPlatformLightAppearanceIsForced\(\)\)\s*'
                                 r'p_state \|= kOXTPlatformControlStateLightAppearance;')
 
