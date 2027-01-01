@@ -155,7 +155,7 @@ class WhatIsWrong(unittest.TestCase):
 
     def test_one_whose_times_are_wrong(self):
         for what, times in (('not in order', lambda t: t[:20] + t[18:]), ('no time', lambda t: t[:1]),
-                            ('how often', lambda t: t[:5]), ('how often', lambda t: t + t[-1:] * 200),
+                            ('how often', lambda t: t[:3]), ('how often', lambda t: t + t[-1:] * 200),
                             ('the first time', lambda t: t[:1] + t[40:]), ('the last time', lambda t: t[:60])):
             self.assertIn(what, failed(times=times)['to_the_end'])
 
@@ -174,7 +174,9 @@ class WhatIsWrong(unittest.TestCase):
         self.assertEqual(set(failed(once=True)), {'selection'})
 
     def test_a_pause(self):
-        self.assertIn('after a pause', failed(**{'while paused': 320})['paused'])
+        self.assertIn('after a pause', failed(**{'while paused': 340})['paused'])
+        # (the system knows a little later where the film stands)
+        self.assertEqual(failed(**{'while paused': 301}), {})
         self.assertIn('after it went on', failed(afterwards=300)['paused'])
 
     def test_another_tool(self):

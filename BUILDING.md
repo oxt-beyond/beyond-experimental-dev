@@ -2772,6 +2772,17 @@ probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
 a call with the Java environment of another thread, or with an object that
 is gone, otherwise works most of the time. Both can be ticked at once.
 
+On a phone in Arabic, Persian or Bengali, Java writes a number in other
+digits than the 0 to 9 that the engine, SQLite and a page read, where nobody
+asks it for those. The tests of what a phone tells the engine
+(`core/engine/phone-commands`, `android-notifications` and
+`android-browsers`) therefore run a second time, in the job of the engine
+built here, with the app in Arabic: `android_tests.py run --language ar-EG
+--only <regex>`. Android can have one app in another language than the phone
+from version 13 on, and a run fails when the app itself does not say that it
+is in that language. To run all tests in another language, start the
+workflow by hand with a `language`.
+
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
 through hundreds of cases therefore asks `TestTakesCase`
@@ -4450,17 +4461,20 @@ it and a program for Wayland beside it: the accents that are typed, what is
 copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
 the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
-with IBus into fields whose handlers take longer than the next key, over the bus
-of the session and over the display (the workflows do the second once more with
-Ubuntu 26.04's libX11). The last compares what the two draw, print
+with IBus and with Fcitx into fields whose handlers take longer than the next
+key, over the bus of the session and over the display, and looks where the
+letters that a syllable can be are listed. Over the display it also goes to and
+fro between two windows, and quits the app (the workflows do this way once more
+with Ubuntu 26.04's libX11). The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
-where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
+where the theme draws, and nowhere else. They need Xvfb, xdotool, xwininfo, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,
 `gnome-settings-daemon`, `ibus`, `python3-gi`, `gir1.2-gtk-3.0`,
 `gstreamer1.0-plugins-good`, `gstreamer1.0-x` and IBus's part for the engine's
 GTK (`ibus-gtk3`, or `ibus-gtk` for the GTK 2 build), which
-`input_method_check.py` needs as well, with `ibus-hangul`, `ibus-m17n` and
-`m17n-db`. `gnome_check.py` takes the browser widget
+`input_method_check.py` needs as well, with `ibus-hangul`, `ibus-m17n`,
+`m17n-db`, `fcitx5`, `fcitx5-hangul`, `fcitx5-m17n` and Fcitx's part
+(`fcitx5-frontend-gtk3` or `fcitx5-frontend-gtk2`). `gnome_check.py` takes the browser widget
 from the build folder or the package that the engine is in, with CEF, or else
 `libwebkit2gtk-4.1-0`.
 

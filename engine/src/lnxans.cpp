@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "lnxdc.h"
+#include "lnx-inputwait.h"
 #include "lnxpsprinter.h"
 #include "lnxans.h"
 #include "nomemory.h"
@@ -520,11 +521,18 @@ GtkWidget * create_open_dialog (OXTStringRef p_title , GtkFileChooserAction acti
 
 
 
+// (The fields of GTK's dialogs have the input method that the engine has)
+static bool input_method_is_of_x11(void)
+{
+	return ((OXTScreenDC *)OXTscreen) -> IME_IsOfX11();
+}
+
 static gboolean gtk_idle_callback (gpointer data)
 {
 	OXTscreen -> expose();
 	// (the dialog's loop runs in place of the engine's own)
 	OXTS_answerendsignal();
+	OXTLinuxInputMethodWait::GoesOn();
 #ifdef _LINUX_GTK3
 	file_dialog_size_opened();
 #endif
@@ -590,6 +598,8 @@ static OXTStringRef copy_typed_filename(GtkWidget *p_dialog)
 
 void run_dialog(GtkWidget *dialog, OXTStringRef &r_value)
 {
+	OXTLinuxInputMethodWait t_wait(input_method_is_of_x11(), OXTLinuxInputMethodWait::kDialog);
+
 	// TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
@@ -657,7 +667,8 @@ void run_dialog(GtkWidget *dialog, OXTStringRef &r_value)
 
 void close_dialog ( GtkWidget *dialog ) 
 {
-	
+	OXTLinuxInputMethodWait t_wait(input_method_is_of_x11());
+
 	gtk_widget_destroy(dialog);
 #ifdef _LINUX_GTK3
 	file_dialog_size_closed();
@@ -1104,6 +1115,7 @@ bool OXTA_color(OXTStringRef p_title, OXTColor p_initial_color, bool p_as_sheet,
 
 	gtk_color_selection_set_current_color  ( colorsel, &gdk_color ) ;
 
+	OXTLinuxInputMethodWait t_wait(input_method_is_of_x11(), OXTLinuxInputMethodWait::kDialog);
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
 
@@ -1271,6 +1283,7 @@ OXTPrinterDialogResult OXTA_gtk_printer_setup ( PSPrinterSettings &p_settings )
 	gtk_print_unix_dialog_set_page_setup(dialog, t_setup);
 	g_object_unref(t_setup);
     
+	OXTLinuxInputMethodWait t_wait(input_method_is_of_x11(), OXTLinuxInputMethodWait::kDialog);
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
 	ret_code = gtk_dialog_run(GTK_DIALOG (dialog)) ;
@@ -1370,6 +1383,7 @@ OXTPrinterDialogResult OXTA_gtk_page_setup (PSPrinterSettings &p_settings)
 	gtk_page_setup_unix_dialog_set_page_setup(GTK_PAGE_SETUP_UNIX_DIALOG(dialog), t_setup);
 	g_object_unref(t_setup);
 
+	OXTLinuxInputMethodWait t_wait(input_method_is_of_x11(), OXTLinuxInputMethodWait::kDialog);
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
 	

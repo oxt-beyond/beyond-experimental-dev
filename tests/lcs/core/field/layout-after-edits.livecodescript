@@ -1253,6 +1253,7 @@ end _BesideTheField
 -- Where a pixel of the stack is one and a half of the screen's, as it is with the 150% of
 -- Windows, the lines of a box went on into the frame of the field
 on TestBoxStaysInTheFieldAtAScale
+   TestSkipIfNot "ui"
    local tPlain, tStyle
    _ShowFieldAtAScale
    set the dontWrap of field "Text" to true

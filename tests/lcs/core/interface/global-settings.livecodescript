@@ -98,7 +98,12 @@ on TestAMoveWaitsForTheLock
    wait 100 milliseconds with messages
    TestAssertIs "locked", the loc of button "Moves", "50,50"
    unlock moves
-   wait 200 milliseconds with messages
+   -- (a busy phone sleeps through a wait of this length at times, and the
+   -- wait ends without a step of the move then)
+   repeat 20 times
+      wait 50 milliseconds with messages
+      if the loc of button "Moves" is "90,70" then exit repeat
+   end repeat
    TestAssertIs "unlocked", the loc of button "Moves", "90,70"
    delete stack "GlobalSettings"
 end TestAMoveWaitsForTheLock

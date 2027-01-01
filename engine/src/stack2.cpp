@@ -919,6 +919,7 @@ void OXTStack::stopedit()
 	// The group takes back what is on its card, in the order that it has there. What
 	// is not on it any more, as a group that was removed from the card, stays with the
 	// stack, as it does when it is removed from any other card.
+	OXTObject *oldcard = curcard;
 	OXTControl *t_controls = NULL;
 	OXTObjptr *t_refs = curcard->getobjptrs();
 	if (t_refs != NULL)
@@ -933,7 +934,7 @@ void OXTStack::stopedit()
 				t_control->remove(controls);
 				t_control->appendto(t_controls);
 			}
-			else if (t_control != NULL && t_control->getparent() == curcard)
+			else if (t_control != NULL && t_control->getparent() == oldcard)
 				t_control->setparent(this);
 			t_ref = t_ref->next();
 		}
@@ -955,7 +956,6 @@ void OXTStack::stopedit()
 		t_control->appendto(controls);
 	}
 	cards = savecards;
-	OXTObject *oldcard = curcard;
 	curcard = savecard;
 	OXTGroupHandle t_edited = editing->GetHandle();
 	editing = NULL;

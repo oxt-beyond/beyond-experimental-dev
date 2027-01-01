@@ -479,6 +479,7 @@ public:
 	int32_t getlayoutwidth(void) const;
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
+	int32_t gettextx(void) const;
 	int32_t gettexty(void) const;
 	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
@@ -542,6 +543,10 @@ public:
 	virtual bool getcompositionrange(findex_t& si, findex_t& ei);
 	void deletecomposition();
 	Boolean getcompositionrect(OXTRectangle &r, findex_t offset);
+	// Where the insertion point is, in the card's coordinates, or false if the field has none. In
+	// what is being composed it is that many characters from the start, or where the input method
+	// has it (-1)
+	bool getcaretrect(OXTRectangle &r, findex_t offset = -1);
 	void syncfonttokeyboard();
 	void verifyindex(OXTParagraph *top, findex_t &si, bool p_is_end);
 	

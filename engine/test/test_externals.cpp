@@ -40,6 +40,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <cstring>
 #include <map>
 
+#if defined(__HAS_CORE_FOUNDATION__)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+
 // The older table. (Its type is in externalv0.cpp, and in the source of each external)
 typedef char *(*OlderCall)(const char *arg1, const char *arg2, const char *arg3, int *retval);
 extern OlderCall OXTcbs[];
@@ -503,6 +507,59 @@ TEST_F(externals, variable_gives_a_number_as_another_kind)
 	EXPECT_EQ("1.234500e+03", t_number.text(kOXTExternalValueOptionScientificNumberFormat));
 	EXPECT_EQ("1234.5", t_number.text(kOXTExternalValueOptionCompactNumberFormat));
 }
+
+#if defined(__HAS_CORE_FOUNDATION__)
+// What an external that is made with lcidlc gives on a Mac: an NSNumber, an NSString and so on,
+// which the plain C of the system has as these
+template <class T> OXTExternalError store_of_mac(const Variable& p_variable, OXTExternalValueOptions p_options, T p_value)
+{
+	return engine.variable_store(p_variable, p_options, &p_value);
+}
+
+template <class T> OXTExternalError append_of_mac(const Variable& p_variable, OXTExternalValueOptions p_options, T p_value)
+{
+	return engine.variable_append(p_variable, p_options, &p_value);
+}
+
+TEST_F(externals, variable_has_what_a_mac_gives)
+{
+	Variable t_variable("before");
+	int t_whole = -7;
+	double t_half = 7.5;
+	OXTAutoCustomPointer<const void, CFRelease> t_seven(CFNumberCreate(nil, kCFNumberIntType, &t_whole));
+	OXTAutoCustomPointer<const void, CFRelease> t_real(CFNumberCreate(nil, kCFNumberDoubleType, &t_half));
+	OXTAutoCustomPointer<const void, CFRelease> t_text(CFStringCreateWithCString(nil, "text", kCFStringEncodingUTF8));
+	OXTAutoCustomPointer<const void, CFRelease> t_bytes(CFDataCreate(nil, (const UInt8 *)"bytes", 5));
+
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_seven));
+	EXPECT_EQ("-7", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_real));
+	EXPECT_EQ("7.5", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSString, *t_text));
+	EXPECT_EQ("text", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSData, *t_bytes));
+	EXPECT_EQ("bytes", t_variable.text());
+
+	// A yes, which is [NSNumber numberWithBool: YES], was a random number, and so was nil
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanTrue));
+	EXPECT_EQ("1", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanFalse));
+	EXPECT_EQ("0", t_variable.text());
+	for (OXTExternalValueOptions t_as : { kOXTExternalValueOptionAsNSNumber, kOXTExternalValueOptionAsNSString, kOXTExternalValueOptionAsNSData })
+	{
+		t_variable.store("before");
+		EXPECT_EQ(kOXTExternalErrorNone, store_of_mac<const void *>(t_variable, t_as, nil));
+		EXPECT_EQ("", t_variable.text());
+	}
+
+	// They are the same at the end of another text
+	t_variable.store("a");
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_seven));
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSString, *t_text));
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanTrue));
+	EXPECT_EQ("a-7text1", t_variable.text());
+}
+#endif
 
 TEST_F(externals, variable_says_what_it_is)
 {

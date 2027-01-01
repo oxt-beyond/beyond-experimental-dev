@@ -277,6 +277,10 @@ uindex_t OXTStackIdCache::FindBucketAfterRehash(uint32_t p_id, hash_t p_hash)
 	uindex_t t_capacity;
 	t_capacity = __kOXTValueHashTableSizes[m_capacity_idx];
 
+	// (A table that was made for one more has a place for it)
+	if (t_capacity == 0)
+		return UINDEX_MAX;
+
 	uindex_t t_h1;
 #if defined(__ARM__) && 0 // TODO
 	t_h1 = __OXTHashFold(p_hash, m_capacity_idx);
@@ -490,6 +494,13 @@ OXTControl *OXTStack::getcontrolid(Chunk_term type, uint4 inid, bool p_recurse)
 		while (tobj != savecontrols);
 	}
 	return NULL;
+}
+
+// (It is here, and not where the editing begins and ends, because the files of the cards need this
+// one, and this one none of them)
+bool OXTStack::iscardofediting(OXTObject *p_card)
+{
+	return editing != NULL && p_card == curcard;
 }
 
 // (What is in a group can have the same id as what is on a card: the controls of a background

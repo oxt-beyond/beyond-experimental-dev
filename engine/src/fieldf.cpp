@@ -1790,15 +1790,18 @@ void OXTField::deletecomposition()
 
 Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 {
+	return composing && getcaretrect(r, offset);
+}
+
+bool OXTField::getcaretrect(OXTRectangle &r, findex_t offset)
+{
 	findex_t si,ei;
-	if (!composing)
-		return False;
 	OXTParagraphCursorRect t_rect;
 	OXTParagraph *pgptr = NULL;
 	if (composelength)
 	{
 		if (offset > composelength)
-			return False;
+			return false;
 		if (offset == -1)
 			offset = composecursorindex;
 		si = composeoffset+offset;
@@ -1810,7 +1813,7 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 	else
 	{
 		if (!focusedparagraph)
-			return False;
+			return false;
 		pgptr = focusedparagraph;
 		// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect ignoring any space.
 		t_rect = pgptr->getcursorrect(-1, fixedheight, false);
@@ -1820,5 +1823,5 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 	t_rect.x += getcontentx();
 	t_rect.y += getcontenty() + paragraphtoy(pgptr);
 	r = OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
-	return True;
+	return true;
 }

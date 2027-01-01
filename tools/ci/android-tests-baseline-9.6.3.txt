@@ -195,6 +195,9 @@ lcs: core/engine-lcb/touches: TestDeletedWidgetWithASecondFinger  # 9.6.3 ends a
 lcs: core/engine-lcb/touches: TestWidgetHiddenByItsOwnHandler  # 9.6.3 tells a widget that its own handler hides of a finger that is lifted already, and the next widget of one that is not there; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/engine/android-ads: TestAdThatIsNotThere  # 9.6.3 ends when an ad that is not there is shown or hidden, and reads its place as two parameters; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/android-ads: TestAdsWithoutAKey  # 9.6.3 reads the place of an ad as two parameters; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/android-browsers: TestJavaScriptInABrowserControl  # 9.6.3 takes what a page says in a thread beside its own, which can damage its memory; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/android-browsers: TestJavaScriptInAWidget  # 9.6.3 takes what a page says in a thread beside its own, which can damage its memory; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/android-browsers: TestWhatAPageCalls  # 9.6.3 takes what a page says in a thread beside its own, which can damage its memory; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/default-stack: TestAHandlerDeletesAStackThatCannotBeMade  # 9.6.3 stops when a closeCard or closeStack handler deletes the stack that create stack cannot make
 lcs: core/engine/default-stack: TestAStackThatCannotBeMade  # 9.6.3 leaves another defaultStack behind when create stack cannot make a stack
 - lcs: core/engine/default-stack: TestGoing  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -544,6 +547,8 @@ lcs: core/field/scrollbar-drag: TestScrollbarDragGoesToAnotherCard  # 9.6.3 stop
 lcs: core/field/scrollbar-drag: TestScrollbarDragIsSentAsBefore  # 9.6.3 sends the first scrollbarDrag of a change of the text before the last scroll is known; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragOfUndoDeletesTheField  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragTakesTheScrollbarsAway  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/selection-scrolled: TestColorBehindAShortLine  # 9.6.3 ends the color of a selection in the midst of a field that is scrolled to the right; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/selection-scrolled: TestColorOfAHilitedLine  # 9.6.3 ends the color of a hilited line in the midst of a field that is scrolled to the right; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/styledText-blocks: TestStyledTextListsInLists  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextParagraphsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextRunsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)

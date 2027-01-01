@@ -1,2 +1,0 @@
-- `ungroup`: a handler of `selectedObjectChanged` that sets `the editBackground` to true while the group is taken apart no longer ends the engine. The group is not edited then, and the `editBackground` stays false (oxt-beyond/beyond-experimental-dev#109)
-- Fields: a handler of `openField` or `focusIn` that takes the group of the field from the card no longer ends the engine. Nothing is selected then, and the field takes the focus again when its group is back on a card (oxt-beyond/beyond-experimental-dev#109)
