@@ -44,7 +44,7 @@ class OXTError
 public:
 	OXTError()
 	{
-		/* UNCHECKED */ OXTStringCreateMutable(0, &buffer);
+		OXTMust(OXTStringCreateMutable(0, &buffer));
 		errorline = errorpos = 0;
 		depth = 0;
 		thrown = False;
@@ -96,6 +96,8 @@ public:
 
 private:
 	void doadd(uint2 id, uint2 line, uint2 pos, OXTStringRef token);
+	void setbuffer(OXTStringRef p_text);
+	int nomemory(void) const;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

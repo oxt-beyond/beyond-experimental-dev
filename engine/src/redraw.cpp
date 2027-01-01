@@ -80,7 +80,8 @@ static bool tilecache_device_renderer(OXTTileCacheDeviceRenderCallback p_callbac
 	OXTGContextConcatCTM(p_target, t_transform);
 	
 	OXTGraphicsContext *t_gfx_context;
-	/* UNCHECKED */ t_gfx_context = new (nothrow) OXTGraphicsContext(p_target);
+	t_gfx_context = new (nothrow) OXTGraphicsContext(p_target);
+	OXTMust(t_gfx_context != nullptr);
 	
 	OXTRectangle t_user_rect;
 	t_user_rect = OXTRectangleGetTransformedBounds(p_rectangle, OXTGAffineTransformInvert(t_transform));

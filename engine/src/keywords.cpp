@@ -378,7 +378,13 @@ Parse_stat OXTLocaltoken::parse(OXTScriptPoint &sp)
 				}
                 // PM-2015-01-30: [[ Bug 14439 ]] Make sure minus sign is not ignored when assigning value to var at declaration
                 if (t_is_minus)
-                    /* UNCHECKED */ OXTStringFormat((OXTStringRef&)&init, "-%@", sp.gettoken_stringref());
+                {
+                    if (!OXTStringFormat((OXTStringRef&)&init, "-%@", sp.gettoken_stringref()))
+                    {
+                        OXTperror->add(PE_OUTOFMEMORY, sp);
+                        return PS_ERROR;
+                    }
+                }
                 else
                 {
                     /* Use the name form of the token to ensure initializers are
@@ -425,7 +431,7 @@ Parse_stat OXTLocaltoken::parse(OXTScriptPoint &sp)
 
 		OXTAutoValueRef t_init_value;
 		if (initialised)
-			/* UNCHECKED */ t_init_value = *init;
+			t_init_value = *init;
 		else
 			t_init_value = kOXTNull;
 
@@ -630,6 +636,7 @@ Parse_stat OXTIf::parse(OXTScriptPoint &sp)
 				thenstatements = curstatement = newstatement;
 			else
 			{
+				OXTAssert(curstatement != NULL);
 				curstatement->setnext(newstatement);
 				curstatement = newstatement;
 			}
@@ -653,6 +660,7 @@ Parse_stat OXTIf::parse(OXTScriptPoint &sp)
 				elsestatements = curstatement = newstatement;
 			else
 			{
+				OXTAssert(curstatement != NULL);
 				curstatement->setnext(newstatement);
 				curstatement = newstatement;
 			}
@@ -982,6 +990,7 @@ Parse_stat OXTRepeat::parse(OXTScriptPoint &sp)
 			statements = curstatement = newstatement;
 		else
 		{
+			OXTAssert(curstatement != NULL);
 			curstatement->setnext(newstatement);
 			curstatement = newstatement;
 		}
@@ -1276,6 +1285,7 @@ Parse_stat OXTSwitch::parse(OXTScriptPoint &sp)
 			statements = curstatement = newstatement;
 		else
 		{
+			OXTAssert(curstatement != NULL);
 			curstatement->setnext(newstatement);
 			curstatement = newstatement;
 		}

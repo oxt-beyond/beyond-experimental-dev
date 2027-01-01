@@ -78,7 +78,7 @@ OXTLocaleRef OXTS_getsystemlocale()
     if (!OXTStringCreateWithCString(t_name, &t_locale_name) ||
         !OXTLocaleCreateWithName(*t_locale_name, t_locale))
     {
-        /* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale);
+        OXTMust(OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale));
     }
     return t_locale;
 }

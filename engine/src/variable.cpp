@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "variable.h"
 #include "literal.h"
+#include "nomemory.h"
 
 #include <utility>
 
@@ -272,8 +273,8 @@ bool OXTVariable::decode(void *p_buffer, uindex_t p_size)
             OXTAutoStringRef t_value;
             t_stat = IO_read_stringref_legacy(&t_value, t_stream, false);
 
-            if (t_stat == IO_NORMAL)
-                /* UNCHECKED */ setvalueref(*t_value);
+            if (t_stat == IO_NORMAL && !setvalueref(*t_value))
+                t_stat = IO_ERROR;
         }
         break;
         case kOXTEncodedValueTypeNumber:
@@ -395,6 +396,15 @@ void OXTVariable::setnvalue(real8 p_number)
     value . double_value = p_number;
 }
 
+// OXT-Beyond: whether a variable could be changed. If there was no memory for that, it is as it was,
+// and the script is told so once the statement is over: not all of those who change one look at
+// what comes back.
+static bool is_changed(bool p_is_done)
+{
+    OXTOrTellIfNoMemory(p_is_done);
+    return p_is_done;
+}
+
 bool OXTVariable::setvalueref(OXTValueRef p_value)
 {
 	return setvalueref({}, false, p_value);
@@ -406,24 +416,17 @@ bool OXTVariable::setvalueref(OXTSpan<OXTNameRef> p_path, bool p_case_sensitive,
 	{
 		OXTValueRef t_new_value;
 		if (!OXTValueCopy(p_value, t_new_value))
-			return false;
+			return is_changed(false);
         
 		OXTExecTypeRelease(value);
 		OXTExecTypeSetValueRef(value, t_new_value);
 		return true;
 	}
 
-	if (!converttomutablearray())
-		return false;
-
     OXTAutoValueRef t_copied_value;
-    if (!OXTValueCopy(p_value, &t_copied_value))
-        return false;
-
-    if (OXTArrayStoreValueOnPath(value . arrayref_value, p_case_sensitive, p_path, *t_copied_value))
-		return true;
-
-	return false;
+    return is_changed(converttomutablearray() &&
+                      OXTValueCopy(p_value, &t_copied_value) &&
+                      OXTArrayStoreValueOnPath(value . arrayref_value, p_case_sensitive, p_path, *t_copied_value));
 }
 
 OXTValueRef OXTVariable::getvalueref(void)
@@ -433,7 +436,8 @@ OXTValueRef OXTVariable::getvalueref(void)
         if (!OXTExecTypeIsValueRef(value . type))
         {
             OXTExecContext ctxt(nil, nil, nil);
-            /* UNCHECKED */ OXTExecTypeConvertAndReleaseAlways(ctxt, value . type, &value, kOXTExecValueTypeValueRef, &value);
+            OXTExecTypeConvertAndReleaseAlways(ctxt, value . type, &value, kOXTExecValueTypeValueRef, &value);
+            OXTMust(!ctxt . HasError());
             // SN-2014-07-28: [[ Bug 12937 ]] The value stored is now a valueRef
             value . type = kOXTExecValueTypeValueRef;
         }
@@ -483,8 +487,7 @@ bool OXTVariable::eval(OXTExecContext& ctxt, OXTSpan<OXTNameRef> p_path, OXTValu
 
 bool OXTVariable::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
-    OXTExecTypeCopy(value, r_value);
-    return true;
+    return OXTExecTypeCopy(value, r_value);
 }
 
 bool OXTVariable::eval_ctxt(OXTExecContext& ctxt, OXTSpan<OXTNameRef> p_path, OXTExecValue& r_value)
@@ -526,8 +529,10 @@ bool OXTVariable::give_value(OXTExecContext& ctxt, OXTExecValue p_value, OXTVari
     
     if (OXTExecTypeIsValueRef(p_value . type))
     {
-        setvalueref(p_value . valueref_value);
+        bool t_success = setvalueref(p_value . valueref_value);
         OXTValueRelease(p_value . valueref_value);
+        if (!t_success)
+            return false;
     }
     else
     {
@@ -800,7 +805,8 @@ bool OXTVariable::replace_data(OXTExecContext& ctxt, OXTDataRef p_replacement, O
             return false;
             
         // We are now sure to have a dataref in our ExecValue
-        OXTDataReplace(value . dataref_value, p_range, (OXTDataRef)p_replacement);
+        if (!is_changed(OXTDataReplace(value . dataref_value, p_range, (OXTDataRef)p_replacement)))
+            return false;
         
         synchronize(ctxt, true);
         
@@ -824,7 +830,7 @@ bool OXTVariable::replace_data(OXTExecContext& ctxt, OXTDataRef p_replacement, O
     }
         
     OXTValueRelease(t_current_value_as_data);
-    return false;
+    return is_changed(false);
 }
 
 bool OXTVariable::replace_string(OXTExecContext& ctxt, OXTStringRef p_replacement, OXTRange p_range, OXTSpan<OXTNameRef> p_path)
@@ -835,7 +841,8 @@ bool OXTVariable::replace_string(OXTExecContext& ctxt, OXTStringRef p_replacemen
             return false;
         
         // We are now sure to have a stringref in our ExecValue
-        OXTStringReplace(value . stringref_value, p_range, p_replacement);
+        if (!is_changed(OXTStringReplace(value . stringref_value, p_range, p_replacement)))
+            return false;
         
         synchronize(ctxt, true);
         
@@ -859,7 +866,7 @@ bool OXTVariable::replace_string(OXTExecContext& ctxt, OXTStringRef p_replacemen
     }
     
     OXTValueRelease(t_current_value_as_string);
-    return false;
+    return is_changed(false);
 }
 
 bool OXTVariable::replace(OXTExecContext& ctxt, OXTValueRef p_replacement, OXTRange p_range, OXTSpan<OXTNameRef> p_path)
@@ -899,7 +906,7 @@ bool OXTVariable::remove(OXTExecContext& ctxt, OXTSpan<OXTNameRef> p_path)
 			if (!isdigit(OXTStringGetNativeCharAtIndex(t_name_string, 1)) && OXTStringGetNativeCharAtIndex(t_name_string, 1) != '#')
 			{
 				OXTAutoStringRef t_env;
-				/* UNCHECKED */ OXTStringCopySubstring(OXTNameGetString(*name), OXTRangeMake(1, OXTStringGetLength(t_name_string)), &t_env);
+				OXTMust(OXTStringCopySubstring(OXTNameGetString(*name), OXTRangeMake(1, OXTStringGetLength(t_name_string)), &t_env));
 				OXTS_unsetenv(*t_env);
 			}
 		}
@@ -908,13 +915,12 @@ bool OXTVariable::remove(OXTExecContext& ctxt, OXTSpan<OXTNameRef> p_path)
 	if (value . type != kOXTExecValueTypeArrayRef)
 		return true;
     
-	if (!converttomutablearray())
+	if (!is_changed(converttomutablearray()))
 		return false;
     
-	OXTArrayRemoveValueOnPath(value . arrayref_value, ctxt . GetCaseSensitive(), p_path);
-    
+	// (It also fails where there is nothing to remove, which is no error)
+	OXTOrTellIfNoMemory(OXTArrayRemoveValueOnPath(value . arrayref_value, ctxt . GetCaseSensitive(), p_path));
 	return true;
-    
 }
 
 
@@ -949,8 +955,18 @@ bool OXTVariable::converttomutablestring(OXTExecContext& ctxt)
 		OXTStringRef t_string = nil;
         
         // If we have nothing stored, we don't try to convert - but we may need to release kOXTNull in case it has been stored
-        if (value . type != kOXTExecValueTypeNone)
+        if (value . type == kOXTExecValueTypeDataRef)
+        {
+            // (Data stays what it is if there is no memory for a text that long)
+            if (!ctxt . ConvertToString(value . dataref_value, t_string))
+                return is_changed(false);
+            OXTExecTypeRelease(value);
+        }
+        else if (value . type != kOXTExecValueTypeNone)
+        {
             OXTExecTypeConvertAndReleaseAlways(ctxt, value . type, &value, kOXTExecValueTypeStringRef, &t_string);
+            value = OXTExecValue();
+        }
         else
             OXTExecTypeRelease(value);
         
@@ -981,7 +997,7 @@ bool OXTVariable::converttomutablestring(OXTExecContext& ctxt)
             value . stringref_value = t_mutable_string;
             return true;
         }
-        return false;
+        return is_changed(false);
     }
     return true;
 }
@@ -994,7 +1010,10 @@ bool OXTVariable::converttomutabledata(OXTExecContext& ctxt)
         
         // If we have nothing stored, we don't try to convert - but we may need to release kOXTNull in case it has been stored
         if (value . type != kOXTExecValueTypeNone)
+        {
             OXTExecTypeConvertAndReleaseAlways(ctxt, value . type, &value, kOXTExecValueTypeStringRef, &(&t_string));
+            value = OXTExecValue();
+        }
         else
             OXTExecTypeRelease(value);
         
@@ -1015,7 +1034,11 @@ bool OXTVariable::converttomutabledata(OXTExecContext& ctxt)
         {
             OXTDataRef t_data;
             if (!ctxt . ConvertToData(*t_string, t_data))
-                return false;
+            {
+                // (The text stays if there is no memory for its data)
+                OXTExecTypeSetValueRef(value, t_string . Take());
+                return is_changed(false);
+            }
             
             OXTExecTypeSetValueRef(value, t_data);
         }
@@ -1029,7 +1052,7 @@ bool OXTVariable::converttomutabledata(OXTExecContext& ctxt)
             value . dataref_value = t_mutable_data;
             return true;
         }
-        return false;
+        return is_changed(false);
     }
     return true;
 }
@@ -1097,7 +1120,7 @@ OXTVariable *OXTGlobalVariablesGetEach(void)
 OXTVariable *OXTVariable::lookupglobal_cstring(const char *p_name)
 {
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithCString(p_name, &t_string);
+    OXTMust(OXTStringCreateWithCString(p_name, &t_string));
 
 	// If we can't find an existing name, then there can be no global with
 	// name 'p_name'.
@@ -1139,9 +1162,9 @@ bool OXTVariable::ensureglobal(OXTNameRef p_name, OXTVariable*& r_var)
 	if (OXTStringGetNativeCharAtIndex(OXTNameGetString(p_name), 0) == '$')
     {
         OXTAutoStringRef t_env;
-        /* UNCHECKED */ OXTStringCopySubstring(OXTNameGetString(p_name),
-                                              OXTRangeMake(1, OXTStringGetLength(OXTNameGetString(p_name))),
-                                              &t_env);
+        OXTMust(OXTStringCopySubstring(OXTNameGetString(p_name),
+                                       OXTRangeMake(1, OXTStringGetLength(OXTNameGetString(p_name))),
+                                       &t_env));
             
         OXTAutoStringRef t_value;
         if (OXTS_getenv(*t_env, &t_value))
@@ -1178,19 +1201,21 @@ void OXTVariable::dosynchronize(OXTExecContext& ctxt, bool p_notify)
         OXTStringRef t_name_string = OXTNameGetString(*name);
 		if (!isdigit(OXTStringGetNativeCharAtIndex(t_name_string, 1)) && OXTStringGetNativeCharAtIndex(t_name_string, 1) != '#')
 		{
-            OXTExecTypeCopy(value, t_value);
+            if (!is_changed(OXTExecTypeCopy(value, t_value)))
+                return;
             OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kOXTExecValueTypeStringRef, &(&t_stringref_value));
             if (!ctxt . HasError())
             {
                 OXTAutoStringRef t_env;
-				/* UNCHECKED */ OXTStringCopySubstring(OXTNameGetString(*name), OXTRangeMake(1, OXTStringGetLength(OXTNameGetString(*name))), &t_env);
+				OXTMust(OXTStringCopySubstring(OXTNameGetString(*name), OXTRangeMake(1, OXTStringGetLength(OXTNameGetString(*name))), &t_env));
 				OXTS_setenv(*t_env, *t_stringref_value);
             }
 		}
 	}
 	else if (is_msg)
     {
-        OXTExecTypeCopy(value, t_value);
+        if (!is_changed(OXTExecTypeCopy(value, t_value)))
+            return;
         OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kOXTExecValueTypeStringRef, &(&t_stringref_value));
         if (!ctxt . HasError())
             OXTB_setmsg(ctxt, *t_stringref_value);
@@ -1214,7 +1239,9 @@ OXTContainer *OXTContainer::createarray(uindex_t p_count)
 {
     // Always ask for room for at least one container, so that there is valid
     // storage to refer to even when a call has no container arguments.
-    void *t_storage = OXTFrameAllocate((p_count != 0 ? p_count : 1) * sizeof(OXTContainer));
+    size_t t_size = (p_count != 0 ? p_count : 1) * sizeof(OXTContainer);
+    OXTAssert(t_size >= sizeof(OXTContainer));
+    void *t_storage = OXTFrameAllocate(t_size);
     if (t_storage == nullptr)
         return nullptr;
     
@@ -1399,7 +1426,8 @@ void OXTVarref::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
     // one the code below gives.
     if (OXTfastpaths && islocal())
     {
-        handler -> getvar(index, False) -> eval_ctxt(ctxt, r_value);
+        if (!handler -> getvar(index, False) -> eval_ctxt(ctxt, r_value))
+            ctxt . Throw();
         return;
     }
     
@@ -1562,7 +1590,7 @@ static bool OXTVarrefKeywordKey(OXTScriptPoint &sp, OXTExpression *&r_key)
 		return false;
 
 	// It does not: the word is the key, and sp goes to the "]"
-	/* UNCHECKED */ sp.next(t_type);
+	(void)sp.next(t_type);
 	r_key = new (nothrow) OXTLiteral(*t_word);
 	return r_key != nullptr;
 }
@@ -1618,7 +1646,10 @@ Parse_stat OXTVarref::parsearray(OXTScriptPoint &sp)
 			OXTExpression *t_current_exp = exp;
 			uindex_t t_dimensions = dimensions;
 			if (!OXTMemoryNewArray(2, exps, t_dimensions))
+			{
+				delete t_new_dimension;
 				return PS_ERROR;
+			}
 			exps[0] = t_current_exp;
 			exps[1] = t_new_dimension;
 			dimensions = t_dimensions;
@@ -1627,7 +1658,10 @@ Parse_stat OXTVarref::parsearray(OXTScriptPoint &sp)
 		{
 			uindex_t t_dimensions = dimensions;
 			if (!OXTMemoryResizeArray(t_dimensions + 1, exps, t_dimensions))
+			{
+				delete t_new_dimension;
 				return PS_ERROR;
+			}
 			exps[dimensions] = t_new_dimension;
 			dimensions = t_dimensions;
 		}

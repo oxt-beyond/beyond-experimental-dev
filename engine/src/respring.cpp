@@ -171,10 +171,11 @@ static Boolean OXTRespringReload(void)
         OXTAutoDataRef t_decompressed;
         {
             OXTAutoDataRef t_compressed;
-            /* UNCHECKED */ OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
-                                                  OXTstartupstack_length,
-                                                  &t_compressed);
-            /* UNCHECKED */ OXTFiltersDecompress(*t_compressed, &t_decompressed);
+            if (!OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
+                                       OXTstartupstack_length,
+                                       &t_compressed) ||
+                !OXTFiltersDecompress(*t_compressed, &t_decompressed))
+                return False;
         }
 
         IO_handle stream = OXTS_fakeopen(OXTDataGetBytePtr(*t_decompressed),

@@ -372,35 +372,35 @@ static void OXTInterfaceDecorationFormat(OXTExecContext& ctxt, const OXTInterfac
         else
         {
 			OXTListRef t_output;
-			/* UNCHECKED */ OXTListCreateMutable(',', t_output);
+			OXTMust(OXTListCreateMutable(',', t_output));
 			
             if (p_input . decorations & WD_TITLE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTtitlestring);
+				OXTMust(OXTListAppendCString(t_output, OXTtitlestring));
 				
             if (p_input . decorations & WD_MENU)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmenustring);
+				OXTMust(OXTListAppendCString(t_output, OXTmenustring));
             if (p_input . decorations & WD_MINIMIZE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTminimizestring);
+				OXTMust(OXTListAppendCString(t_output, OXTminimizestring));
 				
             if (p_input . decorations & WD_MAXIMIZE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmaximizestring);
+				OXTMust(OXTListAppendCString(t_output, OXTmaximizestring));
 		
             if (p_input . decorations & WD_CLOSE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTclosestring);
+				OXTMust(OXTListAppendCString(t_output, OXTclosestring));
 				
             if (p_input . decorations & WD_METAL)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmetalstring);
+				OXTMust(OXTListAppendCString(t_output, OXTmetalstring));
 				
             if (p_input . decorations & WD_UTILITY)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTutilitystring);
+				OXTMust(OXTListAppendCString(t_output, OXTutilitystring));
 			
             if (p_input . decorations & WD_NOSHADOW)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTnoshadowstring);
+				OXTMust(OXTListAppendCString(t_output, OXTnoshadowstring));
 				
             if (p_input . decorations & WD_FORCETASKBAR)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTforcetaskbarstring);
+				OXTMust(OXTListAppendCString(t_output, OXTforcetaskbarstring));
 				
-            /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_output, r_output);
+            OXTMust(OXTListCopyAsStringAndRelease(t_output, r_output));
 			return;
         }
     }
@@ -1193,7 +1193,7 @@ void OXTStack::SetMainStack(OXTExecContext& ctxt, OXTStringRef p_main_stack)
 	OXTStack *stackptr = nil;
 
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(p_main_stack, &t_name);
+	OXTMust(OXTNameCreate(p_main_stack, &t_name));
 	if ((stackptr = OXTdispatcher -> findstackname(*t_name)) == nil)
 	{
 		ctxt . LegacyThrow(EE_STACK_NOMAINSTACK);
@@ -1361,7 +1361,7 @@ void OXTStack::SetSubstacks(OXTExecContext& ctxt, OXTStringRef p_substacks)
 			if (tsub == nil)
 			{
 				OXTNewAutoNameRef t_stack_name;
-				/* UNCHECKED */ OXTNameCreate(*t_name_string, &t_stack_name);
+				OXTMust(OXTNameCreate(*t_name_string, &t_stack_name));
 				OXTStack *toclone = OXTdispatcher -> findstackname(*t_stack_name);
 				t_was_mainstack = OXTdispatcher -> ismainstack(toclone) == True;	
 
@@ -1617,14 +1617,14 @@ void OXTStack::GetHcStack(OXTExecContext& ctxt, bool& r_setting)
 void OXTStack::GetSize(OXTExecContext& ctxt, uinteger_t& r_size)
 {
 	uint4 t_size;
-	/* UNCHECKED */ OXTU_stoui4(STACK_SIZE, t_size);
+	OXTU_stoui4(STACK_SIZE, t_size);
 	r_size = t_size;
 }
 
 void OXTStack::GetFreeSize(OXTExecContext& ctxt, uinteger_t& r_size)
 {
 	uint4 t_size;
-	/* UNCHECKED */ OXTU_stoui4(FREE_SIZE, t_size);
+	OXTU_stoui4(FREE_SIZE, t_size);
 	r_size = t_size;
 }
 
@@ -1755,7 +1755,8 @@ void OXTStack::SetFormatForPrinting(OXTExecContext& ctxt, bool setting)
 static Linkatts *copy_link_settings(void)
 {
 	Linkatts *t_links;
-	/* UNCHECKED */ t_links = new (nothrow) Linkatts(OXTInterfaceLinkSettings());
+	t_links = new (nothrow) Linkatts(OXTInterfaceLinkSettings());
+	OXTMust(t_links != nil);
 	if (t_links -> colorname != nil)
 		OXTValueRetain(t_links -> colorname);
 	if (t_links -> hilitecolorname != nil)

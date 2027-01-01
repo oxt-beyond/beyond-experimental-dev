@@ -1250,7 +1250,7 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 				{
 					if (tocount < CT_LINE)
 					{
-						/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
+						target.Reset(new (nothrow) OXTChunk(False));
 						break;
 					}
 					else
@@ -1265,7 +1265,7 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 					if (tocount < CT_LINE)
 					{
 						sp.backup();
-						/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
+						target.Reset(new (nothrow) OXTChunk(False));
 						break;
 					}
 					else
@@ -1280,7 +1280,7 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 		}
 		else
 			sp.backup();
-		/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
+		target.Reset(new (nothrow) OXTChunk(False));
 		if (target->parse(sp, doingthe) != PS_NORMAL)
 		{
 			sp.adderror(PE_PROPERTY_BADCHUNK);

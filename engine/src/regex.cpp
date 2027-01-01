@@ -234,7 +234,8 @@ regexp *OXTR_compile(OXTStringRef exp, bool casesensitive)
 	// If the pattern isn't found with the given flags, then create a new one.
 	if (re == nil)
 	{
-		/* UNCHECKED */ re = new(std::nothrow) regex_t;
+		re = new(std::nothrow) regex_t;
+		OXTMust(re != nullptr);
 		int status;
 		status = regcomp(re, exp, flags);
 		if (status != REG_OKAY)
@@ -263,7 +264,8 @@ regexp *OXTR_compile(OXTStringRef exp, bool casesensitive)
 	}
 	
 	regexp *treg = nil;
-	/* UNCHECKED */ treg = new(std::nothrow) regexp;
+	treg = new(std::nothrow) regexp;
+	OXTMust(treg != nullptr);
 	treg->rexp = re;
 	
 	return treg;

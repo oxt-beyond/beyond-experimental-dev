@@ -881,6 +881,7 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
     
     // Compute the body of the script file.
 	OXTAutoStringRef t_converted;
+	bool t_has_text;
 
 	// MW-2014-10-24: [[ Bug 13791 ]] We need to post-process the generated string on some
 	//   platforms for line-ending conversion so temporarily need a stringref - hence we
@@ -897,28 +898,37 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
         if (t_parent_script != nullptr &&
             t_parent_script->GetObjectId() == 0)
         {
-            OXTStringFormat(&t_script_body,
-                           "script \"%@\" with behavior \"%@\"\n%@",
-                           sptr->getname(),
-                           t_parent_script->GetObjectStack(),
-                           sptr->_getscript());
+            t_has_text = OXTStringFormat(&t_script_body,
+                                        "script \"%@\" with behavior \"%@\"\n%@",
+                                        sptr->getname(),
+                                        t_parent_script->GetObjectStack(),
+                                        sptr->_getscript());
         }
         else
         {
-            OXTStringFormat(&t_script_body, "script \"%@\"\n%@", sptr -> getname(), sptr->_getscript());
+            t_has_text = OXTStringFormat(&t_script_body, "script \"%@\"\n%@", sptr -> getname(), sptr->_getscript());
         }
 
-        OXTStringNormalizeLineEndings(*t_script_body, 
-                                     sptr -> getlineencodingstyle(), 
-                                     false,
-                                     &t_converted, 
-                                     nullptr);
+        if (t_has_text)
+            t_has_text = OXTStringNormalizeLineEndings(*t_script_body, 
+                                                      sptr -> getlineencodingstyle(), 
+                                                      false,
+                                                      &t_converted, 
+                                                      nullptr);
 	}
+
+    // The text to write, in UTF-8. It is made before the file is touched: without memory for it
+    // the file stays as it is
+    OXTAutoStringRefAsUTF8String t_utf8_script;
+    if (!t_has_text || !t_utf8_script . Lock(*t_converted))
+    {
+        OXTScriptResultSet("not enough memory to save the stack");
+        return IO_ERROR;
+    }
     
     // OXT-Beyond: the file is written in place, which keeps its links, its
     // permissions and its owner; so a write that stopped part way (a full
-    // disk, a crash, a power cut) left it cut short, the script lost (seth's
-    // decision 6A, 2026-10-31). A copy of the file as it was is made first,
+    // disk, a crash, a power cut) left it cut short, the script lost. A copy of the file as it was is made first,
     // at "<file>~" as a binary stack's save keeps one: it is put back over
     // the file when the write fails, and deleted once the new text is
     // written, so after a crash or a power cut it is still there. A "~" file
@@ -950,10 +960,6 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
 		OXTScriptResultSet("can't open stack script file");
         return IO_ERROR;
     }
-
-    // Convert the output string to UTF-8
-    OXTAutoStringRefAsUTF8String t_utf8_script;
-    t_utf8_script .Lock(*t_converted);
 
     // Write out the byte-order mark, followed by the script body.
     // OXT-Beyond: and flush it, so that a write the system had held back

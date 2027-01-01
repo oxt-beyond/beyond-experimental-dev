@@ -32,7 +32,7 @@ class OXTLiteral : public OXTExpression
 public:
 	OXTLiteral(OXTValueRef v)
 	{
-		/* UNCHECKED */ value = OXTValueRetain(v);
+		value = OXTValueRetain(v);
 	}
 	~OXTLiteral(void)
 	{

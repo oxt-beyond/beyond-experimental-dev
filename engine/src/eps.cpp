@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "context.h"
+#include "nomemory.h"
 
 
 real8 OXTEPS::xf;
@@ -371,13 +372,19 @@ Boolean OXTEPS::import(OXTStringRef fname, IO_handle stream)
 	size = (uint4)t_file_size;
 	delete[] postscript;
 	postscript = new (nothrow) char[size + 1];
-	if (postscript == nil || IO_read(postscript, size, stream) != IO_NORMAL)
+	if (postscript == nullptr)
+	{
+		size = 0;
+		OXTNoMemoryTellScript();
+		return False;
+	}
+	if (IO_read(postscript, size, stream) != IO_NORMAL)
 		return False;
 	postscript[size] = '\0';
 	uindex_t t_sep;
     OXTStringRef t_fname;
     if (OXTStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_sep))
-        /* UNCHECKED */ OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_sep + 1, OXTStringGetLength(fname)), t_fname);
+        OXTMust(OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_sep + 1, OXTStringGetLength(fname)), t_fname));
     else
         t_fname = OXTValueRetain(fname);
     

@@ -103,7 +103,11 @@ void OXTDateTimeExecConvert(OXTExecContext &ctxt, OXTStringRef p_input, int p_fr
 {
 	if (!OXTD_convert(ctxt, p_input, (Convert_form)p_from_first, (Convert_form)p_from_second, (Convert_form)p_to_first, (Convert_form)p_to_second, r_output))
 	{
-		OXTStringCopy(p_input, r_output);
+		if (!OXTStringCopy(p_input, r_output))
+		{
+			ctxt . Throw();
+			return;
+		}
 		ctxt .SetTheResultToStaticCString("invalid date");
 	}
     // PM-2014-12-01: [[ Bug 14123 ]] Make sure the result is empty if conversion is successful

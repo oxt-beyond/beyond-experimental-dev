@@ -484,7 +484,7 @@ void OXTExecFetchProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, voi
             OXTAutoStringRef t_string;
             if (!ctxt . HasError())
             {
-                OXTStringFormat(&t_string, "%d,%d", t_value[0], t_value[1]);
+                OXTMust(OXTStringFormat(&t_string, "%d,%d", t_value[0], t_value[1]));
                 r_value . stringref_value = OXTValueRetain(*t_string);
                 r_value . type = kOXTExecValueTypeStringRef;
             }
@@ -500,7 +500,7 @@ void OXTExecFetchProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, voi
             OXTAutoStringRef t_string;
             if (!ctxt . HasError())
             {
-                OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value[0], t_value[1], t_value[2], t_value[3]);
+                OXTMust(OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value[0], t_value[1], t_value[2], t_value[3]));
                 r_value . stringref_value = OXTValueRetain(*t_string);
                 r_value . type = kOXTExecValueTypeStringRef;
             }
@@ -1184,15 +1184,21 @@ void OXTExecFetchProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, voi
             if (!ctxt . HasError())
             {
                 OXTListRef t_list;
-                /* UNCHECKED */ OXTListCreateMutable(prop -> type == kOXTPropertyTypeProperLinesOfString ? '\n' : ',', t_list);
+                OXTMust(OXTListCreateMutable(prop -> type == kOXTPropertyTypeProperLinesOfString ? '\n' : ',', t_list));
+                bool t_success = true;
                 uintptr_t t_iterator;
                 t_iterator = 0;
                 OXTValueRef t_element;
-                while(OXTProperListIterate(*t_proper_list, t_iterator, t_element))
-                    /* UNCHECKED */ OXTListAppend(t_list, t_element);
+                while(t_success && OXTProperListIterate(*t_proper_list, t_iterator, t_element))
+                    t_success = OXTListAppend(t_list, t_element);
                 
-                r_value . type = kOXTExecValueTypeStringRef;
-                /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_list, r_value . stringref_value);
+                if (t_success && OXTListCopyAsStringAndRelease(t_list, r_value . stringref_value))
+                    r_value . type = kOXTExecValueTypeStringRef;
+                else
+                {
+                    OXTValueRelease(t_list);
+                    ctxt . Throw();
+                }
             }
         }
         break;

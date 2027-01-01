@@ -337,7 +337,7 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
 					t_length = 2;
 
 				// Now the string is created with the appropriate unicode-capable function
-				OXTStringCreateWithChars(t_unichars, t_length, &t_char);
+				OXTMust(OXTStringCreateWithChars(t_unichars, t_length, &t_char));
 			}
 
 			if (t_event->key.press.state == kOXTEventKeyStateDown || t_event->key.press.state == kOXTEventKeyStatePressed)
@@ -362,7 +362,7 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
 			t_field -> setcompositioncursoroffset(t_event -> ime . compose . offset * 2);
 
 			OXTAutoStringRef t_unichars;
-			OXTStringCreateWithChars((const unichar_t *)t_event->ime.compose.chars, t_event->ime.compose.char_count, &t_unichars);
+			OXTMust(OXTStringCreateWithChars((const unichar_t *)t_event->ime.compose.chars, t_event->ime.compose.char_count, &t_unichars));
 			
 			// MW-2012-02-13: [[ Block Unicode ]] Use the new 'finsert' method in
 			//   unicode mode.

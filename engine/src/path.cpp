@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "pathprivate.h"
 #include "context.h"
+#include "nomemory.h"
 
 #ifdef _WIN32
 #include <crtdbg.h>
@@ -163,7 +164,9 @@ OXTPath *OXTPath::allocate(uint4 p_command_count, uint4 p_point_count)
 	//   rather than 12 - as it changes in 64-bit (OXTPath contains two
 	//   pointers).
 	OXTPath *t_path;
-	t_path = (OXTPath *)malloc(sizeof(OXTPath) + ((p_command_count + 4) & ~3) + p_point_count * 8);
+	if (!OXTMemoryAllocate(sizeof(OXTPath) + ((p_command_count + 4) & ~3) + size_t(p_point_count) * 8, t_path))
+		return nullptr;
+
 	t_path -> f_references = 1;
 	t_path -> f_commands = (uint1 *)t_path + sizeof(OXTPath);
 	t_path -> f_data = (int4 *)t_path + sizeof(OXTPath) / sizeof(int4) + (((p_command_count + 4) & ~3) / 4);
@@ -180,6 +183,7 @@ inline void OXTPath::cache(OXTPath*& pr_cache, uint4 p_command_count, uint4 p_po
 
 	if (pr_cache == NULL)
 		pr_cache = allocate(p_command_count, p_point_count);
+	OXTMust(pr_cache != nullptr);
 
 	pr_cache -> retain();
 }
@@ -224,6 +228,11 @@ OXTPath *OXTPath::create_polyline(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	PATH_BEGIN(t_path)
 		PATH_MOVE_TO_I(points -> x, points -> y, adjust);
@@ -370,6 +379,11 @@ OXTPath *OXTPath::create_polygon(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count + 1, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	PATH_BEGIN(t_path)
 		PATH_MOVE_TO_I(points -> x, points -> y, adjust);
@@ -393,6 +407,11 @@ OXTPath *OXTPath::create_polypolygon(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count + 1, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	bool t_close;
 	t_close = false;
@@ -534,6 +553,7 @@ OXTPath *OXTPath::create_empty(void)
 		OXTPath *t_empty;
 		s_empty_cache = allocate(0, 0);
 		t_empty = s_empty_cache;
+		OXTMust(t_empty != nullptr);
 		PATH_BEGIN(t_empty)
 		PATH_END
 	}

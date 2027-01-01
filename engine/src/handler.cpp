@@ -130,11 +130,11 @@ Parse_stat OXTHandler::newparam(OXTScriptPoint& sp)
 	else
 	{
 		t_is_reference = true;
-		/* UNCHECKED */ OXTStringCopySubstring(t_token, OXTRangeMakeMinMax(1, OXTStringGetLength(t_token)), &t_token_name);
+		OXTMust(OXTStringCopySubstring(t_token, OXTRangeMakeMinMax(1, OXTStringGetLength(t_token)), &t_token_name));
 	}
 
 	OXTNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(*t_token_name, t_name);
+	OXTMust(OXTNameCreate(*t_token_name, t_name));
 
 	// OK-2010-01-11: [[Bug 7744]] - Check existing parsed parameters for duplicates.
 	for (uindex_t i = 0; i < npnames; i++)
@@ -249,7 +249,7 @@ Parse_stat OXTHandler::parse(OXTScriptPoint &sp, Boolean isprop)
 		
     // AL-2014-11-04: [[ Bug 13902 ]] Only define it as a var if it wasn't one of the parameter names.
     if (t_needs_it)
-        /* UNCHECKED */ newvar(OXTN_it, kOXTEmptyName, &m_it);
+        OXTMust(newvar(OXTN_it, kOXTEmptyName, &m_it));
     
 	if (sp.skip_eol() != PS_NORMAL)
 	{
@@ -373,8 +373,9 @@ Exec_stat OXTHandler::exec(OXTExecContext& ctxt, OXTParameter *plist)
 				}
                 
                 OXTVariable *t_new_var;
-                /* UNCHECKED */ OXTVariable::createwithname(i < npnames ? pinfo[i] . name : kOXTEmptyName, t_new_var);
-                /* UNCHECKED */ newparams[i] = new(nothrow) OXTContainer(t_new_var);
+                OXTMust(OXTVariable::createwithname(i < npnames ? pinfo[i] . name : kOXTEmptyName, t_new_var));
+                newparams[i] = new(nothrow) OXTContainer(t_new_var);
+                OXTMust(newparams[i] != nullptr);
                 
 				newparams[i]->give_value(ctxt, t_value);
 			}
@@ -389,8 +390,9 @@ Exec_stat OXTHandler::exec(OXTExecContext& ctxt, OXTParameter *plist)
 				break;
 			}
             OXTVariable *t_new_var;
-            /* UNCHECKED */ OXTVariable::createwithname(i < npnames ? pinfo[i] . name : kOXTEmptyName, t_new_var);
-            /* UNCHECKED */ newparams[i] = new(nothrow) OXTContainer(t_new_var);
+            OXTMust(OXTVariable::createwithname(i < npnames ? pinfo[i] . name : kOXTEmptyName, t_new_var));
+            newparams[i] = new(nothrow) OXTContainer(t_new_var);
+            OXTMust(newparams[i] != nullptr);
 		}
 	}
 	if (err)
@@ -430,11 +432,11 @@ Exec_stat OXTHandler::exec(OXTExecContext& ctxt, OXTParameter *plist)
 			//   is made with
 			if (OXTfastpaths)
 			{
-				/* UNCHECKED */ OXTVariable::createwithinit(vinfo[i] . name, vinfo[i] . init, vars[i]);
+				OXTMust(OXTVariable::createwithinit(vinfo[i] . name, vinfo[i] . init, vars[i]));
 				continue;
 			}
 			
-			/* UNCHECKED */ OXTVariable::createwithname(vinfo[i] . name, vars[i]);
+			OXTMust(OXTVariable::createwithname(vinfo[i] . name, vars[i]));
             
 			// A UQL is indicated by 'init' being nil.
 			if (vinfo[i] . init != nil)
@@ -627,7 +629,7 @@ Parse_stat OXTHandler::findvar(OXTNameRef p_name, OXTVarref **dptr)
 	if (OXTStringGetNativeCharAtIndex(OXTNameGetString(p_name), 0) == '$')
 	{
 		OXTVariable *t_global;
-		/* UNCHECKED */ OXTVariable::ensureglobal(p_name, t_global);
+		OXTMust(OXTVariable::ensureglobal(p_name, t_global));
 		*dptr = t_global -> newvarref();
 		return PS_NORMAL;
 	}
@@ -645,7 +647,7 @@ Parse_stat OXTHandler::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarref *
 		OXTU_realloc((char **)&vinfo, nvnames, OXTU_max(nvnames * 2, 1u), sizeof(OXTHandlerVarInfo));
     vinfo[nvnames] . name = OXTValueRetain(p_name);
 	if (p_init != nil)
-		/* UNCHECKED */ vinfo[nvnames] . init = OXTValueRetain(p_init);
+		vinfo[nvnames] . init = OXTValueRetain(p_init);
 	else
 		vinfo[nvnames] . init = nil;
 
@@ -660,7 +662,7 @@ Parse_stat OXTHandler::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarref *
 			OXTFrameDeallocate(vars, nvnames * sizeof(OXTVariable *));
 		}
 		vars = t_new_vars;
-		/* UNCHECKED */ OXTVariable::createwithname(p_name, vars[nvnames]);
+		OXTMust(OXTVariable::createwithname(p_name, vars[nvnames]));
 
 		if (p_init != nil)
 			vars[nvnames] -> setvalueref(p_init);
@@ -725,7 +727,7 @@ void OXTHandler::newglobal(OXTNameRef p_name)
 			return;
 
 	OXTVariable *gptr;
-	/* UNCHECKED */ OXTVariable::ensureglobal(p_name, gptr);
+	OXTMust(OXTVariable::ensureglobal(p_name, gptr));
 
 	OXTU_realloc((char **)&globals, nglobals, nglobals + 1, sizeof(OXTVariable *));
 	globals[nglobals++] = gptr;

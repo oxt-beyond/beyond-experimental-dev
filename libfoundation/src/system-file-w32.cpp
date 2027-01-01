@@ -210,7 +210,7 @@ __OXTSFileGetContents (OXTStringRef p_native_path,
 
 	/* ---------- 5) Create & return OXTDataRef */
 
-	/* UNCHECKED */ CloseHandle (t_handle);
+	(void)CloseHandle (t_handle);
 
 	if (OXTDataCreateWithBytesAndRelease (t_buffer, uindex_t (t_total_read), r_data))
 		return true;
@@ -219,7 +219,7 @@ __OXTSFileGetContents (OXTStringRef p_native_path,
 	return false;
 
  error_cleanup:
-	/* UNCHECKED */ CloseHandle (t_handle);
+	(void)CloseHandle (t_handle);
 	OXTMemoryDeallocate (t_buffer);
 	return false;
 }
@@ -374,12 +374,12 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 		DWORD t_error = GetLastError();
 		OXTAutoStringRef t_description, t_path, t_temp_path;
 		OXTAutoNumberRef t_error_code;
-		/* UNCHECKED */ __OXTSFileErrorCodeGetDescription (t_error,
-		                                                  &t_description);
-		/* UNCHECKED */ OXTNumberCreateWithInteger (t_error, &t_error_code);
-		/* UNCHECKED */ __OXTSFilePathFromNative (p_native_path, &t_path);
-		/* UNCHECKED */ __OXTSFilePathFromNative (*t_temp_native_path,
-		                                         &t_temp_path);
+		if (!__OXTSFileErrorCodeGetDescription (t_error, &t_description))
+			t_description = OXTSTR("Unknown error");
+		OXTMust(OXTNumberCreateWithInteger (t_error, &t_error_code));
+		if (!__OXTSFilePathFromNative (p_native_path, &t_path) ||
+		    !__OXTSFilePathFromNative (*t_temp_native_path, &t_temp_path))
+			goto error_cleanup;
 
 		OXTErrorCreateAndThrowWithMessage (
 		    kOXTSFileIOErrorTypeInfo,
@@ -395,7 +395,7 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 	return true;
 
  error_cleanup:
-	/* UNCHECKED */ DeleteFileW (t_temp_path_w32);
+	(void)DeleteFileW (t_temp_path_w32);
 	return false;
 }
 
@@ -834,7 +834,7 @@ __OXTSFileCreateStream (OXTStringRef p_native_path,
 
 	if (NULL == t_cstream)
 	{
-		/* UNCHECKED */ _close (t_fd); /* Also closes underlying handle */
+		(void)_close (t_fd); /* Also closes underlying handle */
 
 		return __OXTSFileThrowOpenErrorWithErrno (p_native_path, t_save_errno);
 	}
@@ -843,7 +843,8 @@ __OXTSFileCreateStream (OXTStringRef p_native_path,
 	OXTStreamRef t_stream;
 	if (!__OXTSStreamCreateWithStdio (t_cstream, t_stream))
 	{
-		/* UNCHECKED */ fclose (t_cstream); /* Also closes underlying handle */
+		(void)fclose (t_cstream); /* Also closes underlying handle */
+		return false;
 	}
 
 	r_stream = t_stream;

@@ -21,6 +21,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __RTF__
 #define __RTF__
 
+#include "nomemory.h"
+
 //
 
 enum RTFStatus
@@ -632,7 +634,7 @@ inline void RTFState::SetMetadata(OXTStringRef p_metadata)
 {
 	if (m_entries == NULL)
 		return;
-    /* UNCHECKED */ OXTStringCopy(p_metadata, m_entries -> metadata);
+    OXTOrTellScript(OXTStringCopy(p_metadata, m_entries -> metadata));
 }
 
 inline OXTStringRef RTFState::GetMetadata(void)
@@ -646,7 +648,7 @@ inline void RTFState::SetParagraphMetadata(OXTStringRef p_metadata)
 {
 	if (m_entries == NULL)
 		return;
-    /* UNCHECKED */ OXTStringCopy(p_metadata, m_entries -> paragraph_metadata);
+    OXTOrTellScript(OXTStringCopy(p_metadata, m_entries -> paragraph_metadata));
 }
 
 inline OXTStringRef RTFState::GetParagraphMetadata(void)

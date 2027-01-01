@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object-host.h"
 
 #include "stackfileformat.h"
+#include "nomemory.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 //
@@ -118,6 +119,7 @@ void OXTObject::stoppickling(OXTPickleContext *p_context, OXTDataRef& r_string)
 	if (p_context == NULL)
 		return;
 
+	// (What there is of an object that couldn't be written whole can't be read again)
 	bool t_success;
 	t_success = true;
 
@@ -133,11 +135,15 @@ void OXTObject::stoppickling(OXTPickleContext *p_context, OXTDataRef& r_string)
 			t_success = false;
 	}
 
+	if (p_context -> error)
+		t_success = false;
+
 	if (t_success)
 		t_success = OXTDataCreateWithBytesAndRelease((char_t *)t_buffer, (uindex_t)t_size, r_string);
 
 	if (!t_success)
 	{
+		OXTOrTellIfNoMemory(false);
 		if (t_buffer != NULL)
 			free(t_buffer);
 	}
@@ -277,8 +283,11 @@ void OXTObject::continuepickling(OXTPickleContext *p_context, OXTObject *p_objec
         {
             t_stat = pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_5_5, p_object, p_part);
             
-            if (t_stat == IO_NORMAL)
-                pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_7_0, p_object, p_part);
+            // (Without this one the others do, unless there is no memory)
+            if (t_stat == IO_NORMAL
+                && pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_7_0, p_object, p_part) != IO_NORMAL
+                && OXTNoMemoryIsWhy())
+                t_stat = IO_ERROR;
         }
     }
     
@@ -292,7 +301,10 @@ void OXTObject::continuepickling(OXTPickleContext *p_context, OXTObject *p_objec
 	}
 
 	if (t_stat != IO_NORMAL)
+	{
+		OXTOrTellIfNoMemory(false);
 		p_context -> error = true;
+	}
 
 	// MW-2012-02-17: [[ LogFonts ]] Clean up the font table.
 	OXTLogicalFontTableFinish();
@@ -537,6 +549,7 @@ OXTObject *OXTObject::unpickle(OXTDataRef p_data, OXTStack *p_stack)
 
 	if (!t_success)
 	{
+		OXTOrTellIfNoMemory(false);
 		while(t_result != NULL)
 		{
 			OXTObject *t_object;

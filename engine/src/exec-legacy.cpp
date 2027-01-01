@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "eps.h"
 #include "aclip.h"
 #include "vclip.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -146,6 +147,7 @@ void OXTLegacyEvalIsNumber(OXTExecContext& ctxt, OXTStringRef p_string, bool& r_
 {
 	real64_t t_real;
 	r_bool = OXTTypeConvertStringToReal(p_string, t_real);
+	OXTOrTellIfNoMemory(r_bool);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -398,13 +400,17 @@ void OXTLegacyExecDoMenu(OXTExecContext& ctxt, OXTStringRef p_option)
 	if (t_success)
     {
         OXTAutoStringRef t_command;
-        /* UNCHECKED */ OXTStringCreateWithCString(domenu_table[size].command, &t_command);
+        OXTMust(OXTStringCreateWithCString(domenu_table[size].command, &t_command));
 		ctxt . GetObject()->domess(*t_command);
     }
 	else
 	{
 		OXTAutoStringRef t_result;
-		OXTStringFormat(&t_result, "doMenu \"%@\" not implemented", p_option);
+		if (!OXTStringFormat(&t_result, "doMenu \"%@\" not implemented", p_option))
+		{
+			ctxt . Throw();
+			return;
+		}
 		ctxt . SetTheResultToValue(*t_result);
 	}
 }

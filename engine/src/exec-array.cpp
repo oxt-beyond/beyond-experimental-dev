@@ -144,7 +144,7 @@ void OXTArraysExecCombine(OXTExecContext& ctxt, OXTArrayRef p_array, OXTStringRe
 	if (t_success)
 	{
         t_lisctxt . index = 0;
-        OXTArrayApply(p_array, list_array_elements, &t_lisctxt);
+        (void)OXTArrayApply(p_array, list_array_elements, &t_lisctxt);
 		qsort(t_lisctxt . elements, t_count, sizeof(array_element_t), compare_array_element);
 		for(uindex_t i = 0; i < t_count; i++)
 		{
@@ -281,7 +281,7 @@ void OXTArraysExecCombineByColumn(OXTExecContext& ctxt, OXTArrayRef p_array, OXT
 		
 		OXTAutoArray<uindex_t> t_next_row_indices;
 		if (t_success)
-			t_next_row_indices . New(t_count);
+			t_success = t_next_row_indices . New(t_count);
 		
 		for (uindex_t i = 0; i < t_count && t_success; ++i)
 		{
@@ -376,7 +376,10 @@ void OXTArraysExecCombineAsSet(OXTExecContext& ctxt, OXTArrayRef p_array, OXTStr
     if (*t_string == nil)
         r_string = OXTValueRetain(kOXTEmptyString);
     else
-        OXTStringCopy(*t_string, r_string);
+    {
+        if (!OXTStringCopy(*t_string, r_string))
+            ctxt . Throw();
+    }
 }
 
 //////////
@@ -459,8 +462,11 @@ void OXTArraysExecSplitByColumn(OXTExecContext& ctxt, OXTStringRef p_string, OXT
             }
             
             // Check that the output array has a slot for this column
-            if (t_temp_array.Size() <= t_column_index)
-                t_temp_array.Extend(t_column_index + 1);
+            if (t_temp_array.Size() <= t_column_index && !t_temp_array.Extend(t_column_index + 1))
+            {
+                t_success = false;
+                break;
+            }
             
             // Check that a string has been created to store this column
             OXTRange t_range;
@@ -550,7 +556,8 @@ void OXTArraysExecSplitAsSet(OXTExecContext& ctxt, OXTStringRef p_string, OXTStr
         
     }
     
-    OXTArrayCopy(*t_array, r_array);
+    if (!OXTArrayCopy(*t_array, r_array))
+        ctxt . Throw();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

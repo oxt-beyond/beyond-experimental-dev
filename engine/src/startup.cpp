@@ -139,9 +139,9 @@ void OXTStartupAddStack(OXTStringRef p_path)
 {
 	if (s_startup . stacks == nil)
 	{
-		/* UNCHECKED */ OXTProperListCreateMutable(s_startup . stacks);
+		OXTMust(OXTProperListCreateMutable(s_startup . stacks));
 	}
-	/* UNCHECKED */ OXTProperListPushElementOntoBack(s_startup . stacks, p_path);
+	OXTMust(OXTProperListPushElementOntoBack(s_startup . stacks, p_path));
 }
 
 uindex_t OXTStartupCountStacks(void)
@@ -156,7 +156,7 @@ OXTStringRef OXTStartupGetStack(uindex_t p_index)
 
 void OXTStartupRemoveStack(void)
 {
-	/* UNCHECKED */ OXTProperListRemoveElement(s_startup . stacks, 0);
+	OXTMust(OXTProperListRemoveElement(s_startup . stacks, 0));
 }
 
 bool OXTStartupHadStacks(void)

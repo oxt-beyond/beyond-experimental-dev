@@ -129,13 +129,14 @@ void OXTParentScriptUse::Locals::Create(OXTObject *p_object)
 	object = p_object;
 	count = t_handlers -> getnvars();
 	variables = new (nothrow) OXTVariable *[count];
+	OXTMust(variables != nullptr);
 
 	// Loop through initializing the variables as appropriate
 	for(uint32_t j = 0; j < count; ++j, t_vars = t_vars -> getnext())
 	{
 		// AL-2013-02-04: [[ Bug 9981 ]] Make sure the variable is created with its name so
 		//   it can be watched.
-		/* UNCHECKED */ OXTVariable::createwithname(t_vars -> getname(), variables[j]);
+		OXTMust(OXTVariable::createwithname(t_vars -> getname(), variables[j]));
 		variables[j] -> setvalueref(t_vinits[j] != nil ? t_vinits[j] : kOXTNull);
 	}
 }
@@ -238,6 +239,7 @@ void OXTParentScriptUse::PreserveVars(uint32_t *p_map, OXTVariable *p_new_vars, 
 	// We have some vars so we need to do some remapping. First allocate a new array
 	OXTVariable **t_new_locals;
 	t_new_locals = new (nothrow) OXTVariable *[p_new_var_count];
+	OXTMust(t_new_locals != nullptr);
 	
 	// Initialize it to NULL
 	memset(t_new_locals, 0, sizeof(OXTVariable *) * p_new_var_count);
@@ -268,7 +270,7 @@ void OXTParentScriptUse::PreserveVars(uint32_t *p_map, OXTVariable *p_new_vars, 
 
 		// Create a new var. OXT-Beyond: with its name, as GetVariable does. (With none the
 		// engine crashed when the debugger watched a variable and this one was set)
-		/* UNCHECKED */ OXTVariable::createwithname(t_new_var -> getname(), t_new_locals[i]);
+		OXTMust(OXTVariable::createwithname(t_new_var -> getname(), t_new_locals[i]));
 
 		// Initialize the variable
 		t_new_locals[i] -> setvalueref(p_new_var_inits[i] != nil ? p_new_var_inits[i] : kOXTNull);
@@ -409,6 +411,8 @@ bool OXTParentScript::IsBlocked(void) const
 
 bool OXTParentScript::Resolve(OXTObject *p_object)
 {
+	OXTAssert(p_object != NULL);
+
 	// MW-2009-01-28: [[ Inherited parentScripts ]]
 	// If we've already resolved it to the given object, then don't do anything
 	if (m_object == p_object)
@@ -800,7 +804,12 @@ void OXTParentScript::Shrink(void)
 
 	// Now resize the array
 	s_table_capacity /= 2;
-	s_table = (OXTParentScript **)realloc(s_table, sizeof(OXTParentScript *) * s_table_capacity);
+
+	// (The block as it was does as well when it can't be made smaller)
+	OXTParentScript **t_new_table;
+	t_new_table = (OXTParentScript **)realloc(s_table, sizeof(OXTParentScript *) * s_table_capacity);
+	if (t_new_table != NULL)
+		s_table = t_new_table;
 }
 
 // This method relocates chains in the hash-table to their new positions

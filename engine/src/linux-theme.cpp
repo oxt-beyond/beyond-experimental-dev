@@ -532,9 +532,9 @@ bool OXTPlatformGetControlThemePropFont(OXTPlatformControlType p_type, OXTPlatfo
     {
         t_font_name_cstr = pango_font_description_get_family(t_pango);
         t_font_size = pango_font_description_get_size(t_pango)/PANGO_SCALE;
-        /* UNCHECKED */ OXTPlatformGetControlThemePropInteger(p_type, p_part, p_state, kOXTPlatformThemePropertyTextSize, t_font_size);
+        (void)OXTPlatformGetControlThemePropInteger(p_type, p_part, p_state, kOXTPlatformThemePropertyTextSize, t_font_size);
     }
-    OXTNameCreateWithNativeChars((const char_t*)t_font_name_cstr, strlen(t_font_name_cstr), t_font_name);
+    OXTMust(OXTNameCreateWithNativeChars((const char_t*)t_font_name_cstr, strlen(t_font_name_cstr), t_font_name));
     
     if (t_found)
         t_found = OXTFontCreate(t_font_name, 0, t_font_size, t_font_ref);

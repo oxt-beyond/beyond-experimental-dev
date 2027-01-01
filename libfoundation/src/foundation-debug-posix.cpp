@@ -42,7 +42,8 @@ void __OXTAssert(const char *p_file, uint32_t p_line, const char *p_message)
 void __OXTLogString(const char *p_file, uint32_t p_line, OXTStringRef p_message)
 {
     OXTAutoStringRefAsSysString t_string_sys;
-    /* UNCHECKED */ t_string_sys.Lock(p_message);
+    if (!t_string_sys.Lock(p_message))
+        return;
     fprintf(stderr, "[%d] %s\n", getpid(), *t_string_sys);
 }
 

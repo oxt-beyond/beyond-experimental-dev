@@ -215,7 +215,7 @@ __OXTSStdioStreamGetCStream (OXTStreamRef p_stream)
 static bool
 __OXTSStdioStreamInterleave (OXTStreamRef p_stream, int p_whence)
 {
-	/* UNCHECKED */ fseek (__OXTSStdioStreamGetCStream (p_stream), 0, p_whence);
+	(void)fseek (__OXTSStdioStreamGetCStream (p_stream), 0, p_whence);
 	return true;
 }
 
@@ -227,7 +227,7 @@ __OXTSStdioStreamDestroy (OXTStreamRef p_stream)
 	/* Note that there's no point in checking for errors in fclose(); if it
 	 * fails, there's no sane recovery that can be performed. */
 	if (self->m_cstream != NULL)
-		/* UNCHECKED */ fclose (self->m_cstream);
+		(void)fclose (self->m_cstream);
 
 	self->m_cstream = NULL;
 }

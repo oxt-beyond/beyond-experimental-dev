@@ -83,7 +83,7 @@ __OXTSFileGetContentsRegular (OXTStringRef p_native_path,
 		OXTMemoryDeallocate (t_buffer);
 	}
 
-	/* UNCHECKED */ close (x_fd);
+	(void)close (x_fd);
 
 	return t_success;
 }
@@ -161,7 +161,7 @@ __OXTSFileGetContentsStream (OXTStringRef p_native_path,
 		t_total_read += t_read_len;
 	}
 
-	/* UNCHECKED */ fclose (p_cstream);
+	(void)fclose (p_cstream);
 
 	if (t_success)
 	{
@@ -177,7 +177,7 @@ __OXTSFileGetContentsStream (OXTStringRef p_native_path,
 
  file_too_large:
 	OXTMemoryDeallocate (t_buffer);
-	/* UNCHECKED */ fclose (p_cstream);
+	(void)fclose (p_cstream);
 	return __OXTSFileThrowIOErrorWithErrno (p_native_path, OXTSTR("File '%{path}' is too large"), 0);
 }
 
@@ -345,8 +345,8 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 
 	if (!t_success)
 	{
-		/* UNCHECKED */ close (t_temp_fd);
-		/* UNCHECKED */ unlink (*t_temp_path_sys);
+		(void)close (t_temp_fd);
+		(void)unlink (*t_temp_path_sys);
 		return false;
 	}
 
@@ -360,8 +360,8 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 	OXTAutoStringRefAsSysString t_path_sys;
 	if (!t_path_sys.Lock(p_native_path))
 	{
-		/* UNCHECKED */ close (t_temp_fd);
-		/* UNCHECKED */ unlink (*t_temp_path_sys);
+		(void)close (t_temp_fd);
+		(void)unlink (*t_temp_path_sys);
 		return false;
 	}
 
@@ -372,8 +372,8 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 		if (0 != fsync (t_temp_fd))
 		{
 			t_save_errno = errno;
-			/* UNCHECKED */ close (t_temp_fd);
-			/* UNCHECKED */ unlink (*t_temp_path_sys);
+			(void)close (t_temp_fd);
+			(void)unlink (*t_temp_path_sys);
 			return __OXTSFileThrowIOErrorWithErrno (*t_temp_native_path, OXTSTR("Failed to write to file %{path}; fsync() failed: %{description}"), t_save_errno);
 		}
 	}
@@ -383,7 +383,7 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 		/* Data may not have reached the disk (for example on a network
 		 * filesystem), so this is a write error. */
 		t_save_errno = errno;
-		/* UNCHECKED */ unlink (*t_temp_path_sys);
+		(void)unlink (*t_temp_path_sys);
 		return __OXTSFileThrowIOErrorWithErrno (*t_temp_native_path, OXTSTR("Failed to write to file %{path}; close() failed: %{description}"), t_save_errno);
 	}
 
@@ -393,7 +393,7 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 	{
 		t_save_errno = errno;
         
-        /* UNCHECKED */ unlink (*t_temp_path_sys);
+        (void)unlink (*t_temp_path_sys);
         errno = t_save_errno;
         
 		/* Report rename error */
@@ -620,7 +620,7 @@ __OXTSFileCreateStream (OXTStringRef p_native_path,
 	OXTStreamRef t_stream;
 	if (!__OXTSStreamCreateWithStdio (t_cstream, t_stream))
 	{
-		/* UNCHECKED */ fclose (t_cstream);
+		(void)fclose (t_cstream);
 		return false;
 	}
 

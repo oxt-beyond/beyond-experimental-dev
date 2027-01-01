@@ -1440,7 +1440,7 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
 
             t_format_size = t_format_end_ptr - t_format_start_ptr;
 
-            /* UNCHECKED */ t_format = (char *)malloc(t_format_size + 1);
+            t_format = (char *)malloc(t_format_size + 1);
             if (t_format == nil)
                 t_success = false;
 
@@ -2088,7 +2088,7 @@ void OXTStringNativize(OXTStringRef self)
 {
 	__OXTAssertIsString(self);
 
-	/* UNCHECKED */ __OXTStringNativize(self);
+	(void)__OXTStringNativize(self);
 }
 
 static bool __OXTStringConvertCopy(OXTStringRef p_string, bool p_to_unicode,
