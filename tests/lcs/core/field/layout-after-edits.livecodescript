@@ -70,8 +70,9 @@ private command _ShowField
       repeat 30 times
          wait 0 milliseconds with messages
       end repeat
-      focus on nothing
    end if
+   -- (A stack that has the keyboard gives it to the field, which shows its caret then)
+   focus on nothing
 end _ShowField
 
 -- Where all lines and letters are, and how large the text is
