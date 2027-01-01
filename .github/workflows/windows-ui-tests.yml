@@ -1,7 +1,7 @@
 # For this branch only, not for main: the engine tests that need windows, run
 # with windows on Windows, which the builds do with Xvfb on Linux alone. By the
-# engine of the second joint state and by the last test version's (3): those that
-# failed, with the mouse of the computer at other places.
+# engine of the second joint state and by the last test version's (4): those that
+# failed, and where the mouse of the computer is meanwhile.
 name: Windows, tests with windows
 
 on:
@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        mouse: ['0 0', '50 50', '100 50', '30 30']
+        mouse: ['', '100 100']
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -34,9 +34,10 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
       PART: '0'
+      WATCH: '1'
       MOUSE: ${{ matrix.mouse }}
       PARTS: '1'
-      ONLY: 'menu-messages|pointer-tool-handlers|deletion-in-messages|menus-and-handlers'
+      ONLY: 'menu-messages|pointer-tool-handlers'
     steps:
       - uses: actions/checkout@v7
       - name: The engines

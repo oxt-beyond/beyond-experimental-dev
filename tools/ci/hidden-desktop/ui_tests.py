@@ -32,6 +32,37 @@ if os.environ.get('MOUSE') and os.name == 'nt':
     x, y = (int(v) for v in os.environ['MOUSE'].split())
     print('mouse: %s, screen %d x %d' % (user.SetCursorPos(x * (w - 1) // 100, y * (h - 1) // 100), w, h), flush=True)
 
+if os.environ.get('WATCH') and os.name == 'nt':
+    # says where the mouse is, and when it is somewhere else
+    import ctypes, threading, time
+    user = ctypes.windll.user32
+
+    class Point(ctypes.Structure):
+        _fields_ = [('x', ctypes.c_long), ('y', ctypes.c_long)]
+
+    class Info(ctypes.Structure):
+        _fields_ = [('size', ctypes.c_ulong), ('flags', ctypes.c_ulong), ('cursor', ctypes.c_void_p), ('at', Point)]
+
+    class Last(ctypes.Structure):
+        _fields_ = [('size', ctypes.c_uint), ('time', ctypes.c_uint)]
+
+    def watch():
+        before, started = None, time.monotonic()
+        while True:
+            at, info, last = Point(), Info(), Last()
+            info.size, last.size = ctypes.sizeof(info), ctypes.sizeof(last)
+            got = user.GetCursorPos(ctypes.byref(at))
+            shown = user.GetCursorInfo(ctypes.byref(info))
+            user.GetLastInputInfo(ctypes.byref(last))
+            now = (got, at.x, at.y, shown, info.flags)
+            if now != before:
+                print('mouse at %.2f s: got %s, %d,%d, shown %s %s, last input at %d of %d' % (
+                    (time.monotonic() - started,) + now + (last.time, ctypes.windll.kernel32.GetTickCount())), flush=True)
+                before = now
+            time.sleep(0.005)
+    threading.Thread(target=watch, daemon=True).start()
+    time.sleep(2)
+
 os.makedirs('logs', exist_ok=True)
 found = {}
 for named in sys.argv[1:]:
