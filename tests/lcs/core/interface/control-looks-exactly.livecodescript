@@ -30,7 +30,7 @@ the pictures of both engines (PictureOf) and compare them.
 constant kLooks = "Macintosh,Motif,Windows 95"
 constant kPlace = "40,40,200,80"
 
-local sLook
+local sLook, sFont
 
 on TestSetup
    -- (The colours and the curves of other systems and processors can be a little different)
@@ -48,6 +48,9 @@ on TestTeardown
    if there is a stack "LooksExactly" then
       set the lookAndFeel to sLook
       delete stack "LooksExactly"
+   end if
+   if sFont is not empty then
+      stop using font file sFont
    end if
 end TestTeardown
 
@@ -123,25 +126,57 @@ on TestButtons
          "Windows 95:1351c4d4 103d5331 9ba6c41c 4e44e8bf f3770805 eea6d8d1 fa67e671 ca4fb8f3 925714e9"
 end TestButtons
 
+private function StatesOfMenus
+   return "disabled=true" & return & "opaque=true;backgroundColor=255,0,0" & return & "armed=true" & return & "showBorder=true;threeD=true" & return & \
+         "showBorder=true;threeD=false" & return & "showBorder=false" & return & "disabled=true;threeD=true" & return & "disabled=true;threeD=false" & return & \
+         "hilite=true"
+end StatesOfMenus
+
 on TestMenus
    local tLook, tMode, tShown
    repeat for each item tLook in kLooks
-      repeat for each item tMode in "pulldown,popup,option,comboBox,cascade,tabbed"
+      repeat for each item tMode in "pulldown,popup,option,comboBox,cascade"
          StartLook tLook
          create button "one"
          set the style of button "one" to "menu"
          set the menuMode of button "one" to tMode
          set the rect of button "one" to kPlace
          set the showName of button "one" to false
-         put tLook & ":" & tMode & ":" & DigestOf(the long id of button "one", "disabled=true" & return & "opaque=true;backgroundColor=255,0,0" & return & \
-               "armed=true" & return & "showBorder=true;threeD=true" & return & "showBorder=true;threeD=false" & return & "showBorder=false" & return & \
-               "disabled=true;threeD=true" & return & "disabled=true;threeD=false" & return & "hilite=true") & return after tShown
+         put tLook & ":" & tMode & ":" & DigestOf(the long id of button "one", StatesOfMenus()) & return after tShown
       end repeat
    end repeat
-   CheckTable tShown, "Macintosh:f0cf05d5 97273f4a 1fa0a8c3 19df15d6 97273f4a 6ddde4a9" & return & \
-         "Motif:16019863 97273f4a 7e5a6f5e a1103074 97273f4a 26b07722" & return & \
-         "Windows 95:f0cf05d5 97273f4a 7190769c 75d68be0 97273f4a 26b07722"
+   CheckTable tShown, "Macintosh:f0cf05d5 97273f4a 1fa0a8c3 19df15d6 97273f4a" & return & \
+         "Motif:16019863 97273f4a 7e5a6f5e a1103074 97273f4a" & return & \
+         "Windows 95:f0cf05d5 97273f4a 7190769c 75d68be0 97273f4a"
 end TestMenus
+
+-- Above the box of a tabbed button is room for its tabs, which is as high as the font wants it, even where there is none. So
+-- the font is one that the tests bring along, which takes a screen; and there the colours that nobody has set are those of
+-- the desktop, so all of them are set
+on TestTabs
+   local tLook, tProperty, tShown
+   TestSkipIfNot "ui"
+   put TestGetEngineRepositoryPath() & "/engine/rsrc/emscripten-desktop-fonts/Arimo-Regular.ttf" into sFont
+   start using font file sFont
+   TestAssertIs "the font", the result, empty
+   set the textFont of stack "LooksExactly" to "Arimo"
+   set the textSize of stack "LooksExactly" to 12
+   repeat for each item tProperty in "foregroundColor,bottomColor,shadowColor,borderColor,focusColor"
+      set the tProperty of stack "LooksExactly" to "0,0,0"
+   end repeat
+   set the topColor of stack "LooksExactly" to "255,255,255"
+   set the hiliteColor of stack "LooksExactly" to "0,0,128"
+   repeat for each item tLook in kLooks
+      StartLook tLook
+      create button "one"
+      set the style of button "one" to "menu"
+      set the menuMode of button "one" to "tabbed"
+      set the rect of button "one" to kPlace
+      set the showName of button "one" to false
+      put tLook & ":tabbed:" & DigestOf(the long id of button "one", StatesOfMenus()) & return after tShown
+   end repeat
+   CheckTable tShown, "Macintosh:6ddde4a9" & return & "Motif:26b07722" & return & "Windows 95:26b07722"
+end TestTabs
 
 -- A menu in a menu has an arrow when it has a text: a space, here
 on TestArrowsOfMenusInMenus
