@@ -32,9 +32,9 @@ After each round this program counts what the engine has:
            and its memory
 
 The first round fills what the engine and the system keep for the next time. What still
-grows with each round after it is lost. With --before, an engine that does the same
-things, often the newest release, is counted too: what grows only in the new one fails.
-Without, whatever grows by one each time fails, but for the memory, which is only said.
+grows with each round after it is lost: an object each time, or as much memory as KB says.
+With --before, an engine that does the same things, often the newest release, is counted
+too, and only what grows more in the new one is lost.
 
 Exit status 0 when nothing is lost, 1 when something is, or a case did not run.
 """
@@ -56,6 +56,9 @@ PLATFORM = {'win32': 'windows', 'darwin': 'mac'}.get(sys.platform, 'linux')
 SECONDS = 60
 # What is there so often more each time is lost, not kept for the next time
 LOST = 0.5
+# And so many KB more. Linux says to the KB what a program has. On the others memory comes
+# and goes in larger pieces; what a window draws into is several hundred KB
+KB = {'linux': 1.0, 'windows': 20.0, 'mac': 20.0}
 # The case that leaves a window behind each time. A run that does not see it cannot count
 LEFT = 'LeftOpen'
 # Cases that are left out on a platform, and why
@@ -231,12 +234,13 @@ def growth(counts, times):
 
 def lost(grows, before=None):
     """What there is more of each time, and was not with the engine before"""
-    return [n for n, g in grows.items() if n != 'KB' and g >= LOST + max((before or {}).get(n, 0), 0)]
+    return [n for n, g in grows.items()
+            if g >= (KB[PLATFORM] if n == 'KB' else LOST) + max((before or {}).get(n, 0), 0)]
 
 
 def told(grows):
     """What there is more of each time, and the memory"""
-    more = sorted((n for n in lost(grows)), key=lambda n: -grows[n])
+    more = sorted((n for n in lost(grows) if n != 'KB'), key=lambda n: -grows[n])
     return 'memory %+.2f KB' % grows['KB'] + ''.join(', %s %+.2f' % (n, grows[n]) for n in more[:12])
 
 
@@ -266,7 +270,7 @@ def main(argv=None):
 
     names = args.only or [n for n in cases() if n not in NOT_FOR.get(PLATFORM, {})]
     left, problem = rounds_of(args.engine, LEFT, args.times, args.rounds)
-    if problem or not lost(growth(left, args.times)):
+    if problem or not [n for n in lost(growth(left, args.times)) if n != 'KB']:
         log('FAIL  a stack that is left open each time was not counted: %s' % (problem or left))
         return 1
     log('      a stack that is left open each time: %s' % told(growth(left, args.times)))

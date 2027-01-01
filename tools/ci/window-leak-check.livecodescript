@@ -120,6 +120,21 @@ on caseOpenAndClose
    delete stack "One"
 end caseOpenAndClose
 
+-- And in a program with a handler that never ends. All others run while it waits
+on caseInAWaitBefore
+   send "waitOn" to me in 1 millisecond
+end caseInAWaitBefore
+
+on waitOn
+   repeat forever
+      wait 1 second with messages
+   end repeat
+end waitOn
+
+on caseInAWait
+   caseOpenAndClose
+end caseInAWait
+
 on caseCloseAndOpenBefore
    makeOne "One", "100,100,400,300"
 end caseCloseAndOpenBefore

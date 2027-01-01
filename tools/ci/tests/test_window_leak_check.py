@@ -100,10 +100,14 @@ class WhatIsLost(unittest.TestCase):
         grows = wlc.growth([{'KB': 1}, {'cursors': 50, 'KB': 1}, {'cursors': 100, 'KB': 1}], 50)
         self.assertEqual(wlc.lost(grows), ['cursors'])
 
-    def test_memory_is_only_said(self):
-        grows = wlc.growth([{'KB': 0}, {'KB': 5000}, {'KB': 10000}], 50)
-        self.assertEqual(wlc.lost(grows), [])
-        self.assertEqual(wlc.told(grows), 'memory +100.00 KB')
+    def test_memory_is_lost_from_so_many_KB(self):
+        for platform, little, much in (('linux', 0.9, 1.4), ('windows', 9.0, 30.0), ('mac', 9.0, 300.0)):
+            with mock.patch.object(wlc, 'PLATFORM', platform):
+                self.assertEqual(wlc.lost({'KB': little}), [])
+                self.assertEqual(wlc.lost({'KB': much}), ['KB'])
+                # as much as with the engine before
+                self.assertEqual(wlc.lost({'KB': much}, {'KB': much}), [])
+        self.assertEqual(wlc.told({'KB': 300.0}), 'memory +300.00 KB')
 
     def test_what_was_lost_before_is_no_news(self):
         self.assertEqual(wlc.lost({'windows': 1.0, 'KB': 0}, {'windows': 1.0, 'KB': 0}), [])
