@@ -159,8 +159,9 @@ for GTK 3 as Linux's default (stage 4).
   * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
-    gives, and its call that brings the engine to the front after it was a background
-    program;
+    gives, and its call that brings the engine to the front: with all of its windows, and
+    also before it has any, or after it was a background program. Each of the newer ones
+    lacks one of these;
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;

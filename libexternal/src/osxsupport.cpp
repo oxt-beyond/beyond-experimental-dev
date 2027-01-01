@@ -46,13 +46,15 @@ char *string_to_utf8(const char *p_string)
 		unsigned int t_string_length;
 		t_string_length = strlen(p_string);
 		
-		// (Three bytes are the most that a character becomes: a dash, or a quotation mark)
-		t_result = (char *)malloc(t_string_length * 3 + 1);
+		// (Three bytes are the most that a character becomes: a dash, or a quotation mark. What is
+		// odd of the room is not used, as the system counts it in UniChars, for UTF-8 as well)
+		size_t t_room = (size_t)t_string_length * 3 + 1;
+		t_result = (char *)malloc(t_room + 1);
 		if (t_result == NULL)
 			return NULL;
 		
 		ByteCount t_utf8_length = 0, t_processed = 0;
-		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_string_length * 3, &t_processed, &t_utf8_length, (UniChar *)t_result);
+		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_room, &t_processed, &t_utf8_length, (UniChar *)t_result);
 		t_result[t_utf8_length] = '\0';
 	}
 	else
@@ -83,7 +85,7 @@ char *string_from_utf8(const char *p_utf8_string)
 		if (t_result == NULL)
 			return NULL;
 		
-		ByteCount t_string_length, t_processed;
+		ByteCount t_string_length = 0, t_processed = 0;
 		ConvertFromUnicodeToText(s_unicode_to_text_info, t_utf8_length, (UniChar *)p_utf8_string, kUnicodeUseFallbacksMask | kUnicodeLooseMappingsMask, 0, NULL, 0, NULL, t_utf8_length, &t_processed, &t_string_length, t_result);
 		t_result[t_string_length] = '\0';
 	}
@@ -103,22 +105,24 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 	}
 	
 	UniChar *s = (UniChar *)p_utf16_string;
-	int len = p_length * 2;
-	char *d = (char *)malloc(p_length);
+	ByteCount len = (ByteCount)p_length * 2;
+	// (Three characters are the most that one becomes: the half is a 1, a slash and a 2)
+	size_t t_room = (size_t)p_length * 3;
+	char *d = (char *)malloc(t_room);
 	if (d == NULL)
 		return NULL;
-	int destlen = 0;
+	size_t destlen = 0;
     
     // Use separate pointer to d string so that we can return the original d
     char *dptr = d;
-	while(len > 1 && destlen < p_length)
+	while(len > 1 && destlen < t_room)
 	{
 		ByteCount processedbytes = 0, outlength = 0;
 		ConvertFromUnicodeToText(s_unicode_converter, len, (UniChar *)s,
 								 kUnicodeLooseMappingsMask
 								 | kUnicodeStringUnterminatedBit
 								 | kUnicodeUseFallbacksBit, 0, NULL, 0, NULL,
-								 p_length - destlen, &processedbytes,
+								 t_room - destlen, &processedbytes,
 								 &outlength, (LogicalAddress)dptr);
 		if (processedbytes == 0)
 		{
@@ -135,9 +139,10 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 
 	// (A caller that doesn't ask for the length has nothing after the last character, and not
 	// what was there in memory)
-	memset(dptr, 0, p_length - destlen);
+	if (destlen < (size_t)p_length)
+		memset(dptr, 0, p_length - destlen);
 	if (r_length != NULL)
-		*r_length = destlen;
+		*r_length = (int)destlen;
 	return d;
 }
 
