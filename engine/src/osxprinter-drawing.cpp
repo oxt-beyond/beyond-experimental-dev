@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphicscontext.h"
 #include "path.h"
 #include "pathprivate.h"
+#include "nomemory.h"
 
 #include "osxprinter-drawing.h"
 
@@ -375,7 +376,7 @@ void OXTQuartzMetaContext::domark_stroke(const OXTMarkStroke *p_stroke)
 	float t_line_width;
 	t_line_width = p_stroke -> width == 0 ? 1.0f : p_stroke -> width;
 	
-	CGLineCap t_line_cap;
+	CGLineCap t_line_cap = kCGLineCapButt;
 	switch(p_stroke -> cap)
 	{
 		case CapButt:
@@ -391,7 +392,7 @@ void OXTQuartzMetaContext::domark_stroke(const OXTMarkStroke *p_stroke)
 		break;
 	}
 
-	CGLineJoin t_line_join;
+	CGLineJoin t_line_join = kCGLineJoinRound;
 	switch(p_stroke -> join)
 	{
 		case JoinRound:
@@ -413,19 +414,21 @@ void OXTQuartzMetaContext::domark_stroke(const OXTMarkStroke *p_stroke)
 	// OXT-Beyond: how long a corner can be is for the graphic to say
 	CGContextSetMiterLimit(m_context, p_stroke -> width == 0 ? 10.0f : p_stroke -> miter_limit);
 	
-	// OXT-Beyond: (one length is that of the dashes and of the gaps)
-	if (p_stroke -> dash . length != 0)
+	// OXT-Beyond: (one length is that of the dashes and of the gaps. Without memory for
+	// them the line has no gaps.)
+	OXTAutoArray<CGFloat> t_lengths;
+	if (p_stroke -> dash . length != 0 &&
+		OXTOrTellScript(t_lengths . New(p_stroke -> dash . length)))
 	{
-		CGFloat *t_lengths = new (nothrow) CGFloat[p_stroke -> dash . length];
 		for(uint4 i = 0; i < p_stroke -> dash . length; i++)
 			t_lengths[i] = p_stroke -> dash . data[i];
-		CGContextSetLineDash(m_context, p_stroke -> dash . offset, t_lengths, p_stroke -> dash . length);
-		delete[] t_lengths;
+		CGContextSetLineDash(m_context, p_stroke -> dash . offset, t_lengths . Ptr(), p_stroke -> dash . length);
 	}
 }
 
-// OXT-Beyond: the pattern that a shape is filled with, or its line drawn with
-void OXTQuartzMetaContext::domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke)
+// OXT-Beyond: the pattern that a shape is filled with, or its line drawn with. False when
+// there is no picture of it, or no memory for that. Of the second the script is told.
+bool OXTQuartzMetaContext::domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke)
 {
 	static CGPatternCallbacks s_pattern_callbacks =
 	{
@@ -442,12 +445,21 @@ void OXTQuartzMetaContext::domark_pattern(const OXTMarkFill *p_fill, bool p_is_s
 	OXTGAffineTransform t_pattern_transform;
 	
 	// IM-2014-05-14: [[ HiResPatterns ]] Update pattern access to use lock function
-	/* UNCHECKED */ OXTPatternLockForContextTransform(p_fill->pattern, OXTGAffineTransformFromCGAffineTransform(t_cg_transform), t_image, t_pattern_transform);
+	if (!OXTPatternLockForContextTransform(p_fill -> pattern, OXTGAffineTransformFromCGAffineTransform(t_cg_transform), t_image, t_pattern_transform))
+	{
+		OXTOrTellIfNoMemory(false);
+		return false;
+	}
 	
 	// OXT-Beyond: in the colour space of all other pictures. (In another one, a pattern had
 	//   other colours than on the screen.)
 	CGImageRef t_tile_image;
-	/* UNCHECKED */ OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_tile_image);
+	t_tile_image = nil;
+	if (!OXTOrTellScript(OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_tile_image)))
+	{
+		OXTPatternUnlock(p_fill -> pattern, t_image);
+		return false;
+	}
 	
 	// IM-2013-08-14: [[ ResIndependence ]] Append pattern image scale to pattern transform
 	
@@ -485,6 +497,7 @@ void OXTQuartzMetaContext::domark_pattern(const OXTMarkFill *p_fill, bool p_is_s
 		
 	CGColorSpaceRelease(t_pattern_space);
 	CGPatternRelease(t_pattern);
+	return true;
 }
 
 // OXT-Beyond: the colour that a shape is filled with, or its line drawn with
@@ -557,8 +570,9 @@ void OXTQuartzMetaContext::domark_text_background(const OXTMarkText& p_text, OXT
 
 static CTTypesetterRef typesetter_from_text(OXTStringRef p_text, CTFontRef p_font)
 {
-    CFStringRef t_string;
-    /* UNCHECKED */ OXTStringConvertToCFStringRef(p_text, t_string);
+    CFStringRef t_string = nil;
+    if (!OXTOrTellScript(OXTStringConvertToCFStringRef(p_text, t_string)))
+        return nil;
 	
 	// Attributed strings, by default, assume a black text color (if no color
 	// attribute is present) and this overrides the current foreground color
@@ -612,10 +626,13 @@ void OXTQuartzMetaContext::domark_text(const OXTMarkText& p_text)
 	f = OXTFontGetFontStruct(p_text . font);
 	
     OXTAutoStringRef t_text;
-    if (p_text . unicode_override)
-        /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_text . data, p_text . length, &t_text);
-    else
-        /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_text . data, p_text . length, &t_text);
+    if (p_text . unicode_override ?
+        !OXTStringCreateWithChars((const unichar_t*)p_text . data, p_text . length, &t_text) :
+        !OXTStringCreateWithNativeChars((const char_t*)p_text . data, p_text . length, &t_text))
+    {
+        OXTNoMemoryTellScript();
+        return;
+    }
 	
 	if (p_text . background != NULL)
 		domark_text_background(p_text, *t_text);
@@ -664,6 +681,8 @@ void OXTQuartzMetaContext::domark_text(const OXTMarkText& p_text)
         CFRelease(t_line);
     if (t_typesetter != nil)
         CFRelease(t_typesetter);
+    if (t_font != nil)
+        CFRelease(t_font);
 }
 
 void OXTQuartzMetaContext::domark_rectangle(const OXTMarkRectangle& p_rectangle, bool p_is_stroke)
@@ -730,12 +749,13 @@ void OXTQuartzMetaContext::domark_image(const OXTMarkImage& p_image)
 
 	// MW-2013-10-01: [[ ImprovedPrint ]] First attempt to create a CGImage with the input data (PNG etc.)
 	CGImageRef t_image = nil;
-	if (p_image . descriptor . data_type != kOXTImageDataNone)
-		/* UNCHECKED */ OXTImageDataToCGImage(p_image . descriptor . data_type, p_image . descriptor . data_bits, p_image . descriptor . data_size, t_image);
-	
-	// MW-2013-10-01: [[ ImprovedPrint ]] If we didn't manage to use the input data, use the bitmap instead.
-	if (t_image == nil)
-		/* UNCHECKED */ OXTGImageToCGImage(p_image.descriptor.image, OXTGIntegerRectangleMake(0, 0, t_dst_width, t_dst_height), false, t_image);
+	if (p_image . descriptor . data_type == kOXTImageDataNone ||
+		!OXTImageDataToCGImage(p_image . descriptor . data_type, p_image . descriptor . data_bits, p_image . descriptor . data_size, t_image))
+	{
+		// MW-2013-10-01: [[ ImprovedPrint ]] If we didn't manage to use the input data, use the bitmap instead.
+		if (!OXTOrTellScript(OXTGImageToCGImage(p_image.descriptor.image, OXTGIntegerRectangleMake(0, 0, t_dst_width, t_dst_height), false, t_image)))
+			return;
+	}
 
 	CGContextClipToRect(m_context, CGRectMake(p_image . dx, p_image . dy, p_image . sw, p_image . sh));
 	
@@ -795,9 +815,19 @@ void OXTQuartzMetaContext::domark(OXTMark *p_mark)
 	
 	if (p_mark -> fill != NULL)
 	{
-		if (p_mark -> fill -> style == FillTiled)
+		bool t_has_pattern;
+		t_has_pattern = p_mark -> fill -> style == FillTiled &&
 			domark_pattern(p_mark -> fill, t_is_stroke);
-		else
+		
+		// OXT-Beyond: a shape is left out without the pattern that it is to have. A text is
+		// in its colour then.
+		if (!t_has_pattern && p_mark -> fill -> style == FillTiled && p_mark -> type != MARK_TYPE_TEXT)
+		{
+			CGContextRestoreGState(m_context);
+			return;
+		}
+		
+		if (!t_has_pattern)
 			domark_colour(p_mark -> fill, t_is_stroke);
 	}
 	
@@ -895,15 +925,20 @@ void OXTQuartzMetaContext::endcomposite(void)
 	OXTGImageRef t_image;
 	t_image = nil;
 	
-	/* UNCHECKED */ OXTGContextCopyImage(m_composite_context, t_image);
+	bool t_success;
+	t_success = OXTGContextCopyImage(m_composite_context, t_image);
 	OXTGContextRelease(m_composite_context);
 	m_composite_context = nil;
 	
 	CGImageRef t_cgimage = nil;
-	/* UNCHECKED */ OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_cgimage);
+	if (t_success)
+		t_success = OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_cgimage);
 	
-	CGContextDrawImage(m_context, CGRectMake(m_composite_rect . x, m_composite_rect . y, m_composite_rect . width, m_composite_rect . height), t_cgimage);
-	CGImageRelease(t_cgimage);
+	if (OXTOrTellScript(t_success))
+	{
+		CGContextDrawImage(m_context, CGRectMake(m_composite_rect . x, m_composite_rect . y, m_composite_rect . width, m_composite_rect . height), t_cgimage);
+		CGImageRelease(t_cgimage);
+	}
 	
 	OXTGImageRelease(t_image);
 }

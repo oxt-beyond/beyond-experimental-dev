@@ -67,6 +67,17 @@ on TestAccentsInANSI
    TestAssertIs "from UTF-16", uniDecode(__Utf16("caf" & numToCodepoint(233)), "ANSI"), "caf" & numToCodepoint(233)
 end TestAccentsInANSI
 
+-- (Linux takes a byte of each. On a Mac what comes after such a character went to the start
+-- of the text, or behind its end)
+on TestCharactersThatANSILacks
+   local tText
+   TestSkipIfNot "platform", "MacOS,Win32"
+   put "a" & numToCodepoint(0x4E00) & "b" into tText
+   TestAssertIs "one in the middle", uniDecode(__Utf16(tText), "ANSI"), "a?b"
+   TestAssertIs "many", uniDecode(__Utf16(tText & tText & tText), "ANSI"), "a?ba?ba?b"
+   TestAssertIs "one at the end", uniDecode(__Utf16("abc" & numToCodepoint(0x4E00)), "ANSI"), "abc?"
+end TestCharactersThatANSILacks
+
 on TestCodepointProperty
    TestAssertIs "Uppercase of a", codepointProperty("a", "Uppercase"), false
    TestAssertIs "Uppercase of A", codepointProperty("A", "Uppercase"), true

@@ -895,20 +895,20 @@ OXTDataRef OXTWin32RawClipboardItemRep::CopyData() const
 	// What kind of storage medium is being used? (The others, such as metafiles,
 	// files and storages, are not supported.)
 	OXTAutoDataRef t_data;
+	bool t_success = false;
 	if (t_medium.tymed == TYMED_HGLOBAL)
-		/* UNCHECKED */ OXTWin32CopyMemory(t_medium.hGlobal, &t_data);
+		t_success = OXTWin32CopyMemory(t_medium.hGlobal, &t_data);
 	else if (t_medium.tymed == TYMED_ISTREAM)
-		/* UNCHECKED */ OXTWin32CopyStream(t_medium.pstm, &t_data);
+		t_success = OXTWin32CopyStream(t_medium.pstm, &t_data);
 
 	// Release the data associated with the storage medium
 	ReleaseStgMedium(&t_medium);
 
-	if (!t_data.IsSet())
+	if (!t_success)
 		return NULL;
 
 	// Texts are probably NUL-terminated. Because we automatically add this on
 	// the outgoing side, we should also remove it on the incoming side.
-	bool t_success = true;
 	if (m_format.cfFormat == CF_TEXT || m_format.cfFormat == CF_OEMTEXT)
 		t_success = OXTWin32RemoveEndOfText(*t_data, 1, &m_bytes);
 	else if (m_format.cfFormat == CF_UNICODETEXT)
@@ -957,8 +957,7 @@ bool OXTWin32DataObject::AddRepresentation(OXTStringRef p_type, OXTDataRef p_byt
 		if (OXTStringIsEqualTo(p_type, m_types[i], kOXTStringOptionCompareCaseless))
 		{
 			// Just update the data for this representation
-			OXTValueRelease(m_bytes[i]);
-			m_bytes[i] = OXTValueRetain(p_bytes);
+			OXTValueAssign(m_bytes[i], p_bytes);
 			return true;
 		}
 	}

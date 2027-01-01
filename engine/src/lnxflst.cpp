@@ -68,7 +68,7 @@ OXTSystemFonts *OXTSystemFonts::open(void)
 	
 	// MW-2013-12-19: [[ Bug 11559 ]] There are none if the libraries that they
 	//   need cannot be loaded.
-	if (!t_fonts -> create())
+	if (t_fonts == nil || !t_fonts -> create())
 	{
 		delete t_fonts;
 		return nil;
@@ -142,8 +142,8 @@ void OXTLinuxFonts::make(OXTNameRef p_family, uint2 p_size, uint2 p_style, bool 
         OXTPlatformGetControlThemePropString(kOXTPlatformControlTypeLabel, kOXTPlatformControlPartNone, kOXTPlatformControlStateNormal, kOXTPlatformThemePropertyTextFont, &t_family_name);
     else if (OXTNameIsEqualToCaseless(p_family, OXTN_font_system))
         OXTPlatformGetControlThemePropString(kOXTPlatformControlTypeGeneric, kOXTPlatformControlPartNone, kOXTPlatformControlStateNormal, kOXTPlatformThemePropertyTextFont, &t_family_name);
-    else
-        /* UNCHECKED */ OXTFontNameWithoutEncoding(p_family, &t_family_name);
+    else if (!OXTFontNameWithoutEncoding(p_family, &t_family_name))
+        t_family_name.Reset();
 
     // The special names above take their family from the GTK theme, which
     // has none to give when there is no screen (-ui, as the IDE compile
@@ -158,7 +158,10 @@ void OXTLinuxFonts::make(OXTNameRef p_family, uint2 p_size, uint2 p_style, bool 
         t_family_name.Reset(OXTSTR(DEFAULT_TEXT_FONT));
 
     OXTAutoStringRefAsSysString t_font_family;
-    /* UNCHECKED */ t_font_family.Lock(*t_family_name);
+    // (No family has a name that the encoding of the system does not have. Pango takes its
+    // own font for none)
+    const char *t_font_family_name;
+    t_font_family_name = t_font_family.Lock(*t_family_name) ? *t_font_family : nil;
 
 	// OXT-Beyond: a name that is no family but a family and one of its
 	//   faces, as fontNames("faces") lists it ("DejaVu Sans Bold Oblique",
@@ -167,7 +170,7 @@ void OXTLinuxFonts::make(OXTNameRef p_family, uint2 p_size, uint2 p_style, bool 
 	//   whole name as a family and fontconfig drew it in the default font. A
 	//   name that is a family, or that no family and face make, is as before.
 	PangoFontDescription *t_description;
-	t_description = findface(*t_font_family);
+	t_description = findface(t_font_family_name);
 	if (t_description != nil)
 	{
 		pango_font_description_set_absolute_size(t_description, p_size * PANGO_SCALE);
@@ -183,7 +186,7 @@ void OXTLinuxFonts::make(OXTNameRef p_family, uint2 p_size, uint2 p_style, bool 
 	else
 	{
 		t_description = pango_font_description_new();
-		pango_font_description_set_family(t_description, *t_font_family);
+		pango_font_description_set_family(t_description, t_font_family_name);
 		pango_font_description_set_absolute_size(t_description, p_size * PANGO_SCALE);
 		if ((p_style & (FA_ITALIC | FA_OBLIQUE)) != 0)
 			pango_font_description_set_style(t_description, PANGO_STYLE_ITALIC);
@@ -300,15 +303,16 @@ PangoFontDescription *OXTLinuxFonts::findface(const char *p_name)
 	if (findfamily(p_name, t_families, t_family_count) == nil)
 	{
 		size_t t_length = strlen(p_name);
-		char *t_family = strdup(p_name);
-		for (size_t t_space = t_length; t_family != nil && t_description == nil && t_space > 0; t_space--)
+		OXTAutoMallocPointer<char> t_family;
+		t_family = strdup(p_name);
+		for (size_t t_space = t_length; t_family && t_description == nil && t_space > 0; t_space--)
 		{
 			if (p_name[t_space - 1] != ' ' || t_space >= t_length)
 				continue;
-			t_family[t_space - 1] = '\0';
+			(*t_family)[t_space - 1] = '\0';
 			const char *t_face_name = p_name + t_space;
-			PangoFontFamily *t_match = findfamily(t_family, t_families, t_family_count);
-			t_family[t_space - 1] = ' ';
+			PangoFontFamily *t_match = findfamily(*t_family, t_families, t_family_count);
+			(*t_family)[t_space - 1] = ' ';
 			if (t_match == nil)
 				continue;
 
@@ -321,7 +325,6 @@ PangoFontDescription *OXTLinuxFonts::findface(const char *p_name)
 					t_description = pango_font_face_describe(t_faces[j]);
 			g_free(t_faces);
 		}
-		free(t_family);
 	}
 
 	g_free(t_families);

@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dispatch.h"
 #include "globals.h"
 #include "currentstacks.h"
+#include "nomemory.h"
 #include "uidc.h"
 
 #include "card.h"
@@ -159,8 +160,10 @@ static HICON create_status_icon(uint32_t p_icon_id)
 	t_image->openimage();
 	t_success = t_image->lockbitmap(t_bitmap, true);
 	if (t_success)
+	{
 		t_success = OXTImageCreateIcon(t_bitmap, t_width, t_height, false, 0, 0, t_icon);
-	t_image->unlockbitmap(t_bitmap);
+		t_image->unlockbitmap(t_bitmap);
+	}
 
 	t_image->closeimage();
 
@@ -179,15 +182,13 @@ struct MenuItemDescriptor
 	uint4 id;
 	bool disabled;
 	bool checked;
-	OXTStringRef m_name;
-	OXTStringRef m_tag;
+	OXTAutoStringRef m_name;
+	OXTAutoStringRef m_tag;
 	MenuItemDescriptor *submenu;
 
+	// (An item owns its submenu, and the item that comes after it)
 	MenuItemDescriptor()
 	{
-		m_name = OXTValueRetain(kOXTEmptyString);
-		m_tag = OXTValueRetain(kOXTEmptyString);
-
 		next = nil;
 		submenu = nil;
 
@@ -199,22 +200,12 @@ struct MenuItemDescriptor
 
 	~MenuItemDescriptor()
 	{
-		OXTValueRelease(m_name);
-		OXTValueRelease(m_tag);
-
-		if (submenu != nil)
-			delete submenu;
-
-		if (next != nil)
-			delete next;
+		delete submenu;
+		delete next;
 	}
 };
 
-static void delete_menu_descriptor(MenuItemDescriptor *p_descriptor)
-{
-	delete p_descriptor;
-}
-
+// Each item has the text that is sent when it is picked, in memory of its own
 static void clear_menu(HMENU p_menu)
 {
 	for(int t_index = 0; t_index < GetMenuItemCount(p_menu); t_index++)
@@ -222,15 +213,19 @@ static void clear_menu(HMENU p_menu)
 		MENUITEMINFOW t_info;
 		memset(&t_info, 0, sizeof(MENUITEMINFOW));
 		t_info . cbSize = sizeof(MENUITEMINFOW);
-		t_info . fMask = MIIM_DATA;
+		t_info . fMask = MIIM_DATA | MIIM_SUBMENU;
 		GetMenuItemInfoW(p_menu, t_index, TRUE, &t_info);
 
 		if (t_info . dwItemData != 0)
 			// SN-2014-08-28: [[ Bug 13289 ]] dwItemData is a unichar_t pointer
 			OXTMemoryDeleteArray((unichar_t *)t_info . dwItemData);
+
+		if (t_info . hSubMenu != NULL)
+			clear_menu(t_info . hSubMenu);
 	}
 }
 
+// (An item that there is no memory for is left out, and the script is told of it)
 static HMENU create_menu(MenuItemDescriptor *p_items)
 {
 	HMENU t_menu;
@@ -243,14 +238,21 @@ static HMENU create_menu(MenuItemDescriptor *p_items)
 	{
 		MENUITEMINFOW t_info;
 		// SN-2014-08-28: [[ Bug 13289 ]] We need to copy the string in the structure
-		LPWSTR t_tag;
+		OXTAutoStringRefAsLPWSTR t_name;
+		unichar_t *t_tag;
+		if (!t_name . Lock(*t_item -> m_name) ||
+			!OXTStringConvertToWString(OXTStringIsEmpty(*t_item -> m_tag) ? *t_item -> m_name : *t_item -> m_tag, t_tag))
+		{
+			OXTNoMemoryTellScript();
+			continue;
+		}
 
 		t_info . cbSize = sizeof(MENUITEMINFOW);
 		t_info . fMask = MIIM_DATA | MIIM_ID | MIIM_SUBMENU | MIIM_TYPE | MIIM_STATE;
 		t_info . fState = MFS_ENABLED;
 		t_info . wID = t_item -> id;
 
-		if (OXTStringGetLength(t_item->m_name) == 1 && OXTStringGetCharAtIndex(t_item->m_name, 0) == '-')
+		if (OXTStringGetLength(*t_item->m_name) == 1 && OXTStringGetCharAtIndex(*t_item->m_name, 0) == '-')
 		{
 			t_info . fType = MFT_SEPARATOR;
 			t_info . dwTypeData = NULL;
@@ -259,16 +261,9 @@ static HMENU create_menu(MenuItemDescriptor *p_items)
 		else
 		{
 			t_info . fType = MFT_STRING;
-			// SN-2014-08-28: [[ Bug 13289 ]] We need to copy the string in the structure
-			/* UNCHECKED */ OXTStringConvertToWString(t_item -> m_name, t_info . dwTypeData);
+			t_info . dwTypeData = *t_name;
 			t_info . cch = lstrlenW(t_info . dwTypeData);
 		}
-
-		// SN-2014-08-28: [[ Bug 13289 ]] We need to copy the string in the structure
-		if (!OXTStringIsEmpty(t_item -> m_tag))
-			/* UNCHECKED */ OXTStringConvertToWString(t_item -> m_tag, t_tag);
-		else
-			/* UNCHECKED */ OXTStringConvertToWString(t_item -> m_name, t_tag);
 
 		if (t_item -> disabled)
 			t_info . fState |= MFS_DISABLED;
@@ -323,10 +318,10 @@ static HMENU create_icon_menu(OXTStringRef p_menu)
 	if (p_menu == nil)
 		return NULL;
 	
-	MenuItemDescriptor *t_items, *t_current_item;
+	OXTAutoPointer<MenuItemDescriptor> t_items;
+	MenuItemDescriptor *t_current_item;
 	uint4 t_id;
 	
-	t_items = NULL;
 	t_current_item = NULL;
 	t_id = 1;
 	
@@ -357,12 +352,18 @@ static HMENU create_icon_menu(OXTStringRef p_menu)
 
 		MenuItemDescriptor *t_item;
 		t_item = new (nothrow) MenuItemDescriptor;
-	
+		if (t_item == NULL)
+		{
+			OXTNoMemoryTellScript();
+			return NULL;
+		}
+
 		if (t_current_item == NULL)
-			t_items = t_item, t_current_item = t_items;
+			t_items . Reset(t_item);
 		else
-			t_current_item -> next = t_item, t_current_item = t_item;
-		
+			t_current_item -> next = t_item;
+		t_current_item = t_item;
+
 		if (OXTStringGetCharAtIndex(p_menu, t_item_start) == '(')
 		{
 			// Indicates item is disabled unless escaped as "(("
@@ -370,13 +371,13 @@ static HMENU create_icon_menu(OXTStringRef p_menu)
 				t_item -> disabled = true;
 		}
 
-		OXTValueRelease(t_item->m_name);
-		/* UNCHECKED */ OXTStringCopySubstring(p_menu, OXTRangeMakeMinMax(t_item_start, t_tag_sep), t_item->m_name);
-
-		if (t_tag_sep != t_item_end)
+		uindex_t t_tag_start;
+		t_tag_start = t_tag_sep != t_item_end ? t_tag_sep + 1 : t_item_end;
+		if (!OXTStringCopySubstring(p_menu, OXTRangeMakeMinMax(t_item_start, t_tag_sep), &t_item->m_name) ||
+			!OXTStringCopySubstring(p_menu, OXTRangeMakeMinMax(t_tag_start, t_item_end), &t_item->m_tag))
 		{
-			OXTValueRelease(t_item->m_tag);
-			/* UNCHECKED */ OXTStringCopySubstring(p_menu, OXTRangeMakeMinMax(t_tag_sep + 1, t_item_end), t_item->m_tag);
+			OXTNoMemoryTellScript();
+			return NULL;
 		}
 
 		t_item -> depth = t_item_start - t_offset;
@@ -388,15 +389,10 @@ static HMENU create_icon_menu(OXTStringRef p_menu)
 		t_offset = t_item_end + 1;
 	}
 	
-	if (t_items != NULL)
-		flatten_menu(t_items);
+	if (t_items)
+		flatten_menu(*t_items);
 
-	HMENU t_menu;
-	t_menu = create_menu(t_items);
-
-	delete_menu_descriptor(t_items);
-
-	return t_menu;
+	return create_menu(*t_items);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -432,13 +428,16 @@ void OXTScreenDC::configurestatusicon(uint32_t p_icon_id, OXTStringRef p_menu, O
 	t_nidata . uCallbackMessage = CWM_TASKBAR_NOTIFICATION;
 	t_nidata . hIcon = t_icon;
 
-	OXTAutoStringRefAsWString t_tooltip_wstr;
-	/* UNCHECKED */ t_tooltip_wstr.Lock(p_tooltip);
-
+	// (What is longer than 127 characters is cut off)
+	t_nidata . szTip[0] = '\0';
 	if (p_tooltip != nil && !OXTStringIsEmpty(p_tooltip))
-		/* UNCHECKED */ StringCchCopyW(t_nidata.szTip, 128, *t_tooltip_wstr);
-	else
-		t_nidata . szTip[0] = '\0';
+	{
+		OXTAutoStringRefAsWString t_tooltip_wstr;
+		if (t_tooltip_wstr.Lock(p_tooltip))
+			StringCchCopyW(t_nidata.szTip, 128, *t_tooltip_wstr);
+		else
+			OXTNoMemoryTellScript();
+	}
 
 	Shell_NotifyIconW(f_has_icon ? NIM_MODIFY : NIM_ADD, &t_nidata);
 
@@ -507,12 +506,13 @@ void OXTScreenDC::processtaskbarnotify(HWND hwnd, WPARAM wparam, LPARAM lparam)
 				PostMessageW(hwnd, WM_NULL, 0, 0);
 				t_command = TrackPopupMenu(f_icon_menu, TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD, t_point . x, t_point . y, 0, hwnd, NULL);
 
-				if (t_command != 0)
+				// (Scripts can run while the menu is open. One that has given the icon another
+				// menu, or none, has taken the texts of this one away.)
+				if (t_command != 0 && f_icon_menu == t_menu)
 				{
 					OXTAutoStringRef t_pick;
-					/* UNCHECKED */ OXTStringCreateMutable(0, &t_pick);
-					build_pick_string(t_menu, t_command, *t_pick);
-					if (OXTDefaultStackGet() != NULL)
+					OXTMust(OXTStringCreateMutable(0, &t_pick));
+					if (build_pick_string(t_menu, t_command, *t_pick) && OXTDefaultStackGet() != NULL)
 						OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(OXTM_status_icon_menu_pick, *t_pick);
 				}
 			}

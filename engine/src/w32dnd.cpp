@@ -395,7 +395,8 @@ STDMETHODIMP CDropTarget::Drop(LPDATAOBJECT pDataObj, DWORD grfKeyState,
 	if (m_helper != NULL)
 		m_helper -> Drop(pDataObj, (POINT *)&pt, *pdwEffect);
 
-	/* UNCHECKED */ dragmove(grfKeyState, pt);
+	// (What the stack answers to this last move makes no difference to the drop)
+	dragmove(grfKeyState, pt);
 
 	// A stack that is closed by now takes nothing
 	if (getwindow() == NULL)

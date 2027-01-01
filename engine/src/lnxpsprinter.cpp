@@ -55,6 +55,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "securemode.h"
 #include "system.h"
+#include "nomemory.h"
 
 #include <stdlib.h>
 #include <unistd.h>
@@ -158,13 +159,12 @@ void OXTPSPrinter::DoInitialize(void)
 	
 	// OXT-Beyond: the print system is asked for the default printer when its
 	// name is needed. (It was asked each time an app started.)
-	m_printersettings . printername = nil ;
+	m_printersettings . printername . Reset() ;
 	m_printersettings . printertype = PRINTER_OUTPUT_DEVICE ;
-	m_printersettings . outputfilename = nil ;
+	m_printersettings . outputfilename . Reset() ;
 
-	m_printersettings . page_ranges = NULL ;
 	m_printersettings . page_range_count = PRINTER_PAGE_RANGE_ALL ;
-	m_printersettings . options = nil ;
+	m_printersettings . options . Reset() ;
     
     // We only ever have a (wrapped) PDF Printer temporarily.
     m_pdf_printer = nil;
@@ -173,31 +173,24 @@ void OXTPSPrinter::DoInitialize(void)
 void OXTPSPrinter::DoFinalize(void)
 {
     delete m_pdf_printer;
-
-	OXTValueRelease(m_printersettings . printername);
-	OXTValueRelease(m_printersettings . outputfilename);
-	OXTValueRelease(m_printersettings . options);
-	free(m_printersettings . page_ranges);
 }
 
 // OXT-Beyond: the name of the printer that was chosen, or of the default one
 OXTStringRef OXTPSPrinter::PrinterName(void)
 {
-    if (m_printersettings . printername == nil &&
-        !CopyDefaultPrinter(m_printersettings . printername))
-        m_printersettings . printername = OXTValueRetain(kOXTEmptyString);
+    if (!m_printersettings . printername . IsSet() &&
+        !CopyDefaultPrinter(&m_printersettings . printername))
+        m_printersettings . printername . Reset(kOXTEmptyString);
 
-    return m_printersettings . printername;
+    return *m_printersettings . printername;
 }
 
 bool OXTPSPrinter::DoReset(OXTStringRef p_name)
 {
     // OXT-Beyond: an empty name is the default printer's. (The printer that
     // was chosen before stayed chosen.)
-    OXTValueRelease(m_printersettings . printername);
-    m_printersettings . printername = OXTStringIsEmpty(p_name) ? nil : OXTValueRetain(p_name);
-    OXTValueRelease(m_printersettings . options);
-    m_printersettings . options = nil;
+    m_printersettings . printername . Reset(OXTStringIsEmpty(p_name) ? nil : p_name);
+    m_printersettings . options . Reset();
 	
 	// OXT-Beyond: the settings are the defaults again, also after a print or a
 	// dialog. (They were then those of the last print or dialog.)
@@ -229,10 +222,8 @@ bool OXTPSPrinter::DoResetSettings(OXTDataRef p_settings)
 		
 	if ( t_success ) 
 	{
-		OXTValueRelease(m_printersettings . printername);
-		m_printersettings . printername = t_printer . Take();
-		OXTValueRelease(m_printersettings . options);
-		m_printersettings . options = nil;
+		m_printersettings . printername . Reset(*t_printer);
+		m_printersettings . options . Reset();
 	}
  
 	return t_success;
@@ -276,7 +267,7 @@ OXTPrinterDialogResult OXTPSPrinter::DoPrinterSetup(bool p_window_modal, Window 
 		FlushSettings () ;
 		
 		// OXT-Beyond: also when it is a printer again, after "Print to File"
-		SetDeviceOutput( m_printersettings . printertype, m_printersettings . outputfilename );
+		SetDeviceOutput( m_printersettings . printertype, *m_printersettings . outputfilename );
 		SetJobRanges ( m_printersettings . page_range_count, m_printersettings . page_ranges ) ;
 	}
 		
@@ -319,7 +310,7 @@ void OXTPSPrinter::SyncSettings (void)
 	m_printersettings . page_ranges = NULL;
 	m_printersettings . page_range_count = PRINTER_PAGE_RANGE_ALL;
 	for (int4 i = 0; i < GetJobRangeCount(); i++)
-		OXTU_disjointrangeinclude(m_printersettings . page_ranges, m_printersettings . page_range_count, GetJobRanges()[i] . from, GetJobRanges()[i] . to);
+		OXTOrTellScript(OXTU_disjointrangeinclude(m_printersettings . page_ranges, m_printersettings . page_range_count, GetJobRanges()[i] . from, GetJobRanges()[i] . to));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -404,15 +395,15 @@ bool OXTPSPrinter::FormatPrintCommand(OXTStringRef& r_command)
         return false;
 
     // Without a name, lp takes the default printer
-    if (m_printersettings . printername != nil &&
-        !OXTStringIsEmpty(m_printersettings . printername) &&
+    if (m_printersettings . printername . IsSet() &&
+        !OXTStringIsEmpty(*m_printersettings . printername) &&
         (!OXTStringAppendFormat(*t_command, " -d") ||
-         !OXTLinuxPrintAppendWord(*t_command, m_printersettings . printername)))
+         !OXTLinuxPrintAppendWord(*t_command, *m_printersettings . printername)))
         return false;
 
     // (These come first: lp takes the last of two that are the same)
-    if (m_printersettings . options != nil &&
-        !OXTStringAppend(*t_command, m_printersettings . options))
+    if (m_printersettings . options . IsSet() &&
+        !OXTStringAppend(*t_command, *m_printersettings . options))
         return false;
 
     if (GetJobCopies() > 1 &&
@@ -439,7 +430,7 @@ bool OXTPSPrinter::FormatPrintCommand(OXTStringRef& r_command)
         if (!OXTStringAppendFormat(*t_command, " -o sides=two-sided-%s-edge", GetJobDuplex() == PRINTER_DUPLEX_MODE_SHORT_EDGE ? "short" : "long"))
             return false;
     }
-    else if (m_printersettings . options != nil &&
+    else if (m_printersettings . options . IsSet() &&
              !OXTStringAppendFormat(*t_command, " -o sides=one-sided"))
         return false;
 

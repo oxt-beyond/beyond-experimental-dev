@@ -107,7 +107,7 @@ static void mapfacename(unichar_t *buffer, const unichar_t *source, bool printer
 	{
 		if (lstrcmpiW(source, XWfonts[i].Xfontname) == 0)
 		{
-			/* UNCHECKED */ StringCchCopyW(buffer, LF_FACESIZE, XWfonts[i].W32fontname);
+			StringCchCopyW(buffer, LF_FACESIZE, XWfonts[i].W32fontname);
 			return;
 		}
 	}

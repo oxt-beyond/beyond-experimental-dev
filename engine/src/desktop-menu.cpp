@@ -45,6 +45,7 @@
 #include "card.h"
 #include "graphics_util.h"
 #include "redraw.h"
+#include "nomemory.h"
 
 #include "platform.h"
 
@@ -177,14 +178,19 @@ public:
 		return m_menus[m_menu_depth - 1];
 	}
 	
-	// This method takes ownership of the menu.
-	void PushMenu(OXTPlatformMenuRef p_menu)
+	// This method takes ownership of the menu. False if there is no memory for one more.
+	bool PushMenu(OXTPlatformMenuRef p_menu)
 	{
-		/* UNCHECKED */ OXTMemoryResizeArray(m_menu_depth + 1, m_menus, m_menu_depth);
-		m_menus[m_menu_depth - 1] = p_menu;;
+		if (!OXTMemoryResizeArray(m_menu_depth + 1, m_menus, m_menu_depth))
+		{
+			OXTPlatformReleaseMenu(p_menu);
+			return false;
+		}
+		m_menus[m_menu_depth - 1] = p_menu;
+		return true;
 	}
 	
-	void PushNewMenu(void)
+	bool PushNewMenu(void)
 	{
 		OXTPlatformMenuRef t_menu;
 		OXTPlatformCreateMenu(t_menu);
@@ -211,7 +217,7 @@ public:
 		}
 		
 		// Push the menu on the stack.
-		PushMenu(t_menu);
+		return PushMenu(t_menu);
 	}
 	
 	void PopMenu(void)
@@ -223,9 +229,7 @@ public:
 	virtual bool Start(void)
 	{
 		OXTPlatformRetainMenu(m_root_menu);
-		PushMenu(m_root_menu);
-		
-		return true;
+		return OXTOrTellScript(PushMenu(m_root_menu));
 	}
 	
 	OXTPlatformMenuItemAction ComputeAction(OXTStringRef p_item_title, OXTStringRef p_item_tag)
@@ -263,16 +267,16 @@ public:
 	
 	virtual bool ProcessItem(OXTMenuItem *p_menuitem)
 	{
+		// (Start could not begin the menu)
+		if (m_menu_depth == 0)
+			return false;
+		
 		// Make sure the depth of menus we are at is the same as the menuitem.
 		while((uindex_t)p_menuitem -> depth > m_menu_depth - 1)
-			PushNewMenu();
+			if (!OXTOrTellScript(PushNewMenu()))
+				return false;
 		while((uindex_t)p_menuitem -> depth < m_menu_depth - 1)
 			PopMenu();
-		
-        OXTAutoStringRefAsUTF8String t_utf_title;
-        
-        if (!t_utf_title . Lock(p_menuitem -> label))
-            return false;
 		
         // SN-2014-08-05: [[ Bug 13103 ]] The item label must be "-" to be a menu separator,
         //  not only start with '-'
@@ -331,19 +335,15 @@ public:
             OXTStringRef t_tag;
             // SN-2014-07-29: [[ Bug 12998 ]] We want to check if the has_tag member, not if the menu item
             //  contains a tag (which is always true)
-            t_tag = OXTValueRetain(p_menuitem -> tag);
+            t_tag = p_menuitem -> tag;
             if (!p_menuitem -> has_tag)
             {
-                OXTAutoStringRef t_replacement;
                 if (t_action == kOXTPlatformMenuItemActionAbout)
-                    /* UNCHECKED */ OXTStringCreateWithCString("About", &t_replacement);
+                    t_tag = OXTSTR("About");
                 else if (t_action == kOXTPlatformMenuItemActionQuit)
-                    /* UNCHECKED */ OXTStringCreateWithCString("Quit", &t_replacement);
+                    t_tag = OXTSTR("Quit");
                 else if (t_action == kOXTPlatformMenuItemActionPreferences)
-                    /* UNCHECKED */ OXTStringCreateWithCString("Preferences", &t_replacement);
-                
-                if (*t_replacement != nil)
-                    OXTValueAssign(t_tag, *t_replacement);
+                    t_tag = OXTSTR("Preferences");
             }
 			
 			OXTPlatformSetMenuItemProperty(TopMenu(), t_item_index, kOXTPlatformMenuItemPropertyTitle, kOXTPlatformPropertyTypeOXTString, &(p_menuitem -> label));
@@ -352,8 +352,6 @@ public:
 			OXTPlatformSetMenuItemProperty(TopMenu(), t_item_index, kOXTPlatformMenuItemPropertyAccelerator, kOXTPlatformPropertyTypeAccelerator, &t_item_accelerator);
 			OXTPlatformSetMenuItemProperty(TopMenu(), t_item_index, kOXTPlatformMenuItemPropertyEnabled, kOXTPlatformPropertyTypeBool, &t_item_enabled);
 			OXTPlatformSetMenuItemProperty(TopMenu(), t_item_index, kOXTPlatformMenuItemPropertyHighlight, kOXTPlatformPropertyTypeMenuItemHighlight, &t_item_highlight);
-            
-            OXTValueRelease(t_tag);
 		}
 		
 		return true;
@@ -599,6 +597,12 @@ void OXTScreenDC::updatemenubar(Boolean force)
 	t_new_menubar_targets = nil;
 	t_new_menubar_target_count = 0;
 	
+	// (There are as many targets as menus, or fewer. Without memory for them the menubar
+	// stays as it is.)
+	if (t_menu_count != 0 &&
+		!OXTOrTellScript(OXTMemoryResizeArrayInit(t_menu_count, t_new_menubar_targets, t_new_menubar_target_count)))
+		return;
+	
 	// The new menubar menu.
 	OXTPlatformMenuRef t_new_menubar;
 	OXTPlatformCreateMenu(t_new_menubar);
@@ -642,8 +646,7 @@ void OXTScreenDC::updatemenubar(Boolean force)
 		// we can release.
 		OXTPlatformReleaseMenu(t_menu);
 		
-		// Extend the new menubar targets array by one.
-		/* UNCHECKED */ OXTMemoryResizeArrayInit(t_new_menubar_target_count + 1, t_new_menubar_targets, t_new_menubar_target_count);
+		// The button is the target of the menu.
 		t_new_menubar_targets[t_menu_index] = t_menu_button->GetHandle();
 		
 		// Increment the index into the menubar.
@@ -746,14 +749,18 @@ static OXTPlatformMenuRef create_menu(OXTPlatformMenuRef p_menu, MenuItemDescrip
 		{
 			OXTPlatformAddMenuItem(t_menu, t_index);
 			
-			OXTStringRef t_title, t_tag;
-            
-            OXTStringCreateWithBytes((byte_t*)t_item -> name, t_item -> name_length, kOXTStringEncodingNative, false, t_title);
+			// (Without memory for a text it is empty)
+			OXTAutoStringRef t_title_auto, t_tag_auto;
+			if (!OXTOrTellScript(OXTStringCreateWithBytes((byte_t*)t_item -> name, t_item -> name_length, kOXTStringEncodingUTF8, false, &t_title_auto)))
+				t_title_auto = kOXTEmptyString;
+			if (t_item -> tag_length == 0)
+				t_tag_auto = *t_title_auto;
+			else if (!OXTOrTellScript(OXTStringCreateWithBytes((byte_t*)t_item -> tag, t_item -> tag_length, kOXTStringEncodingUTF8, false, &t_tag_auto)))
+				t_tag_auto = kOXTEmptyString;
 			
-			if (t_item -> tag_length != 0)
-				OXTStringCreateWithBytes((byte_t*)t_item -> tag, t_item -> tag_length, kOXTStringEncodingNative, false, t_tag);
-			else
-				t_tag = OXTValueRetain(t_title);
+			OXTStringRef t_title, t_tag;
+			t_title = *t_title_auto;
+			t_tag = *t_tag_auto;
 			
 			bool t_enabled;
 			t_enabled = !t_item -> disabled;
@@ -769,9 +776,6 @@ static OXTPlatformMenuRef create_menu(OXTPlatformMenuRef p_menu, MenuItemDescrip
 				OXTPlatformSetMenuItemProperty(t_menu, t_index, kOXTPlatformMenuItemPropertySubmenu, kOXTPlatformPropertyTypeMenuRef, &t_submenu);
 				OXTPlatformReleaseMenu(t_submenu);
 			}
-			
-			OXTValueRelease(t_title);
-			OXTValueRelease(t_tag);
 		}
 		
 		t_index++;
@@ -789,7 +793,7 @@ static void free_menu(MenuItemDescriptor *p_items)
 		
 		MenuItemDescriptor *t_next;
 		t_next = p_items -> next;
-		free(p_items);
+		delete p_items;
 		
 		p_items = t_next;
 	}
@@ -800,81 +804,79 @@ void OXTScreenDC::seticonmenu(OXTStringRef p_menu)
 	MenuItemDescriptor *t_items, *t_current_item;
 	uint4 t_id;
 	
+	// (Without memory for the text of it the menu stays as it is)
 	const char *t_menu;
-    const char *t_menu_ptr;
     OXTAutoStringRefAsUTF8String temp;
-    /* UNCHECKED */ temp . Lock(p_menu);
-	t_menu = strclone(*temp);
-    t_menu_ptr = t_menu;
+    if (!OXTOrTellScript(temp . Lock(p_menu)))
+        return;
+	t_menu = *temp;
     
 	t_items = NULL;
 	t_current_item = NULL;
 	t_id = 65536;
 	
-	if (t_menu != NULL)
-		while(*t_menu != '\0')
+	while(*t_menu != '\0')
+	{
+		const char *t_item_start, *t_item_end, *t_item_middle;
+		t_item_start = t_menu;
+		t_item_end = strchr(t_item_start, '\n');
+		if (t_item_end == NULL)
+			t_item_end = strchr(t_item_start, '\0');
+		
+		t_item_middle = strchr(t_item_start, '|');
+		if (t_item_middle > t_item_end)
+			t_item_middle = NULL;
+		
+		for(; *t_item_start == '\t'; ++t_item_start)
+			;
+		
+		MenuItemDescriptor *t_item;
+		t_item = new (nothrow) MenuItemDescriptor;
+		if (!OXTOrTellScript(t_item != NULL))
+			break;
+
+		if (t_current_item == NULL)
+			t_items = t_item, t_current_item = t_items;
+		else
+			t_current_item -> next = t_item, t_current_item = t_item;
+		
+		t_item -> next = NULL;
+		
+		if (*t_item_start == '(')
+			t_item_start++, t_menu++, t_item -> disabled = true;
+		else
+			t_item -> disabled = false;
+
+		t_item -> name = t_item_start;
+		if (t_item_middle == NULL)
 		{
-			const char *t_item_start, *t_item_end, *t_item_middle;
-			t_item_start = t_menu;
-			t_item_end = strchr(t_item_start, '\n');
-			if (t_item_end == NULL)
-				t_item_end = strchr(t_item_start, '\0');
-			
-			t_item_middle = strchr(t_item_start, '|');
-			if (t_item_middle > t_item_end)
-				t_item_middle = NULL;
-			
-			for(; *t_item_start == '\t'; ++t_item_start)
-				;
-			
-			MenuItemDescriptor *t_item;
-			t_item = new (nothrow) MenuItemDescriptor;
-			if (t_item == NULL)
-				break;
-            
-			if (t_current_item == NULL)
-				t_items = t_item, t_current_item = t_items;
-			else
-				t_current_item -> next = t_item, t_current_item = t_item;
-			
-			t_item -> next = NULL;
-			
-			if (*t_item_start == '(')
-				t_item_start++, t_menu++, t_item -> disabled = true;
-			else
-				t_item -> disabled = false;
-            
-			t_item -> name = t_item_start;
-			if (t_item_middle == NULL)
-			{
-				t_item -> name_length = t_item_end - t_item_start;
-				t_item -> tag = NULL;
-				t_item -> tag_length = 0;
-			}
-			else
-			{
-				t_item -> name_length = t_item_middle - t_item_start;
-				t_item -> tag = t_item_middle + 1;
-				t_item -> tag_length = t_item_end - t_item_middle - 1;
-			}
-			
-			t_item -> depth = t_item_start - t_menu;
-			t_item -> submenu = NULL;
-			t_item -> id = t_id++;
-			
-			if (*t_item_end == '\0')
-				t_menu = t_item_end;
-			else
-				t_menu = t_item_end + 1;
+			t_item -> name_length = t_item_end - t_item_start;
+			t_item -> tag = NULL;
+			t_item -> tag_length = 0;
 		}
-	
+		else
+		{
+			t_item -> name_length = t_item_middle - t_item_start;
+			t_item -> tag = t_item_middle + 1;
+			t_item -> tag_length = t_item_end - t_item_middle - 1;
+		}
+		
+		t_item -> depth = t_item_start - t_menu;
+		t_item -> submenu = NULL;
+		t_item -> id = t_id++;
+		
+		if (*t_item_end == '\0')
+			t_menu = t_item_end;
+		else
+			t_menu = t_item_end + 1;
+	}
+
 	if (t_items != NULL)
 		flatten_menu(t_items);
 	
 	OXTPlatformRemoveAllMenuItems(icon_menu);
 		
 	create_menu(icon_menu, t_items);
-    delete[] t_menu_ptr;
 	
 	free_menu(t_items);
 }
@@ -967,13 +969,14 @@ void OXTPlatformHandleMenuSelect(OXTPlatformMenuRef p_menu, uindex_t p_item_inde
 	
 	// Use a temporary ep to accumulate the result.
     OXTAutoStringRef t_result;
-    /* UNCHECKED */ OXTStringCreateMutable(0, &t_result);
+	bool t_success;
+	t_success = OXTStringCreateMutable(0, &t_result);
 	
 	// Keep track of the current (menu / item) pair we are working on.
 	OXTPlatformMenuRef t_current_menu, t_last_menu;
 	uindex_t t_current_menu_index, t_last_menu_index;
-	t_current_menu = p_menu;
-	t_current_menu_index = p_item_index;
+	t_current_menu = t_last_menu = p_menu;
+	t_current_menu_index = t_last_menu_index = p_item_index;
 	while(t_current_menu != nil)
 	{
 		// If the current menu is the menubar, then we are done.
@@ -985,11 +988,12 @@ void OXTPlatformHandleMenuSelect(OXTPlatformMenuRef p_menu, uindex_t p_item_inde
 		OXTPlatformGetMenuItemProperty(t_current_menu, t_current_menu_index, kOXTPlatformMenuItemPropertyTag, kOXTPlatformPropertyTypeOXTString, &(&t_item_tag));
 		
 		// If the ep is not empty, then prepend "|"
-		if (!OXTStringIsEmpty(*t_result))
-			/* UNCHECKED */ OXTStringPrependNativeChar(*t_result, '|');
+		if (t_success && !OXTStringIsEmpty(*t_result))
+			t_success = OXTStringPrependNativeChar(*t_result, '|');
 		
 		// Now insert the tag.
-        /* UNCHECKED */ OXTStringPrepend(*t_result, *t_item_tag);
+		if (t_success)
+			t_success = OXTStringPrepend(*t_result, *t_item_tag);
 		
 		// Store the last menu index.
 		t_last_menu = t_current_menu;
@@ -997,6 +1001,14 @@ void OXTPlatformHandleMenuSelect(OXTPlatformMenuRef p_menu, uindex_t p_item_inde
 		
 		// Fetch the parent menu and loop
 		OXTPlatformGetMenuParent(t_current_menu, t_current_menu, t_current_menu_index);
+	}
+	
+	// (Without memory for the whole text of the pick there is no message. A menu that pops up
+	// ends then as if nothing was picked.)
+	if (!OXTOrTellScript(t_success))
+	{
+		s_popup_menuitem = t_last_menu_index;
+		return;
 	}
 	
 	// If the current menu is non-nil, we are dispatching to a main-menu; otherwise it
@@ -1019,7 +1031,7 @@ void OXTPlatformHandleMenuSelect(OXTPlatformMenuRef p_menu, uindex_t p_item_inde
 		else
 		{
 			s_popup_menuitem = t_last_menu_index;
-			s_popup_menupick = OXTValueRetain(*t_result);
+			OXTValueAssign(s_popup_menupick, *t_result);
 		}
 	}
 }

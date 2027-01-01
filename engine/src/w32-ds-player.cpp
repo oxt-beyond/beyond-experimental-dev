@@ -642,8 +642,9 @@ bool OXTWin3DSGetFilterGraphMediaInfo(IFilterGraph *p_graph, OXTPlatformPlayerMe
 							t_filter_types |= kOXTPlatformPlayerMediaTypeAudio;
 						else if (t_media_type.majortype == MEDIATYPE_Video)
 						{
-							// Take a note of the video frame rate
-							/* UNCHECKED */ OXTWin32DSGetMediaTypeFrameDuration(&t_media_type, t_frame_length);
+							// Take a note of the video frame rate. (A kind of video that does not
+							// say it has none.)
+							OXTWin32DSGetMediaTypeFrameDuration(&t_media_type, t_frame_length);
 
 							t_filter_types |= kOXTPlatformPlayerMediaTypeVideo;
 						}
@@ -949,7 +950,8 @@ bool OXTWin32DSPlayer::OpenFile(OXTStringRef p_filename)
 	if (t_success && t_vmr9 != NULL)
 	{
 		if (OXTWin32DSFilterIsConnected(t_vmr9, PINDIR_INPUT))
-			/* UNCHECKED */ OXTWin32DSReconnectVideoRendererConnection(t_graph, t_vmr9);
+			// (If it can't be, the video plays all the same, and can't be mirrored)
+			(void)OXTWin32DSReconnectVideoRendererConnection(t_graph, t_vmr9);
 		else
 			t_success = SUCCEEDED(t_graph->RemoveFilter(t_vmr9));
 	}

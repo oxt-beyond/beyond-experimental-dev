@@ -47,7 +47,7 @@ void OXTStartupFinalize(void)
 	OXTValueRelease(s_startup . stacks);
 	s_startup . stacks = nil;
 
-	// OXT-Beyond: the crash handler (dsklnx.cpp, print_crash_message) reads the path of
+	// OXT-Beyond: the crash handler (OXTUnixPrintCrashMessage) reads the path of
 	// the engine to name it, and a crash can come after this point (a library's
 	// destructor, as exit() runs). Left pointing at the freed string, it made the
 	// handler crash in its turn about one time in three: no "exiting on signal" line,
