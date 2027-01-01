@@ -290,8 +290,8 @@ class InUse(unittest.TestCase):
 
     def test_every_build_is_checked(self):
         # with a log that is written by the step that builds
-        checked = {}
-        for name in ('build-linux', 'build-windows', 'build-macos', 'android-engine', 'web'):
+        checked = set()
+        for name in ('build-linux', 'linux-gtk3', 'build-windows', 'build-macos', 'android-engine', 'web'):
             with open(os.path.join(compiler_warnings.REPO, '.github', 'workflows', name + '.yml')) as f:
                 workflow = yaml.safe_load(f)
             for job in workflow['jobs'].values():
@@ -299,7 +299,7 @@ class InUse(unittest.TestCase):
                 for number, run in enumerate(steps):
                     m = re.search(r'compiler_warnings\.py check --system (\S+) --log (\S+)', run)
                     if m:
-                        checked[m.group(1)] = name
+                        checked.add((m.group(1), name))
                         log = os.path.basename(m.group(2).strip('"'))
                         # (msbuild writes its own log, in the folder of the build)
                         writes = [step for step in steps[:number] if re.search(
@@ -307,7 +307,9 @@ class InUse(unittest.TestCase):
                             else r'static_analysis\.py run [^|]*--log \S*' + re.escape(log) if m.group(1) == 'analyzer'
                             else r'\b(make|xcodebuild|build-\w+\.sh)\b[^|]*\| tee (-a )?\S*' + re.escape(log), step)]
                         self.assertTrue(writes, '%s: nothing builds into %s' % (name, log))
-        self.assertEqual(sorted(checked), sorted(compiler_warnings.SYSTEMS))
+        self.assertEqual(sorted({system for system, name in checked}), sorted(compiler_warnings.SYSTEMS))
+        # (one list for both: what only the GTK 3 build compiles has no warnings)
+        self.assertEqual({name for system, name in checked if system == 'linux'}, {'build-linux', 'linux-gtk3'})
 
     def test_the_list_may_not_grow(self):
         with open(os.path.join(compiler_warnings.REPO, '.github', 'workflows', 'ci-checks.yml')) as f:
@@ -315,7 +317,8 @@ class InUse(unittest.TestCase):
 
     def test_what_a_compiler_prints_stays_together(self):
         # (clang writes a warning in pieces, and those of several at once got mixed up)
-        for path in ('tools/ci/build-android.sh', 'tools/ci/build-web.sh', '.github/workflows/build-linux.yml'):
+        for path in ('tools/ci/build-android.sh', 'tools/ci/build-web.sh', '.github/workflows/build-linux.yml',
+                     '.github/workflows/linux-gtk3.yml'):
             with open(os.path.join(compiler_warnings.REPO, path)) as f:
                 text = f.read()
             self.assertRegex(text, r'make -C build-(android-|emscripten|linux-)\S*/livecode .*BUILDTYPE=Release -Otarget -j'

@@ -97,6 +97,18 @@ class JudgeTest(unittest.TestCase):
             self.assertFalse(lgc.visual_check(screen, window)[0])
         self.assertFalse(lgc.visual_check('', '')[0])
 
+    def test_the_visual_of_a_window_that_is_composited(self):
+        window = '\n  Depth: 32\n  Visual: 0x%x\n  Visual Class: TrueColor\n'
+        self.assertTrue(lgc.composited_check(0x40, window % 0x40)[0])
+        for alpha, said in ((0x40, window % 0x213), (None, window % 0x21), (0x40, 'xwininfo: error: No window'), (0x4, window % 0x40)):
+            self.assertFalse(lgc.composited_check(alpha, said)[0])
+
+    def test_the_folders_it_is_given_leave_out_the_systems(self):
+        folders = lgc.GIVEN['XDG_DATA_DIRS'].split(':')
+        self.assertIn('', folders)
+        for system in ('/usr/share', '/usr/local/share'):
+            self.assertNotIn(system, [folder.rstrip('/') for folder in folders])
+
 
 class PathsTest(unittest.TestCase):
     def test_what_came_of_what_was_typed(self):
