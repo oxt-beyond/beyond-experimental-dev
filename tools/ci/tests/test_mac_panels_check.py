@@ -78,6 +78,7 @@ class StandIn(mpc.PanelTest):
         return b'|Cancel' if key == mpc.ESCAPE else self.says.replace('*', self.files).encode()
 
 
+@unittest.skipIf(os.name == 'nt', "the check's files are in /tmp, as a Mac has it")
 class PanelsAreAnswered(unittest.TestCase):
     def standing_in(self, desk, says='*/a.txt|'):
         test = StandIn(desk, says)
@@ -177,7 +178,7 @@ class ScreenTest(unittest.TestCase):
     def test_an_engine_that_is_not_there(self):
         with mock.patch.object(sys, 'platform', 'darwin'), contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(mpc.main(['--engine', '/none']), 1)
-        self.assertEqual(out.getvalue(), 'FAIL missing: /none\n')
+        self.assertEqual(out.getvalue(), 'FAIL missing: %s\n' % os.path.abspath('/none'))
 
     def test_the_mac_builds_run_it(self):
         with open(os.path.join(ROOT, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:

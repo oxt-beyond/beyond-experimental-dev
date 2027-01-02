@@ -109,6 +109,14 @@ class Failing(unittest.TestCase):
         raise RuntimeError('a test that raises')
 '''
 
+FAILS_IN_OTHER_LETTERS = '''
+import unittest
+
+class Letters(unittest.TestCase):
+    def test_letters(self):
+        self.fail(chr(0x4e00) + chr(0xd800) + ' is what it says')
+'''
+
 BROKEN = '''
 import a_module_that_is_not_there
 '''
@@ -175,6 +183,18 @@ class Results(Folder):
         self.assertIn('ERROR: test_errs (test_failing.Failing.test_errs)', out)
         self.assertIn('RuntimeError: a test that raises', out)
         self.assertIn('FAILED (failures=1, errors=1, skipped=1, expected failures=1)', out)
+
+    def test_letters_that_the_output_s_encoding_has_not(self):
+        # as on Windows, where the run ended with a UnicodeEncodeError in
+        # place of the failure it had to tell of
+        folder = self.make(test_letters=FAILS_IN_OTHER_LETTERS, test_plain=PLAIN)
+        proc = subprocess.run([sys.executable, RUNNER, '--start-dir', folder, '--jobs', '3'],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300,
+                              env=dict(os.environ, PYTHONIOENCODING='cp1252', PYTHONUTF8='0'))
+        out = proc.stdout.decode('utf-8')
+        self.assertEqual(proc.returncode, 1, out)
+        self.assertIn('\u4e00\\ud800 is what it says', out)
+        self.assertIn('FAILED (failures=1, skipped=1, expected failures=1)', out)
 
     def test_a_module_that_cannot_be_imported_is_an_error(self):
         folder = self.make(test_plain=PLAIN, test_broken=BROKEN)

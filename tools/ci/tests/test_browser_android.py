@@ -829,7 +829,7 @@ int main()
 '''
 
 
-@unittest.skipUnless(shutil.which('g++'), 'needs g++')
+@unittest.skipUnless(os.name != 'nt' and shutil.which('g++'), 'needs g++ for Linux or a Mac: it builds what Android has')
 class AndroidBrowser(unittest.TestCase):
     def test_what_java_says(self):
         work = tempfile.mkdtemp(prefix='oxt-android-browser-')

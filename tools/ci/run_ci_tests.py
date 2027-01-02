@@ -221,6 +221,12 @@ def main(argv=None):
                     help='processes at once (default: twice the processors, at most 8; the tests mostly wait)')
     args = ap.parse_args(argv)
 
+    # Windows' own encoding has no place for some of the letters in the tests'
+    # words, and the run ended there without the errors it had to tell of
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+
     start_dir = os.path.abspath(args.start_dir)
     jobs = args.jobs or min(8, 2 * (os.cpu_count() or 1))
     started = time.time()
