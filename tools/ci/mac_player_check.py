@@ -45,6 +45,10 @@ CHECKS = []
 check = checks_of(CHECKS)
 
 SECONDS = 3
+# How far a film that has been stopped can still go: the system knows a little later where it
+# stands, and says 296 after 295. (GitHub's Macs with an Intel processor hear of a film's time
+# three times in a second, where the others do twenty times, and so the limits below are wide)
+STANDS = 30
 # The films, and their tracks in this order. (The times in a player are those of the file:
 # 600 to a second in a film, and in a sound file as many as it has samples)
 FILMS = {
@@ -243,9 +247,9 @@ def to_the_end(test):
         same(words(told), ['playStarted', 'playStopped'], 'what %s told' % name)
         same((now, stopped), (END, 'true'), 'its end')
         same_order(times(told), 'the times')
-        between(len(times(told)), 10, 200, 'how often %s told its time' % name)
-        between(times(told)[0], 0, 400, 'the first time')
-        between(times(told)[-1], 1400, END, 'the last time')
+        between(len(times(told)), 3, 200, 'how often %s told its time' % name)
+        between(times(told)[0], 0, 600, 'the first time')
+        between(times(told)[-1], 1200, END, 'the last time')
         between(took, 900 * SECONDS, 3000 * SECONDS, 'how many milliseconds it took')
 
 
@@ -267,11 +271,11 @@ def selection(test):
     same(words(told), ['playStarted', 'playStopped'], 'what it told')
     same((now, stopped), (1500, 'true'), 'its end')
     same_order(times(told), 'the times')
-    between(min(times(told)), 1000, 1200, 'the first time')
+    between(min(times(told)), 1000, 1300, 'the first time')
     told, _, now, stopped = test.plays('film.mov', lines + 'set the looping of player "Film" to true', seconds=4)
     same((words(told), stopped), (['playStarted'], 'false'), 'what it told')
-    between(min(times(told)), 990, 1200, 'the first time')
-    between(max(times(told)), 1300, 1510, 'the last time')
+    between(min(times(told)), 990, 1300, 'the first time')
+    between(max(times(told)), 1200, 1600, 'the last time')
     turns = sum(after < before for before, after in zip(times(told), times(told)[1:]))
     between(turns, 2, 7, 'how often it began again')
 
@@ -295,7 +299,7 @@ def paused(test):
                                  'play resume player "Film"\nwait 800 milliseconds with messages\n'
                                  'say tOne && tTwo && the currentTime of player "Film" && the uHeard of stack "Exchange"'))
     one, two, three, *told = got.split()
-    same(two, one, 'its time after a pause')
+    between(int(two), int(one), int(one) + STANDS, 'its time after a pause')
     between(int(three), int(two) + 1, END, 'its time after it went on')
     same(words(tuple(word.split(':')) for word in told), ['playStarted', 'playPaused', 'playStarted'], 'what it told')
 
@@ -309,7 +313,7 @@ def tools(test):
                                  'choose browse tool\nsay tAll'))
     one, two, three, four = (int(time) for time in got.split())
     between(one, 1, END, 'its time when it stops')
-    same(two, one, 'its time after that')
+    between(two, one, one + STANDS, 'its time after that')
     between(three, one + 1, END, 'its time after it was started')
     between(four, three + 1, END, 'its time after that')
 
