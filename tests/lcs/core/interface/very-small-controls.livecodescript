@@ -88,8 +88,12 @@ end TestEveryKindIsDrawn
 -- A button has its border beside its label. With a labelWidth that is larger than the button
 -- there is less than nothing for it, and what is seen of it is one edge at the right
 on TestTheBorderBesideAWideLabel
-   local tLook, tPixels, tEdge, tBeside
-   repeat for each item tLook in "Motif,Windows 95,Macintosh,Appearance Manager"
+   local tLooks, tLook, tPixels, tEdge, tBeside
+   put "Motif,Windows 95,Macintosh" into tLooks
+   -- (macOS draws the whole button in its own look, and nothing of one with a label this wide:
+   -- so it is in every release)
+   if the platform is not "MacOS" then put ",Appearance Manager" after tLooks
+   repeat for each item tLook in tLooks
       set the lookAndFeel to tLook
       _Make "button;style rectangle;labelWidth 1000;showName false"
       set the rect of button "small" of stack kStack to 30,30,90,60

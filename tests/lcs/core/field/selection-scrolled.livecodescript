@@ -30,8 +30,9 @@ private function _LongLine
 end _LongLine
 
 private command _MakeField pText
-   -- (with -ui the engine has no fonts)
-   if the platform is "Linux" then TestSkipIfNot "ui"
+   -- (with -ui the engine has no fonts on Linux, and on a Mac it draws letters of another width
+   -- than it measures)
+   if the platform is among the items of "Linux,MacOS" then TestSkipIfNot "ui"
 
    if there is a stack "Scrolled" then delete stack "Scrolled"
    create stack "Scrolled"

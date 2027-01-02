@@ -177,6 +177,8 @@ on TestStacksBesideTheStack
 end TestStacksBesideTheStack
 
 on TestStacksInTheHomeFolder
+   -- (a web page has no environment variables, and so no $HOME)
+   TestSkipIf "platform", "HTML5"
    local tHome, tFolder, tPlace
    set the defaultStack to kStack
    create stack "MoreOfStacksAtHome"
