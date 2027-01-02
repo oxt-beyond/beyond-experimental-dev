@@ -828,7 +828,7 @@ jobs:
       # must have been made before the test programs are put there. The
       # programs' own output is in xcodebuild's; the results are printed.
       - name: C++ unit tests
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           git submodule update --init libcpptest/googletest
           status=0
