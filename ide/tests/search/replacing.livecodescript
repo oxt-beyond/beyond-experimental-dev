@@ -854,24 +854,31 @@ end TestStacksThatAreNotOpen
 -- (without messages, which the IDE's other windows take some milliseconds
 -- for with each name: this is about the time that the replacing takes)
 on TestManyObjects
-   local i, tStart
+   local tCount, tMade, tStart, tTook
    set the defaultStack to kShop
    lock screen
    lock messages
-   repeat with i = 1 to 1500
-      create button ("invoice" && i)
+   put 0 into tMade
+   repeat for each item tCount in "300,1500"
+      repeat with tMade = tMade + 1 to tCount
+         create button ("invoice" && tMade)
+      end repeat
+      put tCount into tMade
+      __Search "invoice", "name"
+      put the milliseconds into tStart
+      __Replace "receipt"
+      put the milliseconds - tStart into tTook[tCount]
+      TestDiagnostic tCount && "names in" && tTook[tCount] && "ms"
+      TestAssert "all of them:" && tCount, sReport["objects"] is tCount and there is a button ("receipt" && tCount) and \
+            line tCount of __Listed() is "receipt" && tCount & ": 1, 1, 0"
+      __Undo
+      TestAssert "and back:" && tCount, there is a button ("invoice" && tCount) and line 1 of __Listed() is "invoice 1: 1, 0, 1"
    end repeat
-   __Search "invoice", "name"
-   put the milliseconds into tStart
-   __Replace "receipt"
-   put the milliseconds - tStart into tStart
-   TestDiagnostic "1,500 names in" && tStart && "ms"
-   TestAssert "all of them", sReport["objects"] is 1500 and there is a button "receipt 1500" and line 1500 of __Listed() is "receipt 1500: 1, 1, 0"
-   -- (naming each in a list of all took the square of their number: minutes)
-   -- (five seconds on a computer with other work)
-   TestAssert "in seconds, not minutes", tStart < 30000
-   __Undo
    unlock messages
    unlock screen
-   TestAssert "and back", there is a button "invoice 1500" and line 1 of __Listed() is "invoice 1: 1, 0, 1"
+   -- naming each in a list of all took the square of their number, minutes:
+   -- five times the names, twenty-five times as long. Against each other, as
+   -- some of the engines that are tested are many times slower than others
+   -- (the second is for the few milliseconds of a fast one)
+   TestAssert "five times the names do not take the square of it", tTook[1500] < 12 * tTook[300] + 1000
 end TestManyObjects
