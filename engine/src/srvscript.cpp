@@ -85,11 +85,11 @@ OXTServerScript::~OXTServerScript(void)
 void OXTServerScript::ListFiles(OXTStringRef &r_string)
 {
 	OXTListRef t_list;
-	/* UNCHECKED */ OXTListCreateMutable('\n', t_list);
+	OXTMust(OXTListCreateMutable('\n', t_list));
 	for(File *t_file = m_files; t_file != NULL; t_file = t_file -> next)
-		/* UNCHECKED */ OXTListAppend(t_list, *t_file->filename);
+		OXTMust(OXTListAppend(t_list, *t_file->filename));
 	
-	/* UNCHECKED */ OXTListCopyAsStringAndRelease(t_list, r_string);
+	OXTMust(OXTListCopyAsStringAndRelease(t_list, r_string));
 }
 
 // SN-2014-09-05: [[ Bug 13378 ]] Added forgotten function GetIt
@@ -103,7 +103,8 @@ OXTServerScript::File *OXTServerScript::FindFile(OXTStringRef p_filename, bool p
 	// First resolve the filename.
 
 	OXTAutoStringRef t_resolved_filename;
-	OXTsystem -> ResolvePath(p_filename, &t_resolved_filename);
+	if (!OXTsystem -> ResolvePath(p_filename, &t_resolved_filename))
+		return NULL;
 	
 	// Look through the file list...
 	File *t_file;
@@ -120,6 +121,7 @@ OXTServerScript::File *OXTServerScript::FindFile(OXTStringRef p_filename, bool p
 
 	// Create a new entry.
 	t_file = new (nothrow) File;
+	OXTMust(t_file != nullptr);
 	t_file -> next = m_files;
     t_file -> filename = OXTValueRetain(*t_resolved_filename);
 	t_file -> index = m_files == NULL ? 1 : m_files -> index + 1;
@@ -425,24 +427,27 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	{
 		m_ctxt = new (nothrow) OXTExecContext(this, t_handlers, NULL);
 		// MW-2013-11-08: [[ RefactorIt ]] Make sure we have an 'it' var in global context.
-		/* UNCHECKED */ t_handlers -> newvar(OXTN_it, nil, &m_it, False);
+		OXTMust(t_handlers -> newvar(OXTN_it, nil, &m_it, False));
 	}
 
 	// Save the old default folder
+	// OXT-Beyond: there may be none, or none that has a name in the system's encoding. Every
+	// page that was asked for in such a folder ended the engine with a crash.
 	OXTAutoStringRef t_old_folder;
-	OXTsystem->GetCurrentFolder(&t_old_folder);
+	bool t_has_old_folder;
+	t_has_old_folder = OXTsystem->GetCurrentFolder(&t_old_folder);
 
 	if (m_current_file != nil)
     {
 		// Set the default folder to the folder containing the current script
 		OXTAutoStringRef t_full_path;
-        /* UNCHECKED */ OXTsystem->LongFilePath(*m_current_file -> filename, &t_full_path);
 		
 		uindex_t t_last_separator;
-		if (OXTStringLastIndexOfChar(*t_full_path, '/', UINDEX_MAX, kOXTStringOptionCompareExact, t_last_separator))
+		if (OXTsystem->LongFilePath(*m_current_file -> filename, &t_full_path) &&
+			OXTStringLastIndexOfChar(*t_full_path, '/', UINDEX_MAX, kOXTStringOptionCompareExact, t_last_separator))
 		{
 			OXTAutoStringRef t_folder;
-			/* UNCHECKED */ OXTStringCopySubstring(*t_full_path, OXTRangeMake(0, t_last_separator), &t_folder);
+			OXTMust(OXTStringCopySubstring(*t_full_path, OXTRangeMake(0, t_last_separator), &t_folder));
 			OXTsystem->SetCurrentFolder(*t_folder);
 		}
 	}
@@ -450,13 +455,20 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	// Look for the file
 	File *t_file;
 	t_file = FindFile(p_filename, true);
-	if (t_file -> index == 1)
+	if (t_file != NULL && t_file -> index == 1)
 	{
 		setfilename(*t_file -> filename);
 	}
 
 	// Set back the old default folder
-	OXTsystem->SetCurrentFolder(*t_old_folder);
+	if (t_has_old_folder)
+		OXTsystem->SetCurrentFolder(*t_old_folder);
+
+	if (t_file == NULL)
+	{
+		OXTeerror -> add(EE_INCLUDE_FILENOTFOUND, 0, 0, p_filename);
+		return false;
+	}
 
 	// If we are 'requiring' and the script is already loaded, we are done.
 	// OXT-Beyond: without deleting t_file. A file whose script is loaded is
@@ -483,6 +495,12 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 		uindex_t t_length;
 		t_length = OXTDataGetLength (*t_file_contents);
 		t_file -> script = new (nothrow) char[t_length + 1];
+		if (t_file -> script == nullptr)
+		{
+			OXTeerror -> add(EE_NO_MEMORY, 0, 0);
+			delete t_file;
+			return false;
+		}
 
 		OXTMemoryCopy (t_file -> script,
 					  OXTDataGetBytePtr (*t_file_contents),
@@ -528,7 +546,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
                     t_end_of_second_line = t_end_of_first_line + strlen(t_end_of_first_line);
                 
                 OXTAutoStringRef t_line;
-                /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *)t_end_of_first_line, t_end_of_second_line - t_end_of_first_line, &t_line);
+                OXTMust(OXTStringCreateWithNativeChars((const char_t *)t_end_of_first_line, t_end_of_second_line - t_end_of_first_line, &t_line));
 
                 OXTAutoStringRef t_encoding_str;
                 
@@ -542,7 +560,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
                         uindex_t t_start, t_length;
                         t_start = t_regexp->matchinfo[1].rm_so;
                         t_length = t_regexp->matchinfo[1].rm_eo - t_start;
-                        /* UNCHECKED */ OXTStringCopySubstring(*t_line, OXTRangeMake(t_start, t_length), &t_encoding_str);
+                        OXTMust(OXTStringCopySubstring(*t_line, OXTRangeMake(t_start, t_length), &t_encoding_str));
                     }
                 }
                 
@@ -553,7 +571,12 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
     }
     
     OXTAutoStringRef t_file_script;
-    /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)t_file -> script, OXTCStringLength(t_file -> script), t_encoding, false, &t_file_script);
+    if (!OXTStringCreateWithBytes((const byte_t *)t_file -> script, OXTCStringLength(t_file -> script), t_encoding, false, &t_file_script))
+	{
+		OXTeerror -> add(EE_NO_MEMORY, 0, 0);
+		m_current_file = t_old_file;
+		return false;
+	}
 	OXTScriptPoint sp(this, t_handlers, *t_file_script);
 
     if (!t_is_script_file)
@@ -652,7 +675,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	if (t_stat == PS_ERROR && !OXTperror -> isempty())
 	{
 		char t_buffer[U4L];
-		sprintf(t_buffer, "%u", t_file -> index);
+		snprintf(t_buffer, sizeof(t_buffer), "%u", t_file -> index);
 		OXTeerror -> add(EE_SCRIPT_SYNTAXERROR, 0, 0, t_buffer);
 		OXTeerror -> append(*OXTperror);
 		OXTeerror -> add(EE_SCRIPT_SYNTAXERROR, 0, 0);
@@ -665,7 +688,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	else
 	{
 		char t_buffer[U4L];
-		sprintf(t_buffer, "%u", t_file -> index);
+		snprintf(t_buffer, sizeof(t_buffer), "%u", t_file -> index);
 		OXTeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, t_buffer);
 	}
 

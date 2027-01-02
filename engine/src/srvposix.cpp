@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-stop.h"
 #include "srvdebug.h"
 #include "srvmain.h"
+#include "dskunxprocesstable.h"
 
 #undef isatty
 #include <unistd.h>
@@ -76,17 +77,19 @@ bool OXTS_get_temporary_folder(OXTStringRef &r_temp_folder)
 {
 	bool t_success = true;
 
+	// OXT-Beyond: one that is empty says no folder either. There was none at all then,
+	// and the engine ended when it needed one.
 	OXTAutoStringRef t_tmpdir_string;
-    if (!OXTS_getenv(OXTSTR("TMPDIR"), &t_tmpdir_string))
-        t_tmpdir_string = OXTSTR("/tmp");
-
-    if (!OXTStringIsEmpty(*t_tmpdir_string))
-    {
-        if (OXTStringGetNativeCharAtIndex(*t_tmpdir_string, OXTStringGetLength(*t_tmpdir_string) - 1) == '/')
-            t_success = OXTStringCopySubstring(*t_tmpdir_string, OXTRangeMake(0, OXTStringGetLength(*t_tmpdir_string) - 1), r_temp_folder);
-		else
-            t_success = OXTStringCopy(*t_tmpdir_string, r_temp_folder);
+	if (!OXTS_getenv(OXTSTR("TMPDIR"), &t_tmpdir_string) || OXTStringIsEmpty(*t_tmpdir_string))
+	{
+		t_tmpdir_string . Reset();
+		t_tmpdir_string = OXTSTR("/tmp");
 	}
+
+	if (OXTStringGetNativeCharAtIndex(*t_tmpdir_string, OXTStringGetLength(*t_tmpdir_string) - 1) == '/')
+		t_success = OXTStringCopySubstring(*t_tmpdir_string, OXTRangeMake(0, OXTStringGetLength(*t_tmpdir_string) - 1), r_temp_folder);
+	else
+		t_success = OXTStringCopy(*t_tmpdir_string, r_temp_folder);
 
 	return t_success;
 }
@@ -95,8 +98,12 @@ class OXTStdioFileHandle;
 
 bool OXTS_create_temporary_file(OXTStringRef p_path, OXTStringRef p_prefix, IO_handle &r_file, OXTStringRef &r_name)
 {
+    // The system gets the folder's name as it gets all others. As native text, a name with a
+    // letter such as "ä" was that of another folder, and one with a Japanese letter was none.
+    OXTAutoStringRefAsSysString t_folder, t_prefix;
     OXTAutoCustomPointer<char,OXTCStringFree> t_temp_file;
-    if (!OXTCStringFormat(&t_temp_file, "%s/%sXXXXXXXX", OXTStringGetCString(p_path), OXTStringGetCString(p_prefix)))
+    if (!t_folder.Lock(p_path) || !t_prefix.Lock(p_prefix)
+            || !OXTCStringFormat(&t_temp_file, "%s/%sXXXXXXXX", *t_folder, *t_prefix))
 		return false;
 	
 	int t_fd;
@@ -104,10 +111,21 @@ bool OXTS_create_temporary_file(OXTStringRef p_path, OXTStringRef p_prefix, IO_h
     if (t_fd == -1)
         return false;
 	
-    if (!OXTStringCreateWithCString(*t_temp_file, r_name))
+    // OXT-Beyond: to be read too. A request of more than 64 KB is kept in such a file, and
+    // could not be read a second time: a page that took $_POST_RAW had no $_FILES.
+    OXTAutoStringRef t_name;
+    IO_handle t_file = nil;
+    if (OXTStringCreateWithSysString(*t_temp_file, &t_name))
+        t_file = OXTsystem->OpenFd(t_fd, kOXTOpenFileModeUpdate);
+    if (t_file == nil)
+    {
+        close(t_fd);
+        unlink(*t_temp_file);
         return false;
+    }
 
-    r_file = OXTsystem->OpenFd(t_fd, kOXTOpenFileModeWrite);
+    r_file = t_file;
+    r_name = t_name.Take();
 	return true;
 }
 
@@ -186,6 +204,13 @@ static void handle_backtrace(void)
 	}
 }
 
+static void end_after_crash(int p_signal)
+{
+	fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
+	handle_backtrace();
+	exit(-1);
+}
+
 // What ends the server, or asks it for something, comes as a signal
 
 static void handle_signal(int p_signal)
@@ -207,9 +232,7 @@ static void handle_signal(int p_signal)
 		case SIGSEGV:
 		case SIGBUS:
 		case SIGABRT:
-			fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
-			handle_backtrace();
-			exit(-1);
+			end_after_crash(p_signal);
 			break;
 		case SIGINT:
 			// We received an interrupt so let the debugger (if present) handle it.
@@ -219,9 +242,6 @@ static void handle_signal(int p_signal)
 		case SIGQUIT:
 			fprintf(stderr, "livecode-server exited due to termination signal %d\n", p_signal);
 			exit(1);
-			break;
-		case SIGFPE:
-			OXTS_seterrno(EDOM);
 			break;
 		case SIGCHLD:
 			break;
@@ -234,8 +254,21 @@ static void handle_signal(int p_signal)
 	}
 }
 
+static void handle_arithmetic_signal(int p_signal, siginfo_t *p_info, void *)
+{
+	if (OXTUnixIsFailedDivision(p_info))
+		end_after_crash(p_signal);
+	OXTS_seterrno(EDOM);
+}
+
 void OXTServerCatchSignals(void)
 {
+	struct sigaction t_action;
+	memset(&t_action, 0, sizeof(t_action));
+	t_action.sa_sigaction = handle_arithmetic_signal;
+	t_action.sa_flags = SA_RESTART | SA_SIGINFO;
+	sigaction(SIGFPE, &t_action, nullptr);
+
 	signal(SIGUSR1, handle_signal);
 	signal(SIGUSR2, handle_signal);
 	signal(SIGBUS, handle_signal);
@@ -249,5 +282,4 @@ void OXTServerCatchSignals(void)
 	signal(SIGSEGV, handle_signal);
 	signal(SIGINT, handle_signal);
 	signal(SIGABRT, handle_signal);
-	signal(SIGFPE, handle_signal);
 }

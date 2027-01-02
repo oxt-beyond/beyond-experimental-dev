@@ -21,6 +21,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    changed. */
 
 #include "prefix.h"
+#include "foundation-chunk.h"
 
 #include "globdefs.h"
 #include "filedefs.h"
@@ -214,8 +215,9 @@ static bool OXTExecConvertTextToReal(OXTExecContext& ctxt, OXTStringRef p_text, 
         
         if (!OXTTypeConvertStringToReal(p_text, t_number, t_convert_octals))
         {
-            if (!t_convert_octals)
-                OXTStringSetIsNotNumeric(p_text);
+            // (Text that could not be read for want of memory may be a number)
+            if (!t_convert_octals && !OXTNoMemoryIsWhy())
+                (void)OXTStringSetIsNotNumeric(p_text);
             return false;
         }
 
@@ -225,7 +227,7 @@ static bool OXTExecConvertTextToReal(OXTExecContext& ctxt, OXTStringRef p_text, 
 
         // Converting to octals doesn't generate the 10-based number stored in the string
         if (!t_convert_octals)
-            OXTStringSetNumericValue(p_text, t_number);
+            (void)OXTStringSetNumericValue(p_text, t_number);
     }
     
     r_number = t_number;
@@ -859,9 +861,16 @@ bool OXTExecContext::CopyOptElementAsArray(OXTArrayRef p_array, OXTNameRef p_key
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: What these functions evaluate is a part of something: the parameter of a function,
+//   the index of an element, what is in parentheses. It can have such a part too, and so on: each
+//   takes more of the stack, abs(abs(abs(... So each asks whether there is room for its own.
+
 bool OXTExecContext::EvaluateExpression(OXTExpression *p_expr, Exec_errors p_error, OXTExecValue& r_result)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*this))
+		return false;
 	
 	p_expr -> eval_ctxt(*this, r_result);
 	
@@ -974,6 +983,9 @@ static bool EvalExprAs(OXTExecContext* self, OXTExpression *p_expr, Exec_errors 
 {
 	OXTAssert(p_expr != nil);
 	
+	if (OXTExecIsTooDeep(*self))
+		return false;
+	
 	p_expr -> eval(*self, r_value);
 	
 	if (!self->HasError())
@@ -988,6 +1000,9 @@ template <typename T>
 static bool EvalExprAsStrictNumber(OXTExecContext* self, OXTExpression *p_expr, Exec_errors p_error, OXTExecValueType p_type, T& r_value)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*self))
+		return false;
 	
     OXTExecValue t_value;
 	
@@ -1019,6 +1034,9 @@ template <typename T>
 static bool EvalExprAsNumber(OXTExecContext* self, OXTExpression *p_expr, Exec_errors p_error, OXTExecValueType p_type, T& r_value)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*self))
+		return false;
 	
     OXTExecValue t_value;
     
@@ -1125,6 +1143,9 @@ bool OXTExecContext::EvalExprAsDouble(OXTExpression *p_expr, Exec_errors p_error
 bool OXTExecContext::EvalExprAsNonStrictBool(OXTExpression *p_expr, Exec_errors p_error, bool& r_value)
 {
     OXTAssert(p_expr != nil);
+
+    if (OXTExecIsTooDeep(*this))
+        return false;
 
     // OXT-Beyond: the compile step's fast paths (variable.h, OXTfastpaths).
     //   The code below asks for the expression as text, which is
@@ -1306,11 +1327,23 @@ void OXTExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 
 Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat)
 {
-	if (!OXTNoMemoryIsToBeTold(p_stat))
+	OXTNoMemoryReason t_said = OXTNoMemoryReason::kNone;
+	if (!OXTeerror -> isempty())
+		t_said = OXTeerror -> saysnomemory() ? OXTNoMemoryReason::kNoMemory : OXTNoMemoryReason::kOther;
+	if (!OXTNoMemoryIsToBeTold(p_stat, t_said))
 		return p_stat;
 
 	ctxt . LegacyThrow(EE_NO_MEMORY);
 	return ES_ERROR;
+}
+
+bool OXTNoMemoryEnsureValueIsWhole(OXTExecContext& ctxt)
+{
+	if (!OXTNoMemoryIsWhy())
+		return true;
+
+	ctxt . Throw();
+	return false;
 }
 
 bool OXTExecContext::EnsureObjectsAreThere(const std::vector<OXTObjectHandle>& p_objects, Exec_errors p_error)
@@ -1395,6 +1428,7 @@ static OXT_NOT_DURING_CALLS bool OXTExecContextReadExpression(OXTScriptPoint &sp
 
 void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTValueRef &r_value, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_expression);
     sp.setliteralarrays(!p_text);
     // SN-2015-06-03: [[ Bug 11277 ]] When we are out of handler, then it simply
@@ -1402,8 +1436,8 @@ void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTVa
     sp.sethandler(ctxt . GetHandler());
     OXTExpression *exp = NULL;
 
-    if (OXTExecContextReadExpression(sp, exp))
-        ctxt . EvalExprAsValueRef(exp, EE_HANDLER_BADEXP, r_value);
+    if (OXTExecContextReadExpression(sp, exp) && OXTNoMemoryGetCount() == t_left_out)
+        (void)ctxt . EvalExprAsValueRef(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
 
@@ -1412,6 +1446,7 @@ void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTVa
 
 void OXTExecContext::eval_ctxt(OXTExecContext &ctxt, OXTStringRef p_expression, OXTExecValue& r_value, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_expression);
     sp.setliteralarrays(!p_text);
     // SN-2015-06-03: [[ Bug 11277 ]] When we are out of handler, then it simply
@@ -1419,8 +1454,8 @@ void OXTExecContext::eval_ctxt(OXTExecContext &ctxt, OXTStringRef p_expression, 
     sp.sethandler(ctxt . GetHandler());
     OXTExpression *exp = NULL;
 
-    if (OXTExecContextReadExpression(sp, exp))
-        ctxt . EvaluateExpression(exp, EE_HANDLER_BADEXP, r_value);
+    if (OXTExecContextReadExpression(sp, exp) && OXTNoMemoryGetCount() == t_left_out)
+        (void)ctxt . EvaluateExpression(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
 
@@ -1519,6 +1554,7 @@ static OXT_NOT_DURING_CALLS Exec_stat OXTExecContextReadDo(OXTExecContext &ctxt,
 
 void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinteger_t p_line, uinteger_t p_pos, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_script);
     sp.setliteralarrays(!p_text);
     OXTStatement *statements = NULL;
@@ -1531,7 +1567,8 @@ void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinte
     stat = OXTExecContextReadDo(ctxt, sp, p_script, p_line, p_pos, statements, count);
     OXTEngineChangeExplicitVariables(oldexplicit);
 
-    if (stat == ES_ERROR)
+    // (Nothing of it runs if there was no memory for a part of it)
+    if (stat == ES_ERROR || OXTNoMemoryGetCount() != t_left_out)
     {
         deletestatements(statements);
         ctxt.Throw();
@@ -1818,86 +1855,181 @@ void OXTExecTypeConvertNumbers(OXTExecContext& ctxt, OXTExecValueType p_from_typ
         ctxt . Throw();
 }
 
+// The integer that a real number is nearest to, as OXTNumberFetchAsInteger and
+// OXTNumberFetchAsUnsignedInteger have it
+static inline integer_t OXTExecRoundReal(double p_number, integer_t)
+{
+    return OXTRealToInteger<integer_t>(p_number < 0.0 ? p_number - 0.5 : p_number + 0.5);
+}
+
+static inline uinteger_t OXTExecRoundReal(double p_number, uinteger_t)
+{
+    return p_number >= 0.0 ? OXTRealToInteger<uinteger_t>(p_number + 0.5) : 0;
+}
+
+// The same for a place in a text, which may be further away than an integer_t counts
+static inline double OXTExecLimitPlace(double p_number)
+{
+    const double t_farthest = (double)kOXTChunkFarthestPlace;
+    if (p_number != p_number)
+        return 0.0;
+    return p_number > t_farthest ? t_farthest : (p_number < -t_farthest ? -t_farthest : p_number);
+}
+
+static inline int64_t OXTExecRoundReal(double p_number, int64_t)
+{
+    p_number = OXTExecLimitPlace(p_number);
+    return OXTRealToInteger<int64_t>(p_number < 0.0 ? p_number - 0.5 : p_number + 0.5);
+}
+
+template <typename Integer> static inline Integer OXTExecCutOffReal(double p_number)
+{
+    return OXTRealToInteger<Integer>(p_number);
+}
+
+template <> inline int64_t OXTExecCutOffReal<int64_t>(double p_number)
+{
+    return OXTRealToInteger<int64_t>(OXTExecLimitPlace(p_number));
+}
+
+// The number of a text, which it keeps, and whether it had it already. (One that was read with the
+// convertOctals is kept here as well, as it always was: ConvertToReal does not. But "010" is another
+// number without them, and every other handler got the 8 of this one)
+static bool OXTExecFetchNumberOfText(OXTExecContext& ctxt, OXTStringRef p_text, double& r_number, bool& r_was_known)
+{
+    r_was_known = OXTStringGetNumericValue(p_text, r_number);
+    if (r_was_known)
+        return true;
+    
+    if (!ctxt . ConvertToReal((OXTValueRef)p_text, r_number))
+        return false;
+    
+    double t_decimal;
+    if (ctxt . GetConvertOctals() && OXTTypeConvertStringToReal(p_text, t_decimal) && t_decimal == r_number)
+        (void)OXTStringSetNumericValue(p_text, r_number);
+    return true;
+}
+
+// Makes an integer of a text. It is rounded if nobody had asked for the text's number before, and
+// its fraction is cut off if somebody had. Scripts may go by either, so that stays as it is, and a
+// text for which this makes a difference is marked (OXTStringSetIsRounded).
+//
+// OXT-Beyond: the integer was kept as the text's number. So "2.7" was 3 in all calculations after
+// "char 2.7 of tText", and "-5" was 0 after "-5" bitAnd 255, also where another variable had got
+// the same text from the script.
+template <typename Integer>
+static bool OXTExecConvertTextToInteger(OXTExecContext& ctxt, OXTStringRef p_text, Integer& r_integer)
+{
+    double t_number;
+    bool t_was_known;
+    if (!OXTExecFetchNumberOfText(ctxt, p_text, t_number, t_was_known))
+        return false;
+    
+    if (t_was_known && !OXTStringIsRounded(p_text))
+    {
+        r_integer = OXTExecCutOffReal<Integer>(t_number);
+        return true;
+    }
+    
+    r_integer = OXTExecRoundReal(t_number, Integer());
+    if (!t_was_known && (double)r_integer != t_number)
+        (void)OXTStringSetIsRounded(p_text);
+    return true;
+}
+
 void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from, OXTExecValueType p_to_type, void* r_to_value)
 {
     bool t_success;
-    double t_real_value;
-    if (OXTStringGetNumericValue(p_from, t_real_value))
+    switch (p_to_type)
     {
-        t_success = true;
-        switch (p_to_type)
-        {
-        case kOXTExecValueTypeDouble:
-            *(double*) r_to_value = t_real_value;
-            break;
         case kOXTExecValueTypeInt:
-            *(integer_t*) r_to_value = OXTRealToInteger<integer_t>(t_real_value);
+            t_success = OXTExecConvertTextToInteger(ctxt, p_from, *(integer_t*)r_to_value);
             break;
         case kOXTExecValueTypeUInt:
-            *(uinteger_t*) r_to_value = OXTRealToInteger<uinteger_t>(t_real_value);
+            t_success = OXTExecConvertTextToInteger(ctxt, p_from, *(uinteger_t*)r_to_value);
             break;
-        case kOXTExecValueTypeFloat:
-            *(float*) r_to_value = (float)t_real_value;
-            break;
-        default:
-            t_success = false;
-        }
-    }
-    else
-    {
-        switch (p_to_type)
-        {
-        case kOXTExecValueTypeInt:
-        {
-            integer_t t_value;
-            t_success = ctxt . ConvertToInteger((OXTValueRef)p_from, t_value);
-            if (t_success)
-            {
-                OXTStringSetNumericValue(p_from, (double)t_value);
-                *(integer_t*)r_to_value = t_value;
-            }
-            break;
-        }
-        case kOXTExecValueTypeUInt:
-        {
-            uinteger_t t_value;
-            t_success =  ctxt . ConvertToUnsignedInteger((OXTValueRef)p_from, t_value);
-            if (t_success)
-            {
-                OXTStringSetNumericValue(p_from, (double)t_value);
-                *(uinteger_t*)r_to_value = t_value;
-            }
-            break;
-        }
-        case kOXTExecValueTypeFloat:
-        {
-            double t_value;
-            t_success = ctxt . ConvertToReal((OXTValueRef)p_from, t_value);
-            if (t_success)
-            {
-                OXTStringSetNumericValue(p_from, (double)t_value);
-                *(float*) r_to_value = (float)t_value;
-            }
-            break;
-        }
         case kOXTExecValueTypeDouble:
+        case kOXTExecValueTypeFloat:
         {
-            double t_value;
-            t_success = ctxt . ConvertToReal((OXTValueRef)p_from, t_value);
-            if (t_success)
-            {
-                OXTStringSetNumericValue(p_from, t_value);
-                *(double*)r_to_value = t_value;
-            }
+            double t_number;
+            bool t_was_known;
+            t_success = OXTExecFetchNumberOfText(ctxt, p_from, t_number, t_was_known);
+            if (!t_success)
+                break;
+            
+            if (p_to_type == kOXTExecValueTypeDouble)
+                *(double*)r_to_value = t_number;
+            else
+                *(float*)r_to_value = (float)t_number;
             break;
         }
         default:
             t_success = false;
-        }
+            break;
     }
 
     if (!t_success)
         ctxt . Throw();
+}
+
+// Makes a place in a text of a value ("char tFrom to tTo of x"): the integer that EvalExprAsInt
+// gives, and the right one also where that has no room for it
+OXT_NOT_DURING_CALLS static int64_t OXTExecTypeConvertToPlaceAndReleaseAlways(OXTExecContext& ctxt, OXTExecValue& x_value)
+{
+    switch (x_value . type)
+    {
+        case kOXTExecValueTypeInt:
+            return x_value . int_value;
+        case kOXTExecValueTypeUInt:
+            return x_value . uint_value;
+        case kOXTExecValueTypeDouble:
+            return OXTExecRoundReal(x_value . double_value, int64_t());
+        case kOXTExecValueTypeFloat:
+            return OXTExecRoundReal(x_value . float_value, int64_t());
+        default:
+            break;
+    }
+    
+    OXTValueRef t_value;
+    OXTExecTypeConvertToValueRefAndReleaseAlways(ctxt, x_value . type, &x_value, t_value);
+    if (ctxt . HasError())
+        return 0;
+    
+    int64_t t_place = 0;
+    bool t_success;
+    if (x_value . type == kOXTExecValueTypeStringRef)
+        t_success = OXTExecConvertTextToInteger(ctxt, (OXTStringRef)t_value, t_place);
+    else if (x_value . type == kOXTExecValueTypeNameRef)
+        t_success = OXTExecConvertTextToInteger(ctxt, OXTNameGetString((OXTNameRef)t_value), t_place);
+    else
+    {
+        double t_number;
+        t_success = ctxt . ConvertToReal(t_value, t_number);
+        if (t_success)
+            t_place = OXTExecRoundReal(t_number, int64_t());
+    }
+    
+    OXTValueRelease(t_value);
+    if (!t_success)
+        ctxt . Throw();
+    return t_place;
+}
+
+int64_t OXTExecContext::EvalExprAsPlace(OXTExpression *p_expr, Exec_errors p_error)
+{
+    OXTAssert(p_expr != nil);
+    
+    OXTExecValue t_value;
+    p_expr -> eval_ctxt(*this, t_value);
+    if (!HasError())
+    {
+        int64_t t_place = OXTExecTypeConvertToPlaceAndReleaseAlways(*this, t_value);
+        if (!HasError())
+            return t_place;
+    }
+    
+    LegacyThrow(p_error);
+    return 0;
 }
 
 void OXTExecTypeConvertAndReleaseAlways(OXTExecContext& ctxt, OXTExecValueType p_from_type, void *p_from_value, OXTExecValueType p_to_type, void *p_to_value)
@@ -1964,24 +2096,24 @@ void OXTExecTypeRelease(OXTExecValue &self)
     self . valueref_value = nil;
 }
 
-bool OXTExecIsTooDeep(OXTExecContext& ctxt, void *p_here)
-{
-    if (!OXTCallStackIsNearlyFull(p_here))
-        return false;
-    ctxt . LegacyThrow(EE_RECURSION_LIMIT);
-    return true;
-}
-
-void OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
+bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
 {
     // Retain the value if one is stored
     if (OXTExecTypeIsValueRef(self . type)
             || (self . type == kOXTExecValueTypeNone && self . valueref_value != nil))
-        OXTValueCopy(self . valueref_value, r_dest . valueref_value);
+    {
+        if (!OXTValueCopy(self . valueref_value, r_dest . valueref_value))
+        {
+            r_dest . type = kOXTExecValueTypeNone;
+            r_dest . valueref_value = nil;
+            return false;
+        }
+    }
     else
         r_dest = self;
     
     r_dest . type = self . type;
+    return true;
 }
 
 // Set a valueref in the exec value, taking in account its type
@@ -2094,14 +2226,20 @@ void OXTExecParseSet(OXTExecContext& ctxt, OXTExecSetTypeInfo *p_info, OXTExecVa
     intset_t t_value = 0;
     OXTAutoArrayRef t_split_strings;
     
-    OXTStringSplit(*t_string, OXTSTR(","), nil, kOXTStringOptionCompareExact, &t_split_strings);
+    if (ctxt . HasError())
+        return;
+    if (!OXTStringSplit(*t_string, OXTSTR(","), nil, kOXTStringOptionCompareExact, &t_split_strings))
+    {
+        ctxt . Throw();
+        return;
+    }
     
     for (uindex_t i = 0; i < OXTArrayGetCount(*t_split_strings); i++)
     {
         for (uindex_t j = 0; j < p_info -> count; j++)
         {
             OXTValueRef t_current_string;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_split_strings, i + 1, t_current_string);
+            (void)OXTArrayFetchValueAtIndex(*t_split_strings, i + 1, t_current_string);
             if (OXTStringIsEqualToCString((OXTStringRef)t_current_string, p_info -> elements[j] . tag, kOXTCompareExact))
             {
                 t_value |= 1 << p_info -> elements[j] . bit;
@@ -2134,10 +2272,10 @@ void OXTExecParseEnum(OXTExecContext& ctxt, OXTExecEnumTypeInfo *p_info, OXTExec
 void OXTExecFormatSet(OXTExecContext& ctxt, OXTExecSetTypeInfo *p_info, intset_t t_value, OXTExecValue& r_value)
 {
     OXTAutoListRef t_list;
-    OXTListCreateMutable(',', &t_list);
+    OXTMust(OXTListCreateMutable(',', &t_list));
     for(uindex_t i = 0; i < p_info -> count; i++)
         if (((1 << p_info -> elements[i] . bit) & t_value) != 0)
-            OXTListAppendCString(*t_list, p_info -> elements[i] . tag);
+            OXTMust(OXTListAppendCString(*t_list, p_info -> elements[i] . tag));
     if (OXTListCopyAsString(*t_list, r_value . stringref_value))
         r_value . type = kOXTExecValueTypeStringRef;
     else
@@ -2149,7 +2287,7 @@ void OXTExecFormatEnum(OXTExecContext& ctxt, OXTExecEnumTypeInfo *p_info, intenu
     for(uindex_t i = 0; i < p_info -> count; i++)
         if (p_info -> elements[i] . value == p_value)
         {
-            OXTStringCreateWithCString(p_info -> elements[i] . tag, r_value . stringref_value);
+            OXTMust(OXTStringCreateWithCString(p_info -> elements[i] . tag, r_value . stringref_value));
             r_value . type = kOXTExecValueTypeStringRef;
             return;
         }

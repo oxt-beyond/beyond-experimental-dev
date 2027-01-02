@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptcontexts.h"
 #include "messagepath.h"
 #include "osspec.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -348,9 +349,10 @@ void OXTDebugger::SetWatchedVariables(OXTExecContext& ctxt, OXTStringRef p_input
 				OXTWatchedVariable t_watched;
 				if (t_resolved_object)
 					t_watched.object = t_object.object;
-				if (!OXTStringIsEmpty(*t_hname))
-					/* UNCHECKED */ OXTNameCreate(*t_hname, &t_watched.handlername);
-				/* UNCHECKED */ OXTNameCreate(*t_vname, &t_watched.varname);
+				t_success = (OXTStringIsEmpty(*t_hname) || OXTNameCreate(*t_hname, &t_watched.handlername)) &&
+						OXTNameCreate(*t_vname, &t_watched.varname);
+				if (!t_success)
+					break;
 				t_watched.expression.Reset(*t_express);
 				OXTDebuggerGetState().watched_variables.push_back(t_watched);
 				s_watch_count = (uindex_t)OXTDebuggerGetState().watched_variables.size();
@@ -358,6 +360,9 @@ void OXTDebugger::SetWatchedVariables(OXTExecContext& ctxt, OXTStringRef p_input
 		}
 		t_last_offset = t_return_offset + 1;
 	}
+
+	if (!t_success)
+		ctxt . Throw();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

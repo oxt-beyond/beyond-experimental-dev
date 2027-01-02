@@ -85,14 +85,16 @@ OXTLoadableImageRep::OXTLoadableImageRep()
 	m_frame_count = 0;
 
 	m_frames_premultiplied = false;
-	
-	m_next = m_prev = nil;
-    
 }
 
 OXTLoadableImageRep::~OXTLoadableImageRep()
 {
 	ReleaseFrames();
+
+	// (ReleaseFrames leaves these where there are no others: when only the
+	// durations of the frames were asked for)
+	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
+
 	OXTMemoryDeleteArray(m_frame_durations);
 }
 
@@ -233,11 +235,22 @@ bool OXTLoadableImageRep::EnsureFrames()
 	
 	t_success = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
 	
+	// (A file can have got another picture since its header was read. Then the
+	// durations are those of other frames)
+	if (t_success && t_frame_count != m_frame_count)
+	{
+		OXTMemoryDeleteArray(m_frame_durations);
+		m_frame_durations = nil;
+		m_have_frame_durations = false;
+	}
+
 	if (t_success)
 	{
 		if (t_premultiplied)
 		{
 			t_success = ConvertToOXTGFrames(t_frames, t_frame_count, t_premultiplied);
+			if (!t_success)
+				OXTImageFreeFrames(t_frames, t_frame_count);
 		}
 		else
 		{
@@ -268,19 +281,15 @@ bool OXTLoadableImageRep::EnsureImageFrames()
 	if (m_frames != nil)
 		return true;
 	
-	bool t_success;
-	t_success = true;
+	if (ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied))
+		return true;
 	
-	if (t_success)
-		t_success = ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied);
+	// (The frames before the one that failed have given their pixels away. All
+	// of them are read again when they are asked for the next time)
+	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
+	m_bitmap_frames = nil;
 	
-	if (t_success)
-	{
-		OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
-		m_bitmap_frames = nil;
-	}
-	
-	return t_success;
+	return false;
 }
 
 bool OXTImageBitmapCreateWithPixels(void *p_pixels, uint32_t p_stride, uint32_t p_width, uint32_t p_height, OXTImageBitmap *&r_bitmap)
@@ -360,24 +369,62 @@ bool OXTLoadableImageRep::EnsureBitmapFrames()
 	if (m_bitmap_frames != nil)
 		return true;
 	
-	if (m_frames_premultiplied)
-		return convert_to_mcbitmapframes(m_frames, m_frame_durations, m_frame_count, m_bitmap_frames);
-	else
-		return LoadImageFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied);
+	if (!m_frames_premultiplied)
+	{
+		OXTBitmapFrame *t_frames = nil;
+		uindex_t t_frame_count = 0;
+		bool t_premultiplied;
+
+		// (Frames that are made from those of another picture bring these into
+		// the cache, which may let go of the image frames here to make room)
+		m_lock_count++;
+		bool t_loaded = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
+		m_lock_count--;
+
+		if (!t_loaded)
+			return false;
+
+		if (IsLikeImageFrames(t_frames, t_frame_count))
+		{
+			m_bitmap_frames = t_frames;
+			return true;
+		}
+
+		// The file has got another picture since the image frames were made
+		// from it. Those are what is shown, and what the size and the number
+		// of frames belong to: the bitmaps are made from them.
+		OXTImageFreeFrames(t_frames, t_frame_count);
+	}
+
+	return convert_to_mcbitmapframes(m_frames, m_frame_durations, m_frame_count, m_bitmap_frames);
+}
+
+// Whether the bitmaps are as many as the image frames, and of their sizes
+bool OXTLoadableImageRep::IsLikeImageFrames(const OXTBitmapFrame *p_frames, uindex_t p_frame_count) const
+{
+	if (p_frame_count != m_frame_count)
+		return false;
+
+	for (uindex_t i = 0; i < p_frame_count; i++)
+	{
+		if (p_frames[i].image->width != uindex_t(OXTGImageGetWidth(m_frames[i].image))
+		    || p_frames[i].image->height != uindex_t(OXTGImageGetHeight(m_frames[i].image)))
+			return false;
+	}
+
+	return true;
 }
 
 bool OXTLoadableImageRep::LockImageFrame(uindex_t p_frame, OXTGFloat p_density, OXTGImageFrame& r_frame)
 {
-	if (!EnsureHeader())
-		return false;
-	
-	// frame index check
-	if (p_frame >= m_frame_count)
-		return false;
-    
 	if (!EnsureImageFrames())
 		return false;
 	
+	// frame index check (after the frames are there: a file can have got
+	// another picture, of fewer frames, since its header was read)
+	if (p_frame >= m_frame_count)
+		return false;
+    
 	r_frame = m_frames[p_frame];
     OXTGImageRetain(r_frame . image);
     
@@ -393,14 +440,11 @@ void OXTLoadableImageRep::UnlockImageFrame(uindex_t p_index, OXTGImageFrame& p_f
 
 bool OXTLoadableImageRep::LockBitmap(uindex_t p_frame, OXTGFloat p_density, OXTImageBitmap *&r_bitmap)
 {
-	if (!EnsureHeader())
-		return false;
-	
-	// frame index check
-	if (p_frame >= m_frame_count)
-		return false;
-	
 	if (!EnsureBitmapFrames())
+		return false;
+	
+	// frame index check (as in LockImageFrame)
+	if (p_frame >= m_frame_count)
 		return false;
 	
 	Retain();
@@ -428,9 +472,10 @@ void OXTLoadableImageRep::UnlockBitmap(uindex_t p_index, OXTImageBitmap *p_bitma
 	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
 	m_bitmap_frames = nil;
 	
-	Release();
-
 	MoveRepToHead(this);
+
+	// (This share may be the last)
+	Release();
 }
 
 // MERG-2014-09-16: [[ ImageMetadata ]] Support for image metadata property
@@ -528,6 +573,12 @@ OXTCachedImageRep *OXTCachedImageRep::s_tail = nil;
 uint32_t OXTCachedImageRep::s_cache_size = 0;
 uint32_t OXTCachedImageRep::s_cache_limit = DEFAULT_IMAGE_REP_CACHE_SIZE;
 
+OXTCachedImageRep::OXTCachedImageRep()
+{
+	m_next = m_prev = nil;
+	m_is_beyond_tail = false;
+}
+
 OXTCachedImageRep::~OXTCachedImageRep()
 {
 	RemoveRep(this);
@@ -536,16 +587,43 @@ OXTCachedImageRep::~OXTCachedImageRep()
 void OXTCachedImageRep::FlushCacheToLimit()
 {
 	// allow tail to move forward - anything beyond the tail will have no frames
-	// loaded or is locked & will move to head on unlock
+	// loaded or is locked & will move to head on unlock. (Or it is the head,
+	// and stays beyond the tail until the image that shows it is closed: there
+	// is no room in the cache for a picture that is larger than all of it, and
+	// it would be read again each time that it is drawn)
 
     //OXTLog("OXTImageRep::FlushCacheToLimit() - %d bytes", s_cache_size);
 	while (s_cache_size > s_cache_limit && s_tail != nil)
 	{
 		s_tail->ReleaseFrames();
+		s_tail->m_is_beyond_tail = true;
 
 		s_tail = s_tail->m_prev;
 	}
     //OXTLog("%d bytes remaining", s_cache_size);
+}
+
+// One that is beyond the tail becomes the tail, which is the next whose frames go
+void OXTCachedImageRep::WasClosed()
+{
+	if (!m_is_beyond_tail)
+		return;
+
+	RemoveRep(this);
+
+	if (s_tail == nil)
+	{
+		AddRep(this);
+		return;
+	}
+
+	m_prev = s_tail;
+	m_next = s_tail->m_next;
+	if (m_next != nil)
+		m_next->m_prev = this;
+	s_tail->m_next = this;
+	s_tail = this;
+	m_is_beyond_tail = false;
 }
 
 void OXTCachedImageRep::init()
@@ -579,6 +657,7 @@ void OXTCachedImageRep::AddRep(OXTCachedImageRep *p_rep)
 
 	p_rep->m_next = s_head;
 	p_rep->m_prev = nil;
+	p_rep->m_is_beyond_tail = false;
 	s_head = p_rep;
 
 	if (s_tail == nil)
@@ -832,50 +911,59 @@ bool OXTImageRepGetReferenced(OXTStringRef p_filename, OXTImageRep *&r_rep)
 
 bool OXTImageRepGetResident(const void *p_data, uindex_t p_size, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTResidentImageRep(p_data, p_size);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	void *t_data = nil;
+	if (!OXTMemoryAllocateCopy(p_data, p_size, t_data))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTResidentImageRep(t_data, p_size);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTMemoryDeallocate(t_data);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 bool OXTImageRepGetVector(const void *p_data, uindex_t p_size, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTVectorImageRep(p_data, p_size);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	void *t_data = nil;
+	if (!OXTMemoryAllocateCopy(p_data, p_size, t_data))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTVectorImageRep(t_data, p_size);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTMemoryDeallocate(t_data);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 bool OXTImageRepGetCompressed(OXTImageCompressedBitmap *p_compressed, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTCompressedImageRep(p_compressed);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	OXTImageCompressedBitmap *t_compressed = nil;
+	if (!OXTImageCopyCompressedBitmap(p_compressed, t_compressed))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTCompressedImageRep(t_compressed);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTImageFreeCompressedBitmap(t_compressed);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 // IM-2013-11-05: [[ RefactorGraphics ]] Create new resampled image rep and add to the cache list

@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 #include "param.h"
 #include "globals.h"
+#include "nomemory.h"
 #include "inputstate.h"
 #include "interface-settings.h"
 #include "dragdrop.h"
@@ -147,6 +148,7 @@ void OXTScrollbar::open()
 			rect.width = newwidth;
 	}
 
+	updateorientation();
 	compute_barsize();
 }
 
@@ -300,7 +302,21 @@ void OXTScrollbar::munfocus()
 		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 		redrawall();
 	}
+	OXTObjectKeeper t_keeper(this);
 	OXTControl::munfocus();
+
+	// (It can lose the mouse with the button down, as when its card closes. The press ends then)
+	if (!(state & CS_MFOCUSED))
+	{
+		mode = SM_CLEARED;
+		state &= ~CS_SCROLL;
+	}
+}
+
+// Whether the button went down on it with the browse tool, and what that does goes on
+bool OXTScrollbar::ispressed(void) const
+{
+	return mode != SM_CLEARED || (state & CS_SCROLL) != 0;
 }
 
 Boolean OXTScrollbar::mdown(uint2 which)
@@ -320,6 +336,10 @@ Boolean OXTScrollbar::mdown(uint2 which)
 		switch (tool)
 		{
 		case T_BROWSE:
+		{
+			// OXT-Beyond: a handler of this that waits can see the button go up again, and the mouse move on.
+			//   What the press does is done once then. It went on for ever (inherited from LiveCode).
+			int2 t_x = mx, t_y = my;
 			message_with_valueref_args(OXTM_mouse_down, OXTSTR("1"));
 			// (A handler of this, or of focusIn, may delete it or leave its card)
 			if (isgone() || !opened)
@@ -329,7 +349,7 @@ Boolean OXTScrollbar::mdown(uint2 which)
 			}
 			if (flags & F_PROGRESS) //progress bar does not respond to mouse down event
 				return False;
-			mode = getpressmode(mx, my);
+			mode = state & CS_MFOCUSED ? getpressmode(mx, my) : getpressmode(t_x, t_y);
 			switch (mode)
 			{
 			case SM_BEGINNING:
@@ -341,6 +361,8 @@ Boolean OXTScrollbar::mdown(uint2 which)
 			case SM_LINEDEC:
 			case SM_LINEINC:
 				timer(OXTM_internal, NULL);
+				if (isgone())
+					return True;
 				redrawarrow(mode);
 				break;
 			case SM_PAGEDEC:
@@ -348,6 +370,8 @@ Boolean OXTScrollbar::mdown(uint2 which)
 				timer(OXTM_internal, NULL);
 				break;
 			default:
+				if (!(state & CS_MFOCUSED))
+					break;
 				state |= CS_SCROLL;
 				markpos = thumbpos;
 				if (IsMacEmulatedLF())
@@ -358,7 +382,10 @@ Boolean OXTScrollbar::mdown(uint2 which)
 					redrawall();
 				}
 			}
+			if (!(state & CS_MFOCUSED))
+				mode = SM_CLEARED;
 			break;
+		}
 		case T_POINTER:
 		case T_SCROLLBAR:
 			start(True);
@@ -372,7 +399,14 @@ Boolean OXTScrollbar::mdown(uint2 which)
 	case Button2:
 		if (message_with_valueref_args(OXTM_mouse_down, OXTSTR("2")) == ES_NORMAL)
 			return True;
-		state |= CS_SCROLL;
+		// (As for the first button)
+		if (isgone() || !opened)
+		{
+			state &= ~CS_MFOCUSED;
+			return True;
+		}
+		if (state & CS_MFOCUSED)
+			state |= CS_SCROLL;
 		{
 			OXTRectangle brect = compute_bar();
 			uint2 margin;
@@ -504,7 +538,9 @@ Boolean OXTScrollbar::mup(uint2 which, bool p_release)
 		ungrab(which);
 		return True;
 	}
-	Tool tool = state & CS_NO_MESSAGES ? T_BROWSE : getstack()->gettool(this);
+	// OXT-Beyond: a press ends as it began. When a handler chose another tool since, it did not end
+	//   (inherited from LiveCode).
+	Tool tool = state & CS_NO_MESSAGES || ispressed() ? T_BROWSE : getstack()->gettool(this);
 	switch (which)
 	{
 	case Button1:
@@ -551,14 +587,16 @@ Boolean OXTScrollbar::mup(uint2 which, bool p_release)
 		}
 		break;
 	case Button2:
-		if (state & CS_SCROLL)
+	case Button3:
+		// OXT-Beyond: this ends the press of the first button as well, if that is still down: nothing tells when
+		//   it goes up. Only the thumb that the second button had was let go (inherited from LiveCode).
+		if (ispressed())
 		{
+			mode = SM_CLEARED;
 			state &= ~CS_SCROLL;
 			// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 			redrawall();
 		}
-		[[fallthrough]];
-	case Button3:
 		if (!p_release && OXTU_point_in_rect(rect, mx, my))
 			message_with_args(OXTM_mouse_up, which);
 		else
@@ -577,7 +615,7 @@ Boolean OXTScrollbar::doubledown(uint2 which)
 
 Boolean OXTScrollbar::doubleup(uint2 which)
 {
-	if (which == Button1 && getstack()->gettool(this) == T_BROWSE)
+	if (which == Button1 && (ispressed() || getstack()->gettool(this) == T_BROWSE))
 		return mup(which, false);
 	return OXTControl::doubleup(which);
 }
@@ -585,6 +623,7 @@ Boolean OXTScrollbar::doubleup(uint2 which)
 void OXTScrollbar::applyrect(const OXTRectangle &nrect)
 {
 	rect = nrect;
+	updateorientation();
 	compute_barsize();
 }
 
@@ -617,8 +656,16 @@ void OXTScrollbar::timer(OXTNameRef mptr, OXTParameter *params)
 			OXTObjectKeeper t_keeper(this);
 
 			const OXTRateSettings& t_rates = OXTInterfaceRateSettings();
-			uint2 delay = OXTNameIsEqualToCaseless(mptr, OXTM_internal) ? t_rates . repeat_delay : t_rates . repeat_rate;
-			OXTscreen->addtimer(this, OXTM_internal2, delay);
+			bool t_first = OXTNameIsEqualToCaseless(mptr, OXTM_internal);
+			uint2 delay = t_first ? t_rates . repeat_delay : t_rates . repeat_rate;
+			// (Without the mouse the press is over: it was a short one, see mdown)
+			if (state & CS_MFOCUSED)
+				OXTscreen->addtimer(this, OXTM_internal2, delay);
+			else if (!t_first)
+			{
+				mode = SM_CLEARED;
+				return;
+			}
 			switch (mode)
 			{
 			case SM_LINEDEC:
@@ -653,6 +700,8 @@ void OXTScrollbar::timer(OXTNameRef mptr, OXTParameter *params)
 				if (!t_goes_on)
 					mode = SM_CLEARED;
 			}
+			if (!(state & CS_MFOCUSED))
+				mode = SM_CLEARED;
 			// The field or group that it is in scrolls. (When a handler of what it has
 			// sent leaves its card, its owner is the stack)
 			if (parent->gettype() != CT_CARD && parent->gettype() != CT_STACK)
@@ -701,6 +750,19 @@ OXTControl *OXTScrollbar::clone(Boolean attach, Object_pos p, bool invisible)
 	if (attach)
 		newscrollbar->attach(p, invisible);
 	return newscrollbar;
+}
+
+// OXT-Beyond: it lies when it is wider than high, and stands otherwise. That was found out
+//   only when it was drawn. Until then the `orientation` of one that a script had just made
+//   or turned was the old one, and a press on it did what that place does in such a one
+//   (inherited from LiveCode)
+void OXTScrollbar::updateorientation(void)
+{
+	flags &= ~F_STYLE;
+	if (rect.width > rect.height)
+		flags |= F_HORIZONTAL;
+	else
+		flags |= F_VERTICAL;
 }
 
 void OXTScrollbar::compute_barsize()
@@ -864,15 +926,17 @@ void OXTScrollbar::update(real8 newpos, OXTNameRef mess)
 			redrawall();
 		}
 		OXTAutoStringRef t_data;
-		OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data);
-		switch (message_with_valueref_args(mess, *t_data))
+		if (OXTOrTellScript(OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data)))
 		{
-		case ES_NOT_HANDLED:
-		case ES_PASS:
-			if (!OXTNameIsEqualToCaseless(mess, OXTM_scrollbar_drag))
-				message_with_valueref_args(OXTM_scrollbar_drag, *t_data);
-		default:
-			break;
+			switch (message_with_valueref_args(mess, *t_data))
+			{
+			case ES_NOT_HANDLED:
+			case ES_PASS:
+				if (!OXTNameIsEqualToCaseless(mess, OXTM_scrollbar_drag))
+					message_with_valueref_args(OXTM_scrollbar_drag, *t_data);
+			default:
+				break;
+			}
 		}
 
 		if (linked_control != NULL)

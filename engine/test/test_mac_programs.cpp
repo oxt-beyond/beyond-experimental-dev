@@ -32,6 +32,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #ifdef _MACOSX
 
 #include <Carbon/Carbon.h>
+#include <errno.h>
 
 #include <functional>
 #include <string>
@@ -446,7 +447,9 @@ TEST_F(MacPrograms, StartOfAProcess)
 	ASSERT_GT(t_child, 0);
 	EXPECT_GT(OXTMacGetProcessStart(t_child), t_self);
 	kill(t_child, SIGKILL);
-	waitpid(t_child, NULL, 0);
+	// (Who hears of its end by a signal is interrupted while it waits for that end)
+	while (waitpid(t_child, NULL, 0) == -1 && errno == EINTR)
+		;
 	EXPECT_EQ(OXTMacGetProcessStart(t_child), 0u);
 
 	EXPECT_EQ(OXTMacGetProcessStart(0), 0u);
@@ -668,8 +671,9 @@ TEST_F(MacPrograms, FilesForEventsAreLikeCarbons)
 
 	AEDesc t_none;
 	EXPECT_EQ(OXTMacCreateEventFile((f + "missing").c_str(), t_none), fnfErr);
-	EXPECT_EQ(t_none.descriptorType, (DescType)typeNull);
-	EXPECT_EQ(t_none.dataHandle, (AEDataStorage)NULL);
+	// (what is in one need not begin where such a thing does, so nothing may refer to it)
+	EXPECT_TRUE(t_none.descriptorType == typeNull);
+	EXPECT_TRUE(t_none.dataHandle == NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -305,7 +305,10 @@ protected:
 		OXTScreenReplace(m_screen);
 		OXTscreen -> background_pixel . red = OXTscreen -> background_pixel . green = OXTscreen -> background_pixel . blue = 0x2020;
 		OXTscreen -> gray_pixel . red = OXTscreen -> gray_pixel . green = OXTscreen -> gray_pixel . blue = 0x8989;
-		m_dc = new OXTGraphicsContext(kWidth, kHeight, kWidth * sizeof(uint32_t), m_pixels, true);
+		OXTGContextRef t_context;
+		ASSERT_TRUE(OXTGContextCreateWithPixels(kWidth, kHeight, kWidth * sizeof(uint32_t), m_pixels, true, t_context));
+		m_dc = new OXTGraphicsContext(t_context);
+		OXTGContextRelease(t_context);
 	}
 
 	void TearDown() override
@@ -335,7 +338,7 @@ protected:
 	}
 
 	ScreenWithAppearance *m_screen;
-	OXTGraphicsContext *m_dc;
+	OXTGraphicsContext *m_dc = nullptr;
 	uint32_t m_pixels[kWidth * kHeight] = {};
 };
 

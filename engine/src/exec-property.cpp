@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec-context.h"
 #include "exec-property.h"
+#include "exec-traits.h"
 #include "exec-types.h"
 
 // Getting and setting a property by its line in a table (exec-property.h): the value that a
@@ -324,894 +325,565 @@ static bool OXTPropertyParsePointList(OXTStringRef p_input, char_t p_delimiter, 
 	return t_success;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+
+// OXT-Beyond: getting a property, a function for each way that a getter gives its value. It can
+//   give the value itself; or it is given a pointer to where it goes, which it makes nil if there
+//   is none (an optional one); or it says first whether the parts of what it was asked of have
+//   different ones (a mixed one), and only if they have not, gives theirs.
+
+// What a script gets for a value that is not there
+static void OXTExecFetchNothing(OXTExecValue& r_value)
+{
+    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
+    r_value . type = kOXTExecValueTypeStringRef;
+}
+
+static void OXTExecFetchMixed(OXTExecValue& r_value)
+{
+    r_value . stringref_value = OXTSTR(OXTmixedstring);
+    r_value . type = kOXTExecValueTypeStringRef;
+}
+
+// r_part is the part of r_value that a value of this kind is kept in
+template<typename T>
+static void OXTExecFetchValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, T& r_part, OXTExecValue& r_value)
+{
+    ((void(*)(OXTExecContext&, void *, T&))prop -> getter)(ctxt, mark, r_part);
+    if (!ctxt . HasError())
+        r_value . type = OXTExecValueTraits<T>::type_enum;
+}
+
+template<typename T>
+static void OXTExecFetchOptionalValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    T t_value;
+    T *t_value_ptr;
+    t_value_ptr = &t_value;
+    ((void(*)(OXTExecContext&, void *, T*&))prop -> getter)(ctxt, mark, t_value_ptr);
+    if (ctxt . HasError())
+        return;
+
+    if (t_value_ptr != nil)
+        OXTExecValueTraits<T>::set(r_value, t_value);
+    else
+        OXTExecFetchNothing(r_value);
+}
+
+template<typename T>
+static void OXTExecFetchMixedValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    bool t_mixed;
+    T t_value;
+    ((void(*)(OXTExecContext&, void *, bool&, T&))prop -> getter)(ctxt, mark, t_mixed, t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+        OXTExecFetchMixed(r_value);
+    else
+        OXTExecValueTraits<T>::set(r_value, t_value);
+}
+
+template<typename T>
+static void OXTExecFetchMixedOptionalValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    bool t_mixed;
+    T t_value;
+    T *t_value_ptr;
+    t_value_ptr = &t_value;
+    ((void(*)(OXTExecContext&, void *, bool&, T*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+        OXTExecFetchMixed(r_value);
+    else if (t_value_ptr != nil)
+        OXTExecValueTraits<T>::set(r_value, t_value);
+    else
+        OXTExecFetchNothing(r_value);
+}
+
+// (a text that is not there is nil, and needs no pointer to say so)
+static void OXTExecFetchOptionalString(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    OXTAutoStringRef t_value;
+    bool t_mixed = false;
+    if (prop -> type == kOXTPropertyTypeMixedOptionalString)
+        ((void(*)(OXTExecContext&, void *, bool&, OXTStringRef&))prop -> getter)(ctxt, mark, t_mixed, &t_value);
+    else
+        ((void(*)(OXTExecContext&, void *, OXTStringRef&))prop -> getter)(ctxt, mark, &t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+        OXTExecFetchMixed(r_value);
+    else if (*t_value != nil)
+        OXTExecValueTraits<OXTStringRef>::set(r_value, OXTValueRetain(*t_value));
+    else
+        OXTExecFetchNothing(r_value);
+}
+
+static void OXTExecFetchArray(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    OXTAutoArrayRef t_value;
+    ((void(*)(OXTExecContext&, void *, OXTArrayRef&))prop -> getter)(ctxt, mark, &t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (*t_value != nil)
+        OXTExecValueTraits<OXTArrayRef>::set(r_value, OXTValueRetain(*t_value));
+    else
+        OXTExecFetchNothing(r_value);
+}
+
+static void OXTExecFetchRectangle32(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    OXTRectangle32 t_value;
+    ((void(*)(OXTExecContext&, void *, OXTRectangle32&))prop -> getter)(ctxt, mark, t_value);
+    if (ctxt . HasError())
+        return;
+
+    OXTAutoStringRef t_string;
+    if (OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value.x, t_value.y, t_value.x + t_value.width, t_value.y + t_value.height))
+        OXTExecValueTraits<OXTStringRef>::set(r_value, t_string.Take());
+    else
+        ctxt.Throw();
+}
+
+static void OXTExecFetchTwoNumbers(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    integer_t t_value[2];
+    ((void(*)(OXTExecContext&, void *, integer_t[2]))prop -> getter)(ctxt, mark, t_value);
+    if (ctxt . HasError())
+        return;
+
+    OXTAutoStringRef t_string;
+    OXTMust(OXTStringFormat(&t_string, "%d,%d", t_value[0], t_value[1]));
+    OXTExecValueTraits<OXTStringRef>::set(r_value, OXTValueRetain(*t_string));
+}
+
+static void OXTExecFetchFourNumbers(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    integer_t t_value[4];
+    ((void(*)(OXTExecContext&, void *, integer_t[4]))prop -> getter)(ctxt, mark, t_value);
+    if (ctxt . HasError())
+        return;
+
+    OXTAutoStringRef t_string;
+    OXTMust(OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value[0], t_value[1], t_value[2], t_value[3]));
+    OXTExecValueTraits<OXTStringRef>::set(r_value, OXTValueRetain(*t_string));
+}
+
+// One word of a list of them, in each of the four ways
+static void OXTExecFetchEnum(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    int t_value;
+    int *t_value_ptr;
+    t_value_ptr = &t_value;
+    bool t_mixed = false;
+    switch (prop -> type)
+    {
+        case kOXTPropertyTypeOptionalEnum:
+            ((void(*)(OXTExecContext&, void *, int*&))prop -> getter)(ctxt, mark, t_value_ptr);
+            break;
+        case kOXTPropertyTypeMixedEnum:
+            ((void(*)(OXTExecContext&, void *, bool&, int&))prop -> getter)(ctxt, mark, t_mixed, t_value);
+            break;
+        case kOXTPropertyTypeMixedOptionalEnum:
+            ((void(*)(OXTExecContext&, void *, bool&, int*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
+            break;
+        default:
+            ((void(*)(OXTExecContext&, void *, int&))prop -> getter)(ctxt, mark, t_value);
+            break;
+    }
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+        OXTExecFetchMixed(r_value);
+    else if (t_value_ptr == nil)
+        OXTExecFetchNothing(r_value);
+    else
+        OXTExecFormatEnum(ctxt, (OXTExecEnumTypeInfo *)prop -> type_info, t_value, r_value);
+}
+
+static void OXTExecFetchSet(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    unsigned int t_value;
+    ((void(*)(OXTExecContext&, void *, unsigned int&))prop -> getter)(ctxt, mark, t_value);
+    if (!ctxt . HasError())
+        OXTExecFormatSet(ctxt, (OXTExecSetTypeInfo *)prop -> type_info, t_value, r_value);
+}
+
+// A kind of value that says itself how it is written
+static void OXTExecFetchCustom(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    OXTExecCustomTypeInfo *t_custom_info;
+    t_custom_info = (OXTExecCustomTypeInfo *)(prop -> type_info);
+
+    OXTAssert(t_custom_info -> size <= 64);
+
+    char t_value[64];
+    bool t_mixed = false;
+    if (prop -> type == kOXTPropertyTypeMixedCustom)
+        ((void(*)(OXTExecContext&, void *, bool&, void *))prop -> getter)(ctxt, mark, t_mixed, t_value);
+    else
+        ((void(*)(OXTExecContext&, void *, void *))prop -> getter)(ctxt, mark, t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+    {
+        OXTExecFetchMixed(r_value);
+        return;
+    }
+
+    OXTAutoStringRef t_string;
+    ((OXTExecCustomTypeFormatProc)t_custom_info -> format)(ctxt, t_value, &t_string);
+    ((OXTExecCustomTypeFreeProc)t_custom_info -> free)(ctxt, t_value);
+    if (!ctxt . HasError())
+        OXTExecValueTraits<OXTStringRef>::set(r_value, t_string . Take());
+}
+
+// (an empty list may not have been allocated)
+template<typename T>
+static void OXTPropertyFreeList(T *p_list, uindex_t p_count)
+{
+    if (p_count > 0)
+        OXTMemoryDeleteArray(p_list);
+}
+
+static void OXTPropertyFreeList(OXTStringRef *p_list, uindex_t p_count)
+{
+    for (uindex_t i = 0; i < p_count; ++i)
+        OXTValueRelease(p_list[i]);
+    if (p_count > 0)
+        OXTMemoryDeleteArray(p_list);
+}
+
+template<typename T>
+static void OXTExecFetchList(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, bool (*p_format)(T *, uindex_t, char_t, OXTStringRef&), char_t p_delimiter, OXTExecValue& r_value)
+{
+    T *t_value = nil;
+    uindex_t t_count = 0;
+    ((void(*)(OXTExecContext&, void *, uindex_t&, T*&))prop -> getter)(ctxt, mark, t_count, t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (p_format(t_value, t_count, p_delimiter, r_value . stringref_value))
+        r_value . type = kOXTExecValueTypeStringRef;
+    else
+        ctxt . Throw();
+    OXTPropertyFreeList(t_value, t_count);
+}
+
+template<typename T>
+static void OXTExecFetchMixedList(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, bool (*p_format)(T *, uindex_t, char_t, OXTStringRef&), char_t p_delimiter, OXTExecValue& r_value)
+{
+    bool t_mixed;
+    T *t_value = nil;
+    uindex_t t_count = 0;
+    ((void(*)(OXTExecContext&, void *, bool&, uindex_t&, T*&))prop -> getter)(ctxt, mark, t_mixed, t_count, t_value);
+    if (ctxt . HasError())
+        return;
+
+    if (t_mixed)
+        OXTExecFetchMixed(r_value);
+    else if (p_format(t_value, t_count, p_delimiter, r_value . stringref_value))
+        r_value . type = kOXTExecValueTypeStringRef;
+    else
+        ctxt . Throw();
+    OXTPropertyFreeList(t_value, t_count);
+}
+
+static void OXTExecFetchProperList(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
+{
+    OXTAutoProperListRef t_proper_list;
+    ((void(*)(OXTExecContext&, void *, OXTProperListRef&))prop -> getter)(ctxt, mark, &t_proper_list);
+    if (ctxt . HasError())
+        return;
+
+    OXTListRef t_list;
+    OXTMust(OXTListCreateMutable(prop -> type == kOXTPropertyTypeProperLinesOfString ? '\n' : ',', t_list));
+    bool t_success = true;
+    uintptr_t t_iterator;
+    t_iterator = 0;
+    OXTValueRef t_element;
+    while(t_success && OXTProperListIterate(*t_proper_list, t_iterator, t_element))
+        t_success = OXTListAppend(t_list, t_element);
+
+    if (t_success && OXTListCopyAsStringAndRelease(t_list, r_value . stringref_value))
+        r_value . type = kOXTExecValueTypeStringRef;
+    else
+    {
+        OXTValueRelease(t_list);
+        ctxt . Throw();
+    }
+}
+
 void OXTExecFetchProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& r_value)
 {
     OXTAssert(prop -> getter != nil);
-    
+
     switch(prop -> type)
     {
         case kOXTPropertyTypeAny:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTValueRef&))prop -> getter)(ctxt, mark, r_value . valueref_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeValueRef;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . valueref_value, r_value);
             break;
-            
         case kOXTPropertyTypeBool:
-        {
-            ((void(*)(OXTExecContext&, void *, bool&))prop -> getter)(ctxt, mark, r_value . bool_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeBool;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . bool_value, r_value);
             break;
-            
         case kOXTPropertyTypeInt16:
         case kOXTPropertyTypeInt32:
-        {
-            ((void(*)(OXTExecContext&, void *, integer_t&))prop -> getter)(ctxt, mark, r_value . int_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeInt;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . int_value, r_value);
             break;
-            
         case kOXTPropertyTypeUInt8:
         case kOXTPropertyTypeUInt16:
         case kOXTPropertyTypeUInt32:
-        {
-            ((void(*)(OXTExecContext&, void *, uinteger_t&))prop -> getter)(ctxt, mark, r_value . uint_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeUInt;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . uint_value, r_value);
             break;
-            
         case kOXTPropertyTypeDouble:
-        {
-            ((void(*)(OXTExecContext&, void *, double&))prop -> getter)(ctxt, mark, r_value . double_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeDouble;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . double_value, r_value);
             break;
-            
         case kOXTPropertyTypeChar:
-        {
-            ((void(*)(OXTExecContext&, void *, char_t&))prop -> getter)(ctxt, mark, r_value . char_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeChar;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . char_value, r_value);
             break;
-            
         case kOXTPropertyTypeString:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTStringRef&))prop -> getter)(ctxt, mark, r_value . stringref_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeStringRef;
-                if (r_value . stringref_value == nil)
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . stringref_value, r_value);
+            if (!ctxt . HasError() && r_value . stringref_value == nil)
+                OXTExecFetchNothing(r_value);
             break;
-            
         case kOXTPropertyTypeBinaryString:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTDataRef&))prop -> getter)(ctxt, mark, r_value . dataref_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeDataRef;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . dataref_value, r_value);
             break;
-            
         case kOXTPropertyTypeName:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTNameRef&))prop->getter)(ctxt, mark, r_value . nameref_value);
-            if (!ctxt.HasError())
-            {
-                r_value . type = kOXTExecValueTypeNameRef;
-            }
-        }
-        break;
-            
+            OXTExecFetchValue(ctxt, prop, mark, r_value . nameref_value, r_value);
+            break;
         case kOXTPropertyTypeColor:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTColor&))prop -> getter)(ctxt, mark, r_value . color_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeColor;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . color_value, r_value);
             break;
-            
         case kOXTPropertyTypeRectangle:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTRectangle&))prop -> getter)(ctxt, mark, r_value . rectangle_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeRectangle;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . rectangle_value, r_value);
             break;
-        
         case kOXTPropertyTypeRectangle32:
-        {
-            OXTRectangle32 t_value;
-            ((void(*)(OXTExecContext&, void *, OXTRectangle32&))prop -> getter)(ctxt, mark, t_value);
-            
-            OXTAutoStringRef t_string;
-            if (!ctxt . HasError())
-            {
-                if (OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value.x, t_value.y, t_value.x + t_value.width, t_value.y + t_value.height))
-                {
-                    r_value . stringref_value = t_string.Take();
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else
-                {
-                    ctxt.Throw();
-                }
-            }
-        }
-        break;
-            
+            OXTExecFetchRectangle32(ctxt, prop, mark, r_value);
+            break;
         case kOXTPropertyTypePoint:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTPoint&))prop -> getter)(ctxt, mark, r_value . point_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypePoint;
-            }
-        }
+            OXTExecFetchValue(ctxt, prop, mark, r_value . point_value, r_value);
             break;
-            
         case kOXTPropertyTypeInt16X2:
-        {
-            integer_t t_value[2];
-            ((void(*)(OXTExecContext&, void *, integer_t[2]))prop -> getter)(ctxt, mark, t_value);
-            
-            OXTAutoStringRef t_string;
-            if (!ctxt . HasError())
-            {
-                OXTStringFormat(&t_string, "%d,%d", t_value[0], t_value[1]);
-                r_value . stringref_value = OXTValueRetain(*t_string);
-                r_value . type = kOXTExecValueTypeStringRef;
-            }
-        }
+        case kOXTPropertyTypeInt32X2:
+            OXTExecFetchTwoNumbers(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeInt16X4:
         case kOXTPropertyTypeInt32X4:
-        {
-            integer_t t_value[4];
-            ((void(*)(OXTExecContext&, void *, integer_t[4]))prop -> getter)(ctxt, mark, t_value);
-            
-            OXTAutoStringRef t_string;
-            if (!ctxt . HasError())
-            {
-                OXTStringFormat(&t_string, "%d,%d,%d,%d", t_value[0], t_value[1], t_value[2], t_value[3]);
-                r_value . stringref_value = OXTValueRetain(*t_string);
-                r_value . type = kOXTExecValueTypeStringRef;
-            }
-        }
+            OXTExecFetchFourNumbers(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeArray:
-        {
-            OXTAutoArrayRef t_value;
-            ((void(*)(OXTExecContext&, void *, OXTArrayRef&))prop -> getter)(ctxt, mark, &t_value);
-            if (!ctxt . HasError())
-            {
-                if (*t_value != nil)
-                {
-                    r_value . arrayref_value = OXTValueRetain(*t_value);
-                    r_value . type = kOXTExecValueTypeArrayRef;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchArray(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeEnum:
-        {
-            int t_value;
-            ((void(*)(OXTExecContext&, void *, int&))prop -> getter)(ctxt, mark, t_value);
-            if (!ctxt . HasError())
-            {
-                OXTExecEnumTypeInfo *t_enum_info;
-                t_enum_info = (OXTExecEnumTypeInfo *)(prop -> type_info);
-                OXTExecFormatEnum(ctxt, t_enum_info, t_value, r_value);
-            }
-        }
-            break;
-            
         case kOXTPropertyTypeOptionalEnum:
-        {
-            int t_value;
-            int *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, int*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr == nil)
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else
-                {
-                    OXTExecEnumTypeInfo *t_enum_info;
-                    t_enum_info = (OXTExecEnumTypeInfo *)(prop -> type_info);
-                    OXTExecFormatEnum(ctxt, t_enum_info, t_value, r_value);
-                }
-            }
-        }
+        case kOXTPropertyTypeMixedEnum:
+        case kOXTPropertyTypeMixedOptionalEnum:
+            OXTExecFetchEnum(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeSet:
-        {
-            unsigned int t_value;
-            ((void(*)(OXTExecContext&, void *, unsigned int&))prop -> getter)(ctxt, mark, t_value);
-            if (!ctxt . HasError())
-            {
-                OXTExecSetTypeInfo *t_seprop;
-                t_seprop = (OXTExecSetTypeInfo *)(prop -> type_info);
-                OXTExecFormatSet(ctxt, t_seprop, t_value, r_value);
-            }
-        }
+            OXTExecFetchSet(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeCustom:
-        {
-            OXTExecCustomTypeInfo *t_custom_info;
-            t_custom_info = (OXTExecCustomTypeInfo *)(prop -> type_info);
-            
-            OXTAssert(t_custom_info -> size <= 64);
-            
-            char t_value[64];
-            ((void(*)(OXTExecContext&, void *, void *))prop -> getter)(ctxt, mark, t_value);
-            if (!ctxt . HasError())
-            {
-                ((OXTExecCustomTypeFormatProc)t_custom_info -> format)(ctxt, t_value, r_value . stringref_value);
-                ((OXTExecCustomTypeFreeProc)t_custom_info -> free)(ctxt, t_value);
-                if (!ctxt . HasError())
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-            
-        }
+        case kOXTPropertyTypeMixedCustom:
+            OXTExecFetchCustom(ctxt, prop, mark, r_value);
             break;
-            
+        case kOXTPropertyTypeRecord:
+            ((void(*)(OXTExecContext&, void *, OXTExecValue&))prop -> getter)(ctxt, mark, r_value);
+            break;
+
         case kOXTPropertyTypeOptionalBool:
-        {
-            bool t_value;
-            bool *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, bool*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . bool_value = t_value;
-                    r_value . type = kOXTExecValueTypeBool;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<bool>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeOptionalInt16:
-        {
-            integer_t t_value;
-            integer_t *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, integer_t*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . int_value = t_value;
-                    r_value . type = kOXTExecValueTypeInt;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<integer_t>(ctxt, prop, mark, r_value);
             break;
-            
-        case kOXTPropertyTypeOptionalUInt8:           
+        case kOXTPropertyTypeOptionalUInt8:
         case kOXTPropertyTypeOptionalUInt16:
         case kOXTPropertyTypeOptionalUInt32:
-        {
-            uinteger_t t_value;
-            uinteger_t *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, uinteger_t*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . uint_value = t_value;
-                    r_value . type = kOXTExecValueTypeUInt;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<uinteger_t>(ctxt, prop, mark, r_value);
             break;
-            
-		case kOXTPropertyTypeOptionalDouble:
-		{
-			double t_value;
-			double *t_value_ptr;
-			t_value_ptr = &t_value;
-			((void(*)(OXTExecContext&, void *, double *&))prop -> getter)(ctxt, mark, t_value_ptr);
-			if (!ctxt . HasError())
-			{
-				if (t_value_ptr != nil)
-				{
-					r_value . double_value = t_value;
-					r_value . type = kOXTExecValueTypeDouble;
-				}
-				else
-				{
-					r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-					r_value . type = kOXTExecValueTypeStringRef;
-				}
-			}
-
-		}
-			break;
-
-        case kOXTPropertyTypeOptionalString:
-        {
-            OXTAutoStringRef t_value;
-            ((void(*)(OXTExecContext&, void *, OXTStringRef&))prop -> getter)(ctxt, mark, &t_value);
-            if (!ctxt . HasError())
-            {
-                if (*t_value != nil)
-                    r_value . stringref_value = OXTValueRetain(*t_value);
-                else
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                
-                r_value . type = kOXTExecValueTypeStringRef;
-            }
-        }
+        case kOXTPropertyTypeOptionalDouble:
+            OXTExecFetchOptionalValue<double>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeOptionalPoint:
-        {
-            OXTPoint t_value;
-            OXTPoint *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, OXTPoint*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . point_value = t_value;
-                    r_value . type = kOXTExecValueTypePoint;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<OXTPoint>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeOptionalRectangle:
-        {
-            OXTRectangle t_value;
-            OXTRectangle *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, OXTRectangle*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . rectangle_value = t_value;
-                    r_value . type = kOXTExecValueTypeRectangle;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<OXTRectangle>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeOptionalColor:
-        {
-            OXTColor t_value;
-            OXTColor *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, OXTColor*&))prop -> getter)(ctxt, mark, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_value_ptr != nil)
-                {
-                    r_value . color_value = t_value;
-                    r_value . type = kOXTExecValueTypeColor;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchOptionalValue<OXTColor>(ctxt, prop, mark, r_value);
             break;
-            
-        case kOXTPropertyTypeLinesOfString:
-        case kOXTPropertyTypeItemsOfString:
-        {
-            OXTStringRef* t_value = nil;
-            uindex_t t_count = 0;
-            ((void(*)(OXTExecContext&, void *, uindex_t&, OXTStringRef*&))prop -> getter)(ctxt, mark, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                if (OXTPropertyFormatStringList(t_value, t_count, '\n', r_value . stringref_value))
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                for (uindex_t i = 0; i < t_count; ++i)
-                    OXTValueRelease(t_value[i]);
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
+        case kOXTPropertyTypeOptionalString:
+        case kOXTPropertyTypeMixedOptionalString:
+            OXTExecFetchOptionalString(ctxt, prop, mark, r_value);
             break;
-            
-        case kOXTPropertyTypeLinesOfLooseUInt:
-        case kOXTPropertyTypeItemsOfLooseUInt:
-        {
-            uinteger_t* t_value;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            ((void(*)(OXTExecContext&, void *, uindex_t&, uinteger_t*&))prop -> getter)(ctxt, mark, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                char_t t_delimiter;
-                t_delimiter = prop -> type == kOXTPropertyTypeLinesOfLooseUInt ? '\n' : ',';
-                if (OXTPropertyFormatUIntList(t_value, t_count, t_delimiter, r_value . stringref_value))
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeLinesOfLooseDouble:
-        {
-            double* t_value;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            ((void(*)(OXTExecContext&, void *, uindex_t&, double*&))prop -> getter)(ctxt, mark, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                char_t t_delimiter;
-                t_delimiter = prop -> type == kOXTPropertyTypeLinesOfLooseDouble ? '\n' : ',';
-                if (OXTPropertyFormatDoubleList(t_value, t_count, t_delimiter, r_value . stringref_value))
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeLinesOfPoint:
-        case kOXTPropertyTypeLegacyPoints:
-        {
-            OXTPoint* t_value;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            ((void(*)(OXTExecContext&, void *, uindex_t&, OXTPoint*&))prop -> getter)(ctxt, mark, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                if (OXTPropertyFormatPointList(t_value, t_count, '\n', r_value . stringref_value))
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
-            break;
-            
+
         case kOXTPropertyTypeMixedBool:
-        {
-            bool t_mixed;
-            bool t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, bool&))prop -> getter)(ctxt, mark, t_mixed, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else
-                {
-                    r_value . bool_value = t_value;
-                    r_value . type = kOXTExecValueTypeBool;
-                }
-            }
-        }
+            OXTExecFetchMixedValue<bool>(ctxt, prop, mark, r_value);
             break;
-            
-        case kOXTPropertyTypeMixedUInt8:            
+        case kOXTPropertyTypeMixedUInt8:
         case kOXTPropertyTypeMixedUInt16:
         case kOXTPropertyTypeMixedUInt32:
-        {
-            bool t_mixed;
-            uinteger_t t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, uinteger_t&))prop -> getter)(ctxt, mark, t_mixed, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else
-                {
-                    r_value . uint_value = t_value;
-                    r_value . type = kOXTExecValueTypeUInt;
-                }
-            }
-        }
+            OXTExecFetchMixedValue<uinteger_t>(ctxt, prop, mark, r_value);
             break;
-		
-		// PM-2016-05-18: [[ Bug 17666 ]] Handle case of kOXTPropertyTypeMixedInt16
-		case kOXTPropertyTypeMixedInt16:
-        {
-            bool t_mixed;
-            integer_t t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, integer_t&))prop -> getter)(ctxt, mark, t_mixed, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else
-                {
-                    r_value . int_value = t_value;
-                    r_value . type = kOXTExecValueTypeInt;
-                }
-            }
-        }
+        // PM-2016-05-18: [[ Bug 17666 ]] Handle case of kOXTPropertyTypeMixedInt16
+        case kOXTPropertyTypeMixedInt16:
+            OXTExecFetchMixedValue<integer_t>(ctxt, prop, mark, r_value);
             break;
-        
         case kOXTPropertyTypeMixedOptionalBool:
-        {
-            bool t_mixed;
-            bool t_value;
-            bool *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, bool*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else if (t_value_ptr != nil)
-                {
-                    r_value . bool_value = t_value;
-                    r_value . type = kOXTExecValueTypeBool;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchMixedOptionalValue<bool>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeMixedOptionalInt16:
         case kOXTPropertyTypeMixedOptionalInt32:
-        {
-            bool t_mixed;
-            integer_t t_value;
-            integer_t *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, integer_t*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else if (t_value_ptr != nil)
-                {
-                    r_value . int_value = t_value;
-                    r_value . type = kOXTExecValueTypeInt;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchMixedOptionalValue<integer_t>(ctxt, prop, mark, r_value);
             break;
-            
         case kOXTPropertyTypeMixedOptionalUInt8:
         case kOXTPropertyTypeMixedOptionalUInt16:
         case kOXTPropertyTypeMixedOptionalUInt32:
-        {
-            bool t_mixed;
-            uinteger_t t_value;
-            uinteger_t *t_value_ptr;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, uinteger_t*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-                else if (t_value_ptr != nil)
-                {
-                    r_value . uint_value = t_value;
-                    r_value . type = kOXTExecValueTypeUInt;
-                }
-                else
-                {
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                    r_value . type = kOXTExecValueTypeStringRef;
-                }
-            }
-        }
+            OXTExecFetchMixedOptionalValue<uinteger_t>(ctxt, prop, mark, r_value);
             break;
-            
-        case kOXTPropertyTypeMixedOptionalString:
-        {
-            OXTAutoStringRef t_value;
-            bool t_mixed;
-            ((void(*)(OXTExecContext&, void *, bool&, OXTStringRef&))prop -> getter)(ctxt, mark, t_mixed, &t_value);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeStringRef;
-                if (t_mixed)
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                else if (*t_value != nil)
-                    r_value . stringref_value = OXTValueRetain(*t_value);
-                else
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-            }
-            
-        }
+
+        case kOXTPropertyTypeLinesOfString:
+        case kOXTPropertyTypeItemsOfString:
+            OXTExecFetchList(ctxt, prop, mark, OXTPropertyFormatStringList, '\n', r_value);
             break;
-            
-        case kOXTPropertyTypeMixedCustom:
-        {
-            OXTExecCustomTypeInfo *t_custom_info;
-            t_custom_info = (OXTExecCustomTypeInfo *)(prop -> type_info);
-            
-            OXTAssert(t_custom_info -> size <= 64);
-            
-            char t_value[64];
-            bool t_mixed;
-            ((void(*)(OXTExecContext&, void*, bool&, void*))prop -> getter)(ctxt, mark, t_mixed, t_value);
-            
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                }
-                else
-                {
-                    OXTAutoStringRef t_value_ref;
-                    ((OXTExecCustomTypeFormatProc)t_custom_info -> format)(ctxt, t_value, &t_value_ref);
-                    ((OXTExecCustomTypeFreeProc)t_custom_info -> free)(ctxt, t_value);
-                    if (!ctxt . HasError())
-                    {
-                        r_value . stringref_value = OXTValueRetain(*t_value_ref);
-                        r_value . type = kOXTExecValueTypeStringRef;
-                    }
-                }
-            }
-        }
+        case kOXTPropertyTypeLinesOfLooseUInt:
+            OXTExecFetchList(ctxt, prop, mark, OXTPropertyFormatUIntList, '\n', r_value);
             break;
-            
-        case kOXTPropertyTypeMixedEnum:
-        {
-            int t_value;
-            bool t_mixed;
-            ((void(*)(OXTExecContext&, void *, bool&, int&))prop -> getter)(ctxt, mark, t_mixed, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                }
-                else
-                {
-                    OXTExecEnumTypeInfo *t_enum_info;
-                    t_enum_info = (OXTExecEnumTypeInfo *)(prop -> type_info);
-                    OXTExecFormatEnum(ctxt, t_enum_info, t_value, r_value);
-                }
-            }
-            
+        case kOXTPropertyTypeItemsOfLooseUInt:
+            OXTExecFetchList(ctxt, prop, mark, OXTPropertyFormatUIntList, ',', r_value);
             break;
-        }
-            
-        case kOXTPropertyTypeMixedOptionalEnum:
-        {
-            int t_value;
-            int *t_value_ptr;
-            bool t_mixed;
-            t_value_ptr = &t_value;
-            ((void(*)(OXTExecContext&, void *, bool&, int*&))prop -> getter)(ctxt, mark, t_mixed, t_value_ptr);
-            if (!ctxt . HasError())
-            {
-                r_value . type = kOXTExecValueTypeStringRef;
-                if (t_mixed)
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                else if (t_value_ptr == nil)
-                    r_value . stringref_value = OXTValueRetain(kOXTEmptyString);
-                else
-                {
-                    OXTExecEnumTypeInfo *t_enum_info;
-                    t_enum_info = (OXTExecEnumTypeInfo *)(prop -> type_info);
-                    OXTExecFormatEnum(ctxt, t_enum_info, t_value, r_value);
-                }
-            }
-        }
+        case kOXTPropertyTypeLinesOfLooseDouble:
+            OXTExecFetchList(ctxt, prop, mark, OXTPropertyFormatDoubleList, '\n', r_value);
             break;
-        
+        case kOXTPropertyTypeLinesOfPoint:
+        case kOXTPropertyTypeLegacyPoints:
+            OXTExecFetchList(ctxt, prop, mark, OXTPropertyFormatPointList, '\n', r_value);
+            break;
         case kOXTPropertyTypeMixedItemsOfString:
-        {
-            bool t_mixed;
-            OXTStringRef* t_value;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            ((void(*)(OXTExecContext&, void *, bool&, uindex_t&, OXTStringRef*&))prop -> getter)(ctxt, mark, t_mixed, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                }
-                else
-                {
-                    char_t t_delimiter;
-                    t_delimiter = ',';
-                    if (OXTPropertyFormatStringList(t_value, t_count, t_delimiter, r_value . stringref_value))
-                    {
-                        r_value . type = kOXTExecValueTypeStringRef;
-                    }
-                }
-                for (uinteger_t i = 0; i < t_count; ++i)
-                    OXTValueRelease(t_value[i]);
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
+            OXTExecFetchMixedList(ctxt, prop, mark, OXTPropertyFormatStringList, ',', r_value);
             break;
-            
         case kOXTPropertyTypeMixedLinesOfLooseUInt:
-        case kOXTPropertyTypeMixedItemsOfLooseUInt:
-        {
-            bool t_mixed;
-            uinteger_t* t_value;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            ((void(*)(OXTExecContext&, void *, bool&, uindex_t&, uinteger_t*&))prop -> getter)(ctxt, mark, t_mixed, t_count, t_value);
-            if (!ctxt . HasError())
-            {
-                if (t_mixed)
-                {
-                    r_value . type = kOXTExecValueTypeStringRef;
-                    r_value . stringref_value = OXTSTR(OXTmixedstring);
-                }
-                else
-                {
-                    char_t t_delimiter;
-                    t_delimiter = prop -> type == kOXTPropertyTypeMixedLinesOfLooseUInt ? '\n' : ',';
-                    if (OXTPropertyFormatUIntList(t_value, t_count, t_delimiter, r_value . stringref_value))
-                    {
-                        r_value . type = kOXTExecValueTypeStringRef;
-                    }
-                }
-                // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-                if (t_count > 0)
-                    OXTMemoryDeleteArray(t_value);
-            }
-        }
-            break;    
-        
-        case kOXTPropertyTypeRecord:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTExecValue&))prop -> getter)(ctxt, mark, r_value);
-        }
+            OXTExecFetchMixedList(ctxt, prop, mark, OXTPropertyFormatUIntList, '\n', r_value);
             break;
-         
+        case kOXTPropertyTypeMixedItemsOfLooseUInt:
+            OXTExecFetchMixedList(ctxt, prop, mark, OXTPropertyFormatUIntList, ',', r_value);
+            break;
         case kOXTPropertyTypeProperItemsOfString:
         case kOXTPropertyTypeProperLinesOfString:
-        {
-            OXTAutoProperListRef t_proper_list;
-            ((void(*)(OXTExecContext&, void *, OXTProperListRef&))prop -> getter)(ctxt, mark, &t_proper_list);
-            if (!ctxt . HasError())
-            {
-                OXTListRef t_list;
-                /* UNCHECKED */ OXTListCreateMutable(prop -> type == kOXTPropertyTypeProperLinesOfString ? '\n' : ',', t_list);
-                uintptr_t t_iterator;
-                t_iterator = 0;
-                OXTValueRef t_element;
-                while(OXTProperListIterate(*t_proper_list, t_iterator, t_element))
-                    /* UNCHECKED */ OXTListAppend(t_list, t_element);
-                
-                r_value . type = kOXTExecValueTypeStringRef;
-                /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_list, r_value . stringref_value);
-            }
-        }
-        break;
-            
+            OXTExecFetchProperList(ctxt, prop, mark, r_value);
+            break;
+
         default:
             ctxt . Unimplemented();
             break;
     }
 }
 
-// OXT-Beyond: a part of OXTExecStoreProperty, which is on the stack while a
-//   handler runs that a property sends a message to, and had this rectangle and
-//   a copy of it there for every property, whatever its type. (No property that
-//   a script can set has this type now.)
-static OXT_NOT_DURING_CALLS void OXTExecStoreRectangle32Property(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+////////////////////////////////////////////////////////////////////////////////
+
+// OXT-Beyond: setting a property, a function for each way that a setter takes its value. A
+//   setter can send a message, and is on the stack then with what called it: that has to take
+//   as little of it as it can (OXT_NOT_DURING_CALLS, exec-context.h), so the value of the
+//   script is handed on and not copied.
+
+template<typename T>
+static void OXTExecConvertTo(OXTExecContext& ctxt, OXTExecValue& x_value, T& r_value)
+{
+    OXTExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, OXTExecValueTraits<T>::type_enum, &r_value);
+}
+
+// OXT-Beyond: this error comes first also for a value that is no number. r_value is not set
+//   then, and whether the script got the error was decided by what was in memory there: by the
+//   compiler, on 64-bit Windows.
+template<typename T>
+static void OXTExecConvertToNumberFrom(OXTExecContext& ctxt, OXTExecValue& x_value, T p_least, T p_most, T& r_value)
+{
+    OXTExecConvertTo(ctxt, x_value, r_value);
+    if (ctxt . HasError() || r_value < p_least || r_value > p_most)
+        ctxt . LegacyThrow(EE_PROPERTY_NAN);
+}
+
+template<typename T>
+static void OXTExecStoreValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    T t_value;
+    OXTExecConvertTo(ctxt, x_value, t_value);
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, T))prop -> setter)(ctxt, mark, t_value);
+}
+
+template<typename T>
+static void OXTExecStoreNumberFrom(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, T p_least, T p_most, OXTExecValue& x_value)
+{
+    T t_value;
+    OXTExecConvertToNumberFrom(ctxt, x_value, p_least, p_most, t_value);
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, T))prop -> setter)(ctxt, mark, t_value);
+}
+
+// A text, a name, bytes or an array
+template<typename T>
+static void OXTExecStoreReference(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    OXTAutoValueRefBase<T> t_value;
+    OXTExecConvertTo(ctxt, x_value, &t_value);
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, T))prop -> setter)(ctxt, mark, *t_value);
+}
+
+static bool OXTExecValueIsNothing(const OXTExecValue& p_value)
+{
+    return p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value);
+}
+
+// The setter gets a pointer to the value, and nil for empty
+template<typename T>
+static void OXTExecStoreOptionalValue(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    T t_value;
+    T *t_value_ptr = nil;
+    if (!OXTExecValueIsNothing(x_value))
+    {
+        t_value_ptr = &t_value;
+        OXTExecConvertTo(ctxt, x_value, t_value);
+    }
+
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, T*))prop -> setter)(ctxt, mark, t_value_ptr);
+}
+
+template<typename T>
+static void OXTExecStoreOptionalNumberFrom(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, T p_least, T p_most, OXTExecValue& x_value)
+{
+    T t_value;
+    T *t_value_ptr = nil;
+    if (!OXTExecValueIsNothing(x_value))
+    {
+        t_value_ptr = &t_value;
+        OXTExecConvertToNumberFrom(ctxt, x_value, p_least, p_most, t_value);
+    }
+
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, T*))prop -> setter)(ctxt, mark, t_value_ptr);
+}
+
+// (No property that a script can set has this type now.)
+static OXT_NOT_DURING_CALLS void OXTExecStoreRectangle32(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
 {
     int4 a, b, c, d;
     OXTAutoStringRef t_value;
-    OXTExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kOXTExecValueTypeStringRef, &(&t_value));
+    OXTExecConvertTo(ctxt, x_value, &t_value);
     if (!OXTU_stoi4x4(*t_value, a, b, c, d))
         ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
     if (!ctxt . HasError())
@@ -1225,578 +897,264 @@ static OXT_NOT_DURING_CALLS void OXTExecStoreRectangle32Property(OXTExecContext&
     }
 }
 
+static void OXTExecStoreTwoNumbers(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    int2 a, b;
+    OXTAutoStringRef t_value;
+    OXTExecConvertTo(ctxt, x_value, &t_value);
+    if (!OXTU_stoi2x2(*t_value, a, b))
+        ctxt . LegacyThrow(EE_PROPERTY_NOTAINTPAIR);
+    if (!ctxt . HasError())
+    {
+        integer_t t_numbers[2] = { a, b };
+        ((void(*)(OXTExecContext&, void *, integer_t[2]))prop -> setter)(ctxt, mark, t_numbers);
+    }
+}
+
+// (int2 or int4: what each of the numbers has to fit in)
+template<typename T>
+static void OXTExecStoreFourNumbers(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, bool (*p_parse)(OXTStringRef, T&, T&, T&, T&), OXTExecValue& x_value)
+{
+    T a, b, c, d;
+    OXTAutoStringRef t_value;
+    OXTExecConvertTo(ctxt, x_value, &t_value);
+    if (!p_parse(*t_value, a, b, c, d))
+        ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
+    if (!ctxt . HasError())
+    {
+        integer_t t_numbers[4] = { a, b, c, d };
+        ((void(*)(OXTExecContext&, void *, integer_t[4]))prop -> setter)(ctxt, mark, t_numbers);
+    }
+}
+
+static void OXTExecStoreEnum(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    intenum_t t_value;
+    OXTExecParseEnum(ctxt, (OXTExecEnumTypeInfo *)prop -> type_info, x_value, t_value);
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, int))prop -> setter)(ctxt, mark, t_value);
+}
+
+static void OXTExecStoreOptionalEnum(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    intenum_t t_value;
+    intenum_t *t_value_ptr = nil;
+    if (!OXTExecValueIsNothing(x_value))
+    {
+        t_value_ptr = &t_value;
+        OXTExecParseEnum(ctxt, (OXTExecEnumTypeInfo *)prop -> type_info, x_value, t_value);
+    }
+
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, int*))prop -> setter)(ctxt, mark, t_value_ptr);
+}
+
+static void OXTExecStoreSet(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    intset_t t_value;
+    OXTExecParseSet(ctxt, (OXTExecSetTypeInfo *)prop -> type_info, x_value, t_value);
+    ((void(*)(OXTExecContext&, void *, unsigned int))prop -> setter)(ctxt, mark, t_value);
+}
+
+static void OXTExecStoreCustom(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    OXTExecCustomTypeInfo *t_custom_info;
+    t_custom_info = (OXTExecCustomTypeInfo *)(prop -> type_info);
+
+    OXTAssert(t_custom_info -> size <= 64);
+
+    OXTAutoStringRef t_input_value;
+    OXTExecConvertTo(ctxt, x_value, &t_input_value);
+
+    char t_value[64];
+    ((OXTExecCustomTypeParseProc)t_custom_info -> parse)(ctxt, *t_input_value, t_value);
+    if (!ctxt . HasError())
+    {
+        ((void(*)(OXTExecContext&, void *, void *))prop -> setter)(ctxt, mark, t_value);
+        ((OXTExecCustomTypeFreeProc)t_custom_info -> free)(ctxt, t_value);
+    }
+}
+
+template<typename T>
+static void OXTExecStoreList(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, bool (*p_parse)(OXTStringRef, char_t, uindex_t&, T*&), char_t p_delimiter, Exec_errors p_error, OXTExecValue& x_value)
+{
+    OXTAutoStringRef t_input;
+    T *t_value = nil;
+    uindex_t t_count = 0;
+    OXTExecConvertTo(ctxt, x_value, &t_input);
+    if (!p_parse(*t_input, p_delimiter, t_count, t_value))
+        ctxt . LegacyThrow(p_error);
+
+    if (!ctxt . HasError())
+        ((void(*)(OXTExecContext&, void *, uindex_t, T*))prop -> setter)(ctxt, mark, t_count, t_value);
+
+    OXTPropertyFreeList(t_value, t_count);
+}
+
+static void OXTExecStoreLegacyPoints(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue& x_value)
+{
+    OXTAutoStringRef t_input;
+    OXTExecConvertTo(ctxt, x_value, &t_input);
+    if (ctxt . HasError())
+        return;
+
+    OXTPoint *t_value = nil;
+    uindex_t t_count = 0;
+    OXTU_parsepoints(t_value, t_count, *t_input);
+    ((void(*)(OXTExecContext&, void *, uindex_t, OXTPoint*))prop -> setter)(ctxt, mark, t_count, t_value);
+    OXTMemoryDeleteArray(t_value);
+}
+
 void OXTExecStoreProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, void *mark, OXTExecValue p_value)
 {
     OXTAssert(prop -> setter != nil);
-    
+
     switch(prop -> type)
     {
         case kOXTPropertyTypeAny:
         {
+            // (the setter is called after an error too)
             OXTAutoValueRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeValueRef, &(&t_value));
+            OXTExecConvertTo(ctxt, p_value, &t_value);
             ((void(*)(OXTExecContext&, void *, OXTValueRef))prop -> setter)(ctxt, mark, *t_value);
         }
             break;
-            
-        case kOXTPropertyTypeMixedBool:
         case kOXTPropertyTypeBool:
-        {
-            bool t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeBool, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, bool))prop -> setter)(ctxt, mark, t_value);
-        }
+        case kOXTPropertyTypeMixedBool:
+            OXTExecStoreValue<bool>(ctxt, prop, mark, p_value);
             break;
-            
-        case kOXTPropertyTypeMixedInt16:
         case kOXTPropertyTypeInt16:
-        {
-            integer_t t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeInt, &t_value);
-            // OXT-Beyond: this error comes first also for a value that is no
-            //   number (here and for the four types like it below). t_value is
-            //   not set then, and whether the script got it was decided by
-            //   what was in memory there: by the compiler, on 64-bit Windows.
-            if (ctxt . HasError() || t_value < -32768 || t_value > 32767)
-                ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, integer_t))prop -> setter)(ctxt, mark, t_value);
-        }
+        case kOXTPropertyTypeMixedInt16:
+            OXTExecStoreNumberFrom<integer_t>(ctxt, prop, mark, -32768, 32767, p_value);
             break;
-            
         case kOXTPropertyTypeInt32:
-        {
-            integer_t t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeInt, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, integer_t))prop -> setter)(ctxt, mark, t_value);
-        }
+            OXTExecStoreValue<integer_t>(ctxt, prop, mark, p_value);
             break;
-         
-        case kOXTPropertyTypeMixedUInt16:
         case kOXTPropertyTypeUInt16:
-        {
-            uinteger_t t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeUInt, &t_value);
-            if (ctxt . HasError() || t_value > 65535)
-                ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uinteger_t))prop -> setter)(ctxt, mark, t_value);
-        }
+        case kOXTPropertyTypeMixedUInt16:
+            OXTExecStoreNumberFrom<uinteger_t>(ctxt, prop, mark, 0, 65535, p_value);
             break;
-            
         case kOXTPropertyTypeUInt32:
-        {
-            uinteger_t t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeUInt, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uinteger_t))prop -> setter)(ctxt, mark, t_value);
-        }
+            OXTExecStoreValue<uinteger_t>(ctxt, prop, mark, p_value);
             break;
-            
         case kOXTPropertyTypeDouble:
-        {
-            double t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeDouble, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, double))prop -> setter)(ctxt, mark, t_value);
-        }
+            OXTExecStoreValue<double>(ctxt, prop, mark, p_value);
             break;
-            
         case kOXTPropertyTypeChar:
-        {
-            char_t t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeChar, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, char_t))prop -> setter)(ctxt, mark, t_value);
-        }
+            OXTExecStoreValue<char_t>(ctxt, prop, mark, p_value);
             break;
-            
         case kOXTPropertyTypeString:
-        {
-            OXTAutoStringRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_value));
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTStringRef))prop -> setter)(ctxt, mark, *t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeBinaryString:
-        {
-            OXTAutoDataRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeDataRef, &(&t_value));
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTDataRef))prop -> setter)(ctxt, mark, *t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeName:
-        {
-            OXTNewAutoNameRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeNameRef, &(&t_value));
-            if (!ctxt.HasError())
-                ((void(*)(OXTExecContext&, void *, OXTNameRef))prop->setter)(ctxt, mark, *t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeColor:
-        {
-            OXTColor t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeColor, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTColor))prop -> setter)(ctxt, mark, t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeRectangle:
-        {
-            OXTRectangle t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeRectangle, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTRectangle))prop -> setter)(ctxt, mark, t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeRectangle32:
-            OXTExecStoreRectangle32Property(ctxt, prop, mark, p_value);
-            break;
-            
-        case kOXTPropertyTypePoint:
-        {
-            OXTPoint t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypePoint, &t_value);
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTPoint))prop -> setter)(ctxt, mark, t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeInt16X2:
-        {
-            int2 a, b;
-            OXTAutoStringRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_value));
-            if (!OXTU_stoi2x2(*t_value, a, b))
-                ctxt . LegacyThrow(EE_PROPERTY_NOTAINTPAIR);
-            if (!ctxt . HasError())
-            {
-                integer_t t_int_value[2];
-                t_int_value[0] = a;
-                t_int_value[1] = b;
-                ((void(*)(OXTExecContext&, void *, integer_t[2]))prop -> setter)(ctxt, mark, t_int_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeInt16X4:
-        {
-            int2 a, b, c, d;
-            OXTAutoStringRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_value));
-            if (!OXTU_stoi2x4(*t_value, a, b, c, d))
-                ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
-            if (!ctxt . HasError())
-            {
-                integer_t t_int_value[4];
-                t_int_value[0] = a;
-                t_int_value[1] = b;
-                t_int_value[2] = c;
-                t_int_value[3] = d;
-                ((void(*)(OXTExecContext&, void *, integer_t[4]))prop -> setter)(ctxt, mark, t_int_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeInt32X4:
-        {
-            int4 a, b, c, d;
-            OXTAutoStringRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_value));
-            if (!OXTU_stoi4x4(*t_value, a, b, c, d))
-                ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
-            if (!ctxt . HasError())
-            {
-                integer_t t_int_value[4];
-                t_int_value[0] = a;
-                t_int_value[1] = b;
-                t_int_value[2] = c;
-                t_int_value[3] = d;
-                ((void(*)(OXTExecContext&, void *, integer_t[4]))prop -> setter)(ctxt, mark, t_int_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeArray:
-        {
-            OXTAutoArrayRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeArrayRef, &(&t_value));
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTArrayRef))prop -> setter)(ctxt, mark, *t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedEnum:
-        case kOXTPropertyTypeEnum:
-        {
-            OXTExecEnumTypeInfo *t_enum_info;
-            t_enum_info = (OXTExecEnumTypeInfo *)prop -> type_info;
-            
-            intenum_t t_value;
-            OXTExecParseEnum(ctxt, t_enum_info, p_value, t_value);
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, int))prop -> setter)(ctxt, mark, t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalEnum:
-        case kOXTPropertyTypeOptionalEnum:
-        {
-            OXTExecEnumTypeInfo *t_enum_info;
-            t_enum_info = (OXTExecEnumTypeInfo *)prop -> type_info;
-
-            intenum_t t_value;
-            intenum_t* t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecParseEnum(ctxt, t_enum_info, p_value, t_value);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, int*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-        case kOXTPropertyTypeSet:
-        {
-            OXTExecSetTypeInfo *t_seprop;
-            t_seprop = (OXTExecSetTypeInfo *)(prop -> type_info);
-            intset_t t_value;
-            OXTExecParseSet(ctxt, t_seprop, p_value, t_value);
-            ((void(*)(OXTExecContext&, void *, unsigned int))prop -> setter)(ctxt, mark, t_value);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedCustom:
-        case kOXTPropertyTypeCustom:
-        {
-            OXTExecCustomTypeInfo *t_custom_info;
-            t_custom_info = (OXTExecCustomTypeInfo *)(prop -> type_info);
-            
-            OXTAssert(t_custom_info -> size <= 64);
-            
-            OXTAutoStringRef t_input_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input_value));
-            
-            char t_value[64];
-            ((OXTExecCustomTypeParseProc)t_custom_info -> parse)(ctxt, *t_input_value, t_value);
-            if (!ctxt . HasError())
-            {
-                ((void(*)(OXTExecContext&, void *, void *))prop -> setter)(ctxt, mark, t_value);
-                ((OXTExecCustomTypeFreeProc)t_custom_info -> free)(ctxt, t_value);
-            }
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalBool:
-        case kOXTPropertyTypeOptionalBool:
-        {
-            bool t_value;
-            bool *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeBool, &t_value);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, bool*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalUInt8:
-        case kOXTPropertyTypeOptionalUInt8:
-        {
-            uinteger_t t_value;
-            uinteger_t *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeUInt, &t_value);
-                if (ctxt . HasError() || t_value > 255)
-                    ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uinteger_t*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalInt16:
-        case kOXTPropertyTypeOptionalInt16:
-        {
-            integer_t t_value;
-            integer_t *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeInt, &t_value);
-                if (ctxt . HasError() || t_value < -32768 || t_value > 32767)
-                    ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, integer_t*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalUInt16:
-        case kOXTPropertyTypeOptionalUInt16:
-        {
-            uinteger_t t_value;
-            uinteger_t *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeUInt, &t_value);
-                if (ctxt . HasError() || t_value > 65535)
-                    ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uinteger_t*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-        case kOXTPropertyTypeMixedOptionalUInt32:
-        case kOXTPropertyTypeOptionalUInt32:
-        {
-            uinteger_t t_value;
-            uinteger_t *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeUInt, &t_value);
-            }
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uinteger_t*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
-            break;
-            
-		case kOXTPropertyTypeOptionalDouble:
-		{
-			double t_value;
-			double *t_value_ptr;
-			if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-				t_value_ptr = nil;
-			else
-			{
-				t_value_ptr = &t_value;
-				OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeDouble, &t_value);
-			}
-
-			if (!ctxt . HasError())
-				((void(*)(OXTExecContext&, void *, double*))prop -> setter)(ctxt, mark, t_value_ptr);
-		}
-			break;
-
-        case kOXTPropertyTypeMixedOptionalString:
         case kOXTPropertyTypeOptionalString:
-        {
-            OXTAutoStringRef t_value;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_value));
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTStringRef))prop -> setter)(ctxt, mark, *t_value);
-        }
+        case kOXTPropertyTypeMixedOptionalString:
+            OXTExecStoreReference<OXTStringRef>(ctxt, prop, mark, p_value);
             break;
-            
+        case kOXTPropertyTypeBinaryString:
+            OXTExecStoreReference<OXTDataRef>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeName:
+            OXTExecStoreReference<OXTNameRef>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeArray:
+            OXTExecStoreReference<OXTArrayRef>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeColor:
+            OXTExecStoreValue<OXTColor>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeRectangle:
+            OXTExecStoreValue<OXTRectangle>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeRectangle32:
+            OXTExecStoreRectangle32(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypePoint:
+            OXTExecStoreValue<OXTPoint>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeInt16X2:
+            OXTExecStoreTwoNumbers(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeInt16X4:
+            OXTExecStoreFourNumbers<int2>(ctxt, prop, mark, OXTU_stoi2x4, p_value);
+            break;
+        case kOXTPropertyTypeInt32X4:
+            OXTExecStoreFourNumbers<int4>(ctxt, prop, mark, OXTU_stoi4x4, p_value);
+            break;
+        case kOXTPropertyTypeEnum:
+        case kOXTPropertyTypeMixedEnum:
+            OXTExecStoreEnum(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeOptionalEnum:
+        case kOXTPropertyTypeMixedOptionalEnum:
+            OXTExecStoreOptionalEnum(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeSet:
+            OXTExecStoreSet(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeCustom:
+        case kOXTPropertyTypeMixedCustom:
+            OXTExecStoreCustom(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeRecord:
+            ((void(*)(OXTExecContext&, void *, OXTExecValue))prop -> setter)(ctxt, mark, p_value);
+            break;
+
+        case kOXTPropertyTypeOptionalBool:
+        case kOXTPropertyTypeMixedOptionalBool:
+            OXTExecStoreOptionalValue<bool>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeOptionalUInt8:
+        case kOXTPropertyTypeMixedOptionalUInt8:
+            OXTExecStoreOptionalNumberFrom<uinteger_t>(ctxt, prop, mark, 0, 255, p_value);
+            break;
+        case kOXTPropertyTypeOptionalInt16:
+        case kOXTPropertyTypeMixedOptionalInt16:
+            OXTExecStoreOptionalNumberFrom<integer_t>(ctxt, prop, mark, -32768, 32767, p_value);
+            break;
+        case kOXTPropertyTypeOptionalUInt16:
+        case kOXTPropertyTypeMixedOptionalUInt16:
+            OXTExecStoreOptionalNumberFrom<uinteger_t>(ctxt, prop, mark, 0, 65535, p_value);
+            break;
+        case kOXTPropertyTypeOptionalUInt32:
+        case kOXTPropertyTypeMixedOptionalUInt32:
+            OXTExecStoreOptionalValue<uinteger_t>(ctxt, prop, mark, p_value);
+            break;
+        case kOXTPropertyTypeOptionalDouble:
+            OXTExecStoreOptionalValue<double>(ctxt, prop, mark, p_value);
+            break;
         case kOXTPropertyTypeOptionalPoint:
-        {
-            OXTPoint t_value;
-            OXTPoint *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypePoint, &t_value);
-            }
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTPoint*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
+            OXTExecStoreOptionalValue<OXTPoint>(ctxt, prop, mark, p_value);
             break;
-            
         case kOXTPropertyTypeOptionalRectangle:
-        {
-            OXTRectangle t_value;
-            OXTRectangle *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeRectangle, &t_value);
-            }
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTRectangle*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
+            OXTExecStoreOptionalValue<OXTRectangle>(ctxt, prop, mark, p_value);
             break;
-            
         case kOXTPropertyTypeOptionalColor:
-        {
-            OXTColor t_value;
-            OXTColor *t_value_ptr;
-            if (p_value . type == kOXTExecValueTypeValueRef && OXTValueIsEmpty(p_value . valueref_value))
-                t_value_ptr = nil;
-            else
-            {
-                t_value_ptr = &t_value;
-                OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeColor, &t_value);
-            }
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, OXTColor*))prop -> setter)(ctxt, mark, t_value_ptr);
-        }
+            OXTExecStoreOptionalValue<OXTColor>(ctxt, prop, mark, p_value);
             break;
-            
-        case kOXTPropertyTypeMixedItemsOfString:
+
         case kOXTPropertyTypeLinesOfString:
-        case kOXTPropertyTypeItemsOfString:
-        {
-            OXTAutoStringRef t_input;
-            OXTStringRef *t_value = nil;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            
-            char_t t_delimiter;
-            t_delimiter = prop -> type == kOXTPropertyTypeLinesOfString ? '\n' : ',';
-            
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input));
-            
-            if (!OXTPropertyParseStringList(*t_input, t_delimiter, t_count, t_value))
-                ctxt . LegacyThrow(EE_PROPERTY_NAS);
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uindex_t, OXTStringRef*))prop -> setter)(ctxt, mark, t_count, t_value);
-            
-            for(uindex_t i = 0; i < t_count; i++)
-                OXTValueRelease(t_value[i]);
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            if (t_count > 0)
-                OXTMemoryDeleteArray(t_value);
-        }
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParseStringList, '\n', EE_PROPERTY_NAS, p_value);
             break;
-                      
+        case kOXTPropertyTypeItemsOfString:
+        case kOXTPropertyTypeMixedItemsOfString:
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParseStringList, ',', EE_PROPERTY_NAS, p_value);
+            break;
         case kOXTPropertyTypeLinesOfLooseUInt:
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParseLooseUIntList, '\n', EE_PROPERTY_NAN, p_value);
+            break;
         case kOXTPropertyTypeItemsOfLooseUInt:
         // AL-2014-09-24: [[ Bug 13529 ]] Handle mixed items of uint case
         case kOXTPropertyTypeMixedItemsOfLooseUInt:
-        {
-            OXTAutoStringRef t_input;
-            uinteger_t* t_value = nil;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            
-            char_t t_delimiter;
-            t_delimiter = prop -> type == kOXTPropertyTypeLinesOfLooseUInt ? '\n' : ',';
-            
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input));
-            if (!OXTPropertyParseLooseUIntList(*t_input, t_delimiter, t_count, t_value))
-                ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uindex_t, uinteger_t*))prop -> setter)(ctxt, mark, t_count, t_value);
-            
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            if (t_count > 0)
-                OXTMemoryDeleteArray(t_value);
-        }
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParseLooseUIntList, ',', EE_PROPERTY_NAN, p_value);
             break;
-            
         case kOXTPropertyTypeLinesOfLooseDouble:
-        {
-            OXTAutoStringRef t_input;
-            double* t_value = nil;
-            uindex_t t_count;
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            t_count = 0;
-            
-            char_t t_delimiter;
-            t_delimiter = prop -> type == kOXTPropertyTypeLinesOfLooseDouble ? '\n' : ',';
-            
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input));
-            if (!OXTPropertyParseLooseDoubleList(*t_input, t_delimiter, t_count, t_value))
-                ctxt . LegacyThrow(EE_PROPERTY_NAN);
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uindex_t, double*))prop -> setter)(ctxt, mark, t_count, t_value);
-            
-            // SN-2014-07-25: [[ Bug 12945 ]] Make sure not to deallocate un-allocated memory
-            if (t_count > 0)
-                OXTMemoryDeleteArray(t_value);
-        }
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParseLooseDoubleList, '\n', EE_PROPERTY_NAN, p_value);
             break;
-            
         case kOXTPropertyTypeLinesOfPoint:
-        {
-            OXTAutoStringRef t_input;
-            OXTPoint *t_value = nil;
-            uindex_t t_count = 0;
-        
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input));
-            
-            if (!OXTPropertyParsePointList(*t_input, '\n', t_count, t_value))
-                ctxt . LegacyThrow(EE_PROPERTY_NAS);
-            
-            if (!ctxt . HasError())
-                ((void(*)(OXTExecContext&, void *, uindex_t, OXTPoint*))prop -> setter)(ctxt, mark, t_count, t_value);
-            
-            if (t_count > 0)
-                OXTMemoryDeleteArray(t_value);
-        }
+            OXTExecStoreList(ctxt, prop, mark, OXTPropertyParsePointList, '\n', EE_PROPERTY_NAS, p_value);
             break;
-            
-        case kOXTPropertyTypeRecord:
-        {
-            ((void(*)(OXTExecContext&, void *, OXTExecValue))prop -> setter)(ctxt, mark, p_value);
-        }
-            break;
-            
         case kOXTPropertyTypeLegacyPoints:
-        {
-            OXTAutoStringRef t_input;
-            OXTExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kOXTExecValueTypeStringRef, &(&t_input));
-            if (!ctxt . HasError())
-            {
-                OXTPoint *t_value;
-                uindex_t t_count;
-                t_value = nil;
-                t_count = 0;
-                OXTU_parsepoints(t_value, t_count, *t_input);
-                
-                ((void(*)(OXTExecContext&, void *, uindex_t, OXTPoint*))prop -> setter)(ctxt, mark, t_count, t_value);
-                
-                OXTMemoryDeleteArray(t_value);
-            }
-        }
-        break;
-            
+            OXTExecStoreLegacyPoints(ctxt, prop, mark, p_value);
+            break;
+
         default:
             ctxt . Unimplemented();
             break;

@@ -117,13 +117,15 @@ inline index_t strmove(unichar_t *p_dest, const unichar_t *p_src, bool p_same_st
 }
 
 // MW-2004-11-26: Replace strcpy with strmov - overalapping regions (VG)
-void OXTU_fix_path(OXTStringRef in, OXTStringRef& r_out)
+bool OXTU_fix_path(OXTStringRef in, OXTStringRef& r_out)
 {
     unichar_t *t_unicode_str;
     uindex_t t_length;
     t_length = OXTStringGetLength(in);
     
     t_unicode_str = new (nothrow) unichar_t[t_length + 1];
+    if (t_unicode_str == nullptr)
+        return OXTErrorThrowOutOfMemory();
     t_length = OXTStringGetChars(in, OXTRangeMake(0, t_length), t_unicode_str);
     t_unicode_str[t_length] = 0;
 
@@ -191,6 +193,7 @@ void OXTU_fix_path(OXTStringRef in, OXTStringRef& r_out)
 					fptr++;
 	}
     
-    /* UNCHECKED */ OXTStringCreateWithChars(t_unicode_str, t_length, r_out);
+    bool t_success = OXTStringCreateWithChars(t_unicode_str, t_length, r_out);
     delete[] t_unicode_str;
+    return t_success;
 }

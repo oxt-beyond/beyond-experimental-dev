@@ -204,10 +204,10 @@ class TheWordsOnAMac(unittest.TestCase):
         self.assertIn('if (o == this && !selected && getreadablewords(p_di, dc_type, &c, t_gray))\n'
                       '                c = t_gray;\n'
                       '            return True;\n', drawing)
-        button = function(read('engine', 'src', 'buttondraw.cpp'), 'void OXTButton::draw')
+        button = function(read('engine', 'src', 'buttondraw.cpp'), 'bool OXTButton::setlabelcolor')
         self.assertIn('if (!getreadablewords(DI_PSEUDO_BUTTON_TEXT, dc->gettype(), &t_gray, t_words))\n'
-                      '\t\t\t\t\tt_words = t_gray;\n'
-                      '\t\t\t\tdc->setforeground(t_words);\n', button)
+                      '\t\t\t\tt_words = t_gray;\n'
+                      '\t\t\tdc->setforeground(t_words);\n', button)
 
     def test_a_disabled_buttons_name(self):
         # on a face that the Mac draws it is looked at in every window: it
@@ -296,8 +296,8 @@ class WhatIsUnderTheWords(unittest.TestCase):
                       '\t\treturn kOXTObjectUnderlayNone;\n', self.one)
         self.assertIn('if (t_mode == WM_TOP_LEVEL || (t_mode == WM_PULLDOWN && !(t_flags & F_SHOW_BORDER)))\n'
                       '\t\t\t\tt_underlay = kOXTObjectUnderlayNone;\n', self.one)
-        draw = function(read('engine', 'src', 'buttondraw.cpp'), 'void OXTButton::draw')
-        self.assertIn('bool t_skip_background_fill = (style == F_MENU && OXTThemeGetCurrent() != NULL', draw)
+        draw = function(read('engine', 'src', 'buttondraw.cpp'), 'void OXTButton::drawbackground')
+        self.assertIn('t_skip_background_fill = (d.style == F_MENU && OXTThemeGetCurrent() != NULL', draw)
         # (a button with an icon is a picture)
         self.assertIn('if (!(t_flags & F_SHOW_ICON))\n\t\t\t\tt_underlay = kOXTObjectUnderlayNone;\n', self.one)
 
@@ -324,7 +324,8 @@ class WhatIsUnderTheWords(unittest.TestCase):
         # card, as far as one that puts something there
         self.assertIn('t_control = t_control -> prev();\n', self.all)
         self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_control != t_first);\n', self.all)
-        self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_ptr != t_first)\n', self.all)
+        # (a card's list of controls can have an entry without one)
+        self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_ptr != nil && t_ptr != t_first)\n', self.all)
         self.assertIn('t_ptr = t_ptr -> prev();\n', self.all)
         # and what a group shows is on its own fill
         self.assertIn('t_underlay = OXTObjectGetUnderlays(p_control, nil, t_part, p_area, p_type, r_color, r_from_owner);\n'

@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "param.h"
 #include "exec-mobile.h"
+#include "nomemory.h"
 #include <jni.h>
 
 typedef enum
@@ -196,27 +197,22 @@ bool OXTPurchaseFindByProductId(OXTStringRef p_product_id, OXTPurchase *&r_purch
 
 bool OXTPurchaseInit(OXTPurchase *p_purchase, OXTStringRef p_product_id, void *p_context)
 {
-    bool t_success = true;
-    
     if (p_context != nil)
-        p_purchase->platform_data = p_context;
-    else
     {
-        OXTAndroidPurchase *t_android_data = nil;
-        
-        t_success = OXTStringGetLength(p_product_id) != 0;
-        
-        if (t_success)
-            t_success = OXTMemoryNew(t_android_data);
-        if (t_success)
-			t_android_data->product_id = OXTValueRetain(p_product_id);
-        if (t_success)
-            p_purchase->platform_data = t_android_data;
-        else
-            OXTMemoryDelete(t_android_data);
+        p_purchase->platform_data = p_context;
+        return true;
     }
-    
-    return t_success;
+
+    if (OXTStringGetLength(p_product_id) == 0)
+        return false;
+
+    OXTAndroidPurchase *t_android_data;
+    if (!OXTMemoryNew(t_android_data))
+        return false;
+
+    t_android_data->product_id = OXTValueRetain(p_product_id);
+    p_purchase->platform_data = t_android_data;
+    return true;
 }
 
 void OXTPurchaseFinalize(OXTPurchase *p_purchase)
@@ -480,7 +476,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doPurchaseStateChanged(JNI
                                                                              jstring signedData, jstring signature)
 {
     bool t_success;
-    OXTPurchase *t_purchase;
+    OXTPurchase *t_purchase = nil;
     
     OXTAutoStringRef t_notification_id;
     OXTAutoStringRef t_product_id;
@@ -489,7 +485,8 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doPurchaseStateChanged(JNI
     OXTAutoStringRef t_signed_data;
     OXTAutoStringRef t_signature;
     
-    t_success = OXTJavaStringToStringRef(env, notificationId, &t_notification_id) && \
+    t_success = OXTAndroidEngineIsOpen() && \
+    OXTJavaStringToStringRef(env, notificationId, &t_notification_id) && \
     OXTJavaStringToStringRef(env, productId, &t_product_id) && \
     OXTJavaStringToStringRef(env, orderId, &t_order_id) && \
     OXTJavaStringToStringRef(env, developerPayload, &t_developer_payload) && \
@@ -503,16 +500,11 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doPurchaseStateChanged(JNI
         if (!OXTPurchaseFindByProductId(*t_product_id, t_purchase))
         {
             OXTLog("unrecognized purchase for %@", *t_product_id);
-            bool t_success = true;
-            OXTAndroidPurchase *t_android_data = nil;
+            OXTAutoMallocPointer<OXTAndroidPurchase> t_android_data;
             
-            t_success = OXTMemoryNew(t_android_data);
-            
-            if (t_success)
-                t_success = OXTPurchaseCreate(nil, t_android_data, t_purchase);
-            
-            if (!t_success)
-                OXTMemoryDelete(t_android_data);
+            // The purchase owns its data once it is made
+            if (OXTMemoryNew(&t_android_data) && OXTPurchaseCreate(nil, *t_android_data, t_purchase))
+                t_android_data . Release();
         }
 
         if (t_purchase != NULL)
@@ -520,16 +512,16 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doPurchaseStateChanged(JNI
             OXTLog("found purchase for %@", *t_product_id);
             
             // THIS WAS ADDED
-            t_purchase->prod_id = OXTValueRetain(*t_product_id);
+            OXTValueAssign(t_purchase->prod_id, *t_product_id);
             
             OXTAndroidPurchase *t_android_data = (OXTAndroidPurchase*)t_purchase->platform_data;
             
-			t_android_data->product_id = OXTValueRetain(*t_product_id);
-			t_android_data->notification_id = OXTValueRetain(*t_notification_id);
-			t_android_data->order_id = OXTValueRetain(*t_order_id);
-			t_android_data->developer_payload = OXTValueRetain(*t_developer_payload);
-			t_android_data->signed_data = OXTValueRetain(*t_signed_data);
-			t_android_data->signature = OXTValueRetain(*t_signature);
+			OXTValueAssign(t_android_data->product_id, *t_product_id);
+			OXTValueAssign(t_android_data->notification_id, *t_notification_id);
+			OXTValueAssign(t_android_data->order_id, *t_order_id);
+			OXTValueAssign(t_android_data->developer_payload, *t_developer_payload);
+			OXTValueAssign(t_android_data->signed_data, *t_signed_data);
+			OXTValueAssign(t_android_data->signature, *t_signature);
             
             t_android_data->purchase_time = purchaseTime;
             t_android_data->purchase_state = purchaseState;
@@ -556,7 +548,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doConfirmNotificationRespo
     OXTLog("doConfirmNotificationResponse(purchaseId=%d, responseCode=%d", purchaseId, responseCode);
     OXTPurchase *t_purchase = NULL;
     
-    if (OXTPurchaseFindById(purchaseId, t_purchase))
+    if (OXTAndroidEngineIsOpen() && OXTPurchaseFindById(purchaseId, t_purchase))
     {
         if (responseCode == RESULT_OK)
         {
@@ -591,7 +583,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doRequestPurchaseResponse(
     
     OXTPurchase *t_purchase = NULL;
     
-    if (OXTPurchaseFindById(purchaseId, t_purchase))
+    if (OXTAndroidEngineIsOpen() && OXTPurchaseFindById(purchaseId, t_purchase))
     {
         OXTAndroidPurchase *t_android_data = (OXTAndroidPurchase*)t_purchase->platform_data;
         if (responseCode == RESULT_OK)
@@ -639,7 +631,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doProductDetailsResponse(J
 
     OXTAutoStringRef t_product_id;
     
-    t_success = OXTJavaStringToStringRef(env, productId, &t_product_id);
+    t_success = OXTAndroidEngineIsOpen() && OXTJavaStringToStringRef(env, productId, &t_product_id);
     if (t_success)
         t_success = OXTStorePostProductRequestResponse(*t_product_id);
 }
@@ -652,7 +644,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doProductDetailsError(JNIE
     OXTAutoStringRef t_product_id;
     OXTAutoStringRef t_error;
     
-    t_success = OXTJavaStringToStringRef(env, productId, &t_product_id) && OXTJavaStringToStringRef(env, error, &t_error);
+    t_success = OXTAndroidEngineIsOpen() && OXTJavaStringToStringRef(env, productId, &t_product_id) && OXTJavaStringToStringRef(env, error, &t_error);
     if (t_success)
         t_success = OXTStorePostProductRequestError(*t_product_id, *t_error);
 }
@@ -686,7 +678,7 @@ void OXTStoreGetPurchaseProperty(OXTExecContext& ctxt, OXTStringRef p_product_id
     
     OXTAndroidEngineRemoteCall("storeGetPurchaseProperty", "xxx", &(&t_result), p_product_id, p_property_name);
     
-    if(!OXTStringCopy(*t_result, r_property_value))
+    if(!t_result . IsSet() || !OXTStringCopy(*t_result, r_property_value))
         ctxt.Throw();
 }
 
@@ -719,39 +711,32 @@ void OXTStoreProductRequestResponseEvent::Dispatch()
 {
     // PM-2015-01-07: We fetch these values from the store listing
     OXTExecContext ctxt(nil,nil,nil);
-    OXTAutoStringRef t_product_id;
-    OXTAutoStringRef t_description;
-    OXTAutoStringRef t_title;
-    OXTAutoStringRef t_itemType;
-    OXTAutoStringRef t_price;
-    OXTAutoStringRef t_itemImageUrl;
-    OXTAutoStringRef t_itemDownloadUrl;
-    OXTAutoStringRef t_subscriptionDurationUnit;
-    OXTAutoStringRef t_subscriptionDurationMultiplier;
+    static const char * const s_properties[] =
+    {
+        "productId", "description", "title", "itemType", "price", "itemImageUrl", "itemDownloadUrl",
+        "subscriptionDurationUnit", "subscriptionDurationMultiplier",
+    };
     
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("productId"), &t_product_id);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("description"), &t_description);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("title"), &t_title);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("itemType"), &t_itemType);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("price"), &t_price);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("itemImageUrl"), &t_itemImageUrl);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("itemDownloadUrl"), &t_itemDownloadUrl);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("subscriptionDurationUnit"), &t_subscriptionDurationUnit);
-    OXTStoreGetPurchaseProperty(ctxt, *m_product_id, OXTSTR("subscriptionDurationMultiplier"), &t_subscriptionDurationMultiplier);
-    
-    
+    // (Without the memory for all of them the message isn't sent)
     OXTAutoArrayRef t_array;
-    OXTArrayCreateMutable(&t_array);
-    
-    OXTArrayStoreValue(*t_array, false, OXTNAME("productId"), *t_product_id);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("description"), *t_description);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("title"), *t_title);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("itemType"), *t_itemType);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("price"), *t_price);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("itemImageUrl"), *t_itemImageUrl);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("itemDownloadUrl"), *t_itemDownloadUrl);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("subscriptionDurationUnit"), *t_subscriptionDurationUnit);
-    OXTArrayStoreValue(*t_array, false, OXTNAME("subscriptionDurationMultiplier"), *t_subscriptionDurationMultiplier);
+    bool t_success = OXTArrayCreateMutable(&t_array);
+    for (size_t i = 0; t_success && i < sizeof(s_properties) / sizeof(s_properties[0]); i++)
+    {
+        OXTAutoStringRef t_key, t_value;
+        OXTNewAutoNameRef t_name;
+        t_success = OXTStringCreateWithCString(s_properties[i], &t_key) &&
+            OXTNameCreate(*t_key, &t_name);
+        if (t_success)
+            OXTStoreGetPurchaseProperty(ctxt, *m_product_id, *t_key, &t_value);
+        // (What the store doesn't say has no key)
+        t_success = t_success &&
+            (!t_value . IsSet() || OXTArrayStoreValue(*t_array, false, *t_name, *t_value));
+    }
+    if (!t_success)
+    {
+        OXTNoMemoryTellScript();
+        return;
+    }
     
     OXTParameter p1, p2;
     p1.setvalueref_argument(*m_product_id);

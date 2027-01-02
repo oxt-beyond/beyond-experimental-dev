@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "Coder.h"
 #include "NativeType.h"
 #include "CString.h"
+#include "Error.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -43,7 +44,8 @@ static const char *name_to_cname(NameRef p_type)
 {
 	static char *s_buffer = nil;
 	OXTCStringFree(s_buffer);
-	OXTCStringClone(NameGetCString(p_type), s_buffer);
+	if (!OXTCStringClone(NameGetCString(p_type), s_buffer))
+		OutOfMemory();
 	for(uint32_t i = 0; s_buffer[i] != '\0'; i++)
 		if (s_buffer[i] == '-')
 			s_buffer[i] = '_';
@@ -732,11 +734,15 @@ static char *InterfaceGenerateJavaHandlerStubSignature(InterfaceRef self, Handle
 {
 	char *t_signature;
 	t_signature = nil;
-	OXTCStringAppend(t_signature, "(");
+	if (!OXTCStringAppend(t_signature, "("))
+		OutOfMemory();
 	for(uindex_t i = 0; i < p_variant -> parameter_count; i++)
-		OXTCStringAppend(t_signature, native_type_to_java_sig(NativeTypeFromName(p_variant -> parameters[i] . type)));
-	OXTCStringAppend(t_signature, ")");
-	OXTCStringAppend(t_signature, p_variant -> return_type != nil ? native_type_to_java_sig(NativeTypeFromName(p_variant -> return_type)) : "V");
+		if (!OXTCStringAppend(t_signature, native_type_to_java_sig(NativeTypeFromName(p_variant -> parameters[i] . type))))
+			OutOfMemory();
+	if (!OXTCStringAppend(t_signature, ")"))
+		OutOfMemory();
+	if (!OXTCStringAppend(t_signature, p_variant -> return_type != nil ? native_type_to_java_sig(NativeTypeFromName(p_variant -> return_type)) : "V"))
+		OutOfMemory();
 	return t_signature;
 }
 
@@ -812,8 +818,10 @@ static TypeMapper *map_parameter_type(InterfaceRef self, HandlerMapping p_mappin
 static void map_parameter(InterfaceRef self, HandlerMapping p_mapping, HandlerParameter *p_parameter, uint32_t k, MappedParameter& r_param)
 {
 	r_param . name = NameGetCString(p_parameter -> name);
-	OXTCStringFormat(r_param . var_name, "param__%s", r_param . name);
-	OXTCStringFormat(r_param . arg_name, "argv[%d]", k);
+	if (!OXTCStringFormat(r_param . var_name, "param__%s", r_param . name))
+		OutOfMemory();
+	if (!OXTCStringFormat(r_param . arg_name, "argv[%d]", k))
+		OutOfMemory();
 	r_param . mode = p_parameter -> mode;
 	r_param . mapper = map_parameter_type(self, p_mapping, p_parameter -> type, p_parameter -> default_value);
 	r_param . default_value = p_parameter -> default_value;
@@ -830,7 +838,7 @@ static void InterfaceGenerateVariant(InterfaceRef self, CoderRef p_coder, Handle
 	t_is_java = p_mapping == kHandlerMappingJava;
 	
 	MappedParameter *t_mapped_params;
-	t_mapped_params = new (nothrow) MappedParameter[t_variant -> parameter_count];
+	t_mapped_params = new MappedParameter[t_variant -> parameter_count];
 	for(uint32_t k = 0; k < t_variant -> parameter_count; k++)
 		map_parameter(self, p_mapping, &t_variant -> parameters[k], k, t_mapped_params[k]);
 	
@@ -984,7 +992,7 @@ static void InterfaceGenerateVariant(InterfaceRef self, CoderRef p_coder, Handle
         {
 			if (k > 0 || t_variant -> return_type_indirect)
 				CoderWrite(p_coder, ", ");
-            CoderWrite(p_coder, "%s", t_mapped_params[k] . var_name);
+            CoderWrite(p_coder, "%s%s", t_mapped_params[k] . mode != kParameterTypeIn ? t_ref_char : "", t_mapped_params[k] . var_name);
 		}
 			
         CoderWrite(p_coder, ")");
@@ -1138,8 +1146,10 @@ static bool InterfaceGenerateHandlers(InterfaceRef self, CoderRef p_coder)
 					if ((t_platforms & (1 << t_platform)) == 0)
 						continue;
 					if (t_defineds != nil)
-						OXTCStringAppend(t_defineds, " || ");
-					OXTCStringAppendFormat(t_defineds, "defined(%s)", s_platform_macros[t_platform]);
+						if (!OXTCStringAppend(t_defineds, " || "))
+							OutOfMemory();
+					if (!OXTCStringAppendFormat(t_defineds, "defined(%s)", s_platform_macros[t_platform]))
+						OutOfMemory();
 				}
 				
 				// Generate the variant
@@ -1455,8 +1465,10 @@ bool InterfaceGenerate(InterfaceRef self, const char *p_output)
 	char *t_native_output_filename, *t_java_output_filename;
 	if (OXTCStringEndsWith(p_output, "/"))
 	{
-		OXTCStringFormat(t_native_output_filename, "%s%s.lcidl.cpp", p_output, NameGetCString(self -> name));
-		OXTCStringFormat(t_java_output_filename, "%sLC.java", p_output);
+		if (!OXTCStringFormat(t_native_output_filename, "%s%s.lcidl.cpp", p_output, NameGetCString(self -> name)))
+			OutOfMemory();
+		if (!OXTCStringFormat(t_java_output_filename, "%sLC.java", p_output))
+			OutOfMemory();
 	}
 	else
 	{

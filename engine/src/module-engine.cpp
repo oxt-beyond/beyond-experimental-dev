@@ -186,7 +186,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTEngineEvalOwnerOfScriptObject(OXTScriptObje
 	else
 		t_owner = t_object->getparent();
 	
-	OXTEngineScriptObjectCreate(t_owner, t_part_id, r_owner);
+	(void)OXTEngineScriptObjectCreate(t_owner, t_part_id, r_owner);
 }
 
 struct OXTScriptObjectChildControlsVisitor : public OXTObjectVisitor
@@ -229,21 +229,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTEngineEvalChildrenOfScriptObject(OXTScriptO
 	if (!t_object->visit_children(kOXTObjectVisitorHeirarchical, t_part_id, &t_visitor))
 		return;
 	
-	OXTProperListCopy(*t_list, r_controls);
-}
-
-/* TODO[C++11] This should be "static" but MSVC2010 doesn't support
- * using objects with internal linkage as non-type template
- * arguments. */
-void OXTEngineFreeScriptParameters(OXTParameter* p_params)
-{
-	while(p_params != nil)
-	{
-		OXTParameter *t_param;
-		t_param = p_params;
-		p_params = p_params -> getnext();
-		delete t_param;
-	}
+	(void)OXTProperListCopy(*t_list, r_controls);
 }
 
 bool OXTEngineConvertToScriptParameters(OXTExecContext& ctxt, OXTProperListRef p_arguments, OXTParameter*& r_script_params)
@@ -533,7 +519,7 @@ public:
     void Dispatch(void)
     {
         OXTDefaultStackGet() -> getcard() -> message_with_valueref_args(OXTNAME("logChanged"), s_log_buffer);
-        OXTStringRemove(s_log_buffer, OXTRangeMake(0, OXTStringGetLength(s_log_buffer)));
+        (void)OXTStringRemove(s_log_buffer, OXTRangeMake(0, OXTStringGetLength(s_log_buffer)));
         s_log_update_pending = false;
     }
 };

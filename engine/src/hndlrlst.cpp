@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 
 #include "hndlrlst.h"
+#include "nomemory.h"
 #include "handler.h"
 #include "keywords.h"
 #include "literal.h"
@@ -84,7 +85,12 @@ void OXTHandlerArray::clear(void)
 
 void OXTHandlerArray::append(OXTHandler *p_handler)
 {
-	m_handlers = (OXTHandler **)realloc(m_handlers, sizeof(OXTHandler *) * (m_count + 1));
+	// (A script that lacks a handler does not run: OXTObjectScript::Parse)
+	if (!OXTOrTellScript(OXTMemoryReallocate(m_handlers, sizeof(OXTHandler *) * (m_count + 1), m_handlers)))
+	{
+		delete p_handler;
+		return;
+	}
 	m_handlers[m_count] = p_handler;
 	m_count += 1;
 }
@@ -321,7 +327,7 @@ Parse_stat OXTHandlerlist::findvar(OXTNameRef p_name, bool p_ignore_uql, OXTVarr
 				return PS_NORMAL;
 			}
 		OXTVariable *t_global;
-		/* UNCHECKED */ OXTVariable::ensureglobal(p_name, t_global);
+		OXTMust(OXTVariable::ensureglobal(p_name, t_global));
 		*dptr = t_global -> newvarref();
 		return PS_NORMAL;
 	}
@@ -344,6 +350,10 @@ Parse_stat OXTHandlerlist::findvar(OXTNameRef p_name, bool p_ignore_uql, OXTVarr
 
 Parse_stat OXTHandlerlist::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarref **newptr, Boolean initialised)
 {
+	// (A script can have more of them than there is memory for a list of)
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&vinits, nvars, nvars + 1, sizeof(OXTValueRef))))
+		return PS_ERROR;
+
 	OXTVariable *t_new_variable;
 
 	if (!initialised && s_old_variables != NULL)
@@ -369,7 +379,7 @@ Parse_stat OXTHandlerlist::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarr
 		t_new_variable = NULL;
 
 	if (t_new_variable == NULL)
-		/* UNCHECKED */ OXTVariable::createwithname(p_name, t_new_variable);
+		OXTMust(OXTVariable::createwithname(p_name, t_new_variable));
 
 	OXTVariable *lastvar = vars;
 	if (vars == NULL)
@@ -401,9 +411,8 @@ Parse_stat OXTHandlerlist::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarr
 	// MW-2008-10-28: [[ ParentScripts ]] Extend the vinits array
 	// MW-2011-08-22: [[ Bug ]] Don't clone the init when we are creating a UQL in
 	//   global script scope (never used as parentscript so irrelevant).
-	OXTU_realloc((char **)&vinits, nvars, nvars + 1, sizeof(OXTValueRef));
 	if (p_init != nil)
-		/* UNCHECKED */ vinits[nvars] = OXTValueRetain(p_init);
+		vinits[nvars] = OXTValueRetain(p_init);
 	else
 		vinits[nvars] = p_init;
 
@@ -427,7 +436,8 @@ Parse_stat OXTHandlerlist::findconstant(OXTNameRef p_name, OXTExpression **dptr)
 
 Parse_stat OXTHandlerlist::newconstant(OXTNameRef p_name, OXTValueRef p_value)
 {
-	OXTU_realloc((char **)&cinfo, nconstants, nconstants + 1, sizeof(OXTHandlerConstantInfo));
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&cinfo, nconstants, nconstants + 1, sizeof(OXTHandlerConstantInfo))))
+		return PS_ERROR;
     cinfo[nconstants].name = OXTValueRetain(p_name);
 	cinfo[nconstants++].value = OXTValueRetain(p_value);
 	return PS_NORMAL;
@@ -479,10 +489,11 @@ void OXTHandlerlist::newglobal(OXTNameRef p_name)
 	
 	// Ensure a global exists with the given name
 	OXTVariable *gptr;
-	/* UNCHECKED */ OXTVariable::ensureglobal(p_name, gptr);
+	OXTMust(OXTVariable::ensureglobal(p_name, gptr));
 	
 	// Add the global to the list
-	OXTU_realloc((char **)&globals, nglobals, nglobals + 1, sizeof(OXTVariable *));
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&globals, nglobals, nglobals + 1, sizeof(OXTVariable *))))
+		return;
 	globals[nglobals++] = gptr;
 }
 
@@ -616,6 +627,7 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTDataRef script_utf8)
 		// MW-2008-11-02: [[ ParentScripts ]] Rejig the old variables list to be a vector
 		//   so we can preserve the ordering for later mapping.
 		s_old_variables = new (nothrow) OXTVariable *[nvars];
+		OXTMust(s_old_variables != nullptr);
 		s_old_variable_count = nvars;
 		for(uint32_t i = 0; vars != NULL; vars = vars -> getnext(), i++)
 			s_old_variables[i] = vars;
@@ -623,6 +635,7 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTDataRef script_utf8)
 		// MW-2008-10-28: [[ ParentScripts ]] Allocate an array for the var remapping.
 		//   (OXT-Beyond: also if this object is no parentscript, for undeclare)
 		s_old_variable_map = new (nothrow) uint32_t[nvars];
+		OXTMust(s_old_variable_map != nullptr);
 
 		// We initialize the map to all 0xffffffff's - this indicates that the existing
 		// value should not be brought forward.
@@ -828,8 +841,17 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTStringRef p_script)
     OXTAutoDataRef t_utf16_script;
     unichar_t *t_unicode_string;
     uint32_t t_length;
-    /* UNCHECKED */ OXTStringConvertToUnicode(p_script, t_unicode_string, t_length);
-    /* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (t_length + 1) * 2, &t_utf16_script);
+    if (!OXTStringConvertToUnicode(p_script, t_unicode_string, t_length))
+    {
+        OXTperror -> add(PE_OUTOFMEMORY, 0, 0);
+        return PS_ERROR;
+    }
+    if (!OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (t_length + 1) * 2, &t_utf16_script))
+    {
+        OXTMemoryDeleteArray(t_unicode_string);
+        OXTperror -> add(PE_OUTOFMEMORY, 0, 0);
+        return PS_ERROR;
+    }
     return parse(objptr, *t_utf16_script);
 }
 
@@ -907,16 +929,16 @@ static bool enumerate_handlers(OXTExecContext& ctxt, bool p_include_private, con
         else
             t_format = "%s%s %@ %d %d";
         
-        /* UNCHECKED */ OXTStringFormat(t_string,
-                                       t_format,
-                                       t_handler->isprivate() ? "P" : "",
-                                       p_type,
-                                       t_handler->getname(),
-                                       t_handler->getstartline(),
-                                       t_handler->getendline(),
-                                       *t_long_id);
+        OXTMust(OXTStringFormat(t_string,
+                               t_format,
+                               t_handler->isprivate() ? "P" : "",
+                               p_type,
+                               t_handler->getname(),
+                               t_handler->getstartline(),
+                               t_handler->getendline(),
+                               *t_long_id));
 		
-		t_handlers . Push(t_string);
+		OXTOrTellScript(t_handlers . Push(t_string));
 		p_first = false;
 	}
 	
@@ -940,7 +962,7 @@ bool OXTHandlerlist::enumerate(OXTExecContext& ctxt, bool p_include_private, boo
         
         p_first = enumerate_handlers(ctxt, p_include_private, s_handler_types[i], handlers[i], t_count, t_handler_array, p_first, t_object);
         for (uindex_t j = 0; j < t_count; j++)
-            t_handlers . Push(t_handler_array[j]);
+            OXTOrTellScript(t_handlers . Push(t_handler_array[j]));
         
         OXTMemoryDeleteArray(t_handler_array);
     }

@@ -70,14 +70,16 @@ void OXTNativeTheme::loadmenucolors(void)
 	{
 		m_menu_colors[i] . Reset();
 
+		// (One that is not there, or is no text, is the usual one: getmenucolor)
 		OXTAutoStringRef t_key, t_type, t_error, t_color;
 		OXTAutoValueRef t_value;
 		if (OXTStringCreateWithCString(s_menu_color_keys[i], &t_key)
 			&& OXTS_query_registry(*t_key, &t_value, &t_type, &t_error)
 			&& *t_value != nil
 			&& ctxt . ConvertToMutableString(*t_value, &t_color)
-			&& OXTStringFindAndReplaceChar(*t_color, ' ', ',', kOXTCompareExact))
-			/* UNCHECKED */ OXTStringCopy(*t_color, &m_menu_colors[i]);
+			&& OXTStringFindAndReplaceChar(*t_color, ' ', ',', kOXTCompareExact)
+			&& t_color . MakeImmutable())
+			m_menu_colors[i] = *t_color;
 	}
 }
 
@@ -85,11 +87,11 @@ void OXTNativeTheme::getmenucolor(Widget_Color p_which, OXTStringRef& r_color)
 {
 	// (The colours that a user has chosen are for light menus)
 	if ((p_which == WCOLOR_TEXT || p_which == WCOLOR_BACK) && OXTWin32ThemeIsDark())
-		/* UNCHECKED */ OXTStringCreateWithCString(p_which == WCOLOR_TEXT ? "255,255,255" : "32,32,32", r_color);
+		r_color = OXTValueRetain(p_which == WCOLOR_TEXT ? OXTSTR("255,255,255") : OXTSTR("32,32,32"));
 	else if (*m_menu_colors[p_which] != nil)
 		r_color = OXTValueRetain(*m_menu_colors[p_which]);
 	else
-		/* UNCHECKED */ OXTStringCreateWithCString(s_usual_menu_colors[p_which], r_color);
+		OXTMust(OXTStringCreateWithCString(s_usual_menu_colors[p_which], r_color));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

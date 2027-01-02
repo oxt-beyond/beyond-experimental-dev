@@ -64,8 +64,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int2 sx, int2 sy,
-                          int2 dx, int2 dy, uint2 w, uint2 h)
+void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int32_t sx, int32_t sy,
+                          int32_t dx, int32_t dy, int32_t w, int32_t h)
 {
 	if (d == nil)
 		return;
@@ -77,8 +77,7 @@ void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region,
     cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
     gdk_cairo_region(t_cr, p_clip_region);
     cairo_clip(t_cr);
-    gdk_cairo_set_source_pixbuf(t_cr, source, dx-sx, dy-sy);
-    cairo_paint(t_cr);
+    OXTLinuxDrawPicture(t_cr, source, dx-sx, dy-sy);
     cairo_destroy(t_cr);
 }
 
@@ -118,7 +117,7 @@ public:
 		MaskPixels(m_stack -> getwindowshape());
 
 		GdkRegion *t_region = nil;
-		/* UNCHECKED */ OXTLinuxOXTGRegionToRegion(m_region, t_region);
+		OXTMust(OXTLinuxOXTGRegionToRegion(m_region, t_region));
 
 		const OXTGIntegerRectangle& t_area = GetArea();
 		OXTX11PutImage(((OXTScreenDC *)OXTscreen) -> getDisplay(), m_stack -> getwindow(), t_region, m_bitmap, 0, 0,
@@ -149,44 +148,27 @@ void OXTLinuxStackWindow::Draw(OXTRegionRef p_region)
 		return;
 	}
 
-	OXTGRegionRef t_scaled_region;
-	t_scaled_region = nil;
-	if (!OXTGRegionCopyWithTransform((OXTGRegionRef)p_region, OXTGAffineTransformMakeScale(t_surface_scale, t_surface_scale), t_scaled_region))
+	OXTAutoCustomPointer<__OXTGRegion, OXTGRegionDestroy> t_scaled_region;
+	if (!OXTGRegionCopyWithTransform((OXTGRegionRef)p_region, OXTGAffineTransformMakeScale(t_surface_scale, t_surface_scale), &t_scaled_region))
 		return;
 
-	DrawOnScreen((OXTRegionRef)t_scaled_region);
-
-	OXTGRegionDestroy(t_scaled_region);
-}
-
-static bool filter_expose(GdkEvent *p_event, void *p_window)
-{
-    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
+	DrawOnScreen((OXTRegionRef)*t_scaled_region);
 }
 
 void OXTLinuxStackWindow::DrawOnScreen(OXTRegionRef p_region)
 {
-	OXTRegionRef t_update_region;
-	t_update_region = nil;
+	// What has to be drawn besides p_region, if anything
+	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> t_update_region;
 
-    GdkEvent *t_event;
-    while (((OXTScreenDC*)OXTscreen)->GetFilteredEvent(filter_expose, t_event, m_handle))
-    {
-        if (t_update_region == nil)
-            OXTRegionCreate(t_update_region);
-        
-        OXTRegionIncludeRect(t_update_region, OXTU_make_rect(t_event->expose.area.x, t_event->expose.area.y, t_event->expose.area.width, t_event->expose.area.height));
-    }
-    
-	if (t_update_region != nil)
-		OXTRegionAddRegion(t_update_region, p_region);
-	else
-		t_update_region = p_region;
+	static_cast<OXTScreenDC *>(OXTscreen)->TakeExposed(m_handle, &t_update_region);
+	
+	if (t_update_region)
+	{
+		OXTRegionAddRegion(*t_update_region, p_region);
+		p_region = *t_update_region;
+	}
 
-	Paint(t_update_region);
-
-	if (t_update_region != p_region)
-		OXTRegionDestroy(t_update_region);
+	Paint(p_region);
 }
 
 void OXTLinuxStackWindow::Paint(OXTRegionRef p_region)

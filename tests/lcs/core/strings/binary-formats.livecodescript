@@ -33,8 +33,10 @@ private function _Cases pKind
       if tLine begins with "# encode:" then put "encode" into tKind
       if tLine begins with "# decode:" then put "decode" into tKind
       if tLine is empty or tLine begins with "#" or tKind is not pKind then next repeat
-      -- (the engine knows this encoding where it is the system's own: on Linux, Android and the web)
-      if tLine contains "{ISO-8859-1}" and the platform is among the items of "MacOS/Win32" then next repeat
+      -- (the engine knows this encoding where it is the system's own: on Linux, Android and the web,
+      -- and it does not know Windows' there)
+      if (tLine contains "{ISO-8859-1}" or tLine contains "{CP1252}") and the platform is among the items of "MacOS/Win32" then next repeat
+      if tLine contains "85899345" and not (the processor begins with "x86") then next repeat
       -- (a Mac writes what is not a number without its sign)
       if the platform is "MacOS" then replace "= 1|-nan|" with "= 1|nan|" in tLine
       put tLine & return after tCases

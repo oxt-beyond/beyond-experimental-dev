@@ -63,7 +63,7 @@ bool OXTUuidGenerateRandom(OXTUuid& r_uuid)
 	return true;
 }
 
-void OXTUuidGenerateMD5(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTUuid& r_uuid)
+bool OXTUuidGenerateMD5(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTUuid& r_uuid)
 {
 	// Initialize an md5 context.
 	md5_state_t t_md5;
@@ -78,7 +78,8 @@ void OXTUuidGenerateMD5(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTU
 	
 	// Append the name bytes to the md5 stream.
     OXTAutoStringRefAsCString t_name;
-    /* UNCHECKED */ t_name.Lock(p_name);
+    if (!t_name.Lock(p_name))
+        return false;
     md5_append(&t_md5, reinterpret_cast<const md5_byte_t*>(*t_name),
                t_name.Size());
 	
@@ -91,9 +92,10 @@ void OXTUuidGenerateMD5(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTU
 	
 	// Finally brand the uuid with version 3.
 	OXTUuidBrand(r_uuid, 3);
+	return true;
 }
 
-void OXTUuidGenerateSHA1(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTUuid& r_uuid)
+bool OXTUuidGenerateSHA1(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXTUuid& r_uuid)
 {
 	// Initialize an sha1 context.
 	sha1_state_t t_sha1;
@@ -108,7 +110,8 @@ void OXTUuidGenerateSHA1(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXT
 	
 	// Append the name bytes to the sha1 stream.
     OXTAutoStringRefAsCString t_name;
-    /* UNCHECKED */ t_name.Lock(p_name);
+    if (!t_name.Lock(p_name))
+        return false;
     sha1_append(&t_sha1, *t_name, t_name.Size());
 	
 	// Extract the resulting digest from the sha1 stream.
@@ -121,13 +124,14 @@ void OXTUuidGenerateSHA1(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXT
 	
 	// Finally brand the uuid with version 5.
 	OXTUuidBrand(r_uuid, 5);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 void OXTUuidToCString(const OXTUuid& p_uuid, char r_uuid_string[kOXTUuidCStringLength])
 {
-	sprintf(r_uuid_string,
+	snprintf(r_uuid_string, kOXTUuidCStringLength,
 			"%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
 			(unsigned long)p_uuid . time_low,
 			(unsigned int)p_uuid . time_mid,

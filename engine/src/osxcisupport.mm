@@ -69,7 +69,9 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	NSDictionary *t_attributes = nil;
 	int t_index;
 	
-	/* UNCHECKED */ OXTMemoryNew(t_effect);
+	// (An effect there is no memory for is not in the list)
+	if (!OXTMemoryNew(t_effect))
+		t_effect = NULL;
 	
 	if (t_effect != NULL)
 		t_filter = [CIFilter filterWithName: p_name];
@@ -80,8 +82,9 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	if (t_parameters != NULL)
 		t_attributes = [t_filter attributes];
 	
-	if (t_parameters != NULL)
-		/* UNCHECKED */ OXTMemoryAllocate(sizeof(rei_visualeffect_info_t) + sizeof(rei_visualeffect_parameter_info_t) * [t_parameters count], t_info);
+	if (t_parameters != NULL &&
+		!OXTMemoryAllocate(sizeof(rei_visualeffect_info_t) + sizeof(rei_visualeffect_parameter_info_t) * [t_parameters count], t_info))
+		t_info = NULL;
 	
 	if (t_info != NULL)
 	{
@@ -140,7 +143,6 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	}
 	else
 	{
-		free(t_info);
 		free(t_effect);
 		t_effect = NULL;
 	}
@@ -233,7 +235,7 @@ rei_boolean_t coreimage_visualeffect_lookup(const char *p_name, rei_visualeffect
 	
 	NS_DURING
 		
-		t_name = [NSString stringWithCString: p_name];
+		t_name = [NSString stringWithCString: p_name encoding: [NSString defaultCStringEncoding]];
 		if (t_name == NULL)
 			return false;
 
@@ -376,7 +378,11 @@ rei_boolean_t coreimage_visualeffect_begin(rei_handle_t p_handle, OXTGImageRef p
 					t_height = p_parameters -> entries[t_index] . value . image . height;
 					t_data = p_parameters -> entries[t_index] . value . image . data;
 					CGColorSpaceRef t_color_space;
-					/* UNCHECKED */ OXTMacPlatformGetImageColorSpace(t_color_space);
+					if (!OXTMacPlatformGetImageColorSpace(t_color_space))
+					{
+						free(t_data);
+						break;
+					}
 					t_value = [CIImage imageWithBitmapData: [NSData dataWithBytesNoCopy: t_data length: t_width * t_height * 4] bytesPerRow: t_width * 4 size: CGSizeMake(t_width, t_height) format: kCIFormatARGB8 colorSpace: t_color_space];
 					CGColorSpaceRelease(t_color_space);
 				}
@@ -437,7 +443,7 @@ rei_boolean_t coreimage_visualeffect_step(OXTStackSurface *p_target, float p_tim
 		t_context = [CIContext contextWithCGContext: t_cg_context options: nil];
 		CGContextClearRect(t_cg_context, CGRectMake(sg_current_area . x, sg_current_area . y, sg_current_area . width, sg_current_area . height));
 		[sg_current_filter setValue: [NSNumber numberWithFloat: p_time] forKey: @"inputTime"];
-		[t_context drawImage: [sg_current_filter valueForKey: @"outputImage"] atPoint: CGPointMake(sg_current_area . x, sg_current_height - (sg_current_area . y + sg_current_area . height)) fromRect: CGRectMake(0, 0, sg_current_area . width, sg_current_area . height)];
+		[t_context drawImage: [sg_current_filter valueForKey: @"outputImage"] inRect: CGRectMake(sg_current_area . x, sg_current_height - (sg_current_area . y + sg_current_area . height), sg_current_area . width, sg_current_area . height) fromRect: CGRectMake(0, 0, sg_current_area . width, sg_current_area . height)];
 		CGContextFlush(t_cg_context);
 		NS_HANDLER
 		t_result = false;

@@ -46,14 +46,10 @@ class DBField_ODBC:public DBField
 public:
 	DBField_ODBC() 
 	{
-			extraData = NULL; 
 			bufferSize = 0;
 	}
-	virtual ~DBField_ODBC() 
-	{
-		if (extraData) free(extraData);
-	}
-	char *extraData;
+	// The whole of a value that came in pieces, which data has no room for
+	ExternalOwned<char> extraData;
 	// OXT-Beyond: what the driver may write to data. maxlength, which scripts
 	// see (revDatabaseColumnLengths), is less for numbers and times, and for
 	// wide text where a wide character has four bytes.
@@ -73,16 +69,14 @@ public:
 	Bool prev();
 	virtual char *getFieldDataBinary(unsigned int fieldnum,unsigned int &fdlength);
 	virtual char *getErrorMessage();
-	cursor_type_t m_type;
+	cursor_type_t m_type = kCursorTypeForward;
 	Bool move(int p_record_index);
 protected:
 	Bool getRowData();
 	Bool getFieldsInformation();
-	SQLHSTMT ODBC_res;
+	virtual DBField *newField() { return new (nothrow) DBField_ODBC(); }
+	SQLHSTMT ODBC_res = SQL_NULL_HSTMT;
 	static char errmsg[512];
-	int FetchedNum;
-	int rowsCached;
-
 };
 
 class DBConnection_ODBC: public CDBConnection
@@ -90,6 +84,7 @@ class DBConnection_ODBC: public CDBConnection
 public:
 	~DBConnection_ODBC() {disconnect();}
 	Bool connect( char **args, int numargs);
+	Bool connectUTF8(char **utf8_args, char **args, int numargs);
 	void disconnect();
 	Bool sqlExecute(char *query, DBString *args, int numargs, unsigned int &affectedrows);
 	DBCursor *sqlQuery(char *query, DBString *args, int numargs, int p_rows);
@@ -103,19 +98,25 @@ public:
 	char *getErrorMessage(Bool p_last);
 	Bool IsError();
 	cursor_type_t getCursorType(void) { return m_cursor_type; }
-	int getVersion(void) { return 2; }
+	int getVersion(void) { return 3; }
 	int getConnectionType(void) { return -1; }
 protected:
+	// Both take the connection string or the data source, the user and the password. On failure the
+	// connection is as it was, and can be tried again
+	bool ConnectTo(char **p_args);
+	bool ConnectToUTF8(char **p_utf8_args);
 	void SetError(SQLHSTMT tcursor);
+	void SetNoMemory();
+	void freeHandles();
 	Bool BindVariables(SQLHSTMT tcursor, DBString *args, int numargs, SQLLEN *paramsizes, PlaceholderMap *p_placeholder_map);
 	bool ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count, SQLHSTMT &p_statement, SQLRETURN &p_result);
 	bool handleDataAtExecutionParameters(SQLHSTMT p_statement);
 	bool useDataAtExecution(void);
-	HENV henv;
-    HDBC hdbc;
+	HENV henv = SQL_NULL_HENV;
+	HDBC hdbc = SQL_NULL_HDBC;
 	char connstring[300];
 	static char errmsg[512];
-	cursor_type_t m_cursor_type;
+	cursor_type_t m_cursor_type = kCursorTypeForward;
 };
 
 #endif

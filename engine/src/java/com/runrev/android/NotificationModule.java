@@ -174,10 +174,14 @@ public class NotificationModule
             t_db = new DBHelper(m_engine.getContext()).getReadableDatabase();
             
             // loop through db
-            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_BODY, NOTIFY_ACTION, NOTIFY_INFO, NOTIFY_TIME, NOTIFY_PLAY_SOUND, NOTIFY_BADGE}, String.format("%s = %d", NOTIFY_ID, p_id), null, null, null, null);
+            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_BODY, NOTIFY_ACTION, NOTIFY_INFO, NOTIFY_TIME, NOTIFY_PLAY_SOUND, NOTIFY_BADGE}, NOTIFY_ID + " = " + p_id, null, null, null, null);
             // check that id exists
             if (t_cursor.getCount() == 0)
+            {
+                t_cursor.close();
+                t_db.close();
                 return false;
+            }
             
             t_cursor.moveToFirst();
             
@@ -233,7 +237,7 @@ public class NotificationModule
             
             // loop through db
             // if any notifications are due, send them
-            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_TYPE, NOTIFY_INFO}, String.format("%s < %d", NOTIFY_TIME, t_current_time), null, null, null, NOTIFY_TIME);
+            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_TYPE, NOTIFY_INFO}, NOTIFY_TIME + " < " + t_current_time, null, null, null, NOTIFY_TIME);
             t_cursor.moveToFirst();
             while (!t_cursor.isAfterLast())
             {
@@ -249,7 +253,7 @@ public class NotificationModule
             }
             t_cursor.close();
             // remove dispatched notifications from db
-            t_db.delete(DB_TABLE, String.format("%s < %d", NOTIFY_TIME, t_current_time), null);
+            t_db.delete(DB_TABLE, NOTIFY_TIME + " < " + t_current_time, null);
             t_db.close();
             
             // reset timer to time of next notification, or cancel if none
@@ -371,7 +375,7 @@ public class NotificationModule
         try
         {
             SQLiteDatabase t_db = new DBHelper(context).getWritableDatabase();
-            t_db.delete(DB_TABLE, String.format("%s = %d", NOTIFY_ID, p_id), null);
+            t_db.delete(DB_TABLE, NOTIFY_ID + " = " + p_id, null);
             t_db.close();
         }
         catch (Exception e)
@@ -430,15 +434,18 @@ public class NotificationModule
 
     public static boolean onReceive(Context context, Intent intent)
     {
-        if (intent.getAction().equals(ACTION_DISPATCH_NOTIFICATIONS))
+        // OXT-Beyond: (an intent need not say what it is for)
+        if (ACTION_DISPATCH_NOTIFICATIONS.equals(intent.getAction()))
         {
             if (Engine.isRunning())
             {
                 // send message to engine service
-                Engine.getEngine().post(new Runnable() {
+                // OXT-Beyond: (the engine of now, as there may be none when this runs)
+                final Engine t_engine = Engine.getEngine();
+                t_engine.post(new Runnable() {
                     public void run()
                     {
-                        Engine.getEngine().dispatchNotifications();
+                        t_engine.dispatchNotifications();
                     }
                 });
             }
@@ -449,7 +456,7 @@ public class NotificationModule
             
             return true;
         }
-        else if (intent.getAction().equals(ACTION_CANCEL_NOTIFICATION))
+        else if (ACTION_CANCEL_NOTIFICATION.equals(intent.getAction()))
         {
             if (!Engine.isRunning())
             {
@@ -475,7 +482,7 @@ public class NotificationModule
             
             // loop through db
             // if any notifications are due, send them
-            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_ID, NOTIFY_BODY, NOTIFY_ACTION, NOTIFY_PLAY_SOUND, NOTIFY_BADGE}, String.format("%s < %d AND NOT %s", NOTIFY_TIME, t_current_time, NOTIFY_SHOWN), null, null, null, NOTIFY_TIME);
+            Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_ID, NOTIFY_BODY, NOTIFY_ACTION, NOTIFY_PLAY_SOUND, NOTIFY_BADGE}, NOTIFY_TIME + " < " + t_current_time + " AND NOT " + NOTIFY_SHOWN, null, null, null, NOTIFY_TIME);
             t_cursor.moveToFirst();
             
             boolean t_shown = false;
@@ -505,7 +512,7 @@ public class NotificationModule
                 t_values.put(NOTIFY_SHOWN, true);
 
                 t_db = new DBHelper(context).getWritableDatabase();
-                t_db.update(DB_TABLE, t_values, String.format("%s < %d", NOTIFY_TIME, t_current_time), null);
+                t_db.update(DB_TABLE, t_values, NOTIFY_TIME + " < " + t_current_time, null);
                 t_db.close();
                 
                 resetTimer(context);
@@ -628,11 +635,12 @@ public class NotificationModule
         if (Engine.isRunning())
         {
             final String t_error = errorMessage;
-            Engine.getEngine().post(new Runnable() {
+            final Engine t_engine = Engine.getEngine();
+            t_engine.post(new Runnable() {
                 public void run()
                 {
                     doRemoteRegistrationError(t_error);
-                    Engine.getEngine().wakeEngineThread();
+                    t_engine.wakeEngineThread();
                 }
             });
         }
@@ -644,11 +652,12 @@ public class NotificationModule
         s_registration_id = registration_id;
         if (Engine.isRunning())
         {
-            Engine.getEngine().post(new Runnable() {
+            final Engine t_engine = Engine.getEngine();
+            t_engine.post(new Runnable() {
                 public void run()
                 {
                     doRemoteRegistration(s_registration_id);
-                    Engine.getEngine().wakeEngineThread();
+                    t_engine.wakeEngineThread();
                 }
             });
         }

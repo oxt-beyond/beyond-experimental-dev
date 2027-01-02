@@ -38,6 +38,8 @@
 # the text of a PDF that is printed on macOS (tests/test_text_layout.py), and
 # textlayout.h, which it includes. And thirdparty/libcairo, which writes that
 # PDF, and whose part for macOS only a Mac can build (tests/test_cairo_pdf.py).
+# And libexternal, which gives externals their text in the Mac's own characters
+# (tests/test_external_text.py).
 name: CI checks (Windows, macOS)
 
 on:
@@ -52,7 +54,9 @@ on:
       - 'engine/src/unixthread.h'
       - 'engine/src/coretextlayout.mm'
       - 'engine/src/textlayout.h'
+      - 'libfoundation/include/foundation-auto.h'
       - 'thirdparty/libcairo/**'
+      - 'libexternal/**'
   pull_request:
     branches: [ main ]
     paths: *script-paths

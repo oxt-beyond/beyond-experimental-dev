@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_FONT__
 #include "font.h"
 #endif
+#include "nomemory.h"
 
 #define MIXED_NONE   0x00
 #define MIXED_NAMES  (1L << 0)
@@ -150,6 +151,16 @@ enum OXTParagraphCursorType
     kOXTParagraphCursorTypeSecondary,
 };
 
+/* The place and the size of a cursor in its paragraph. This is an OXTRectangle
+ * with 32 bits for each number: a paragraph can be higher than 32767 pixels, a
+ * line of it can be wider, and the height is less than nothing in between when
+ * the lines are one pixel high. */
+struct OXTParagraphCursorRect
+{
+	int32_t x, y;
+	int32_t width, height;
+};
+
 // Don't change this until everything dealing with fields, paragraphs, etc
 // is capable of dealing with 32-bit offsets or things will break!
 #define PARAGRAPH_MAX_LEN	INT32_MAX
@@ -194,7 +205,10 @@ class OXTParagraph : public OXTDLlist
 
 public:
 	OXTParagraph();
+	// Where there is no memory for the text, the copy has none: see Copy
 	OXTParagraph(const OXTParagraph &pref); 
+	// A copy of a paragraph, or nil if there is no memory for its text
+	static OXTParagraph *Copy(const OXTParagraph& p_paragraph);
 	~OXTParagraph();
 
 	//////////
@@ -275,6 +289,7 @@ public:
 	static bool TextFindNextParagraph(OXTStringRef p_string, findex_t p_after, findex_t &r_next_para);
 	
 	// Creates a new block at the end of this paragraph
+	// (nil if there is no memory for the text)
 	OXTBlock* AppendText(OXTStringRef p_text);
 	
 	// Returns true if the paragraph is empty
@@ -314,7 +329,8 @@ public:
 	
 	bool visit(OXTObjectVisitorOptions p_options, uint32_t p_part, OXTObjectVisitor* p_visitor);
 
-	uint32_t getminimumstackfileversion(void);
+	// (Virtual, so that the file that asks all objects of a stack does not need those of the fields)
+	virtual uint32_t getminimumstackfileversion(void);
 	
 	// MW-2012-03-04: [[ StackFile5500 ]] If 'is_ext' is true then this paragraph
 	//   has an attribute extension.
@@ -364,6 +380,21 @@ public:
 	{
 		return lines;
 	}
+
+	// OXT-Beyond: where there is no memory for the lines of all the text of a field, some
+	//   of its paragraphs have none. This one gets its lines here if it is one of them: for what
+	//   looks for a place in them.
+	void ensurelines(void)
+	{
+		if (lines == NULL)
+			layout(false);
+	}
+
+	// Leaves it without lines, until it is asked for them or the field is laid out again
+	void leavewithoutlines(void)
+	{
+		deletelines();
+	}
     
     // Return the list of segments in the paragraph, if any.
 	OXTSegment *getsegments(void) const
@@ -403,8 +434,10 @@ public:
 	// MW-2014-05-28: [[ Bug 12303 ]] If 'preserve' is true, then the paragraph styles
     //   of 'this' paragraph are never changed (used when setting 'text' of a chunk).
 	void join(bool p_preserve_styles_if_zero_length = false);
-    void split();
-    void split(findex_t p_position);
+	// (False if there is no memory for it: the text stays in this paragraph, and the next
+	// one is empty. Without the memory for a join the paragraphs stay two. The script is told.)
+    bool split();
+    bool split(findex_t p_position);
 
 	// Delete the text from si to ei in the paragraph.
 	// The 'styling_mode' determines what block is left at si.
@@ -423,7 +456,7 @@ public:
 	void deleteselection();
 
 	// Return a copy of the current selected portion of the paragraph as a new
-	// paragraph.
+	// paragraph, or nil if there is no memory for it.
 	// Called by
 	//   OXTField::cloneselection
 	OXTParagraph *copyselection();
@@ -454,11 +487,14 @@ public:
 	}
 
     void EnterAsSeen(bool p_to_right, bool p_from_above);
+    bool GoesToEndOfSelection(bool p_to_right, bool p_ends_here);
 
     uint1 fmovefocus_visual(Field_translations type);
     bool MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index);
     findex_t EndOfNextWord(findex_t p_in);
     findex_t StartOfPrevWord(findex_t p_in);
+    bool IsInWord(findex_t p_index);
+    bool IsSentenceEnd(findex_t p_index);
     bool IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight);
     bool IsSeenInOrder() const;
     bool IsReadToRight() const;
@@ -489,7 +525,11 @@ public:
         {
             OXTRange t_cu_range = {0,OXTStringGetLength(*m_text)};
             OXTRange t_char_range;
-            OXTStringUnmapIndices(*m_text, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+            if (!OXTStringUnmapIndices(*m_text, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range))
+            {
+                OXTNoMemoryTellScript();
+                return t_cu_range . length;
+            }
             return t_char_range . length;
         }
         else
@@ -521,25 +561,31 @@ public:
 	// Called by:
 	//   OXTField::settext
 	//   OXTHctext::settext
-	void settext(OXTStringRef p_string);
+	// (False if there is no memory for it: the paragraph is as it was.)
+	bool settext(OXTStringRef p_string);
 
 	// Calculate the maximum of the width, ascender and descender of all
 	// lines that make up the paragraph.
 	// Called by:
 	//   OXTField::recompute
-	void getmaxline(uint2 &width, uint2 &aheight, uint2 &dheight);
+	void getmaxline(int32_t &width, uint2 &aheight, uint2 &dheight);
+
+	// OXT-Beyond: as high as its label is too, if it has one, and how much higher
+	// that is than the line it stands in
+	void includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_label_overhang);
 
 	// Calculate the height of the paragraph, using the given fixedheight
 	// if non-zero.
 	// Called in a great many places!!
-	uint2 getheight(uint2 fixedheight) const;
+	// (A long text with no return in it is higher than 16 bits can say.)
+	int32_t getheight(uint2 fixedheight) const;
 
 	// Calculate the width of the paragraph (which is the maximum of all
 	// line widths).
 	// Called by:
 	//   OXTField::updateparagraph
 	//   OXTField::fdel
-	uint2 getwidth() const;
+	int32_t getwidth() const;
 
 	// Returns true if any part of the line is selected.
 	// Called by:
@@ -606,7 +652,7 @@ public:
 	// Called by:
 	//   OXTField::getlinkdata
 	//   OXTField::gettextatts
-	uint2 getyextent(findex_t tindex, uint2 fixedheight);
+	int32_t getyextent(findex_t tindex, uint2 fixedheight);
 
 	// Set the hilite flag of the paragraph (overrides selected range)
 	// Called by:
@@ -651,6 +697,10 @@ public:
     // MW-2014-04-11: [[ Bug 12182 ]] Make sure we use uint4 for field indicies.
     Boolean pagerange(uint2 fixedheight, uint2 &theight, uint4 &tend, OXTLine *&lastline);
 
+	// OXT-Beyond: what is left of the paragraph from a line on, or all of it with the space
+	// above it when the line is nil: how high that is, and how many characters it has.
+	void pagerest(uint2 fixedheight, OXTLine *firstline, uint4 &r_height, uint4 &r_length);
+
 	// Returns true if any of the paragraph attributes are non-default.
 	bool hasattrs(void);
     
@@ -674,7 +724,8 @@ public:
 	//  by the style.
 	void importattrs(const OXTFieldParagraphStyle& x_style);
 	// MW-2012-03-03: [[ StackFile5500 ]] Computes the size of the attrs when serialized.
-	uint32_t measureattrs(uint32_t p_version);
+	// False, and the script is told, if there is no memory to find it out.
+	bool measureattrs(uint32_t p_version, uint32_t& r_size);
     // SN-2015-05-01: [[ Bug 15175 ]] Make easier to find out whether we need an extra flag
     bool hasextraflag(void);
 
@@ -725,7 +776,9 @@ public:
 	// Get the (effective) width of any list label.
 	int32_t getlistlabelwidth(void) const;
 
-	// Fetch the (effective) tabs for the paragraph.
+	// Whether the paragraph has tabs of its own.
+	bool hastabs(void) const;
+	// Fetch the (effective) tabs for the paragraph: at least one.
 	void gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const;
     void gettabaligns(intenum_t*& r_tabaligns, uint16_t& r_tab_count) const;
 	// Get the (effective) hGrid.
@@ -771,9 +824,9 @@ public:
 	// Computes the offset of the given line's text (taking into account lists) when fit into the given width.
 	int32_t computelineinneroffset(int32_t p_layout_width, OXTLine *p_line) const;
 	// Computes the inner (inside border) and outer (outside border) rects for the paragraph.
-	void computerects(int32_t x, int32_t y, int32_t layout_width, uint2 pg_width, uint2 pg_height, OXTRectangle& r_outer, OXTRectangle& r_inner) const;
+	void computerects(int32_t x, int32_t y, int32_t layout_width, int32_t pg_width, int32_t pg_height, OXTRectangle32& r_outer, OXTRectangle32& r_inner) const;
 	// Adjust paragraph rects to take into account fixed width table setting
-	void adjustrectsfortable(OXTRectangle& x_inner_rect, OXTRectangle& x_outer_rect);
+	void adjustrectsfortable(OXTRectangle32& x_inner_rect, OXTRectangle32& x_outer_rect);
 
 	// Force the paragraph to re-flow itself depending on its setting of dontWrap.
     // AL-2014-09-22: [[ Bug 11817 ]] If p_check_redraw is true, returns true if the number of lines changes under this new layout
@@ -781,11 +834,11 @@ public:
     uindex_t countlines();
 	
 	// Draw the paragraph
-	void draw(OXTDC *dc, int2 x, int2 y,
-	          uint2 fa, uint2 fd,
+	void draw(OXTDC *dc, int32_t x, int32_t y,
+	          int32_t fixeda, int32_t fixedd,
 			  findex_t fstart, findex_t fend,
 	          findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend,
-			  uint2 textwidth, uint2 pgheight, uint2 sx, uint2 swidth,
+			  int32_t textwidth, int32_t pgheight, int32_t sx, int32_t swidth,
 	          uint2 pstyle);
 
 	// Set the focus in the paragraph subject to various options...
@@ -808,7 +861,7 @@ public:
 	//   OXTField::fcenter
 	//   OXTField::fmove
 	//   OXTField::getcompositionrect
-	OXTRectangle getcursorrect(findex_t fi, uint2 fixedheight, bool include_space, OXTParagraphCursorType type = kOXTParagraphCursorTypeFull);
+	OXTParagraphCursorRect getcursorrect(findex_t fi, uint2 fixedheight, bool include_space, OXTParagraphCursorType type = kOXTParagraphCursorTypeFull);
 
 	// Compute the (x, y) location of the given index in the paragraph
 	// Called by:
@@ -820,7 +873,7 @@ public:
 	void indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, coord_t &y);
 	// OXT-Beyond: the y, from the top of the paragraph, of the baseline of the
 	//   line holding tindex: where draw() puts that line's text
-	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, uint2 fixedascent);
+	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, int32_t fixedascent);
 
 	// Compute the left and right hand side of the range of indices (si..ei)
 	// Called by:
@@ -837,7 +890,7 @@ public:
 	// Return start and end of word at loc (needs more refinement)
 	// Called by:
 	//   OXTField::locmark
-	void getclickindex(int2 x, int2 y, uint2 fixedheight, findex_t &si, findex_t &ei, Boolean ww, Boolean chunk);
+	void getclickindex(int4 x, int4 y, uint2 fixedheight, findex_t &si, findex_t &ei, Boolean ww, Boolean chunk);
 
 	// Return the attributes set on the given range. Returns true if there
 	// are any set, otherwise false. In the case of some of the attrs not
@@ -854,7 +907,7 @@ public:
 	//   OXTField::settextatts
 	//   OXTHcfield::buildf
 	void restricttoline(findex_t& si, findex_t& ei);
-	uint2 heightoflinewithindex(findex_t si, uint2 fixedheight);
+	int32_t heightoflinewithindex(findex_t si, uint2 fixedheight);
 	
 	uint2 getopened()
 	{
@@ -901,6 +954,7 @@ public:
 		return (OXTParagraph *)OXTDLlist::remove((OXTDLlist *&)list);
 	}
 
+	// (Or nil if there is no memory for it)
 	OXTParagraph *copystring(findex_t si, findex_t ei);
 
 	// TODO: this should probably return a StringRef or a codepoint...
@@ -1037,9 +1091,9 @@ private:
 	void deleteblocks();
 
 	// Only called internally
-	void fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, int2 sx, uint2 swidth);
-	void drawcomposition(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend);
-	void drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t fstart, findex_t fend);
+	void fillselect(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, int32_t sx, int32_t swidth);
+	void drawcomposition(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend);
+	void drawfound(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t fstart, findex_t fend);
 
 	OXTLine *indextoline(findex_t tindex);
 
@@ -1054,5 +1108,142 @@ private:
 	void computelistindex(OXTParagraph *sentinal, uint32_t& r_index);
 	void computeliststyleindex(OXTParagraph *startpara, char r_buffer[PG_MAX_INDEX_SIZE], const char*& r_string, uint32_t& r_length);
 };
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The styles that the layout asks for at every step stand here, and not with the others in
+// paragrafattr.cpp, so that the compiler can put them where they are asked for. Each time
+// a text changes, the heights and margins of all paragraphs of its field are added up
+// (OXTField::do_recompute).
+
+// A space above or below a paragraph, of which 16 bits are kept. Scripts can set up to 65535
+// pixels. And a text with styles, such as html, can have a few pixels less than none, with
+// which a paragraph overlaps the one beside it: what is far below nothing is a large space.
+inline int32_t OXTParagraphGetSpace(int16_t p_space)
+{
+	return p_space < -1000 ? p_space + 65536 : p_space;
+}
+
+inline uint32_t OXTParagraph::getliststyle(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
+		return attrs -> list_style;
+	return kOXTParagraphListStyleNone;
+}
+
+inline uint32_t OXTParagraph::getlistdepth(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
+		return attrs -> list_depth;
+	return 0;
+}
+
+inline bool OXTParagraph::getvgrid(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
+		return false;
+	if (attrs != nil && (attrs -> flags & PA_HAS_VGRID) != 0)
+		return attrs -> vgrid;
+	return (parent -> getflags() & F_VGRID) != 0;
+}
+
+inline bool OXTParagraph::gethgrid(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_HGRID) != 0)
+		return attrs -> hgrid;
+	return (parent -> getflags() & F_HGRID) != 0;
+}
+
+inline bool OXTParagraph::getdontwrap(void) const
+{
+	if (getvgrid())
+		return true;
+
+	if (attrs != nil && (attrs -> flags & PA_HAS_DONT_WRAP) != 0)
+		return attrs -> dont_wrap;
+
+	return (parent -> getflags() & F_DONT_WRAP) != 0;
+}
+
+// MW-2012-03-05: [[ HiddenText ]] Compute whether the paragraph is hidden or not.
+//   If there are no attributes, its not hidden; otherwise take the value in the
+//   attrs struct.
+inline bool OXTParagraph::gethidden(void) const
+{
+	if (attrs == nil)
+		return false;
+	return attrs -> hidden;
+}
+
+inline int32_t OXTParagraph::getspaceabove(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_ABOVE) != 0)
+		return OXTParagraphGetSpace(attrs -> space_above);
+	return 0;
+}
+
+inline int32_t OXTParagraph::getspacebelow(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_BELOW) != 0)
+		return OXTParagraphGetSpace(attrs -> space_below);
+	return 0;
+}
+
+inline int32_t OXTParagraph::getborderwidth(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_BORDER_WIDTH) != 0)
+		return attrs -> border_width;
+	return 0;
+}
+
+inline int32_t OXTParagraph::getpadding(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
+		return attrs -> padding;
+	return 0;
+}
+
+// MW-2012-03-19: [[ Bug 10069 ]] The horizontal padding is a function of the leftMargin
+//   of the field if the padding and vgrid props are not set on the paragraph but vgrid
+//   is set on the field.
+inline int32_t OXTParagraph::gethpadding(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
+		return attrs -> padding;
+	if ((attrs == nil || (attrs -> flags & PA_HAS_VGRID) == 0) && parent -> getflag(F_VGRID))
+		return OXTU_max(0, parent -> getleftmargin() - 3);
+	return 0;
+}
+
+// MW-2012-03-19: [[ Bug 10069 ]] The vertical padding always defaults to zero.
+inline int32_t OXTParagraph::getvpadding(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
+		return attrs -> padding;
+	return 0;
+}
+
+inline int32_t OXTParagraph::getfirstindent(void) const
+{
+	if (getvgrid())
+		return 0;
+	if (attrs != nil && (attrs -> flags & PA_HAS_FIRST_INDENT) != 0)
+		return attrs -> first_indent;
+	return parent -> getfirstindent();
+}
+
+inline int32_t OXTParagraph::getleftindent(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_LEFT_INDENT) != 0)
+		return attrs -> left_indent;
+	return 0;
+}
+
+inline int32_t OXTParagraph::getrightindent(void) const
+{
+	if (attrs != nil && (attrs -> flags & PA_HAS_RIGHT_INDENT) != 0)
+		return attrs -> right_indent;
+	return 0;
+}
 
 #endif

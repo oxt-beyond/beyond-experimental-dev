@@ -31,6 +31,6 @@ OXTLocaleRef OXTS_getsystemlocale()
 	 * way to get the user's desired locale from ECMAScript,
 	 * either. */
 	OXTLocaleRef t_locale;
-	/* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("C"), t_locale);
+	OXTMust(OXTLocaleCreateWithName(OXTSTR("C"), t_locale));
 	return t_locale;
 }

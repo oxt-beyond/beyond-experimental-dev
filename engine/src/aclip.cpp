@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "startup.h"
 #include "templateobjects.h"
 #include "exec.h"
+#include "nomemory.h"
 
 Boolean OXTAudioClip::supported = False;
 
@@ -54,7 +55,6 @@ Boolean OXTAudioClip::supported = False;
 OXTAudioClip::OXTAudioClip()
 {
 	size = 0;
-	samples = NULL;
 	format = AF_SLINEAR;
 	nchannels = 1;
 	swidth = 1;
@@ -66,11 +66,17 @@ OXTAudioClip::OXTAudioClip()
 OXTAudioClip::OXTAudioClip(const OXTAudioClip &aref) : OXTObject(aref)
 {
 	size = aref.size;
-	samples = NULL;
 	if (size != 0)
 	{
 		samples = new (nothrow) int1[size];
-		memcpy(samples, aref.samples, size);
+		if (samples)
+			memcpy(*samples, aref.samples . Get(), size);
+		else
+		{
+			// (The copy has no sound then)
+			size = 0;
+			OXTNoMemoryTellScript();
+		}
 	}
 	format = aref.format;
 	nchannels = aref.nchannels;
@@ -80,6 +86,12 @@ OXTAudioClip::OXTAudioClip(const OXTAudioClip &aref) : OXTObject(aref)
 	loudness = aref.loudness;
 }
 
+size_t OXTAudioClip::getsizeofcopy(size_t& x_largest)
+{
+	x_largest = OXTMax(x_largest, (size_t)size);
+	return OXTObject::getsizeofcopy(x_largest) + size;
+}
+
 OXTAudioClip::~OXTAudioClip()
 {
 	if (getplaying() == this)
@@ -87,7 +99,6 @@ OXTAudioClip::~OXTAudioClip()
 		stop(True);
 		setplaying(nil);
 	}
-	delete[] samples;
 }
 
 Chunk_term OXTAudioClip::gettype() const
@@ -199,9 +210,9 @@ void OXTAudioClip::init()
 	}
 }
 
-bool OXTAudioClip::getmono16(int16_t *&r_samples, uint32_t &r_count, uint32_t &r_rate)
+bool OXTAudioClip::getmono16(OXTAutoArray<int16_t> &r_samples, uint32_t &r_rate)
 {
-	if (samples == NULL || nchannels == 0 || rate == 0)
+	if (!samples || nchannels == 0 || rate == 0)
 		return false;
 	// The engine keeps 16-bit samples signed big-endian when the format is
 	// AF_SLINEAR, little-endian (as a WAV file's) when AF_ULINEAR
@@ -210,10 +221,9 @@ bool OXTAudioClip::getmono16(int16_t *&r_samples, uint32_t &r_count, uint32_t &r
 		return false;
 	uint32_t t_frame = t_width * nchannels;
 	uint32_t t_count = size / t_frame;
-	int16_t *t_samples = new (nothrow) int16_t[t_count > 0 ? t_count : 1];
-	if (t_samples == NULL)
+	if (!r_samples . New(t_count))
 		return false;
-	const uint1 *t_bytes = (const uint1 *)samples;
+	const uint1 *t_bytes = (const uint1 *)*samples;
 	for (uint32_t i = 0; i < t_count; i++)
 	{
 		const uint1 *t_at = &t_bytes[i * t_frame];
@@ -226,39 +236,43 @@ bool OXTAudioClip::getmono16(int16_t *&r_samples, uint32_t &r_count, uint32_t &r
 			t_value = (int16_t)(t_at[0] | (t_at[1] << 8));
 		else
 			t_value = (int16_t)((t_at[0] << 8) | t_at[1]);
-		t_samples[i] = t_value;
+		r_samples[i] = t_value;
 	}
-	r_samples = t_samples;
-	r_count = t_count;
 	r_rate = rate;
 	return true;
 }
 
-void OXTAudioClip::setmono16(const int16_t *p_samples, uint32_t p_count, uint32_t p_rate)
+bool OXTAudioClip::setmono16(const int16_t *p_samples, uint32_t p_count, uint32_t p_rate)
 {
-	uint1 *t_bytes = new (nothrow) uint1[p_count * 2 > 0 ? p_count * 2 : 1];
-	if (t_bytes == NULL)
-		return;
+	OXTAutoPointer<int1[]> t_bytes;
+	t_bytes = new (nothrow) int1[p_count * 2 > 0 ? p_count * 2 : 1];
+	if (!t_bytes)
+		return OXTErrorThrowOutOfMemory();
 	for (uint32_t i = 0; i < p_count; i++)
 	{
-		t_bytes[i * 2] = (uint1)(((uint16_t)p_samples[i]) >> 8);
-		t_bytes[i * 2 + 1] = (uint1)(p_samples[i] & 0xFF);
+		t_bytes[i * 2] = (int1)(((uint16_t)p_samples[i]) >> 8);
+		t_bytes[i * 2 + 1] = (int1)(p_samples[i] & 0xFF);
 	}
-	delete[] samples;
-	samples = (int1 *)t_bytes;
+	samples = t_bytes . Release();
 	size = p_count * 2;
 	format = AF_SLINEAR;
 	nchannels = 1;
 	swidth = 2;
 	rate = (uint2)p_rate;
+	return true;
 }
 
 bool OXTAudioClip::exportfile(int p_container, uint8_t *&r_file, size_t &r_file_size)
 {
-	return OXTAudioEncodeFile((OXTAudioFileContainer)p_container,
-	                         (const uint8_t *)samples, size,
-	                         format, nchannels, swidth, rate,
-	                         r_file, r_file_size);
+	if (OXTAudioEncodeFile((OXTAudioFileContainer)p_container,
+	                       (const uint8_t *)*samples, size,
+	                       format, nchannels, swidth, rate,
+	                       r_file, r_file_size))
+		return true;
+	// (The size of a file that there was no memory for)
+	if (r_file_size != 0)
+		return OXTErrorThrowOutOfMemory();
+	return false;
 }
 
 Boolean OXTAudioClip::issupported()
@@ -277,7 +291,9 @@ Boolean OXTAudioClip::import(OXTStringRef fname, IO_handle stream)
 	if (size == 0)
 		return False;
 	samples = new (nothrow) int1[size];
-	if (samples == NULL || IO_read(samples, size, stream) != IO_NORMAL)
+	if (!samples)
+		return OXTErrorThrowOutOfMemory();
+	if (IO_read(*samples, size, stream) != IO_NORMAL)
 		return False;
 
 	OXTAudioFileSound t_sound;
@@ -285,9 +301,9 @@ Boolean OXTAudioClip::import(OXTStringRef fname, IO_handle stream)
 	t_sound . channels = nchannels;
 	t_sound . width = swidth;
 	t_sound . rate = rate;
-	if (!OXTAudioDecodeFile((const uint8_t *)samples, size, t_sound))
+	if (!OXTAudioDecodeFile((const uint8_t *)*samples, size, t_sound))
 		return False;
-	memmove(samples, samples + t_sound . start, t_sound . size);
+	memmove(*samples, *samples + t_sound . start, t_sound . size);
 	size = (uint4)t_sound . size;
 	format = t_sound . format;
 	nchannels = t_sound . channels;
@@ -295,14 +311,14 @@ Boolean OXTAudioClip::import(OXTStringRef fname, IO_handle stream)
 	rate = t_sound . rate;
 
     uindex_t t_sep;
-    OXTStringRef t_fname;
-    if (OXTStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_sep))
-        /* UNCHECKED */ OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_sep + 1, OXTStringGetLength(fname)), t_fname);
-    else
-        t_fname = OXTValueRetain(fname);
+    OXTAutoStringRef t_fname;
+    if (!OXTStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_sep))
+        t_fname = fname;
+    else if (!OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_sep + 1, OXTStringGetLength(fname)), &t_fname))
+        return False;
     
     OXTNewAutoNameRef t_name;
-    if (!OXTNameCreateAndRelease(t_fname, &t_name))
+    if (!OXTNameCreate(*t_fname, &t_name))
         return False;
     setname(*t_name);
     return True;

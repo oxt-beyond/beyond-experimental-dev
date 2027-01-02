@@ -27,6 +27,8 @@
 
 #include "mac-internal.h"
 
+#include <atomic>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // A separate thread is used, which polls at a fixed interval to
@@ -55,10 +57,8 @@
 // keys being down it also sets the 's_abort_key_checked' flag to false. This can
 // then be picked up on the main thread to cause a tickle.
 
-static volatile bool s_abort_key_pressed = false;
-static volatile bool s_abort_key_checked = false;
-
-static unsigned int s_abort_key_disabled = 0;
+static std::atomic<bool> s_abort_key_pressed(false);
+static std::atomic<bool> s_abort_key_checked(false);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -67,6 +67,9 @@ static unsigned int s_abort_key_disabled = 0;
 	NSPort *m_termination_port;
 	BOOL m_is_running;
 }
+
+- (id)init;
+- (void)dealloc;
 
 - (void)main;
 - (void)terminate;
@@ -79,18 +82,22 @@ static unsigned int s_abort_key_disabled = 0;
 ////////////////////////////////////////////////////////////////////////////////
 
 static TISInputSourceRef s_current_input_source = nil;
-static CGKeyCode s_current_period_keycode = 0xffff;
-static bool s_current_period_needs_shift = false;
+
+// The key that has the '.' of the current layout, for the thread of the abort key: its code, with
+// kPeriodNeedsShift if it goes with the shift key, or kNoPeriodKey
+static const uint32_t kPeriodNeedsShift = 1 << 16;
+static const uint32_t kNoPeriodKey = UINT32_MAX;
+static std::atomic<uint32_t> s_period_key(kNoPeriodKey);
 
 static unichar map_keycode_to_char(TISInputSourceRef p_input_source, CGKeyCode p_key_code, bool p_with_shift)
 {
 	CFDataRef t_layout_data;
 	t_layout_data = (CFDataRef)TISGetInputSourceProperty(p_input_source, kTISPropertyUnicodeKeyLayoutData);
 	
-    // MW-2014-07-18: [[ Bug 12841 ]] If we don't have any layout data, then we can't map :(
-    if (t_layout_data == nil)
-        return 0;
-    
+	// MW-2014-07-18: [[ Bug 12841 ]] If we don't have any layout data, then we can't map :(
+	if (t_layout_data == nil)
+		return 0;
+	
 	const UCKeyboardLayout *t_layout;
 	t_layout = (const UCKeyboardLayout *)CFDataGetBytePtr(t_layout_data);
 	
@@ -128,8 +135,7 @@ static void update_keyboard_input_source()
             CFRelease(s_current_input_source);
         
         s_current_input_source = t_input_source;
-        s_current_period_keycode = 0xffff;
-        s_current_period_needs_shift = false;
+        uint32_t t_period_key = kNoPeriodKey;
         
         // If we have a valid keyboard input source then resolve '.'.
         if (s_current_input_source != nil)
@@ -142,21 +148,23 @@ static void update_keyboard_input_source()
                 t_char = map_keycode_to_char(t_input_source, i, false);
                 if (t_char == '.')
                 {
-                    s_current_period_keycode = i;
-                    s_current_period_needs_shift = false;
+                    t_period_key = i;
                     break;
                 }
                 
                 t_char = map_keycode_to_char(t_input_source, i, true);
                 if (t_char == '.')
                 {
-                    s_current_period_keycode = i;
-                    s_current_period_needs_shift = true;
+                    t_period_key = i | kPeriodNeedsShift;
                     break;
                 }
             }
         }
+        
+        s_period_key = t_period_key;
     }
+    else
+        CFRelease(t_input_source);
 }
 
 void update_keyboard_input_source_callback(CFNotificationCenterRef p_center,
@@ -170,17 +178,13 @@ void update_keyboard_input_source_callback(CFNotificationCenterRef p_center,
 
 static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 {
-    if (s_abort_key_disabled > 0)
-    {
-        return;
-    }
-
 	s_abort_key_checked = false;
 	
 	// If we successfully found period - we must now check the state of the keys.
-	if (s_current_period_keycode != 0xffff)
+	uint32_t t_period_key = s_period_key;
+	if (t_period_key != kNoPeriodKey)
 	{
-		if (!CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, s_current_period_keycode))
+		if (!CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, (CGKeyCode)(t_period_key & 0xffff)))
 			return;
 		
 		if (!CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 0x37 /* LeftCommand */) &&
@@ -191,11 +195,7 @@ static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 		t_has_shift =
 				CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 0x38 /* LeftShift */) ||
 				CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 0x3C /* RightShift */);
-		if (s_current_period_needs_shift &&
-			!t_has_shift)
-			return;
-		if (!s_current_period_needs_shift &&
-			t_has_shift)
+		if (t_has_shift != ((t_period_key & kPeriodNeedsShift) != 0))
 			return;
 		
 		// If we get here then:
@@ -212,12 +212,29 @@ static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 
 @implementation OXTAbortKeyThread
 
+// (The port is made here so that it is there for 'terminate', however soon that comes)
+- (id)init
+{
+	self = [super init];
+	if (self == nil)
+		return nil;
+	
+	m_termination_port = [[NSPort port] retain];
+	m_is_running = false;
+	return self;
+}
+
+- (void)dealloc
+{
+	[m_termination_port release];
+	[super dealloc];
+}
+
 - (void)main
 {
 	NSRunLoop *t_loop;
 	t_loop = [NSRunLoop currentRunLoop];
 	
-	m_termination_port = [[NSPort port] retain];
 	[m_termination_port setDelegate: self];
 	[t_loop addPort: m_termination_port forMode: NSDefaultRunLoopMode];
 	
@@ -233,8 +250,7 @@ static void abort_key_timer_callback(CFRunLoopTimerRef p_timer, void *p_info)
 	CFRunLoopRemoveTimer([t_loop getCFRunLoop], t_runloop_timer, kCFRunLoopDefaultMode);
 	CFRelease(t_runloop_timer);
 	
-	[m_termination_port release];
-	m_termination_port = nil;
+	[m_termination_port setDelegate: nil];
 }
 
 - (void)terminate
@@ -262,12 +278,12 @@ bool OXTPlatformGetAbortKeyPressed(void)
     //   recently, then tickle the event queue so that we suppress the SPOD.
 	if (!s_abort_key_checked && OXTMacPlatformIsEventCheckingEnabled())
 	{
-		NSDisableScreenUpdates();
+		OXTMacDisableScreenUpdates();
 		[NSApp nextEventMatchingMask: 0
 						   untilDate: nil
 							  inMode: NSEventTrackingRunLoopMode
 							 dequeue: NO];
-		NSEnableScreenUpdates();
+		OXTMacEnableScreenUpdates();
 		s_abort_key_checked = true;
 	}
 	

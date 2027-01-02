@@ -120,9 +120,10 @@ class BrowserControl extends NativeControl
 	{
 		Intent intent;
 		// perform generic parsing of the URI to turn it into an Intent.
+		// OXT-Beyond: (a number in it that is none is not a syntax error to Android)
 		try {
 			intent = Intent.parseUri(p_url, Intent.URI_INTENT_SCHEME);
-		} catch (URISyntaxException ex) {
+		} catch (URISyntaxException | RuntimeException ex) {
 			Log.w("Browser", "Bad URI " + p_url + ": " + ex.getMessage());
 			return false;
 		}
@@ -134,8 +135,14 @@ class BrowserControl extends NativeControl
 		
 		// sanitize the Intent, ensuring web pages can not bypass browser
 		// security (only access to BROWSABLE activities).
+		// OXT-Beyond: and its selector, as Android's own browser does
 		intent.addCategory(Intent.CATEGORY_BROWSABLE);
 		intent.setComponent(null);
+		Intent selector = intent.getSelector();
+		if (selector != null) {
+			selector.addCategory(Intent.CATEGORY_BROWSABLE);
+			selector.setComponent(null);
+		}
 		
 		if (ACCEPTED_URI_SCHEMA.matcher(p_url).matches())
 			return false;
@@ -144,9 +151,10 @@ class BrowserControl extends NativeControl
 			if (NativeControlModule.getActivity().startActivityIfNeeded(intent, -1)) {
 				return true;
 			}
-		} catch (ActivityNotFoundException ex) {
+		} catch (RuntimeException ex) {
 			// ignore the error. If no application can handle the URL,
 			// eg about:blank, assume the browser can handle it.
+			// OXT-Beyond: also when this app may not start it, which ended the app
 		}
 		
 		return false;
@@ -349,6 +357,16 @@ class BrowserControl extends NativeControl
         return t_view;
     }
 	
+	// OXT-Beyond: the page ends with the browser. It went on, with its sound for example, until Android looked
+	// for what nobody holds. (And a film that it shows over the whole screen stayed there)
+	@Override
+	public void onRemoved()
+	{
+		if (m_custom_view_container != null)
+			m_chrome_client.onHideCustomView();
+		((WebView)m_control_view).destroy();
+	}
+	
 	public boolean handleBackPressed()
 	{
 		if (m_custom_view_container != null && m_chrome_client != null)
@@ -514,44 +532,47 @@ class BrowserControl extends NativeControl
     
     public static String escapeJSString(String p_string)
     {
-        String t_result = "";
-        for (char t_char : p_string.toCharArray())
+        StringBuilder t_result = new StringBuilder(p_string.length() + 16);
+        for (int i = 0; i < p_string.length(); i++)
         {
+            char t_char = p_string.charAt(i);
             switch (t_char)
             {
                 case '\'':
                 case '\"':
                 case '\\':
-                    t_result += "\\" + t_char;
+                    t_result.append('\\').append(t_char);
                     break;
                     
                 case '\n':
-                    t_result += "\\n";
+                    t_result.append("\\n");
                     break;
                     
                 case '\r':
-                    t_result += "\\r";
+                    t_result.append("\\r");
                     break;
                     
+                // OXT-Beyond: (each of these three was a return: a tab in a
+                // text or after a // was an error)
                 case '\t':
-                    t_result += "\\r";
+                    t_result.append("\\t");
                     break;
                     
                 case '\b':
-                    t_result += "\\r";
+                    t_result.append("\\b");
                     break;
                     
                 case '\f':
-                    t_result += "\\r";
+                    t_result.append("\\f");
                     break;
                     
                 default:
-                    t_result += t_char;
+                    t_result.append(t_char);
                     break;
             }
         }
         
-        return t_result;
+        return t_result.toString();
     }
     
     public String executeJavaScript(String p_javascript)
@@ -562,7 +583,7 @@ class BrowserControl extends NativeControl
             t_tag = t_random.nextLong();
         
 		//        Log.i(TAG, "generated tag: " + t_tag);
-        String t_js = String.format("javascript:window.revjs.storeResult('%d', eval('%s'))", t_tag, escapeJSString(p_javascript));
+        String t_js = String.format("javascript:window.revjs.storeResult('%s', eval('%s'))", Long.toString(t_tag), escapeJSString(p_javascript));
 		//        Log.i(TAG, t_js);
         ((WebView)m_control_view).loadUrl(t_js);
         

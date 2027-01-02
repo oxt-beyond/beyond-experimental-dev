@@ -282,7 +282,7 @@ void OXTAsk::exec_ctxt(class OXTExecContext& ctxt)
             
             if (file . type_count > 0)
             {
-                /* UNCHECKED */ t_types.Extend(file.type_count);
+                OXTMust(t_types.Extend(file.type_count));
                 for (uindex_t i = 0; i < file.type_count; i++)
                 {
                     if (!ctxt . EvalOptionalExprAsNullableStringRef(file.types[i], EE_ANSWER_BADQUESTION, t_types[i]))

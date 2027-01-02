@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "glcontext.h"
 #include "packed.h"
 
+// Writes what went wrong since the last look into the log, and nothing else depends on it
 #ifdef DEBUG_GL
 #define OXTGLDebugCheckError(p_prefix) OXTGLCheckError(p_prefix)
 #else
@@ -291,7 +292,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 	if (self->is_initialized)
 		return true;
 
-	/* UNCHECKED */ OXTGLCheckError("pre-init: ");
+	(void)OXTGLCheckError("pre-init: ");
 	bool t_success;
 	t_success = true;
 
@@ -300,20 +301,20 @@ bool OXTGLContextInit(OXTGLContextRef self)
 	// Get the OpenGL version.
 	glGetIntegerv(GL_MAJOR_VERSION, &self->opengl_major_version);
 	glGetIntegerv(GL_MINOR_VERSION, &self->opengl_minor_version);
-	/* UNCHECKED */ OXTGLDebugCheckError("get version: ");
+	(void)OXTGLDebugCheckError("get version: ");
 	
 	/* Compile shader programs for drawing solid color & texture */
 	GLuint t_color_program;
 	t_color_program = 0;
 	if (t_success)
 		t_success = OXTGLCompileProgram(s_color_shaders, 2, t_color_program);
-	/* UNCHECKED */ OXTGLDebugCheckError("compile color shaders: ");
+	(void)OXTGLDebugCheckError("compile color shaders: ");
 
 	GLuint t_texture_program;
 	t_texture_program = 0;
 	if (t_success)
 		t_success = OXTGLCompileProgram(s_texture_shaders, 2, t_texture_program);
-	/* UNCHECKED */ OXTGLDebugCheckError("compile texture shaders: ");
+	(void)OXTGLDebugCheckError("compile texture shaders: ");
 
 	/* Fetch uniform values */
 	GLuint t_cprog_world_transform;
@@ -327,7 +328,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 		t_cprog_world_transform = glGetUniformLocation(t_color_program, "pTransform");
 		t_tprog_world_transform = glGetUniformLocation(t_texture_program, "pTransform");
 		t_tprog_texture_transform = glGetUniformLocation(t_texture_program, "pTextureTransform");
-		/* UNCHECKED */ OXTGLDebugCheckError("get uniform locations: ");
+		(void)OXTGLDebugCheckError("get uniform locations: ");
 	}
 
 	/* Create input buffers */
@@ -336,7 +337,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 	if (t_success)
 	{
 		glGenBuffers(1, &t_buffer);
-		/* UNCHECKED */ OXTGLDebugCheckError("create buffers: ");
+		(void)OXTGLDebugCheckError("create buffers: ");
 	}
 
 	/* Create vertex arrays to manage attributes */
@@ -348,7 +349,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 	{
 		glGenVertexArrays(1, &t_color_vao);
 		glGenVertexArrays(1, &t_texture_vao);
-		/* UNCHECKED */ OXTGLDebugCheckError("create VAOs: ");
+		(void)OXTGLDebugCheckError("create VAOs: ");
 	}
 
 	/* Set up vertex attributes */
@@ -368,7 +369,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 			glEnableVertexAttribArray(t_color);
 			glVertexAttribPointer(t_color, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(OXTGLColorVertex), (void*)(2 * sizeof(GLshort)));
 		}
-		/* UNCHECKED */ OXTGLDebugCheckError("set up color VAO: ");
+		(void)OXTGLDebugCheckError("set up color VAO: ");
 	}
 
 	if (t_success)
@@ -387,7 +388,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 			glEnableVertexAttribArray(t_texture_coord);
 			glVertexAttribPointer(t_texture_coord, 2, GL_UNSIGNED_BYTE, GL_FALSE, sizeof(OXTGLTextureVertex), (void*)(2 * sizeof(GLshort)));
 		}
-		/* UNCHECKED */ OXTGLDebugCheckError("set up texture VAO: ");
+		(void)OXTGLDebugCheckError("set up texture VAO: ");
 	}
 
 	if (t_success)
@@ -417,7 +418,7 @@ bool OXTGLContextInit(OXTGLContextRef self)
 		glDeleteVertexArrays(1, &t_color_vao);
 		glDeleteVertexArrays(1, &t_texture_vao);
 		glDeleteBuffers(1, &t_buffer);
-		/* UNCHECKED */ OXTGLDebugCheckError("init cleanup: ");
+		(void)OXTGLDebugCheckError("init cleanup: ");
 	}
 
 	return t_success && OXTGLCheckError("Init: ");

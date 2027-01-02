@@ -168,7 +168,8 @@ on TestPlayers
    _TestKind "player"
 end TestPlayers
 
--- (Places in a field are kept in integers of 16 bits in between)
+-- (Places in a field were kept in integers of 16 bits in between. Those down a paragraph have
+-- more now, see core/field/tall-paragraphs)
 on TestAParagraphThatIsVeryHigh
    local tText, tTop
    set the defaultStack to kStack
@@ -182,6 +183,8 @@ on TestAParagraphThatIsVeryHigh
    set the text of field "high" to tText
    go stack kStack
    select after char 700 of field "high"
+   TestAssert "the insertion point some 80,000 pixels down is shown", the scroll of field "high" > 32767
+   set the scroll of field "high" to 0
    put the formattedTop of char 700 of field "high" into tTop
    TestDiagnostic tTop && the formattedHeight of field "high"
    TestAssert "the place of a char some 80,000 pixels down", tTop > 32767
@@ -208,3 +211,184 @@ on TestALineThatIsVeryWide
    TestAssert "the place of a char after the tab", the number of items of it is 4
    delete field "wide"
 end TestALineThatIsVeryWide
+
+-- What a group shows after each of these scrolls, one after the other
+private function _Scrolls pScrolls
+   local tScroll, tSeen
+   repeat for each item tScroll in pScrolls
+      set the hScroll of group "far" to tScroll
+      set the vScroll of group "far" to tScroll
+      put the hScroll of group "far" & "/" & the vScroll of group "far" & space after tSeen
+   end repeat
+   return tSeen
+end _Scrolls
+
+-- (From one scroll to the next it can be farther than an integer has room for. That way is
+-- what the controls in the group are moved by, and it must lead there all the same)
+on TestAScrollThatIsVeryFar
+   local tPlace
+   set the defaultStack to kStack
+   create group "far"
+   create button "inside" in group "far"
+   set the rect of button "inside" to 10,10,610,610
+   set the margins of group "far" to 0
+   set the rect of group "far" to 10,10,110,110
+   go stack kStack
+   put the topLeft of button "inside" into tPlace
+
+   TestAssertIs "a group keeps within its content", \
+         _Scrolls("15,-2147483648,15,2147483647,-1,40"), "15/15 0/0 15/15 500/500 0/0 40/40 "
+   set the unboundedHScroll of group "far" to true
+   set the unboundedVScroll of group "far" to true
+   TestAssertIs "and one without limits goes as far as it is told", \
+         _Scrolls("15,-2147483648,15,2147483647,-2147483648"), \
+         "15/15 -2147483648/-2147483648 15/15 2147483647/2147483647 -2147483648/-2147483648 "
+   set the rect of group "far" to 20,10,140,120
+   TestAssertIs "also when it is moved and made larger", \
+         the hScroll of group "far" & "/" & the vScroll of group "far", "-2147483648/-2147483648"
+   set the rect of group "far" to 10,10,110,110
+   get _Scrolls(0)
+   TestAssertIs "its content is where it was after that", the topLeft of button "inside", tPlace
+   delete group "far"
+
+   create field "far"
+   set the rect of field "far" to 10,10,110,110
+   set the dontWrap of field "far" to true
+   set the text of field "far" to "a line that is wider than the field is" & return & return & return & \
+         return & return & return & return & return & return & return & return & return & "the last one"
+   set the hScroll of field "far" to 15
+   set the hScroll of field "far" to -2147483648
+   set the vScroll of field "far" to 15
+   set the vScroll of field "far" to -2147483648
+   TestAssertIs "a field keeps within its text", the hScroll of field "far" & "/" & the vScroll of field "far", "0/0"
+   delete field "far"
+end TestAScrollThatIsVeryFar
+
+-- The card as a picture, from its upper left corner down to this place
+private function _PictureOfCard pRight, pBottom
+   local tPicture
+   export snapshot from rect ("0,0," & pRight & comma & pBottom) of card 1 of stack kStack to tPicture as PNG
+   return tPicture
+end _PictureOfCard
+
+-- The lower edge of a control can be farther down than a point can be. The edges of its border
+-- with a 3D look went up from the control then, so it had none at its left and its right.
+on TestTheBorderOfAVeryHighControl
+   local tPicture, tUsual, tHigh
+   set the defaultStack to kStack
+   create field "high"
+   set the threeD of field "high" to true
+   set the borderWidth of field "high" to 6
+   set the rect of field "high" to 20,20,180,420
+   put _PictureOfCard(200, 300) into tUsual
+   set the height of field "high" to 40000
+   set the topLeft of field "high" to 20,20
+   TestAssertIs "it is as high as it was told", the height of field "high", 40000
+   put _PictureOfCard(200, 300) into tHigh
+   TestAssert "its border is that of a field that ends below the card", tHigh is tUsual
+   delete field "high"
+end TestTheBorderOfAVeryHighControl
+
+-- (A curve of it was worked out with a number of more than 2147483647. The oval showed a
+-- line across, inside of its border)
+on TestAnOvalThatIsVeryWide
+   local tPixels, tRow, tColumn, tInside, tWrong
+   set the defaultStack to kStack
+   create graphic "oval"
+   set the style of graphic "oval" to "oval"
+   set the filled of graphic "oval" to true
+   set the backgroundColor of graphic "oval" to "255,0,0"
+   set the foregroundColor of graphic "oval" to "0,0,0"
+   set the rect of graphic "oval" to "-30000,100,30400,300"
+   TestAssertIs "it is as wide as it can be", the width of graphic "oval", 60400
+   create image "picture"
+   export snapshot from rect "0,0,400,400" of card 1 of stack kStack to image "picture" as PNG
+   put the imageData of image "picture" into tPixels
+   put 0 into tWrong
+   put byte (200 * 400 + 200) * 4 + 2 to (200 * 400 + 200) * 4 + 4 of tPixels into tInside
+   repeat with tRow = 104 to 295
+      repeat for each item tColumn in "10,200,390"
+         if byte (tRow * 400 + tColumn) * 4 + 2 to (tRow * 400 + tColumn) * 4 + 4 of tPixels is not tInside then add 1 to tWrong
+      end repeat
+   end repeat
+   TestAssertIs "its inside is red", tInside, numToByte(255) & numToByte(0) & numToByte(0)
+   TestAssertIs "and nothing else is inside of it", tWrong, 0
+   delete image "picture"
+   delete graphic "oval"
+end TestAnOvalThatIsVeryWide
+
+-- (Data of another size than the image's. Its rows begin where no integer may)
+on TestImageDataThatIsTooShort
+   local tData, tNumber
+   set the defaultStack to kStack
+   create image "short"
+   set the rect of image "short" to 10,10,12,12
+   repeat with tNumber = 1 to 10
+      put numToByte(tNumber) after tData
+   end repeat
+   set the imageData of image "short" to tData
+   put the imageData of image "short" into tData
+   TestAssertIs "the first pixel of each row", \
+         binaryEncode("H*H*", "020304", "070809"), \
+         byte 2 to 4 of tData & byte 10 to 12 of tData
+   TestAssertIs "and the second", binaryEncode("H*", "000000000000"), byte 6 to 8 of tData & byte 14 to 16 of tData
+   delete image "short"
+end TestImageDataThatIsTooShort
+
+-- (Cards that are printed so large that no integer has room for the place of the next one)
+on TestPrintedVeryLarge
+   local tFolder, tFile, tScale, tRowsFirst, tRows, tSize
+   TestSkipIfNot "external", "revpdfprinter"
+   TestSkipIfNot "write"
+   set the defaultStack to kStack
+   put TestMakeFolder() into tFolder
+   put tFolder & "/large.pdf" into tFile
+   put the printScale into tScale
+   put the printRowsFirst into tRowsFirst
+   open printing to pdf tFile
+   repeat for each item tRows in "true,false"
+      set the printRowsFirst to tRows
+      repeat for each item tSize in "2147483648,5000000,1"
+         set the printScale to tSize
+         repeat 3 times
+            print card 1 of stack kStack
+         end repeat
+      end repeat
+   end repeat
+   close printing
+   set the printScale to tScale
+   set the printRowsFirst to tRowsFirst
+   TestAssert "they are printed", url ("binfile:" & tFile) begins with "%PDF"
+   TestRemoveFolder tFolder
+end TestPrintedVeryLarge
+
+-- Each style of a graphic that is partly to the left of the page and above it, and those
+-- with a curve as wide as they can be
+on TestPrintedBesideThePage
+   local tFolder, tFile, tStyle, tRect
+   TestSkipIfNot "external", "revpdfprinter"
+   TestSkipIfNot "write"
+   set the defaultStack to kStack
+   put TestMakeFolder() into tFolder
+   put tFolder & "/beside.pdf" into tFile
+   create graphic "beside"
+   set the filled of graphic "beside" to true
+   open printing to pdf tFile
+   set the itemDelimiter to ";"
+   repeat for each item tRect in "-90,-80,50,60;-30000,-20,30400,60"
+      repeat for each word tStyle in "rectangle roundrect oval regular"
+         set the style of graphic "beside" to tStyle
+         set the rect of graphic "beside" to tRect
+         print card 1 of stack kStack
+      end repeat
+   end repeat
+   repeat for each word tStyle in "line polygon curve"
+      set the style of graphic "beside" to tStyle
+      set the points of graphic "beside" to "-90,-80" & return & "50,-10" & return & "20,60"
+      print card 1 of stack kStack
+   end repeat
+   close printing
+   TestAssert "it is printed", url ("binfile:" & tFile) begins with "%PDF"
+   delete graphic "beside"
+   TestRemoveFolder tFolder
+end TestPrintedBesideThePage

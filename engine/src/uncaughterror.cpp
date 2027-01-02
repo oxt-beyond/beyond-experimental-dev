@@ -109,12 +109,12 @@ void OXTUncaughtErrorSendDialog(OXTObject *p_object)
 		OXTAutoStringRef t_id;
 		OXTErrorsGetObject()->getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
 		OXTperror->add(PE_OBJECT_NAME, 0, 0, *t_id);
-		/* UNCHECKED */ OXTperror->copyasstringref(&t_perror);
+		OXTMust(OXTperror->copyasstringref(&t_perror));
 		OXTperror->clear();
 	}
 
 	OXTAutoStringRef t_eerror;
-	/* UNCHECKED */ OXTeerror->copyasstringref(&t_eerror);
+	OXTMust(OXTeerror->copyasstringref(&t_eerror));
 	OXTObject *t_receiver = OXTErrorDialogsGetReceiver();
 	if (t_receiver == nil)
 		t_receiver = OXTErrorsGetObject();

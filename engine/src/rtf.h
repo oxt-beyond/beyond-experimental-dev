@@ -21,6 +21,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __RTF__
 #define __RTF__
 
+#include "nomemory.h"
+
 //
 
 enum RTFStatus
@@ -138,6 +140,7 @@ enum
 	kRTFTokenParagraphBorderWidth,
 	kRTFTokenParagraphBorderColor,
 	kRTFTokenParagraphPadding,
+	kRTFTokenParagraphBorderSpace,
 	kRTFTokenFirstIndent,
 	kRTFTokenLeftIndent,
 	kRTFTokenRightIndent,
@@ -150,6 +153,7 @@ enum
 
 	kRTFTokenField,
 	kRTFTokenFldInst,
+	kRTFTokenLineMetadata,
 	
 	kRTFTokenHasParameter = 1U << 31,
 	kRTFTokenMask = 0xff
@@ -174,6 +178,7 @@ enum RTFDestination
 
 	kRTFDestinationField,
 	kRTFDestinationFldInst,
+	kRTFDestinationLineMetadata,
 };
 
 typedef uint4 RTFFontStyle;
@@ -255,6 +260,8 @@ public:
 	uint32_t GetBorderWidth(void) const;
 	void SetPadding(uint32_t p_padding);
 	uint32_t GetPadding(void) const;
+	void SetBorderSpace(uint32_t p_space);
+	uint32_t GetBorderSpace(void) const;
 	void SetFirstIndent(int32_t p_first);
 	int32_t GetFirstIndent(void) const;
 	void SetLeftIndent(int32_t p_left);
@@ -295,6 +302,7 @@ private:
 		OXTTextTextAlign text_align;
 		uint32_t border_width;
 		uint32_t padding;
+		uint32_t border_space;
 		int32_t first_indent;
 		int32_t left_indent;
 		int32_t right_indent;
@@ -530,6 +538,20 @@ inline uint32_t RTFState::GetPadding(void) const
 	return m_entries -> padding;
 }
 
+inline void RTFState::SetBorderSpace(uint32_t p_value)
+{
+	if (m_entries == NULL)
+		return;
+	m_entries -> border_space = p_value;
+}
+
+inline uint32_t RTFState::GetBorderSpace(void) const
+{
+	if (m_entries == nil)
+		return 0;
+	return m_entries -> border_space;
+}
+
 inline void RTFState::SetFirstIndent(int32_t p_value)
 {
 	if (m_entries == NULL)
@@ -632,7 +654,7 @@ inline void RTFState::SetMetadata(OXTStringRef p_metadata)
 {
 	if (m_entries == NULL)
 		return;
-    /* UNCHECKED */ OXTStringCopy(p_metadata, m_entries -> metadata);
+    OXTOrTellScript(OXTStringCopy(p_metadata, m_entries -> metadata));
 }
 
 inline OXTStringRef RTFState::GetMetadata(void)
@@ -646,7 +668,7 @@ inline void RTFState::SetParagraphMetadata(OXTStringRef p_metadata)
 {
 	if (m_entries == NULL)
 		return;
-    /* UNCHECKED */ OXTStringCopy(p_metadata, m_entries -> paragraph_metadata);
+    OXTOrTellScript(OXTStringCopy(p_metadata, m_entries -> paragraph_metadata));
 }
 
 inline OXTStringRef RTFState::GetParagraphMetadata(void)
@@ -882,17 +904,14 @@ private:
 	{
 		// OXT-Beyond: more than the capacity can count is as no memory
 		if (p_amount > UINT32_MAX - 4095 - m_frontier)
-			return false;
+			return OXTErrorThrowOutOfMemory();
 
 		uint4 t_new_capacity;
 		t_new_capacity = (m_frontier + p_amount + 4095) & ~4095;
 		
-		void *t_new_base;
-		t_new_base = realloc(m_base, t_new_capacity);
-		if (t_new_base == NULL)
+		if (!OXTMemoryReallocate(m_base, t_new_capacity, m_base))
 			return false;
 
-		m_base = t_new_base;
 		m_capacity = t_new_capacity;
 
 		return true;
@@ -997,6 +1016,14 @@ private:
 	RTFStatus Parse(void);
 	RTFStatus ParseToken(RTFToken& r_token, int4& r_value);
 	RTFStatus ParseDocument(RTFToken p_token, int4 p_value);
+	RTFStatus EndLine(void);
+	RTFStatus EndCell(void);
+	RTFStatus WriteChar(int p_char, OXTTextEncoding p_encoding);
+	RTFStatus WriteUnicodeChar(int4 p_value);
+	void ChangeFont(int4 p_value);
+	void ChangeFontStyle(RTFToken p_token, bool p_turn_off);
+	void ResetParagraphStyle(void);
+	void SetParagraphStyle(RTFToken p_token, int4 p_value);
 	RTFStatus ParseFontTable(RTFToken p_token, int4 p_value);
 	RTFStatus ParseColorTable(RTFToken p_token, int4 p_value);
 
@@ -1006,9 +1033,10 @@ private:
 	RTFStatus ParseListTableLevelText(RTFToken p_token, int4 p_value);
 	RTFStatus ParseListOverrideTable(RTFToken p_token, int4 p_value);
 	RTFStatus ParseListText(RTFToken p_token, int4 p_value);
-	RTFStatus ParseFldInst(RTFToken p_token, int4 p_value);
+	RTFStatus ParseFldInst(RTFToken p_token, int4 p_value, RTFText& x_text);
 	
-	void ProcessField(void);
+	RTFStatus ProcessField(void);
+	RTFStatus ProcessLineMetadata(void);
 
 	RTFStatus Flush(bool p_force = false);
 	RTFStatus Paragraph(void);
@@ -1057,7 +1085,12 @@ private:
 	uint32_t m_list_level;
 	bool m_list_skip;
 
-	char *m_field_inst;
+	// OXT-Beyond: what a field's instruction says, in Unicode
+	RTFText m_field_inst;
+
+	// OXT-Beyond: the metadata of the line that is being read, or nil
+	RTFText m_line_metadata_text;
+	OXTStringRef m_line_metadata;
 
 	static RTFStatus LookupKeyword(const char *p_keyword, int4 p_keyword_length, RTFToken& r_token);
 	static RTFStatus LookupNibble(int p_char, int& r_nibble);

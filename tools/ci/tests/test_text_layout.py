@@ -25,6 +25,7 @@ check finds it.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,13 +36,26 @@ CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
 SOURCE = os.path.join(REPO, 'engine', 'src', 'coretextlayout.mm')
 
-# What the file includes of the engine, as much of it as it needs
+# What the file includes of the engine, as much of it as it needs (and its class
+# for arrays, as it is)
 PREFIX = '''#pragma once
+#include <assert.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <new>
+using std::nothrow;
+#ifndef nil
+#define nil nullptr
+#endif
+#define ATTRIBUTE_UNUSED __attribute__((unused))
+#define OXTAssert(x) assert(x)
 typedef uint16_t unichar_t;
 struct OXTFontStruct { void *fid; };
 template <class T, class U> inline T OXTMin(T a, U b) { return a < b ? a : T(b); }
 template <class T, class U> inline T OXTMax(T a, U b) { return a > b ? a : T(b); }
+inline bool OXTErrorThrowOutOfMemory(void) { return false; }
+template <typename T> class OXTAutoPointer;
+%s
 '''
 
 # The faults that it had: what is right, what was there, and what is said of it
@@ -62,18 +76,54 @@ def read(*parts):
         return f.read()
 
 
+def prefix():
+    header = read('libfoundation', 'include', 'foundation-auto.h')
+    start = header.index('template<typename T> class OXTAutoPointer<T[]>')
+    return PREFIX % header[start:header.index('\n};\n', start) + 4]
+
+
 class TheFile(unittest.TestCase):
     def test_each_fault_can_be_put_back(self):
         source = read('engine', 'src', 'coretextlayout.mm')
         for name, right, _, _ in FAULTS:
             self.assertEqual(source.count(right), 1, name)
 
+    @unittest.skipIf(sys.platform == 'win32', "the runner's Clang is older than its C++ headers want")
+    @unittest.skipUnless(shutil.which('g++') or shutil.which('clang++'), 'needs a C++ compiler')
+    def test_what_the_check_has_of_the_engine_is_all_that_the_file_uses(self):
+        # (the file itself is built on a Mac only: this says on Linux too that a name is missing)
+        names = set(re.findall(r'\bOXT(?!TextLayout)\w+', re.sub(r'//.*', '', read('engine', 'src', 'coretextlayout.mm'))))
+        for name in names:
+            self.assertRegex(prefix(), r'\b%s\b' % name)
+        with tempfile.TemporaryDirectory(prefix='oxt-text-layout-test-') as work:
+            file = os.path.join(work, 'prefix.cpp')
+            with open(file, 'w', encoding='utf-8') as f:
+                f.write(prefix().replace('#pragma once', '') + '''
+struct Glyph { int index; };
+int main()
+{
+	OXTAutoPointer<bool[]> t_has(new (nothrow) bool[4]());
+	OXTAutoPointer<Glyph[]> t_glyphs(new (nothrow) Glyph[2]);
+	if (!t_has || !t_glyphs)
+		return OXTErrorThrowOutOfMemory();
+	t_has[3] = true;
+	(*t_glyphs)[1].index = 7;
+	return t_has[3] && !t_has[0] && t_glyphs[1].index == 7 ? 0 : 1;
+}
+''')
+            program = os.path.join(work, 'check')
+            built = subprocess.run([shutil.which('clang++') or shutil.which('g++'), '-std=c++17', '-o', program, file],
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            self.assertEqual(built.returncode, 0, built.stdout)
+            self.assertEqual(subprocess.run([program]).returncode, 0)
+
     def test_the_mac_checks_it_when_it_changes(self):
         import yaml
         workflow = yaml.safe_load(read('.github', 'workflows', 'ci-checks-other-os.yml'))
         triggers = workflow[True] if True in workflow else workflow['on']
         for event in ('push', 'pull_request'):
-            for name in ('engine/src/coretextlayout.mm', 'engine/src/textlayout.h'):
+            for name in ('engine/src/coretextlayout.mm', 'engine/src/textlayout.h',
+                         'libfoundation/include/foundation-auto.h'):
                 self.assertIn(name, triggers[event]['paths'])
 
 
@@ -89,7 +139,7 @@ class OnMac(unittest.TestCase):
         """Builds the check with a version of the file, in a folder of its own."""
         folder = os.path.join(self.work, name)
         os.makedirs(folder)
-        for file, text in (('prefix.h', PREFIX), ('unicode.h', ''), ('coretextlayout.mm', source)):
+        for file, text in (('prefix.h', prefix()), ('unicode.h', ''), ('coretextlayout.mm', source)):
             with open(os.path.join(folder, file), 'w', encoding='utf-8') as f:
                 f.write(text)
         shutil.copyfile(os.path.join(REPO, 'engine', 'src', 'textlayout.h'), os.path.join(folder, 'textlayout.h'))

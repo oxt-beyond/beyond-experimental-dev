@@ -108,9 +108,14 @@ mergeInto(LibraryManager.library, {
 		// with UTF-16 encoding.  The length of the result array is
 		// the same as the length of the input string.  The result
 		// must be eventually freed with Module._free().
+		// (0 if there is no memory for it: what is written there is the
+		// engine's own)
 		stringToUTF16: function(str) {
 			var length = str.length;
-			var resultPtr = Module._malloc(length * 2);
+			var resultPtr = Module._malloc(Math.max(length * 2, 1));
+			if (!resultPtr) {
+				return 0;
+			}
 
 			for (var i = 0; i < length; i++) {
 				var codeUnit = str.charCodeAt(i);
@@ -218,10 +223,21 @@ mergeInto(LibraryManager.library, {
 		
 		/*** Byte array conversion ***/
 		
+		// The bytes (a Uint8Array) in a new block of the engine's
+		// memory, which is for the caller to free. 0 if there is no
+		// memory for it
+		bytesToHeap: function(bytes)
+		{
+			var ptr = Module._malloc(Math.max(bytes.length, 1));
+			if (ptr) {
+				Module.HEAPU8.set(bytes, ptr);
+			}
+			return ptr;
+		},
+		
 		dataFromJSUint8Array: function(array)
 		{
-			var memPtr = Module._malloc(array.length);
-			Module.writeArrayToMemory(array, memPtr);
+			var memPtr = LiveCodeUtil.bytesToHeap(array);
 			return Module.ccall('OXTEmscriptenUtilCreateDataWithBytesAndRelease', 'number', ['number', 'number'], [memPtr, array.length]);
 		},
 		

@@ -43,17 +43,21 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 void OXTStack::renumber(OXTCard *card, uint4 newnumber)
 {
-	card->remove
-	(cards);
-	if (cards == NULL || newnumber-- <= 1)
-		card->insertto(cards);
+	// OXT-Beyond: while a group is edited the cards are the saved ones. The card came among
+	// what is there for the editing, and was gone when that ended.
+	if (iscardofediting(card))
+		return;
+	OXTCard*& t_cards = editing != NULL ? savecards : cards;
+	card->remove(t_cards);
+	if (t_cards == NULL || newnumber-- <= 1)
+		card->insertto(t_cards);
 	else
 	{
-		OXTCard *cptr = cards;
+		OXTCard *cptr = t_cards;
 		while (--newnumber)
 		{
 			cptr = cptr->next();
-			if (cptr->next() == cards)
+			if (cptr->next() == t_cards)
 				break;
 		}
 		cptr->append(card);
@@ -71,6 +75,10 @@ void OXTStack::appendcard(OXTCard *cptr)
 		curcard->append(cptr);
 		OXTCardGetHost()->GoTo(this, cptr);
 	}
+	// What is in the groups of a card gets its id when the card opens, which it does not in a
+	// stack that is not open
+	if (!cptr->isdeleted())
+		cptr->ensureids();
 	cptr->message(OXTM_new_card);
 }
 
@@ -191,6 +199,12 @@ void OXTStack::removecontrol(OXTControl *optr)
 		optr->remove(controls);
 }
 
+// (A background that is on no card is with the stack alone)
+void OXTStack::relayercontrol_remove(OXTControl *p_control)
+{
+	removecontrol(p_control);
+}
+
 // (It goes to the card that is open)
 void OXTStack::takecontrol(OXTControl *p_control)
 {
@@ -246,8 +260,17 @@ OXTGroup *OXTStack::getgroupwith(OXTControl *p_control)
 bool OXTStack::isingroup(OXTObject *p_object, OXTObject *p_group)
 {
 	OXTObject *t_object = p_object;
-	while (t_object != nullptr && t_object->gettype() >= CT_GROUP)
+	bool t_was_edited = false;
+	while (t_object != nullptr)
 	{
+		// (While a group is edited, what is in it is on a card of its own)
+		if (!t_was_edited && iscardofediting(t_object))
+		{
+			t_was_edited = true;
+			t_object = editing;
+		}
+		if (t_object->gettype() < CT_GROUP)
+			return false;
 		if (t_object == p_group)
 			return true;
 		OXTGroup *t_owner = nullptr;
@@ -297,7 +320,9 @@ static void removefromcardsof(OXTCard *p_cards, OXTGroup *p_group, OXTCard *p_ex
 		}
 		else
 			cptr->removeid(p_group->getid());
+		// (The cards are a ring)
 		cptr = cptr->next();
+		OXTAssert(cptr != nil);
 	}
 	while (cptr != p_cards);
 }
@@ -345,11 +370,6 @@ void OXTStack::leaveedit()
 		OXTMessagesLocked t_locked;
 		OXTCardGetHost()->StopEditing(this);
 	}
-}
-
-bool OXTStack::iscardofediting(OXTObject *p_card)
-{
-	return editing != NULL && p_card == curcard;
 }
 
 // Whether the editing of a group needs an object to go on, and to end

@@ -1071,6 +1071,133 @@ a popup of an object, with the mouse over no stack
   the window of Dialog: is gone
   on the screen, from the front: Main, the page
 
+a popup with a button, and a user clicks that
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  done: dispatch "windowCheckPopup" to card 1 of stack "Main" with "Third", "50,100"
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 50,100, frame 0,0,0,0, mode 8
+  open are Third,Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Third: 200x120 at 50,100, no title bar, layer 3
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Third, Other, Main, the page
+  --
+  focusIn of Third
+  mouseDown(1) of Third
+  mouseUp(1) of Third
+  Inside 100,30
+  suspendStack of Third
+  focusOut of Third
+  closeCard of Third
+  closeStack of Third
+  a script sees Third: 200x120 at 50,100, closed
+  open are Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Third: is gone
+  on the screen, from the front: Other, Main, the page
+  --
+  focusOut of Other
+  mouseDown(1) of Other
+  mouseUp(1) of Other
+
+a popup of a stack itself, and a user clicks in another
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  done: dispatch "windowCheckPopup" to stack "Main" with "Third", "50,100"
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 50,100, frame 0,0,0,0, mode 8
+  open are Third,Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Third: 200x120 at 50,100, no title bar, layer 3
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Third, Other, Main, the page
+  --
+  closeCard of Third
+  closeStack of Third
+  a script sees Third: 200x120 at 50,100, closed
+  open are Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Third: is gone
+  on the screen, from the front: Other, Main, the page
+  --
+  focusOut of Other
+  mouseDown(1) of Other
+  mouseUp(1) of Other
+  --
+  rawKeyDown(97) of Other
+
+a popup that is a palette by now, and a user closes it
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  done: popup stack "Third" at 250,200
+  closeCard of Third
+  closeStack of Third
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 250,200, frame 1,23,1,1, mode 4
+  open are Third,Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is that of Third
+  the window of Third: 200x120 at 250,200, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  the window of the page: 1280x1024 at 0,0, the page's canvas, its middle is 240,240,240
+  on the screen, from the front: Third, Main, the page
+  --
+  suspendStack of Main
+  focusOut of Main
+  closeStackRequest of Third
+  suspendStack of Third
+  focusOut of Third
+  closeCard of Third
+  closeStack of Third
+  focusOut of Third
+  resumeStack of Main
+  a script sees Third: 200x120 at 250,200, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Third: is gone
+  on the screen, from the front: Main, the page
+  --
+  rawKeyDown(97) of Main
+  --
+  deleteStack of Third
+  rawKeyDown(98) of Main
+  a script sees Third: 
+
 a user moves a palette
   preOpenStack of Main
   preOpenCard of Main

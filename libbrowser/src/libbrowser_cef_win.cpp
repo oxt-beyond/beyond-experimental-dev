@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <algorithm>
 #include <list>
+#include <memory>
 #include <string>
 
 #include "libbrowser_win.rc.h"
@@ -53,6 +54,8 @@ public:
 	
 	bool GetHWND(HWND &r_hwnd);
 
+	bool HasMessageWindow() const { return m_message_window != nil; }
+
 	virtual void PlatformConfigureWindow(CefWindowInfo &r_info);
 
 	virtual bool PlatformGetNativeLayer(void *&r_layer);	
@@ -73,8 +76,8 @@ private:
 	bool CreateMessageWindow();
 	bool DestroyMessageWindow();
 
-	bool PostBrowserNavigationEvent(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error);
-	bool PostJavaScriptCall(const char *p_handler, OXTBrowserListRef p_params);
+	void PostBrowserNavigationEvent(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error);
+	void PostJavaScriptCall(const char *p_handler, OXTBrowserListRef p_params);
 
 	// OXT-Beyond: the login box, used on the engine's thread only
 	void AddAuthRequest(const OXTCefAuthRequest &p_request);
@@ -100,13 +103,14 @@ private:
 
 bool OXTCefPlatformCreateBrowser(void *p_display, void *p_parent_view, OXTCefBrowserBase *&r_browser)
 {
-	OXTCefWin32Browser *t_browser;
-	t_browser = new (nothrow) OXTCefWin32Browser((HWND)p_parent_view);
+	OXTBrowserAuto<OXTCefWin32Browser *> t_browser;
+	&t_browser = new (nothrow) OXTCefWin32Browser((HWND)p_parent_view);
 
-	if (t_browser == nil)
+	// (without the window for its messages the stack would hear nothing of it)
+	if (*t_browser == nil || !t_browser->HasMessageWindow())
 		return false;
 
-	r_browser = t_browser;
+	r_browser = t_browser.Take();
 
 	return true;
 }
@@ -279,7 +283,7 @@ void OXTCefWin32Browser::OnJavaScriptCall(const char *p_handler, OXTBrowserListR
 {
 	PostJavaScriptCall(p_handler, p_params);
 }
-	
+
 ////////////////////////////////////////////////////////////////////////////////
 
 HINSTANCE OXTWin32BrowserGetHINSTANCE();
@@ -317,15 +321,50 @@ bool OXTCefWin32Browser::CreateMessageWindow()
 	return m_message_window != nil;
 }
 
+struct OXTCefBrowserNavigationEvent
+{
+	OXTBrowserNavigationEventType type;
+	OXTBrowserNavigationState state;
+	bool frame;
+	OXTBrowserAutoString url;
+	OXTBrowserAutoString error;
+};
+
+struct OXTCefBrowserJavaScriptCallEvent
+{
+	OXTBrowserAutoString handler;
+	OXTBrowserAutoList params;
+};
+
+// Takes what a message brought from the message, which owns it
+template<typename T> static std::unique_ptr<T> OXTCefWin32TakeEvent(WPARAM p_wparam)
+{
+	return std::unique_ptr<T>(reinterpret_cast<T*>(p_wparam));
+}
+
 bool OXTCefWin32Browser::DestroyMessageWindow()
 {
 	if (m_message_window == nil)
 		return true;
 
-	// OXT-Beyond: requests that came too late. Letting go of one cancels it.
+	// OXT-Beyond: what came too late, which the window would leave in memory. Letting go of a
+	// request for a login cancels it.
 	MSG t_message;
-	while (PeekMessageW(&t_message, m_message_window, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, PM_REMOVE | PM_QS_POSTMESSAGE))
-		delete reinterpret_cast<OXTCefAuthRequest*>(t_message.wParam);
+	while (PeekMessageW(&t_message, m_message_window, OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, PM_REMOVE | PM_QS_POSTMESSAGE))
+		switch (t_message.message)
+		{
+		case OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT:
+			OXTCefWin32TakeEvent<OXTCefBrowserNavigationEvent>(t_message.wParam);
+			break;
+
+		case OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL:
+			OXTCefWin32TakeEvent<OXTCefBrowserJavaScriptCallEvent>(t_message.wParam);
+			break;
+
+		case OXTCEFWIN32_MESSAGE_AUTH_REQUEST:
+			OXTCefWin32TakeEvent<OXTCefAuthRequest>(t_message.wParam);
+			break;
+		}
 
 	if (!DestroyWindow(m_message_window))
 		return false;
@@ -334,131 +373,39 @@ bool OXTCefWin32Browser::DestroyMessageWindow()
 	return true;
 }
 
-struct OXTCefBrowserNavigationEvent
+void OXTCefWin32Browser::PostBrowserNavigationEvent(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error)
 {
-	OXTBrowserNavigationEventType type;
-	OXTBrowserNavigationState state;
-	bool frame;
-	char *url;
-	char *error;
-};
-
-struct OXTCefBrowserJavaScriptCallEvent
-{
-	char *handler;
-	OXTBrowserListRef params;
-};
-
-void OXTCefBrowserNavigationEventDestroy(OXTCefBrowserNavigationEvent *p_event)
-{
-	if (p_event != nil)
+	std::unique_ptr<OXTCefBrowserNavigationEvent> t_event(new (nothrow) OXTCefBrowserNavigationEvent);
+	if (t_event == nil ||
+		(p_url != nil && !OXTCStringClone(p_url, &t_event->url)) ||
+		(p_error != nil && !OXTCStringClone(p_error, &t_event->error)))
 	{
-		if (p_event->url != nil)
-			OXTCStringFree(p_event->url);
-		if (p_event->error != nil)
-			OXTCStringFree(p_event->error);
-
-		OXTBrowserMemoryDelete(p_event);
+		OXTBrowserTellNoMemory();
+		return;
 	}
+
+	t_event->type = p_type;
+	t_event->state = p_state;
+	t_event->frame = p_frame;
+
+	// (The window's procedure owns it from now on)
+	if (PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT, (WPARAM)t_event.get(), 0))
+		t_event.release();
 }
 
-bool OXTCefBrowserNavigationEventCreate(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error, OXTCefBrowserNavigationEvent *&r_event)
+void OXTCefWin32Browser::PostJavaScriptCall(const char *p_handler, OXTBrowserListRef p_params)
 {
-	bool t_success;
-	t_success = true;
-
-	OXTCefBrowserNavigationEvent *t_event;
-	t_event = nil;
-
-	t_success = OXTBrowserMemoryNew(t_event);
-
-	if (t_success && p_url != nil)
-		t_success = OXTCStringClone(p_url, t_event->url);
-
-	if (t_success && p_error != nil)
-		t_success = OXTCStringClone(p_error, t_event->error);
-
-	if (t_success)
+	std::unique_ptr<OXTCefBrowserJavaScriptCallEvent> t_event(new (nothrow) OXTCefBrowserJavaScriptCallEvent);
+	if (t_event == nil || !OXTCStringClone(p_handler, &t_event->handler))
 	{
-		t_event->type = p_type;
-		t_event->state = p_state;
-		t_event->frame = p_frame;
-
-		r_event = t_event;
-	}
-	else
-		OXTCefBrowserNavigationEventDestroy(t_event);
-
-	return t_success;
-}
-
-void OXTCefBrowserJavaScriptCallEventDestroy(OXTCefBrowserJavaScriptCallEvent *p_event)
-{
-	if (p_event != nil)
-	{
-		if (p_event->handler != nil)
-			OXTCStringFree(p_event->handler);
-		if (p_event->params != nil)
-			OXTBrowserListRelease(p_event->params);
-
-		OXTBrowserMemoryDelete(p_event);
-	}
-}
-
-bool OXTCefBrowserJavaScriptCallEventCreate(const char *p_handler, OXTBrowserListRef p_params, OXTCefBrowserJavaScriptCallEvent *&r_event)
-{
-	bool t_success;
-	t_success = true;
-
-	OXTCefBrowserJavaScriptCallEvent *t_event;
-	t_event = nil;
-
-	t_success = OXTBrowserMemoryNew(t_event);
-
-	if (t_success)
-		t_success = OXTCStringClone(p_handler, t_event->handler);
-
-	if (t_success)
-	{
-		t_event->params = OXTBrowserListRetain(p_params);
-		r_event = t_event;
-	}
-	else
-		OXTCefBrowserJavaScriptCallEventDestroy(t_event);
-
-	return t_success;
-}
-
-bool OXTCefWin32Browser::PostBrowserNavigationEvent(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error)
-{
-	OXTCefBrowserNavigationEvent *t_event;
-	t_event = nil;
-	if (!OXTCefBrowserNavigationEventCreate(p_type, p_state, p_frame, p_url, p_error, t_event))
-		return false;
-
-	if (!PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT, (WPARAM)t_event, 0))
-	{
-		OXTCefBrowserNavigationEventDestroy(t_event);
-		return false;
+		OXTBrowserTellNoMemory();
+		return;
 	}
 
-	return true;
-}
+	&t_event->params = OXTBrowserListRetain(p_params);
 
-bool OXTCefWin32Browser::PostJavaScriptCall(const char *p_handler, OXTBrowserListRef p_params)
-{
-	OXTCefBrowserJavaScriptCallEvent *t_event;
-	t_event = nil;
-	if (!OXTCefBrowserJavaScriptCallEventCreate(p_handler, p_params, t_event))
-		return false;
-
-	if (!PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL, (WPARAM)t_event, 0))
-	{
-		OXTCefBrowserJavaScriptCallEventDestroy(t_event);
-		return false;
-	}
-
-	return true;
+	if (PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL, (WPARAM)t_event.get(), 0))
+		t_event.release();
 }
 
 LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p_wparam, LPARAM p_lparam)
@@ -470,8 +417,7 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 	{
 	case OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT:
 		{
-			OXTCefBrowserNavigationEvent *t_event;
-			t_event = reinterpret_cast<OXTCefBrowserNavigationEvent*>(p_wparam);
+			std::unique_ptr<OXTCefBrowserNavigationEvent> t_event = OXTCefWin32TakeEvent<OXTCefBrowserNavigationEvent>(p_wparam);
 
 			OXTBrowserEventHandler *t_event_handler;
 			t_event_handler = t_browser->GetEventHandler();
@@ -484,19 +430,19 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 					switch (t_event->state)
 					{
 					case kOXTBrowserNavigationStateBegin:
-						t_event_handler->OnNavigationBegin(t_browser, t_event->frame, t_event->url);
+						t_event_handler->OnNavigationBegin(t_browser, t_event->frame, *t_event->url);
 						break;
 
 					case kOXTBrowserNavigationStateComplete:
-						t_event_handler->OnNavigationComplete(t_browser, t_event->frame, t_event->url);
+						t_event_handler->OnNavigationComplete(t_browser, t_event->frame, *t_event->url);
 						break;
 
 					case kOXTBrowserNavigationStateFailed:
-						t_event_handler->OnNavigationFailed(t_browser, t_event->frame, t_event->url, t_event->error);
+						t_event_handler->OnNavigationFailed(t_browser, t_event->frame, *t_event->url, *t_event->error);
 						break;
 
 					case kOXTBrowserNavigationStateUnhandled:
-						t_event_handler->OnNavigationRequestUnhandled(t_browser, t_event->frame, t_event->url);
+						t_event_handler->OnNavigationRequestUnhandled(t_browser, t_event->frame, *t_event->url);
 						break;
 					}
 					break;
@@ -505,50 +451,42 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 					switch (t_event->state)
 					{
 					case kOXTBrowserNavigationStateBegin:
-						t_event_handler->OnDocumentLoadBegin(t_browser, t_event->frame, t_event->url);
+						t_event_handler->OnDocumentLoadBegin(t_browser, t_event->frame, *t_event->url);
 						break;
 
 					case kOXTBrowserNavigationStateComplete:
-						t_event_handler->OnDocumentLoadComplete(t_browser, t_event->frame, t_event->url);
+						t_event_handler->OnDocumentLoadComplete(t_browser, t_event->frame, *t_event->url);
 						break;
 
 					case kOXTBrowserNavigationStateFailed:
-						t_event_handler->OnDocumentLoadFailed(t_browser, t_event->frame, t_event->url, t_event->error);
+						t_event_handler->OnDocumentLoadFailed(t_browser, t_event->frame, *t_event->url, *t_event->error);
 						break;
 					}
 					break;
 				}
 			}
-
-			OXTCefBrowserNavigationEventDestroy(t_event);
 		}
 		break;
 
 	case OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL:
 		{
-			OXTCefBrowserJavaScriptCallEvent *t_event;
-			t_event = reinterpret_cast<OXTCefBrowserJavaScriptCallEvent*>(p_wparam);
+			std::unique_ptr<OXTCefBrowserJavaScriptCallEvent> t_event = OXTCefWin32TakeEvent<OXTCefBrowserJavaScriptCallEvent>(p_wparam);
 
 			OXTBrowserJavaScriptHandler *t_handler;
 			t_handler = t_browser->GetJavaScriptHandler();
 
 			if (t_handler != nil)
 			{
-				t_handler->OnJavaScriptCall(t_browser, t_event->handler, t_event->params);
+				t_handler->OnJavaScriptCall(t_browser, *t_event->handler, *t_event->params);
 			}
-
-			OXTCefBrowserJavaScriptCallEventDestroy(t_event);
 		}
 		break;
 
 	case OXTCEFWIN32_MESSAGE_AUTH_REQUEST:
 		{
-			OXTCefAuthRequest *t_request;
-			t_request = reinterpret_cast<OXTCefAuthRequest*>(p_wparam);
+			std::unique_ptr<OXTCefAuthRequest> t_request = OXTCefWin32TakeEvent<OXTCefAuthRequest>(p_wparam);
 
 			t_browser->AddAuthRequest(*t_request);
-
-			delete t_request;
 		}
 		break;
 
@@ -623,17 +561,13 @@ HINSTANCE OXTWin32BrowserGetHINSTANCE()
 
 bool OXTCefWin32Browser::PlatformRequestAuthCredentials(const OXTCefAuthRequest &p_request)
 {
-	OXTCefAuthRequest *t_request;
-	t_request = new (nothrow) OXTCefAuthRequest(p_request);
-	if (t_request == nil)
+	// (Where there is no memory for it, the page goes on without a login)
+	std::unique_ptr<OXTCefAuthRequest> t_request(new (nothrow) OXTCefAuthRequest(p_request));
+	if (t_request == nil ||
+		!PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, (WPARAM)t_request.get(), 0))
 		return false;
 
-	if (!PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, (WPARAM)t_request, 0))
-	{
-		delete t_request;
-		return false;
-	}
-
+	t_request.release();
 	return true;
 }
 

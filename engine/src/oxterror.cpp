@@ -100,14 +100,14 @@ void OXTError::add(uint2 id, uint2 line, uint2 pos)
 void OXTError::add(uint2 id, uint2 line, uint2 pos, const char *msg)
 {
     OXTAutoStringRef t_string;
-    OXTStringCreateWithCString(msg, &t_string);
+    OXTMust(OXTStringCreateWithCString(msg, &t_string));
 	add(id, line, pos, *t_string);
 }
 
 void OXTError::add(uint2 id, uint2 line, uint2 pos, uint32_t v)
 {
 	char t_buffer[U4L];
-	sprintf(t_buffer, "%u", v);
+	snprintf(t_buffer, sizeof(t_buffer), "%u", v);
 	add(id, line, pos, t_buffer);
 }
 
@@ -122,10 +122,9 @@ void OXTError::add(uint2 id, uint2 line, uint2 pos, OXTValueRef n)
 	bool t_is_no_memory = this == OXTeerror && isempty() && id != EE_NO_MEMORY && OXTNoMemoryIsWhy();
 
     OXTAutoStringRef t_string;
-    if (n != nil)
-		OXTValueConvertToStringForSave(n, &t_string);
-    OXTStringRef t_token;
-    t_token = n != nil ? *t_string : kOXTEmptyString;
+    OXTStringRef t_token = kOXTEmptyString;
+    if (n != nil && OXTValueConvertToStringForSave(n, &t_string))
+        t_token = *t_string;
     
     if (OXTErrorsLocked::Any())
     {
@@ -152,30 +151,31 @@ void OXTError::doadd(uint2 id, uint2 line, uint2 pos, OXTStringRef p_token)
     OXTAutoStringRef newerror;
     
 	if (OXTStringIsEmpty(p_token))
-		/* UNCHECKED */ OXTStringFormat(&newerror, "%d,%d,%d", id, line, pos);
+		OXTMust(OXTStringFormat(&newerror, "%d,%d,%d", id, line, pos));
 	else
 	{
-        OXTStringRef t_line = nil;
         uindex_t t_newline;
-        if (OXTStringFirstIndexOfChar(p_token, '\n', 0, kOXTCompareExact, t_newline))
-            /* UNCHECKED */ OXTStringCopySubstring(p_token, OXTRangeMake(0, t_newline), t_line);
+        if (!OXTStringFirstIndexOfChar(p_token, '\n', 0, kOXTCompareExact, t_newline))
+            t_newline = OXTStringGetLength(p_token);
 
-		/* UNCHECKED */ OXTStringFormat(&newerror, "%d,%d,%d,%@", id, line, pos, t_line != nil ? t_line : p_token);
-        
-        OXTValueRelease(t_line);
+        // (Without memory for what a long one says, the number has to do)
+        OXTRange t_line = OXTRangeMake(0, t_newline);
+		if (!OXTStringFormat(&newerror, "%d,%d,%d,%*@", id, line, pos, &t_line, p_token))
+			OXTMust(OXTStringFormat(&newerror, "%d,%d,%d", id, line, pos));
 	}
     if (!OXTStringIsEmpty(*buffer))
-        /* UNCHECKED */ OXTStringAppendChar(*buffer, '\n');
+        (void)OXTStringAppendChar(*buffer, '\n');
     
-	/* UNCHECKED */ OXTStringAppend(*buffer, *newerror);
+	// (What there is no memory to add is left out. The first lines say what went wrong.)
+	(void)OXTStringAppend(*buffer, *newerror);
 	depth += 1;
 }
 
 void OXTError::append(OXTError& p_other)
 {
-	/* UNCHECKED */ OXTStringAppendFormat(*buffer,
-                                         OXTStringIsEmpty(*buffer) ? "%@" : "\n%@",
-                                         *p_other.buffer);
+	(void)OXTStringAppendFormat(*buffer,
+                               OXTStringIsEmpty(*buffer) ? "%@" : "\n%@",
+                               *p_other.buffer);
 }
 
 void OXTError::appendchain(OXTError& p_other)
@@ -192,10 +192,25 @@ void OXTError::appendchain(OXTError& p_other)
 	depth += p_other.depth;
 }
 
-void OXTError::copyfrom(OXTError& p_other)
+// Say what p_text says. Without memory for that, it is that there was none
+void OXTError::setbuffer(OXTStringRef p_text)
 {
     buffer.Reset();
-    /* UNCHECKED */ OXTStringMutableCopy(*p_other.buffer, &buffer);
+    if (OXTStringMutableCopy(p_text, &buffer))
+        return;
+
+    OXTMust(OXTStringCreateMutable(0, &buffer) &&
+            OXTStringAppendFormat(*buffer, "%d,0,0", nomemory()));
+}
+
+int OXTError::nomemory(void) const
+{
+	return this == OXTperror ? int(PE_OUTOFMEMORY) : int(EE_NO_MEMORY);
+}
+
+void OXTError::copyfrom(OXTError& p_other)
+{
+    setbuffer(*p_other.buffer);
 	errorline = p_other.errorline;
 	errorpos = p_other.errorpos;
 	errorowner = p_other.errorowner;
@@ -205,14 +220,15 @@ void OXTError::copyfrom(OXTError& p_other)
 
 void OXTError::copystringref(OXTStringRef s, Boolean t)
 {
-    buffer.Reset();
-    /* UNCHECKED */ OXTStringMutableCopy(s, &buffer);
+    setbuffer(s);
 	thrown = t;
 }
 
 bool OXTError::copyasstringref(OXTStringRef &r_string)
 {
-	return OXTStringCopy(*buffer, r_string);
+	// (Without memory for what it says, it is that there was none)
+	return OXTStringCopy(*buffer, r_string) ||
+		OXTStringFormat(r_string, "%d,0,0", nomemory());
 }
 
 void OXTError::clear()
@@ -220,7 +236,7 @@ void OXTError::clear()
 	seterrorloc(0, 0);
 	depth = 0;
     buffer.Reset();
-    /* UNCHECKED */ OXTStringCreateMutable(0, &buffer);
+    OXTMust(OXTStringCreateMutable(0, &buffer));
 	thrown = False;
 	if (this == OXTeerror)
 		s_object = nil;
@@ -230,6 +246,13 @@ void OXTError::geterrorloc(uint2 &line, uint2 &pos)
 {
 	line = errorline;
 	pos = errorpos;
+}
+
+bool OXTError::saysnomemory(void) const
+{
+	char t_line[I4L + 1];
+	snprintf(t_line, sizeof(t_line), "%d,", nomemory());
+	return !thrown && OXTStringBeginsWithCString(*buffer, (const char_t *)t_line, kOXTStringOptionCompareExact);
 }
 
 void OXTError::adderrorowner(const OXTObjectHandle &p_owner)
@@ -268,6 +291,11 @@ void OXTErrorKeyCapture::Begin(void)
 
 void OXTErrorKeyCapture::End(bool p_success)
 {
+	// (A sort goes on without a key whose function fails, but not for want of memory. It sees
+	// that with OXTNoMemoryIsWhy.)
+	if (!p_success && (OXTNoMemoryIsWhy() || m_current . saysnomemory()))
+		OXTNoMemoryTellScript();
+
 	if (!p_success && !m_have_first && !m_current . isempty())
 	{
 		m_first . copyfrom(m_current);

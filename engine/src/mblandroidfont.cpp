@@ -219,15 +219,9 @@ void OXTAndroidCustomFontsLoad()
 
 static bool load_custom_font_file_into_buffer_from_path(OXTStringRef p_path, OXTDataRef &r_data)
 {
-	bool t_success;
-	t_success = true;
-	
 	OXTAutoStringRef t_font_path;
-	
-	if (t_success)
-		t_success = OXTStringFormat(&t_font_path, "%@/%@%@", OXTStartupGetEnginePath(), s_font_folder, p_path);
-	
-	return OXTS_loadbinaryfile(*t_font_path, r_data);
+	return OXTStringFormat(&t_font_path, "%@/%@%@", OXTStartupGetEnginePath(), s_font_folder, p_path) &&
+		OXTS_loadbinaryfile(*t_font_path, r_data);
 }
 
 static bool create_custom_font_from_path(OXTStringRef p_path, FT_Library p_library, OXTCustomFont *&r_custom_font)
@@ -247,7 +241,7 @@ static bool create_custom_font_from_path(OXTStringRef p_path, FT_Library p_libra
 		t_success = OXTMemoryNew(t_font);
 	
 	if (t_success)
-		t_success = OXTFreeTypeGetFontInfoFromData(p_library, *t_buffer, t_font->name, t_font->family, t_font->style);
+		t_success = OXTFreeTypeGetFontInfoFromData(p_library, *t_buffer, t_font->name, t_font->family, t_font->style, t_font->distance_from_plain);
 
 	if (t_success)
 	{
@@ -310,24 +304,22 @@ void *OXTFontTextGetHandle(OXTNameRef p_name, OXTFontStyle p_style, OXTFontStruc
 
 void *android_font_create(OXTStringRef name, uint32_t size, bool bold, bool italic)
 {
-	OXTSkiaFont *t_font = nil;
-	
-	if (OXTMemoryNew(t_font))
+	OXTSkiaFont *t_font;
+	OXTMust(OXTMemoryNew(t_font));
+
+	t_font -> typeface = nil;
+	// MM-2012-03-06: Check to see if we have a custom font of the given style and name available
+	if (!create_font_face_from_custom_font_name_and_style(name, bold, italic, t_font->typeface))
 	{
-		t_font -> typeface = nil;
-		// MM-2012-03-06: Check to see if we have a custom font of the given style and name available
-		if (!create_font_face_from_custom_font_name_and_style(name, bold, italic, t_font->typeface))
-		{
-			// AL-2014-09-10: [[ Bug 13335 ]] If the font does not exist, fall back to the default family
-			//  but retain the styling.
-			if (!OXTSkiaTypefaceCreateWithName(name, bold, italic, t_font->typeface))
-				OXTSkiaTypefaceCreateWithName(nil, bold, italic, t_font->typeface);
-		}
-		
-		OXTAssert(t_font->typeface != NULL);
-		t_font->size = size;
+		// AL-2014-09-10: [[ Bug 13335 ]] If the font does not exist, fall back to the default family
+		//  but retain the styling.
+		if (!OXTSkiaTypefaceCreateWithName(name, bold, italic, t_font->typeface))
+			OXTSkiaTypefaceCreateWithName(nil, bold, italic, t_font->typeface);
 	}
-	
+
+	OXTAssert(t_font->typeface != NULL);
+	t_font->size = size;
+
 	return t_font;
 }
 
@@ -343,7 +335,8 @@ void android_font_get_metrics(void *font, float& a, float& d, float& leading, fl
 {
 	OXTSkiaFont *t_font = (OXTSkiaFont*)font;
 	
-	/* UNCHECKED */ OXTSkiaTypefaceGetMetrics(t_font->typeface, t_font->size, a, d, leading, xheight);
+	if (!OXTSkiaTypefaceGetMetrics(t_font->typeface, t_font->size, a, d, leading, xheight))
+		a = d = leading = xheight = 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

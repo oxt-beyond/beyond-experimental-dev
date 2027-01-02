@@ -29,7 +29,6 @@ local sRead, sError, sOpened, sClosed, sCame
 on TestSetup
    local tProgram
    TestSkipIfNot "platform", "Linux"
-   TestSkipIf "environment", "server"
    if shell("python3 -c 'import ssl; print(1)' 2>/dev/null && openssl version >/dev/null 2>&1 && echo 2") is not (1 & return & 2 & return) then
       TestSkip "encrypted connections", "no python3 with ssl, or no openssl command"
       exit to top
@@ -211,6 +210,20 @@ on TestUntrusted
    TestAssert "and the script is told whose certificate it is", "Test authority" is in tSaid and "Error with certificate" is in tSaid
    TestAssertIs "without verification it is taken", _Connect(tServer, "without verification"), "hello" & lf & "GOOD MORNING" & lf
 end TestUntrusted
+
+-- A list with more lines than 16 bits can count. The second of them has no file
+on TestVeryManyCertificates
+   local tLines, tSaid
+   put "no-such-file" & return into tLines
+   repeat 17 times
+      put tLines after tLines
+   end repeat
+   set the sslCertificates to sFolder & "/authority.pem" & return & tLines
+   put _Connect(_Server("IP:127.0.0.1", "tls"), "with verification") into tSaid
+   TestAssert "the script is told which has no file:" && _Line(tSaid), tSaid begins with "error: " and "no-such-file" is in tSaid
+   _Trust
+   TestAssertIs "a short list is read again", _Connect(_Server("IP:127.0.0.1", "tls"), "with verification"), "hello" & lf & "GOOD MORNING" & lf
+end TestVeryManyCertificates
 
 private command _CheckName pNames, pHost, pTaken
    local tSaid, tServer

@@ -178,6 +178,15 @@ int gif_readFunc(GifFileType *p_gif, GifByteType *p_buffer, int p_byte_count)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// giflib gives this for why it could not read a picture. Where that is memory, and the script gets no picture
+// for it, it is told so. (Always false)
+static bool gif_failed(int p_error)
+{
+	if (p_error == D_GIF_ERR_NOT_ENOUGH_MEM)
+		OXTErrorThrowOutOfMemory();
+	return false;
+}
+
 class OXTGIFImageLoader : public OXTImageLoader
 {
 public:
@@ -229,7 +238,7 @@ bool OXTGIFImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 	t_success = true;
 	
 	if (t_success)
-		t_success = nil != (m_gif = DGifOpen(GetStream(), gif_readFunc, &m_error));
+		t_success = nil != (m_gif = DGifOpen(GetStream(), gif_readFunc, &m_error)) || gif_failed(m_error);
 	
 	if (t_success)
 	{
@@ -260,6 +269,13 @@ bool OXTGIFImageLoader::LoadFrames(OXTBitmapFrame *&r_frames, uint32_t &r_count)
 	OXTBitmapFrame *t_frames = nil;
 
 	t_success = GIF_OK == DGifSlurp(m_gif);
+	
+	// (Without memory for the pixels of an image giflib does not say what it was)
+	if (!t_success)
+	{
+		bool t_is_image = m_gif->Image.Width > 0 && m_gif->Image.Height > 0;
+		gif_failed(m_gif->Error == 0 && t_is_image ? D_GIF_ERR_NOT_ENOUGH_MEM : m_gif->Error);
+	}
 
 	// Fetch the width and height of the virtual canvas.
 	int32_t t_width, t_height;
@@ -424,15 +440,31 @@ struct OXTGIFWriteContext
 {
 	IO_handle stream;
 	uindex_t byte_count;
+	bool failed;
 };
 
 int gif_writeFunc(GifFileType *p_gif, const GifByteType *p_buffer, int p_byte_count)
 {
 	OXTGIFWriteContext *t_context = (OXTGIFWriteContext*)p_gif->UserData;
 	uindex_t t_byte_count = p_byte_count;
-	/* UNCHECKED */ OXTS_write(p_buffer, sizeof(GifByteType), t_byte_count, t_context->stream);
+	// (giflib fails when fewer bytes than it gave are written)
+	if (OXTS_write(p_buffer, sizeof(GifByteType), t_byte_count, t_context->stream) != IO_NORMAL)
+	{
+		t_context->failed = true;
+		return 0;
+	}
 	t_context->byte_count += t_byte_count;
 	return t_byte_count;
+}
+
+// When giflib can't begin a picture, either the file could not be written or there was no memory,
+// which the script is told. (Always false. giflib's own numbers for why it can't write are others
+// with each of its versions)
+static bool gif_not_begun(const OXTGIFWriteContext& p_context)
+{
+	if (!p_context.failed)
+		OXTErrorThrowOutOfMemory();
+	return false;
 }
 
 bool OXTImageEncodeGIF(OXTImageIndexedBitmap *p_indexed, IO_handle p_stream, uindex_t &r_bytes_written)
@@ -455,11 +487,12 @@ bool OXTImageEncodeGIF(OXTImageIndexedBitmap *p_indexed, IO_handle p_stream, uin
 	OXTGIFWriteContext t_context;
 	t_context.stream = p_stream;
 	t_context.byte_count = 0;
+	t_context.failed = false;
 
-	t_success = nil != (t_gif = EGifOpen(&t_context, gif_writeFunc, &t_err));
+	t_success = nil != (t_gif = EGifOpen(&t_context, gif_writeFunc, &t_err)) || gif_not_begun(t_context);
 
 	if (t_success)
-		t_success = nil != (t_colormap = GifMakeMapObject(t_palette_size, nil));
+		t_success = nil != (t_colormap = GifMakeMapObject(t_palette_size, nil)) || gif_not_begun(t_context);
 
 	if (t_success)
 	{
@@ -484,7 +517,7 @@ bool OXTImageEncodeGIF(OXTImageIndexedBitmap *p_indexed, IO_handle p_stream, uin
 				t_colormap->Colors[t_transparent].Blue = 0xFF;
 		}
 
-		t_success = GIF_OK == EGifPutScreenDesc(t_gif, p_indexed->width, p_indexed->height, t_depth, 0, t_colormap);
+		t_success = GIF_OK == EGifPutScreenDesc(t_gif, p_indexed->width, p_indexed->height, t_depth, 0, t_colormap) || gif_not_begun(t_context);
 	}
 
 	if (t_success)

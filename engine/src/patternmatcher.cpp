@@ -33,6 +33,7 @@
 
 #include "foundation-chunk.h"
 #include "patternmatcher.h"
+#include "nomemory.h"
 
 OXTPatternMatcher::OXTPatternMatcher(OXTStringRef p_pattern, OXTStringRef p_string, OXTStringOptions p_options)
 {
@@ -67,8 +68,10 @@ OXTRegexMatcher::OXTRegexMatcher(OXTStringRef p_pattern, OXTStringRef p_string, 
     if (p_options & kOXTStringOptionNormalizeBit)
     {
         OXTAutoStringRef normalized_pattern;
-        OXTStringNormalizedCopyNFC(m_pattern, &normalized_pattern);
-        OXTValueAssign(m_pattern, *normalized_pattern);
+        if (OXTStringNormalizedCopyNFC(m_pattern, &normalized_pattern))
+            OXTValueAssign(m_pattern, *normalized_pattern);
+        else
+            OXTNoMemoryTellScript();
     }
     
     m_compiled = NULL;
@@ -79,8 +82,10 @@ OXTRegexMatcher::OXTRegexMatcher(OXTStringRef p_pattern, OXTArrayRef p_array, OX
     if (m_options & kOXTStringOptionNormalizeBit)
     {
         OXTAutoStringRef t_normalized_pattern;
-        OXTStringNormalizedCopyNFC(m_pattern, &t_normalized_pattern);
-        OXTValueAssign(m_pattern, *t_normalized_pattern);
+        if (OXTStringNormalizedCopyNFC(m_pattern, &t_normalized_pattern))
+            OXTValueAssign(m_pattern, *t_normalized_pattern);
+        else
+            OXTNoMemoryTellScript();
     }
     
     m_compiled = NULL;
@@ -114,8 +119,12 @@ bool OXTRegexMatcher::match(OXTExecContext& ctxt, OXTRange p_range)
     if (m_options == kOXTStringOptionCompareNonliteral || m_options == kOXTStringOptionCompareCaseless)
     {
         OXTAutoStringRef t_string, normalized_source;
-        OXTStringCopySubstring(m_string_source, p_range, &t_string);
-        OXTStringNormalizedCopyNFC(*t_string, &normalized_source);
+        if (!OXTStringCopySubstring(m_string_source, p_range, &t_string) ||
+            !OXTStringNormalizedCopyNFC(*t_string, &normalized_source))
+        {
+            OXTNoMemoryTellScript();
+            return false;
+        }
         return OXTR_exec(m_compiled, *normalized_source, OXTRangeMake(0, OXTStringGetLength(*normalized_source)));
     }
     
@@ -139,7 +148,11 @@ bool OXTRegexMatcher::match(OXTExecContext& ctxt, OXTNameRef p_key, bool p_match
             return false;
     }
         
-    OXTStringNormalizedCopyNFC(*t_string, &t_normalized_source);
+    if (!OXTStringNormalizedCopyNFC(*t_string, &t_normalized_source))
+    {
+        OXTNoMemoryTellScript();
+        return false;
+    }
     return OXTR_exec(m_compiled, *t_normalized_source, OXTRangeMake(0, OXTStringGetLength(*t_normalized_source)));
 }
 

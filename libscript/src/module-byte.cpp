@@ -222,7 +222,7 @@ extern "C" OXT_DLLEXPORT_DEF bool OXTByteRepeatForEachByte(void*& x_iterator, OX
 extern "C" OXT_DLLEXPORT_DEF void
 OXTDataExecRandomBytes (uindex_t p_count, OXTDataRef & r_data)
 {
-	/* UNCHECKED */ OXTSRandomData (p_count, r_data);
+	(void)OXTSRandomData (p_count, r_data);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

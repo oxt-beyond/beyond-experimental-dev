@@ -258,12 +258,19 @@ bool OXTLocaleCreateWithName(OXTStringRef p_name, OXTLocaleRef &r_locale)
         t_name = (const char *)OXTStringGetNativeCharPtr(p_name);
     
     // Create a new ICU locale
-    icu::Locale *t_icu_locale;
-    t_icu_locale = new icu::Locale(t_name, NULL, NULL, NULL);
+    // (ICU has an operator new of its own, which gives nil if there is no memory)
+    OXTAutoPointer<icu::Locale> t_icu_locale = new icu::Locale(t_name, NULL, NULL, NULL);
+    if (!t_icu_locale)
+        return OXTErrorThrowOutOfMemory();
     
     // Convert it into an engine locale
     __OXTLocale *t_locale;
-    t_locale = new (nothrow) __OXTLocale(*t_icu_locale);
+    t_locale = new (nothrow) __OXTLocale(**t_icu_locale);
+    if (t_locale == nil)
+        return OXTErrorThrowOutOfMemory();
+    
+    // (that has it now)
+    t_icu_locale.Release();
     
     // All done
     r_locale = t_locale;
@@ -731,7 +738,7 @@ int32_t OXTTimeZoneGetOffsetAtTime(OXTTimeZoneRef p_tz, OXTAbsoluteTime p_abs)
 //        OXTAutoStringRef t_name;
 //        icu::UnicodeString t_icu_name;
 //        p_tz->m_icu_timezone.getID(t_icu_name);
-//        /* UNCHECKED */ OXTStringCreateWithICUString(t_icu_name, &t_name);
+//        OXTMust(OXTStringCreateWithICUString(t_icu_name, &t_name));
 //        OXTValueAssign(p_tz->m_name, *t_name);
 //    }
 //
@@ -1012,8 +1019,9 @@ uindex_t OXTLocaleBreakIteratorNext(OXTBreakIteratorRef p_iter, uindex_t p_count
 {
     OXTAssert(p_iter != nil);
     
+    // (A count without a sign that is made one with a sign would go backwards)
     int32_t t_result;
-    t_result = p_iter->m_icu_iter.next(p_count);
+    t_result = p_iter->m_icu_iter.next((int32_t)OXTMin(p_count, (uindex_t)INT32_MAX));
     return (t_result == icu::BreakIterator::DONE) ? kOXTLocaleBreakIteratorDone : t_result;
 }
 

@@ -50,7 +50,7 @@ RTFStatus RTFState::Save(void)
 	{
 		t_new_entry = new (nothrow) Entry;
 		if (t_new_entry == NULL)
-			t_status = kRTFStatusOverflow;
+			t_status = kRTFStatusNoMemory;
 	}
 	
 	if (t_status == kRTFStatusSuccess)
@@ -74,6 +74,7 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> text_align = m_entries -> text_align;
 			t_new_entry -> border_width = m_entries -> border_width;
 			t_new_entry -> padding = m_entries -> padding;
+			t_new_entry -> border_space = m_entries -> border_space;
 			t_new_entry -> first_indent = m_entries -> first_indent;
 			t_new_entry -> left_indent = m_entries -> left_indent;
 			t_new_entry -> right_indent = m_entries -> right_indent;
@@ -82,8 +83,8 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> paragraph_background_color = m_entries -> paragraph_background_color;
 			t_new_entry -> border_color = m_entries -> border_color;
 
-            /* UNCHECKED */ OXTStringCopy(m_entries -> metadata, t_new_entry -> metadata);
-            /* UNCHECKED */ OXTStringCopy(m_entries -> paragraph_metadata, t_new_entry -> paragraph_metadata);
+            t_new_entry -> metadata = OXTValueRetain(m_entries -> metadata);
+            t_new_entry -> paragraph_metadata = OXTValueRetain(m_entries -> paragraph_metadata);
             t_new_entry->hyperlink = OXTValueRetain(m_entries -> hyperlink);
 		}
 		else
@@ -104,6 +105,7 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> text_align = kOXTTextTextAlignLeft;
 			t_new_entry -> border_width = 0;
 			t_new_entry -> padding = 0;
+			t_new_entry -> border_space = 0;
 			t_new_entry -> first_indent = 0;
 			t_new_entry -> left_indent = 0;
 			t_new_entry -> right_indent = 0;
@@ -162,6 +164,7 @@ bool RTFState::HasParagraphChanged(void) const
 		return
 			m_entries -> list_style != kOXTTextListStyleNone || m_entries -> list_level != 0 || m_entries -> list_index != 0 ||
 			m_entries -> text_align != kOXTTextTextAlignLeft || m_entries -> border_width != 0 || m_entries -> padding != 0 ||
+			m_entries -> border_space != 0 ||
 			m_entries -> first_indent != 0 || m_entries -> left_indent != 0 || m_entries -> right_indent != 0 ||
 			m_entries -> space_above != 0 || m_entries -> space_below != 0 ||
 			m_entries -> paragraph_background_color != 0xffffffff ||
@@ -174,6 +177,7 @@ bool RTFState::HasParagraphChanged(void) const
 			m_entries -> text_align != m_entries -> previous -> text_align ||
 			m_entries -> border_width != m_entries -> previous -> border_width ||
 			m_entries -> padding != m_entries -> previous -> padding ||
+			m_entries -> border_space != m_entries -> previous -> border_space ||
 			m_entries -> first_indent != m_entries -> previous -> first_indent ||
 			m_entries -> left_indent != m_entries -> previous -> left_indent ||
 			m_entries -> right_indent != m_entries -> previous -> right_indent ||
@@ -221,14 +225,7 @@ RTFStatus RTFFontTable::Define(uint4 p_index, char *p_name, uint4 p_charset)
 
 bool RTFFontTable::Extend(void)
 {
-	Entry *t_new_entries;
-	t_new_entries = (Entry *)realloc(m_entries, sizeof(Entry) * (m_entry_count + 1));
-	if (t_new_entries == NULL)
-		return false;
-	
-	m_entries = t_new_entries;
-
-	return true;
+	return OXTMemoryReallocate(m_entries, sizeof(Entry) * (m_entry_count + 1), m_entries);
 }
 
 bool RTFFontTable::Find(uint4 p_index, uint4& r_location) const
@@ -307,14 +304,7 @@ bool RTFListTable::Get(int4 p_id, uint32_t p_level, OXTTextListStyle& r_style)
 
 bool RTFListTable::Extend(void)
 {
-	Entry *t_new_lists;
-	t_new_lists = (Entry *)realloc(m_lists, sizeof(Entry) * (m_list_count + 1));
-	if (t_new_lists == NULL)
-		return false;
-	
-	m_lists = t_new_lists;
-	
-	return true;
+	return OXTMemoryReallocate(m_lists, sizeof(Entry) * (m_list_count + 1), m_lists);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -373,14 +363,7 @@ bool RTFListOverrideTable::Get(int4 p_id, int4& r_list_id)
 
 bool RTFListOverrideTable::Extend(void)
 {
-	Entry *t_new_overrides;
-	t_new_overrides = (Entry *)realloc(m_overrides, sizeof(Entry) * (m_override_count + 1));
-	if (t_new_overrides == NULL)
-		return false;
-	
-	m_overrides = t_new_overrides;
-	
-	return true;
+	return OXTMemoryReallocate(m_overrides, sizeof(Entry) * (m_override_count + 1), m_overrides);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -410,14 +393,7 @@ RTFStatus RTFColorTable::Define(uint4 p_color)
 
 bool RTFColorTable::Extend(void)
 {
-	uint4 *t_new_colors;
-	t_new_colors = (uint4 *)realloc(m_colors, sizeof(uint4) * (m_color_count + 1));
-	if (t_new_colors == NULL)
-		return false;
-	
-	m_colors = t_new_colors;
-	
-	return true;
+	return OXTMemoryReallocate(m_colors, sizeof(uint4) * (m_color_count + 1), m_colors);
 }
 
 bool RTFText::Flush(void)

@@ -30,6 +30,9 @@
 #include <signal.h>
 #include <sys/resource.h>
 #include <unistd.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #endif
 
 #define GTEST_COUT std::cerr << "[          ] [ INFO ]"
@@ -130,6 +133,16 @@ TEST(memory, no_bytes_need_no_address)
     EXPECT_LT(OXTMemoryCompare(t_bytes, "xxz", 3), 0);
     OXTMemoryClear(t_bytes, 3);
     EXPECT_STREQ(t_bytes, "");
+}
+
+/* OXT-Beyond: the Mac's input methods say "nothing any more" with a text without letters. To a
+ * field that is another thing than nil. */
+TEST(memory, an_array_of_no_elements_has_an_address)
+{
+    OXTAutoArray<unichar_t> t_array;
+    ASSERT_TRUE(t_array.New(0));
+    EXPECT_NE(t_array.Ptr(), nullptr);
+    EXPECT_EQ(t_array.Size(), 0u);
 }
 
 /* OXT-Beyond: OXTAutoMallocPointer owns memory from the C heap, as
@@ -328,7 +341,7 @@ struct Blocks
 };
 
 // From here on this process gets only a little more memory than it has
-static bool limit_memory(void)
+static bool limit_memory(size_t p_more = 32 * 1024 * 1024)
 {
     unsigned long t_pages = 0;
     FILE *t_file = fopen("/proc/self/statm", "r");
@@ -338,7 +351,7 @@ static bool limit_memory(void)
     fclose(t_file);
 
     struct rlimit t_limit;
-    t_limit . rlim_cur = t_limit . rlim_max = t_pages * sysconf(_SC_PAGESIZE) + 32 * 1024 * 1024;
+    t_limit . rlim_cur = t_limit . rlim_max = t_pages * sysconf(_SC_PAGESIZE) + p_more;
     return t_is_read && OXTMemoryRecover() && setrlimit(RLIMIT_AS, &t_limit) == 0;
 }
 
@@ -434,4 +447,230 @@ TEST(memory, small_blocks_have_a_reserve)
     EXPECT_EXIT(_exit(use_reserve()), ::testing::ExitedWithCode(0), "");
     EXPECT_EXIT(_exit(use_reserve_for_new()), ::testing::KilledBySignal(SIGABRT), "There is no memory left");
 }
+
+// A loop that makes small things goes on as long as there is room for cleaning up
+static int stop_while_there_is_room(void)
+{
+    if (!limit_memory())
+        return 1;
+    if (!OXTMemoryHasRoom() || !OXTMemoryHasRoomFor(0) || !OXTMemoryHasRoomFor(8 * 1024 * 1024))
+        return 2;
+
+    // More than there is. This needs none of the reserve
+    if (OXTMemoryHasRoomFor(64 * 1024 * 1024) || !OXTErrorIsOutOfMemoryPending())
+        return 3;
+    OXTErrorReset();
+    if (OXTMemoryHasFailed() && !OXTMemoryRecover())
+        return 4;
+
+    Blocks t_blocks;
+    while (OXTMemoryHasRoom())
+        if (!t_blocks . Add(200))
+            return 5;
+    if (!OXTErrorIsOutOfMemoryPending() || !OXTMemoryHasFailed())
+        return 6;
+    OXTErrorReset();
+    if (OXTMemoryHasRoomFor(1) || OXTMemoryHasRoomFor(1024 * 1024))
+        return 7;
+    OXTErrorReset();
+
+    // (a quarter of the reserve, less what can be in pieces too small)
+    Blocks t_more;
+    while (t_more . count < 3000)
+        if (!t_more . Add(200))
+            return 8;
+
+    t_blocks . Clear();
+    t_more . Clear();
+    if (!OXTMemoryHasRoom() || !OXTMemoryHasRoomFor(8 * 1024 * 1024))
+        return 9;
+    return OXTMemoryRecover() && !OXTMemoryHasFailed() ? 0 : 10;
+}
+
+TEST(memory, a_loop_stops_while_there_is_room)
+{
+    EXPECT_EXIT(_exit(stop_while_there_is_room()), ::testing::ExitedWithCode(0), "");
+}
+
+// Many thousand small blocks were freed, and after them the ones that make a large one together.
+// (The malloc of glibc looks at some of them for each request, and then says that there is none)
+enum class Request { kNew, kLarger, kRoom, kOperatorNew };
+static int find_what_was_freed(Request p_request)
+{
+    void *t_block;
+    Blocks t_kept, t_small, t_large;
+    if (!OXTMemoryAllocate(100, t_block))
+        return 1;
+    for (int i = 0; i < 60000; i++)
+        if (!t_kept . Add(256) || !t_small . Add(256))
+            return 2;
+    for (int i = 0; i < 64; i++)
+        if (!t_large . Add(16384))
+            return 3;
+    if (!t_kept . Add(256))
+        return 4;
+
+    // and nothing more is to be had from the system
+    if (!limit_memory(0))
+        return 5;
+    Blocks t_rest;
+    while (t_rest . Add(kOXTMemorySmallBlock + 1))
+        ;
+    OXTErrorReset();
+    if (!OXTMemoryRecover())
+        return 6;
+
+    t_small . Clear();
+    t_large . Clear();
+    static const size_t kSize = 900000;
+    bool t_is_had = false;
+    switch (p_request)
+    {
+        case Request::kNew:
+            t_is_had = OXTMemoryAllocate(kSize, t_block);
+            break;
+        case Request::kLarger:
+            t_is_had = OXTMemoryReallocate(t_block, kSize, t_block);
+            break;
+        case Request::kRoom:
+            t_is_had = OXTMemoryHasRoomFor(kSize);
+            break;
+        case Request::kOperatorNew:
+            // (This one takes the reserve too)
+            return new (nothrow) char[kSize] != nullptr ? 0 : 7;
+    }
+    return !t_is_had ? 8 : OXTMemoryHasFailed() ? 9 : 0;
+}
+
+TEST(memory, a_large_block_where_many_small_ones_were_freed)
+{
+    for (Request t_request : { Request::kNew, Request::kLarger, Request::kRoom, Request::kOperatorNew })
+        EXPECT_EXIT(_exit(find_what_was_freed(t_request)), ::testing::ExitedWithCode(0), "") << int(t_request);
+}
+
+#if defined(__GLIBC__)
+// There is memory for many small things, but none of its pieces is large
+static int find_a_large_one_among_many(void)
+{
+    // (A large block can have a place of its own, which the system gets back)
+    static const size_t kPieceSize = 1200 * 1024;
+    if (mallopt(M_MMAP_THRESHOLD, 16 * 1024 * 1024) == 0)
+        return 1;
+    // (Each of those that are kept is between two others, as they are made one after the other)
+    Blocks t_kept, t_pieces;
+    for (int i = 0; i < 12; i++)
+        if (!t_pieces . Add(kPieceSize) || !t_kept . Add(kPieceSize))
+            return 2;
+
+    if (!limit_memory(0))
+        return 3;
+    Blocks t_rest;
+    while (t_rest . Add(kOXTMemorySmallBlock + 1))
+        ;
+    OXTErrorReset();
+    if (!OXTMemoryRecover())
+        return 4;
+    t_pieces . Clear();
+
+    static const size_t kSize = 8 * 1024 * 1024;
+    if (!OXTMemoryHasRoomFor(kSize) || !OXTMemoryHasRoomFor(kSize, 4096) || !OXTMemoryHasRoomFor(kSize, kPieceSize))
+        return 5;
+    if (OXTMemoryHasRoomFor(kSize, 3 * kPieceSize) || !OXTErrorIsOutOfMemoryPending())
+        return 6;
+    return 0;
+}
+
+TEST(memory, a_large_block_among_many_small_ones)
+{
+    EXPECT_EXIT(_exit(find_a_large_one_among_many()), ::testing::ExitedWithCode(0), "");
+}
+
+// All the memory that is free is between what is in use, and none of its pieces is large
+static int use_what_is_in_between(void)
+{
+    static const size_t kPieceSize = 96 * 1024;
+    if (mallopt(M_MMAP_THRESHOLD, 16 * 1024 * 1024) == 0)
+        return 1;
+    Blocks t_kept, t_pieces;
+    for (int i = 0; i < 100; i++)
+        if (!t_pieces . Add(kPieceSize) || !t_kept . Add(kPieceSize))
+            return 2;
+
+    // (with what the reserve had)
+    if (!limit_memory(0))
+        return 3;
+    Blocks t_rest;
+    while (t_rest . Add(4096))
+        ;
+    if (OXTMemoryHasRoom() || OXTMemoryRecover())
+        return 4;
+    OXTErrorReset();
+
+    t_pieces . Clear();
+    void *t_large;
+    if (OXTMemoryAllocate(1024 * 1024, t_large))
+        return 5;
+    OXTErrorReset();
+    if (!OXTMemoryHasRoom() || !OXTMemoryHasRoomFor(5 * 1024 * 1024))
+        return 6;
+
+    // There is enough for a reserve, and it is one
+    if (!OXTMemoryRecover() || OXTMemoryHasFailed())
+        return 7;
+    while (!OXTMemoryHasFailed())
+        if (!t_rest . Add(4096))
+            return 8;
+    for (int i = 0; i < 800; i++)
+        if (!t_rest . Add(4096))
+            return 9;
+    return 0;
+}
+
+TEST(memory, a_reserve_in_small_pieces)
+{
+    EXPECT_EXIT(_exit(use_what_is_in_between()), ::testing::ExitedWithCode(0), "");
+}
+
+// An array that gets longer one element at a time, where there is no memory for half as many more,
+// and where many thousand blocks were freed: to ask for too much takes its time then
+static int extend_array_to_the_end(void)
+{
+    static const size_t kLength = 24 * 1024 * 1024;
+    if (mallopt(M_MMAP_THRESHOLD, 32 * 1024 * 1024) == 0)
+        return 1;
+    Blocks t_kept, t_freed;
+    for (int i = 0; i < 200000; i++)
+        if (!t_freed . Add(100) || !t_kept . Add(24))
+            return 2;
+    if (!limit_memory(kLength))
+        return 3;
+    t_freed . Clear();
+
+    void *t_array = nil;
+    uindex_t t_count = 0, t_room = 0;
+    int t_lengths = 0;
+    while (OXTMemoryExtendArray(t_count + 1, sizeof(uint64_t), t_array, t_count, t_room))
+    {
+        static_cast<uint64_t *>(t_array)[t_count - 1] = t_count;
+        static uindex_t s_room = 0;
+        t_lengths += s_room != t_room;
+        s_room = t_room;
+    }
+    OXTErrorReset();
+
+    // (nearly all that there was, in few steps)
+    if (t_count < kLength / 2 / sizeof(uint64_t))
+        return 4;
+    for (uindex_t i = 0; i < t_count; i++)
+        if (static_cast<uint64_t *>(t_array)[i] != i + 1)
+            return 5;
+    OXTMemoryDeleteArray(t_array);
+    return t_lengths < 1000 ? 0 : 6;
+}
+
+TEST(memory, an_array_gets_longer_to_the_end)
+{
+    EXPECT_EXIT(_exit(extend_array_to_the_end()), ::testing::ExitedWithCode(0), "");
+}
+#endif
 #endif

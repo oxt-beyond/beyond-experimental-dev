@@ -55,8 +55,8 @@ static bool make_tmp_fifo_pair(char*& r_name)
 	t_has_output_fifo = false;
 	if (t_success)
 	{
-		sprintf(t_input_fifo_name, "%s/input", *t_name);
-		sprintf(t_output_fifo_name, "%s/output", *t_name);
+		snprintf(t_input_fifo_name, sizeof(t_input_fifo_name), "%s/input", *t_name);
+		snprintf(t_output_fifo_name, sizeof(t_output_fifo_name), "%s/output", *t_name);
 
 		t_has_input_fifo = mkfifo(t_input_fifo_name, 0600) != -1;
 		t_has_output_fifo = mkfifo(t_output_fifo_name, 0600) != -1;
@@ -80,8 +80,8 @@ static bool make_tmp_fifo_pair(char*& r_name)
 static void unlink_tmp_fifo_pair(const char *p_name)
 {
 	char t_fifo_name_a[64], t_fifo_name_b[64];
-	sprintf(t_fifo_name_a, "%s/input", p_name);
-	sprintf(t_fifo_name_b, "%s/output", p_name);
+	snprintf(t_fifo_name_a, sizeof(t_fifo_name_a), "%s/input", p_name);
+	snprintf(t_fifo_name_b, sizeof(t_fifo_name_b), "%s/output", p_name);
 	unlink(t_fifo_name_a);
 	unlink(t_fifo_name_b);
 	rmdir(p_name);
@@ -120,8 +120,8 @@ static void open_to_slave(const char *p_input_name, const char *p_output_name, p
 static bool open_tmp_fifo_pair(const char *p_name, pid_t p_slave, int32_t& r_input_fd, int32_t& r_output_fd)
 {
 	char t_input_fifo_name[64], t_output_fifo_name[64];
-	sprintf(t_input_fifo_name, "%s/input", p_name);
-	sprintf(t_output_fifo_name, "%s/output", p_name);
+	snprintf(t_input_fifo_name, sizeof(t_input_fifo_name), "%s/input", p_name);
+	snprintf(t_output_fifo_name, sizeof(t_output_fifo_name), "%s/output", p_name);
 
 	int t_input_fd, t_output_fd;
 	t_input_fd = -1;
@@ -260,8 +260,9 @@ bool OXTSystemOpenElevatedProcess(OXTStringRef p_command, int32_t& r_pid, int32_
 		t_argv[2] = *t_command_line;
 		t_argv[3] = nil;
 
-		// Shouldn't return.
-		execvp(t_argv[0], (char * const *) t_argv);
+		// Shouldn't return. (Without a command gksu would ask the user for one)
+		if (t_success)
+			execvp(t_argv[0], (char * const *) t_argv);
 
 		// If we get here an error occurred. We just exit with '-1' since the parent
 		// will detect termination of the child.
@@ -354,15 +355,12 @@ static bool read_cstring_from_fd(int fd, char*& r_cstring)
 	if (!read_uint32_from_fd(fd, t_length))
 		return false;
 	
-	char *t_string;
+	OXTAutoMallocPointer<char> t_string;
 	t_string = (char *)malloc(t_length);
-	if (read(fd, t_string, t_length) != t_length)
-	{
-		free(t_string);
+	if (!t_string || read(fd, *t_string, t_length) != t_length)
 		return false;
-	}
 	
-	r_cstring = t_string;
+	r_cstring = t_string . Release();
 	
 	return true;
 }
@@ -406,23 +404,24 @@ int OXTSystemElevatedMain(int argc, char* argv[])
 		return -1;
 
 	// The arguments read from the FIFO are encoded in the system encoding
-	char **t_args;
-	t_args = (char **)malloc(sizeof(char *) * (t_arg_count + 1));
-	memset(t_args, 0, (t_arg_count + 1) * sizeof(char *));
+	// (execvp wants a nil at the end. A command that some of its arguments are missing from is
+	// not run.)
+	OXTAutoArray<char *> t_args;
+	if (t_arg_count == UINT32_MAX || !t_args . New(t_arg_count + 1))
+		return -1;
 	for(uint32_t i = 0; i < t_arg_count; i++)
 	{
 		if (!read_cstring_from_fd(fileno(stdin), t_args[i]))
-			break;
+			return -1;
 	}
-	t_args[t_arg_count] = nil;
 
 	// Here we are in the child, so we can send our pid along
 	write_uint32_to_fd(fileno(stdout), getpid());
 
 	// And exec to the new process image
-	execvp(t_args[0], t_args);
+	if (t_args[0] != nil)
+		execvp(t_args[0], t_args . Ptr());
 
-	// we will only reach here if the execvp call fails
-	free(t_args);
+	// we will only reach here if there is no command, or the execvp call fails
 	return -1;
 }

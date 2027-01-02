@@ -177,7 +177,6 @@ static xmlChar *MyxmlGetNodePath(xmlNodePtr node)
     xmlChar *buf;
     char sep;
     const char *name;
-    char nametemp[100];
     int occur = 0;
 
     if (node == NULL)
@@ -273,9 +272,9 @@ static xmlChar *MyxmlGetNodePath(xmlNodePtr node)
         /*
          * Make sure there is enough room
          */
-        if (xmlStrlen(buffer) + sizeof(nametemp) + 20 > buf_len) {
+        if (strlen((char *)buffer) + strlen(name) + 20 > buf_len) {
             buf_len =
-                2 * buf_len + xmlStrlen(buffer) + sizeof(nametemp) + 20;
+                2 * buf_len + strlen((char *)buffer) + strlen(name) + 20;
             temp = (xmlChar *) xmlRealloc(buffer, buf_len);
             if (temp == NULL) {
                 xmlFree(buf);
@@ -398,6 +397,15 @@ void CXMLElement::Remove()
 }
 
 
+// After a move that failed: removes the element if it is in no tree. A copy is
+//   in none yet, and without memory a node can be out of the one document and
+//   not in the other.
+void CXMLElement::RemoveUnplaced()
+{
+	if (isinited() && element -> parent == NULL)
+		Remove();
+}
+
 /*Write - writes xml tree of element to buffer
 output: 
 data - is set to point to buffer containing xml data
@@ -439,29 +447,179 @@ void CXMLElement::AddElement(CXMLElement *telement)
 	xmlAddChild(element,telement->GetNodePtr());
 }
 
+// A document's own list of namespaces (oldNs) is for the ones that no element
+//   declares. libxml2 frees it with the document, and keeps the namespace of
+//   "xml:" first in it, which it makes when it is looked for.
+static bool hasNamespaceStore(xmlDocPtr p_doc)
+{
+	return p_doc != NULL && (p_doc -> oldNs != NULL || xmlSearchNs(p_doc, (xmlNodePtr)p_doc, (const xmlChar *)"xml") != NULL);
+}
+
+static void storeNamespaces(xmlDocPtr p_doc, xmlNsPtr p_first)
+{
+	xmlNsPtr t_last;
+	t_last = p_doc -> oldNs;
+	while (t_last -> next != NULL)
+		t_last = t_last -> next;
+	t_last -> next = p_first;
+}
+
+static bool isNamespaceIn(xmlNsPtr p_namespace, xmlNsPtr p_list)
+{
+	while (p_list != NULL && p_list != p_namespace)
+		p_list = p_list -> next;
+	return p_list != NULL;
+}
+
+static bool isNamespaceDeclared(xmlNsPtr p_namespace, xmlNodePtr p_from, xmlNodePtr p_to)
+{
+	for (xmlNodePtr t_node = p_from; t_node != NULL; t_node = t_node -> parent)
+	{
+		if (t_node -> type == XML_ELEMENT_NODE && isNamespaceIn(p_namespace, t_node -> nsDef))
+			return true;
+		if (t_node == p_to)
+			break;
+	}
+	return false;
+}
+
+// Makes x_namespace, which p_node has and which is no longer declared above it
+//   once the tree of p_top is in p_parent, one of the document's own. (The
+//   element that declares it can be deleted before p_node is.) The text of the
+//   document stays the same. Returns false when there is no memory for it.
+static bool keepNamespace(xmlNsPtr& x_namespace, xmlNodePtr p_node, xmlNodePtr p_top, xmlNodePtr p_parent)
+{
+	xmlDocPtr t_doc;
+	t_doc = p_parent -> doc;
+	if (x_namespace == NULL || isNamespaceDeclared(x_namespace, p_node, p_top) || isNamespaceDeclared(x_namespace, p_parent, NULL))
+		return true;
+	if (!hasNamespaceStore(t_doc))
+		return false;
+	for (xmlNsPtr t_old = t_doc -> oldNs; t_old != NULL; t_old = t_old -> next)
+		if (t_old == x_namespace || (xmlStrEqual(t_old -> href, x_namespace -> href) && xmlStrEqual(t_old -> prefix, x_namespace -> prefix)))
+		{
+			x_namespace = t_old;
+			return true;
+		}
+	xmlNsPtr t_new;
+	t_new = xmlNewNs(NULL, x_namespace -> href, x_namespace -> prefix);
+	if (t_new == NULL)
+		return false;
+	storeNamespaces(t_doc, t_new);
+	x_namespace = t_new;
+	return true;
+}
+
+static bool keepNamespaces(xmlNodePtr p_top, xmlNodePtr p_parent)
+{
+	xmlNodePtr t_node;
+	t_node = p_top;
+	while (t_node != NULL)
+	{
+		if (t_node -> type == XML_ELEMENT_NODE)
+		{
+			if (!keepNamespace(t_node -> ns, t_node, p_top, p_parent))
+				return false;
+			for (xmlAttrPtr t_attribute = t_node -> properties; t_attribute != NULL; t_attribute = t_attribute -> next)
+				if (!keepNamespace(t_attribute -> ns, t_node, p_top, p_parent))
+					return false;
+			if (t_node -> children != NULL)
+			{
+				t_node = t_node -> children;
+				continue;
+			}
+		}
+		while (t_node != p_top && t_node -> next == NULL)
+			t_node = t_node -> parent;
+		t_node = t_node != p_top ? t_node -> next : NULL;
+	}
+	return true;
+}
+
+// Whether p_element can be a child of this one: a text takes the content of
+//   another text, and nothing else.
+bool CXMLElement::CanHold(CXMLElement *p_element)
+{
+	return element -> type != XML_TEXT_NODE || p_element -> IsTextNode();
+}
+
+// On success p_element is where the node is then, which is another node when
+//   its text became a part of the text beside it. When there is no memory for
+//   it, p_element is none.
 bool CXMLElement::MoveElement(CXMLElement* p_element, bool p_sibling, bool p_before)
 {
+	xmlNodePtr t_node;
+	t_node = p_element -> GetNodePtr();
+	if (!isinited() || t_node == NULL || (!p_sibling && !CanHold(p_element)))
+		return false;
+
 	xmlNodePtr t_parent;
 	for(t_parent = element; t_parent != NULL; t_parent = t_parent -> parent)
-		if (t_parent == p_element -> GetNodePtr())
+		if (t_parent == t_node)
 			return false;
 
-	xmlUnlinkNode(p_element -> GetNodePtr());
+	t_parent = p_sibling ? element -> parent : element;
+	if (t_parent != NULL && !keepNamespaces(t_node, t_parent))
+		return false;
+
+	xmlUnlinkNode(t_node);
+	xmlNodePtr t_moved;
 	if (p_sibling)
 	{
 		if (p_before)
-			xmlAddPrevSibling(element, p_element -> GetNodePtr());
+			t_moved = xmlAddPrevSibling(element, t_node);
 		else
-			xmlAddNextSibling(element, p_element -> GetNodePtr());
+			t_moved = xmlAddNextSibling(element, t_node);
 	}
 	else
 	{
 		if (p_before && element -> children != NULL)
-			xmlAddPrevSibling(element -> children, p_element -> GetNodePtr());
+			t_moved = xmlAddPrevSibling(element -> children, t_node);
 		else
-			xmlAddChild(element, p_element -> GetNodePtr());
+			t_moved = xmlAddChild(element, t_node);
+	}
+	if (t_moved == NULL)
+		xmlFreeNode(t_node);
+	p_element -> SetNodePtr(t_moved);
+
+	return t_moved != NULL;
+}
+
+// Replaces the text among the children by p_text (escaped, as SetContent takes
+//   it), which comes first. Returns false when there is no memory for it.
+bool CXMLElement::SetText(const char *p_text)
+{
+	if (!isinited() || element -> type != XML_ELEMENT_NODE)
+		return true;
+
+	// If the text is empty, then xmlStringGetNodeList doesn't return anything.
+	xmlNodePtr t_text;
+	t_text = NULL;
+	if (*p_text != '\0')
+	{
+		t_text = xmlStringGetNodeList(element -> doc, (const xmlChar *)p_text);
+		if (t_text == NULL)
+			return false;
 	}
 
+	xmlNodePtr t_next;
+	for (xmlNodePtr t_node = element -> children; t_node != NULL; t_node = t_next)
+	{
+		t_next = t_node -> next;
+		if (t_node -> type == XML_TEXT_NODE)
+		{
+			xmlUnlinkNode(t_node);
+			xmlFreeNode(t_node);
+		}
+	}
+
+	if (t_text != NULL)
+	{
+		if (element -> children != NULL)
+			xmlAddPrevSibling(element -> children, t_text);
+		else
+			xmlAddChild(element, t_text);
+	}
 	return true;
 }
 
@@ -473,6 +631,8 @@ bool CXMLElement::MoveRemoteElement(CXMLElement *p_element, bool p_sibling, bool
     // mode the parent of this is the parent node.
     xmlNodePtr t_parent;
     t_parent = element;
+    if (p_element -> GetNodePtr() == NULL || (!p_sibling && !CanHold(p_element)))
+        return false;
     if (p_sibling)
         t_parent = t_parent -> parent;
     
@@ -516,12 +676,13 @@ char *CXMLElement::GetContent(Bool isbuffered)
 
 /*SetContent - sets value of element
 tdata - new value
+returns False when there is no memory for it
 */
 
-void CXMLElement::SetContent(char *tdata)
+Bool CXMLElement::SetContent(char *tdata)
 {
-	if (!isinited()) return;
-	xmlNodeSetContent(element,(xmlChar *)tdata);
+	if (!isinited()) return True;
+	return xmlNodeSetContent(element,(xmlChar *)tdata) >= 0;
 }
 
 /*GoChild - Navigate to child element.
@@ -748,7 +909,12 @@ Bool CXMLElement::RemoveAttribute(char *attname)
 		t_namespace = NULL;
 		GetNamespace(t_namespace);
 		if (t_namespace != NULL)
-			xmlFreeNs(t_namespace);
+		{
+			// The elements and attributes below may have these namespaces.
+			if (!hasNamespaceStore(element -> doc))
+				return False;
+			storeNamespaces(element -> doc, t_namespace);
+		}
 
 		element -> ns = NULL;
 		element -> nsDef = NULL;
@@ -801,7 +967,7 @@ char *CXMLElement::GetAttributeValue(char *attname, Bool isbuffered)
 
 		if (t_namespace != NULL && t_namespace -> href != NULL)
 		{
-			return strdup((char *)t_namespace -> href);
+			return revxml_strdup((char *)t_namespace -> href);
 		}
 	}
 
@@ -814,7 +980,7 @@ char *CXMLElement::GetAttributeValue(char *attname, Bool isbuffered)
 			{
 				if (!attname || util_strnicmp(tattribute.GetName(), attname, (int)strlen(attname)) == 0)
                 // AL-2015-09-02: [[ Bug 15848 ]] if isbuffered is true, returned string is freed by the caller
-					return strdup(tattribute.GetContent());
+					return revxml_strdup(tattribute.GetContent());
 			} while (tattribute.GoNext());
 		}
 	}

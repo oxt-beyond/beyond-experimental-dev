@@ -99,6 +99,18 @@ struct OXTWindowsMouseState
 	Boolean dragclick = False;
 	// How often scripts have been told of a move or a button
 	uint4 told = 0;
+	// The window that it was in at its last move (NULL: in none of ours since)
+	HWND window = NULL;
+	// How many buttons scripts press just now: one, and those that a handler of that one
+	// presses. Where the mouse itself was on the screen when the first of them began, and
+	// whether it rests there since.
+	uint32_t presses = 0;
+	POINT rest = {0, 0};
+	bool rests = false;
+	// What Windows has said of it meanwhile, if these have a window: which one it is over, and
+	// where in that
+	MSG restcursor = {};
+	MSG restmove = {};
 };
 
 // The window of a message, as the rest of the engine has them

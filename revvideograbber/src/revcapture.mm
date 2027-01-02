@@ -151,7 +151,7 @@ static bool CStringFormat(char*& r_string, const char *p_format, ...)
 		return false;
 	
 	va_start(t_args, p_format);
-	vsprintf(t_new_string, p_format, t_args);
+	vsnprintf(t_new_string, t_count + 1, p_format, t_args);
 	va_end(t_args);
 	
 	r_string = t_new_string;
@@ -165,7 +165,11 @@ static bool CStringFormatV(char*& r_string, const char *p_format, va_list p_args
 #ifdef _WINDOWS
 	t_count = _vscprintf(p_format, p_args);
 #elif defined(_MACOSX) || defined(_LINUX)
-	t_count = vsnprintf(nil, 0, p_format, p_args);
+	// (p_args can be read once only)
+	va_list t_args;
+	va_copy(t_args, p_args);
+	t_count = vsnprintf(nil, 0, p_format, t_args);
+	va_end(t_args);
 #else
 #error "Implement CStringFormatV"
 #endif
@@ -175,7 +179,7 @@ static bool CStringFormatV(char*& r_string, const char *p_format, va_list p_args
 	if (t_new_string == nil)
 		return false;
 	
-	vsprintf(t_new_string, p_format, p_args);
+	vsnprintf(t_new_string, t_count + 1, p_format, p_args);
 	
 	r_string = t_new_string;
 	
@@ -501,7 +505,7 @@ static void CallIntMethod(IntMethodPtr p_method, char *p_argc[], int p_argn, cha
 		if (!CatchException(r_result, r_error))
 		{
 			char t_buffer[16];
-			sprintf(t_buffer, "%d", p_method());
+			snprintf(t_buffer, sizeof(t_buffer), "%d", p_method());
 			*r_result = strdup(t_buffer);
 		}
 	}

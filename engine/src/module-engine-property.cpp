@@ -116,7 +116,7 @@ bool OXTEngineThrowScriptError(OXTStringRef p_parse_errors)
     }
     else
     {
-        /* UNCHECKED */ OXTeerror->copyasstringref(&t_execution_errors);
+        OXTMust(OXTeerror->copyasstringref(&t_execution_errors));
         t_errors = *t_execution_errors;
         t_texts = OXTexecutionerrors;
         t_line_offset = -1;

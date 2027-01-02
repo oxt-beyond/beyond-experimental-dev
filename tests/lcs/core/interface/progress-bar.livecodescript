@@ -156,6 +156,29 @@ on TestFromHighToLow
    delete scrollbar "bar"
 end TestFromHighToLow
 
+on TestVeryLow
+   -- One that lies, and has room for a row of pixels or two inside of its border. (In the
+   -- Macintosh look the engine stood still for ever: it divided by zero)
+   local tLook, tHeight, tPicture, tWrong
+   create invisible stack "Low bars"
+   set the defaultStack to "Low bars"
+   repeat for each item tLook in "Windows 95,Motif,Macintosh"
+      set the lookAndFeel to tLook
+      _Create "bar", false, 0, 100
+      set the thumbPosition of scrollbar "bar" to 50
+      repeat with tHeight = 0 to 24
+         set the height of scrollbar "bar" to tHeight
+         -- (the card with it: a bar without a height is no picture)
+         put empty into tPicture
+         export snapshot from rect "0,0,300,80" of card 1 of stack "Low bars" to tPicture as PNG
+         if tPicture is empty then put tLook && tHeight & return after tWrong
+      end repeat
+      delete scrollbar "bar"
+   end repeat
+   delete stack "Low bars"
+   TestAssertIs "every height is drawn", tWrong, empty
+end TestVeryLow
+
 on TestOneValue
    -- From one value to the same one there is nothing to do
    set the lookAndFeel to "Windows 95"

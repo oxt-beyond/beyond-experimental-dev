@@ -67,11 +67,12 @@ public:
 
 	// Compiles the text if that was not done yet. False if there is a mistake in it, which
 	// p_tell has told once: the object gets scriptParsingError, and if nobody takes that, the
-	// mistake is written to the terminal
+	// mistake is written to the terminal. False too if there was no memory for it this time
 	bool Compile(bool p_tell);
 
 	// The text is another one: compiles it into the handlers that are there, so that script
-	// locals can go on (the preserveVariables). If this gives false, OXTperror says why
+	// locals can go on (the preserveVariables). If this gives false, OXTperror says why, or is
+	// empty: then there was no memory for it this time
 	bool Recompile(void);
 
 	// Whether it was compiled, and could not be

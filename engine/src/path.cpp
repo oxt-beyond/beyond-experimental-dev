@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "pathprivate.h"
 #include "context.h"
+#include "nomemory.h"
 
 #ifdef _WIN32
 #include <crtdbg.h>
@@ -56,12 +57,19 @@ static inline void __path_append_command(uint1*& pr_commands, int4*& pr_data, ui
 	*pr_commands++ = p_command;
 }
 
+// How far the points beside the ends of a quarter of a circle are from them (h below).
+// (OXT-Beyond: times 36195, a radius of more than 59331 has no room in an int4)
+static inline int4 __path_arc_handle(int4 p_radius)
+{
+	return int4(int64_t(p_radius) * 36195 / 65536);
+}
+
 static inline void __path_append_point(int4*& pr_data, int4 x, int4 y, bool adjust = false)
 {
 	if (adjust)
 		x += 1, y += 1;
-	*pr_data++ = x << 7;
-	*pr_data++ = y << 7;
+	*pr_data++ = x * 128;
+	*pr_data++ = y * 128;
 }
 
 // (Rcb, Rsb
@@ -71,8 +79,8 @@ static inline void __path_append_arc(uint1*& pr_commands, int4*& pr_data, int4 c
 
 	if (e - s == 90)
 	{
-		hk = hr * 36195 / 65536;
-		vk = vr * 36195 / 65536;
+		hk = __path_arc_handle(hr);
+		vk = __path_arc_handle(vr);
 	}
 	else
 	{
@@ -116,10 +124,10 @@ static inline void __path_append_arc(uint1*& pr_commands, int4*& pr_data, int4 c
 		__path_append_point(__data_ptr, x, y), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
 
 #define PATH_MOVE_TO_I(x, y, a) \
-		__path_append_point(__data_ptr, (x) << 1, (y) << 1, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_MOVE_TO)
+		__path_append_point(__data_ptr, (x) * 2, (y) * 2, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_MOVE_TO)
 
 #define PATH_LINE_TO_I(x, y, a) \
-		__path_append_point(__data_ptr, (x) << 1, (y) << 1, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
+		__path_append_point(__data_ptr, (x) * 2, (y) * 2, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
 
 #define PATH_CUBIC_TO(ax, ay, bx, by, x, y) \
 		__path_append_point(__data_ptr, ax, ay), __path_append_point(__data_ptr, bx, by), __path_append_point(__data_ptr, x, y), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_CUBIC_TO)
@@ -163,7 +171,9 @@ OXTPath *OXTPath::allocate(uint4 p_command_count, uint4 p_point_count)
 	//   rather than 12 - as it changes in 64-bit (OXTPath contains two
 	//   pointers).
 	OXTPath *t_path;
-	t_path = (OXTPath *)malloc(sizeof(OXTPath) + ((p_command_count + 4) & ~3) + p_point_count * 8);
+	if (!OXTMemoryAllocate(sizeof(OXTPath) + ((p_command_count + 4) & ~3) + size_t(p_point_count) * 8, t_path))
+		return nullptr;
+
 	t_path -> f_references = 1;
 	t_path -> f_commands = (uint1 *)t_path + sizeof(OXTPath);
 	t_path -> f_data = (int4 *)t_path + sizeof(OXTPath) / sizeof(int4) + (((p_command_count + 4) & ~3) / 4);
@@ -180,6 +190,7 @@ inline void OXTPath::cache(OXTPath*& pr_cache, uint4 p_command_count, uint4 p_po
 
 	if (pr_cache == NULL)
 		pr_cache = allocate(p_command_count, p_point_count);
+	OXTMust(pr_cache != nullptr);
 
 	pr_cache -> retain();
 }
@@ -224,6 +235,11 @@ OXTPath *OXTPath::create_polyline(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	PATH_BEGIN(t_path)
 		PATH_MOVE_TO_I(points -> x, points -> y, adjust);
@@ -296,7 +312,9 @@ OXTPath *OXTPath::create_rectangle(const OXTRectangle& rect, bool adjust)
 // Top-Left Quadrant:
 //     (-R, 0), (-R, -h), (-h, -R), (0, -R)
 //
-OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radius, bool adjust)
+// (p_corner is the size of a corner in halves, as everything here is: a radius of 15 halves
+// is one of 7.5)
+OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 p_corner, bool adjust)
 {
 	static Meta::static_ptr_t<OXTPath> s_round_rectangle_cache;
 	OXTPath *t_round_rectangle;
@@ -307,7 +325,7 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radiu
 	if (adjust && (rect . width <= 1 || rect . height <= 1))
 		return create_empty();
 
-	if (radius == 0)
+	if (p_corner == 0)
 		return create_rectangle(rect, adjust);
 
 	t_round_rectangle = s_round_rectangle_cache;
@@ -326,8 +344,8 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radiu
 		x += 1, y += 1, aw -= 2, ah -= 2;
 
 	int4 hr, vr;
-	hr = OXTU_min(aw / 2, radius * 2);
-	vr = OXTU_min(ah / 2, radius * 2);
+	hr = OXTU_min(aw / 2, (int4)p_corner);
+	vr = OXTU_min(ah / 2, (int4)p_corner);
 
 	int4 h, v;
 	h = aw - hr * 2;
@@ -340,8 +358,8 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radiu
 	b = y + vr + v;	
 
 	int4 hk, vk;
-	hk = signed(hr * 36195 / 65536);
-	vk = signed(vr * 36195 / 65536);
+	hk = __path_arc_handle(hr);
+	vk = __path_arc_handle(vr);
 
 	if (hk == 0 && vk == 0)
 		return create_rectangle(rect, adjust);
@@ -370,6 +388,11 @@ OXTPath *OXTPath::create_polygon(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count + 1, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	PATH_BEGIN(t_path)
 		PATH_MOVE_TO_I(points -> x, points -> y, adjust);
@@ -393,6 +416,11 @@ OXTPath *OXTPath::create_polypolygon(OXTPoint *points, uint2 count, bool adjust)
 	
 	t_count = count;
 	t_path = allocate(t_count + 1, t_count);
+	if (t_path == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return create_empty();
+	}
 
 	bool t_close;
 	t_close = false;
@@ -534,6 +562,7 @@ OXTPath *OXTPath::create_empty(void)
 		OXTPath *t_empty;
 		s_empty_cache = allocate(0, 0);
 		t_empty = s_empty_cache;
+		OXTMust(t_empty != nullptr);
 		PATH_BEGIN(t_empty)
 		PATH_END
 	}

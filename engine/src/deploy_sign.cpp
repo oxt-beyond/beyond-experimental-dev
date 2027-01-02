@@ -383,12 +383,13 @@ template<typename I2D, typename T> static bool i2d(I2D p_i2d, T *p_object, uint8
 	bool t_success;
 	t_success = true;
 
-	uint32_t t_length;
+	// (less than nothing is an error too)
+	int t_length;
 	t_length = 0;
 	if (t_success)
 	{
 		t_length = p_i2d(p_object, nil);
-		if (t_length == 0)
+		if (t_length <= 0)
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadSignature);
 	}
 
@@ -437,6 +438,14 @@ template<typename I2D, typename T> static bool i2d(I2D p_i2d, T *p_object, uint8
 // Having a timestamp, though, is a good thing as it unambiguously determines
 // when the signature was created thus meaning later revocation or expiry of the
 // digital certificate is irrelevant.
+
+// The certificates and the reply of a time-stamp authority are both SignedData.
+// PKCS#7 has other kinds of object as well, and OpenSSL reads each of them, also
+// when there is nothing in it.
+static bool OXTDeployIsSignedData(const PKCS7 *p_object)
+{
+	return OBJ_obj2nid(p_object -> type) == NID_pkcs7_signed && p_object -> d . sign != nil;
+}
 
 // This method loads a X.509v3 certificate stored in an empty PKCS#7 SignedData
 // structure.
@@ -495,6 +504,24 @@ static bool OXTDeployCertStoreLoad(OXTStringRef p_passphrase, OXTStringRef p_sto
 	return OXTDeployThrow(kOXTDeployErrorNoCertificateStore);
 }
 
+// Makes an ASN.1 string of the kind p_kind from UTF-8. There is none, and that is no
+// error, for a text with characters that this kind does not have: a signature has
+// never had such a description or url.
+static bool OXTDeployBuildString(const char *p_value, int p_length, unsigned long p_kind, ASN1_STRING*& r_string)
+{
+	r_string = nil;
+	ERR_clear_error();
+	if (ASN1_mbstring_copy(&r_string, (const unsigned char *)p_value, p_length, MBSTRING_UTF8, p_kind) > 0)
+		return true;
+
+	int t_reason;
+	t_reason = ERR_GET_REASON(ERR_get_error());
+	if (t_reason == ASN1_R_ILLEGAL_CHARACTERS || t_reason == ASN1_R_INVALID_UTF8STRING)
+		return true;
+
+	return OXTDeployThrowOpenSSL(kOXTDeployErrorBadString);
+}
+
 static bool OXTDeployBuildSpcString(const char *p_value, bool p_is_ascii, SpcString*& r_string)
 {
 	bool t_success;
@@ -512,10 +539,7 @@ static bool OXTDeployBuildSpcString(const char *p_value, bool p_is_ascii, SpcStr
 	ASN1_STRING *t_value;
 	t_value = nil;
 	if (t_success)
-	{
-		if (!ASN1_mbstring_copy(&t_value, (const unsigned char *)p_value, OXTCStringLength(p_value), MBSTRING_UTF8, p_is_ascii ? B_ASN1_IA5STRING : B_ASN1_BMPSTRING))
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadString);
-	}
+		t_success = OXTDeployBuildString(p_value, OXTCStringLength(p_value), p_is_ascii ? B_ASN1_IA5STRING : B_ASN1_BMPSTRING, t_value);
 
 	if (t_success)
 	{
@@ -541,97 +565,49 @@ static bool OXTDeployBuildSpcIndirectDataContent(BIO *p_hash, SpcIndirectDataCon
 
 	// Read the hash from the bio
 	uint8_t t_hash_data[EVP_MAX_MD_SIZE];
-	uint32_t t_hash_length;
+	int t_hash_length;
 	if (t_success)
 	{
 		t_hash_length = BIO_gets(p_hash, (char *)t_hash_data, EVP_MAX_MD_SIZE);
-		if (t_hash_length == 0)
+		if (t_hash_length <= 0)
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadHash);
 	}
 
-	// Construct all the ASN.1 objects we need.
+	// Construct all the ASN.1 objects we need. (A new one has all that it must
+	// have in it already, and only what it may have is made here.)
 	SpcIndirectDataContent *t_content;
-	SpcAttributeTypeAndOptionalValue *t_data;
-	DigestInfo *t_message_digest;
-	AlgorithmIdentifier *t_digest_algorithm;
-	SpcPeImageData *t_image_data;
-	SpcLink *t_image_data_file;
-	t_data = nil;
-	t_message_digest = nil;
-	t_digest_algorithm = nil;
-	t_image_data = nil;
 	t_content = nil;
-	t_image_data_file = nil;
 	if (t_success)
 	{
 		t_content = SpcIndirectDataContent_new();
-		t_data = SpcAttributeTypeAndOptionalValue_new();
-		t_message_digest = DigestInfo_new();
-		t_digest_algorithm = AlgorithmIdentifier_new();
-		t_image_data = SpcPeImageData_new();
-		t_image_data_file = SpcLink_new();
-		if (t_content == nil || t_data == nil || t_message_digest == nil || t_digest_algorithm == nil ||
-			t_image_data == nil || t_image_data_file == nil)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+		if (t_content == nil)
+			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
 	}
 
 	if (t_success)
-		t_success = OXTDeployBuildSpcString("<<<Obsolete>>>", false, t_image_data_file -> d . file);
-
-	if (t_success)
 	{
+		SpcPeImageData *t_image_data;
+		t_image_data = t_content -> data -> value;
 		t_image_data -> flags = ASN1_BIT_STRING_new();
-		if (t_image_data -> flags == nil)
+		t_image_data -> file = SpcLink_new();
+		if (t_image_data -> flags == nil || t_image_data -> file == nil ||
+			!ASN1_OCTET_STRING_set(t_content -> digest -> digest, t_hash_data, t_hash_length))
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
 	}
 
 	if (t_success)
-	{
-		t_message_digest -> digest = ASN1_OCTET_STRING_new();
-		if (t_message_digest -> digest == nil ||
-			!ASN1_OCTET_STRING_set(t_message_digest -> digest, t_hash_data, t_hash_length))
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
-	}
+		t_success = OXTDeployBuildSpcString("<<<Obsolete>>>", false, t_content -> data -> value -> file -> d . file);
 
 	if (t_success)
 	{
-		t_digest_algorithm -> parameters = ASN1_NULL_new();
-		if (t_digest_algorithm -> parameters == nil)
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
-	}
-
-	if (t_success)
-	{
-		t_content -> data = t_data;
-		t_content -> digest = t_message_digest;
-
-		t_data -> type = OBJ_txt2obj(SPC_PE_IMAGE_DATA_OBJID, 0);
-		t_data -> value = t_image_data;
-
-		t_message_digest -> algorithm = t_digest_algorithm;
-
-		t_digest_algorithm -> algorithm = OBJ_nid2obj(NID_sha1); // NID_md5
-
-		t_image_data_file -> type = 2;
-		t_image_data -> file = t_image_data_file;
+		t_content -> data -> value -> file -> type = 2;
+		t_content -> data -> type = OBJ_txt2obj(SPC_PE_IMAGE_DATA_OBJID, 0);
+		t_content -> digest -> algorithm -> algorithm = OBJ_nid2obj(NID_sha1); // NID_md5
 
 		r_content = t_content;
 	}
-	else
-	{
-		if (t_image_data_file != nil)
-			SpcLink_free(t_image_data_file);
-		if (t_image_data != nil)
-			SpcPeImageData_free(t_image_data);
-		if (t_digest_algorithm != nil)
-			AlgorithmIdentifier_free(t_digest_algorithm);
-		if (t_message_digest != nil)
-			DigestInfo_free(t_message_digest);
-		if (t_data != nil)
-			SpcAttributeTypeAndOptionalValue_free(t_data);
-		if (t_content != nil)
-			SpcIndirectDataContent_free(t_content);
-	}
+	else if (t_content != nil)
+		SpcIndirectDataContent_free(t_content);
 
 	return t_success;
 }
@@ -734,9 +710,10 @@ static bool OXTDeploySignHashWindowsExecutable(OXTDeployFileRef p_input, BIO *p_
 		t_hash = BIO_new(BIO_f_md());
 		if (t_hash == nil)
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
-
-		BIO_set_md(t_hash, EVP_sha1()); // EVP_md5
-		BIO_push(t_hash, p_output);
+		else if (BIO_set_md(t_hash, EVP_sha1()) <= 0) // EVP_md5
+			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadSignature);
+		else
+			BIO_push(t_hash, p_output);
 	}
 
 	// Now we generate the new output file, hashing the appropriate portions of
@@ -830,16 +807,16 @@ static bool OXTDeploySignWindowsAddOpusInfo(const OXTDeploySignParameters& p_par
 	
 	if (t_success && p_params . url != nil)
 	{
+		// (A url of any characters can be UTF-8. The signature holds those of ASCII
+		// alone: of a url with others it has none.)
+		OXTAutoStringRefAsUTF8String t_utf8_string;
 		t_opus -> url = SpcLink_new();
-		if (t_opus -> url != nil)
-		{
-			if (ASN1_mbstring_copy(&t_opus -> url -> d . url, OXTStringGetNativeCharPtr(p_params.url), OXTStringGetLength(p_params.url), MBSTRING_UTF8, B_ASN1_IA5STRING))
-				t_opus -> url -> type = 0;
-			else
-				t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadString);
-		}
-		else
+		if (t_opus -> url == nil || !t_utf8_string . Lock(p_params . url))
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
+		else
+			t_success = OXTDeployBuildString(*t_utf8_string, t_utf8_string . Size(), B_ASN1_IA5STRING, t_opus -> url -> d . url);
+		if (t_success)
+			t_opus -> url -> type = 0;
 	}
 	
 	uint8_t *t_opus_data;
@@ -904,14 +881,8 @@ static bool OXTDeploySignWindowsAddTimeStamp(const OXTDeploySignParameters& p_pa
 		if (t_request != nil)
 		{
 			t_request -> type = OBJ_txt2obj(SPC_TIME_STAMP_REQUEST_OBJID, 1);
-			t_request -> blob = SpcTimeStampRequestBlob_new();
-			if (t_request -> blob != nil)
-			{
-				t_request -> blob -> type = OBJ_nid2obj(NID_pkcs7_data);
-				t_request -> blob -> signature = t_signer_info -> enc_digest;
-			}
-			else
-				t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+			t_request -> blob -> type = OBJ_nid2obj(NID_pkcs7_data);
+			t_request -> blob -> signature = t_signer_info -> enc_digest;
 		}
 		else
 			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
@@ -928,8 +899,10 @@ static bool OXTDeploySignWindowsAddTimeStamp(const OXTDeploySignParameters& p_pa
 	// Convert the request to base64
     OXTAutoDataRef t_req_dataref;
     OXTAutoStringRef t_req_base64;
-    /* UNCHECKED */ OXTDataCreateWithBytes(t_request_data, t_request_length, &t_req_dataref);
-    OXTU_base64encode(*t_req_dataref, &t_req_base64);
+    if (t_success && OXTDataCreateWithBytes(t_request_data, t_request_length, &t_req_dataref))
+        OXTU_base64encode(*t_req_dataref, &t_req_base64);
+    if (t_success && *t_req_base64 == nil)
+        t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
     
 	// Request the timestamp from the tsa
 	if (t_success)
@@ -982,7 +955,11 @@ static bool OXTDeploySignWindowsAddTimeStamp(const OXTDeploySignParameters& p_pa
     }
     
     if (t_success)
+    {
         OXTU_base64decode(*t_result_base64, &t_result_data);
+        if (*t_result_data == nil)
+            t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+    }
 
 	// Decode the PKCS7 structure
 	PKCS7 *t_counter_sig;
@@ -994,7 +971,7 @@ static bool OXTDeploySignWindowsAddTimeStamp(const OXTDeploySignParameters& p_pa
 		int t_length;
 		t_length = OXTDataGetLength(*t_result_data);
 		t_counter_sig = d2i_PKCS7(&t_counter_sig, &t_data, t_length);
-		if (t_counter_sig == nil)
+		if (t_counter_sig == nil || !OXTDeployIsSignedData(t_counter_sig))
 			t_success = OXTDeployThrow(kOXTDeployErrorBadTimestamp);
 	}
 
@@ -1057,7 +1034,11 @@ static bool OXTDeploySignWindowsAddTimeStamp(const OXTDeploySignParameters& p_pa
 	return t_success;
 }
 
-static bool s_objects_created = false;
+// OpenSSL keeps an object once it has it, and has an error for the second one
+static bool OXTDeployRegisterObject(const char *p_id)
+{
+	return OBJ_txt2nid(p_id) != NID_undef || OBJ_create(p_id, p_id, p_id) != NID_undef;
+}
 
 bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 {
@@ -1075,9 +1056,11 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 	if (t_success)
 	{
         OXTAutoStringRefAsUTF8String t_params_output_utf8;
-        /* UNCHECKED */ t_params_output_utf8 . Lock(p_params . output);
-		t_output = BIO_new_file(*t_params_output_utf8, "wb");
-		if (t_output == nil)
+		if (!t_params_output_utf8 . Lock(p_params . output))
+			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+		if (t_success)
+			t_output = BIO_new_file(*t_params_output_utf8, "wb");
+		if (t_success && t_output == nil)
 			t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 	}
 
@@ -1140,7 +1123,7 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 	t_certificate = nil;
 	if (t_success)
 	{
-		if (sk_X509_num(t_cert_chain -> d . sign -> cert) >= 1)
+		if (OXTDeployIsSignedData(t_cert_chain) && sk_X509_num(t_cert_chain -> d . sign -> cert) >= 1)
 			t_certificate = sk_X509_value(t_cert_chain -> d . sign -> cert, 0);
 		else
 			t_success = OXTDeployThrow(kOXTDeployErrorEmptyCertificate);
@@ -1155,17 +1138,15 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 
 	// The various ASN.1 structures we are going to use require a number of ObjectIDs.
 	// We register them all here, to save having to check the return value of OBJ_txt2obj.
-	if (t_success && !s_objects_created)
+	if (t_success)
 	{
-		if (!OBJ_create(SPC_INDIRECT_DATA_OBJID, SPC_INDIRECT_DATA_OBJID, SPC_INDIRECT_DATA_OBJID) ||
-			!OBJ_create(SPC_PE_IMAGE_DATA_OBJID, SPC_PE_IMAGE_DATA_OBJID, SPC_PE_IMAGE_DATA_OBJID) ||
-			!OBJ_create(SPC_STATEMENT_TYPE_OBJID, SPC_STATEMENT_TYPE_OBJID, SPC_STATEMENT_TYPE_OBJID) ||
-			!OBJ_create(SPC_SP_OPUS_INFO_OBJID, SPC_SP_OPUS_INFO_OBJID, SPC_SP_OPUS_INFO_OBJID))
+		if (!OXTDeployRegisterObject(SPC_INDIRECT_DATA_OBJID) ||
+			!OXTDeployRegisterObject(SPC_PE_IMAGE_DATA_OBJID) ||
+			!OXTDeployRegisterObject(SPC_STATEMENT_TYPE_OBJID) ||
+			!OXTDeployRegisterObject(SPC_SP_OPUS_INFO_OBJID))
 		{
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadSignature);
 		}
-		
-		s_objects_created = true;
 	}
 
 	// Authenticode signatures require a single SignerInfo structure to be present.
@@ -1237,11 +1218,13 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 		t_stream = PKCS7_dataInit(t_signature, nil);
 		if (t_stream == nil ||
 			BIO_write(t_stream, t_content_data + 2, t_content_size - 2) != int(t_content_size - 2) ||
-			!PKCS7_dataFinal(t_signature, t_stream))
+			!PKCS7_dataFinal(t_signature, t_stream) ||
+			// (a key with a damaged part signs as well, and it is worth nothing)
+			PKCS7_signatureVerify(t_stream, t_signature, t_sign_info, t_certificate) <= 0)
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadSignature);
 
 		if (t_stream != nil)
-			BIO_free(t_stream);
+			BIO_free_all(t_stream);
 	}
 
 	// We now set the content fields of the signature correctly. We use the
@@ -1257,6 +1240,7 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 		{
 			t_type -> type = V_ASN1_SEQUENCE;
 			t_type -> value . sequence = t_string;
+			ASN1_STRING_free(t_signature -> d . sign -> contents -> d . data);
 			t_signature -> d . sign -> contents -> type = OBJ_txt2obj(SPC_INDIRECT_DATA_OBJID, 0);
 			t_signature -> d . sign -> contents -> d . other = t_type;
 		}
@@ -1366,7 +1350,15 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 	if (t_input != nil)
 		OXTDeployFileClose(t_input);
 
-	return t_success;
+	// (What fails without an error of its own does so for want of memory)
+	if (!t_success)
+	{
+		OXTDeployError t_error;
+		t_error = OXTDeployCatch();
+		return OXTDeployThrow(t_error != kOXTDeployErrorNone ? t_error : kOXTDeployErrorNoMemory);
+	}
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1446,6 +1438,13 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 	if (t_success && t_header . magic != 0xb0b5f11e)
 		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
 
+	// OXT-Beyond: and the lengths, which no key has that are larger than OpenSSL's own
+	// limits for such a file. (A damaged file could ask for 4 GB of memory here, to be
+	// found too short for it afterwards.)
+	if (t_success &&
+		(t_header . salt_length > 10240 || t_header . key_length < 8 || t_header . key_length > 102400))
+		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
+
 	// Next we read the salt (if any)
 	uint8_t *t_salt;
 	t_salt = nil;
@@ -1500,13 +1499,14 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 
 		// Compute the passkey. This is done by taking the first 16 bytes
 		// of SHA1(salt & passphrase).
-		uint8_t t_passkey[EVP_MAX_KEY_LENGTH];
+		uint8_t t_passkey[EVP_MAX_KEY_LENGTH] = {};
         OXTAutoCustomPointer<EVP_MD_CTX, EVP_MD_CTX_free> t_md = EVP_MD_CTX_new();
+        OXTAutoCustomPointer<EVP_CIPHER_CTX, EVP_CIPHER_CTX_free> t_cipher = EVP_CIPHER_CTX_new();
+        OXTAutoStringRefAsCString t_passphrase;
+        if (t_success && (!t_md || !t_cipher || !t_passphrase . Lock(p_passphrase)))
+            t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 		if (t_success && EVP_DigestInit(*t_md, EVP_sha1()))
         {
-            OXTAutoStringRefAsCString t_passphrase;
-            t_success = t_passphrase . Lock(p_passphrase);
-
 			EVP_DigestUpdate(*t_md, t_salt, t_header . salt_length);
             EVP_DigestUpdate(*t_md, *t_passphrase, strlen(*t_passphrase));
 			EVP_DigestFinal(*t_md, t_passkey, NULL);
@@ -1515,7 +1515,6 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 		// Now, first we see if the PVK can be decrypted using the strong form
 		// of password generation - that is the first 16 bytes of the hash we
 		// just made.
-		OXTAutoCustomPointer<EVP_CIPHER_CTX, EVP_CIPHER_CTX_free> t_cipher = EVP_CIPHER_CTX_new();
 		int t_cipher_output;
 		t_cipher_output = 0;
 		if (t_success && EVP_DecryptInit(*t_cipher, EVP_rc4(), t_passkey, nil))

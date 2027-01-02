@@ -128,7 +128,7 @@ void OXTPlayer::setplayrate()
 
 void OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
 {
-	OXTValueAssign(userCallbackStr, p_callbacks);
+	userCallbackStr.Reset(p_callbacks);
 }
 
 Boolean OXTPlayer::ispaused()

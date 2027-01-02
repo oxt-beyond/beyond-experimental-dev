@@ -240,7 +240,9 @@ class Sources(unittest.TestCase):
                                 ('void OXTCefWin32Browser::PlatformResetAuthRequests(', 'RESET_AUTH_REQUESTS')):
             body = self.body(self.windows, method)
             self.assertIn('PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_%s, ' % message, body)
-            self.assertEqual(set(re.findall(r'\b(\w+)\(', body)) - {'if', 'nothrow', 'OXTCefAuthRequest'},
+            # (what is not one of those is the memory of the message, and who has it)
+            self.assertEqual(set(re.findall(r'\b(\w+)\(', body))
+                             - {'if', 'nothrow', 'OXTCefAuthRequest', 't_request', 'get', 'release'},
                              {'PostMessage', method[:-1].split(':')[-1]})
 
     def test_the_box_is_not_modal(self):
@@ -271,6 +273,21 @@ class Sources(unittest.TestCase):
     def test_the_box_goes_with_its_browser(self):
         end = self.body(self.windows, 'OXTCefWin32Browser::~OXTCefWin32Browser(')
         self.assertLess(end.index('CancelAuthRequests();'), end.index('DestroyMessageWindow();'))
+
+    def test_what_comes_too_late_for_its_browser_is_let_go(self):
+        # Three messages bring memory with them. The window's procedure takes
+        # it, and the browser that closes its window before they get there
+        brings = set(re.findall(r'PostMessage\(m_message_window, (\w+), \(WPARAM\)t_\w+\.get\(\)', self.windows))
+        self.assertEqual(len(brings), 3)
+        close = self.body(self.windows, 'bool OXTCefWin32Browser::DestroyMessageWindow()')
+        takes = r'case (\w+):[\s{]*[^;]*\bOXTCefWin32TakeEvent<'
+        self.assertEqual(set(re.findall(takes, close)), brings)
+        self.assertEqual(set(re.findall(takes, self.windows.replace(close, ''))), brings)
+        # (Windows gives it those from the first to the last number that it says)
+        number = dict(re.findall(r'#define (OXTCEFWIN32_MESSAGE_\w+) \(WM_USER \+ (\d+)\)', self.windows))
+        first, last = re.search(r'PeekMessageW\(&t_message, m_message_window, (\w+), (\w+), PM_REMOVE', close).groups()
+        self.assertEqual({name for name in number if int(number[first]) <= int(number[name]) <= int(number[last])}, brings)
+        self.assertLess(close.index('PeekMessageW('), close.index('DestroyWindow(m_message_window)'))
 
     def test_each_message_has_a_number_of_its_own(self):
         numbers = re.findall(r'#define OXTCEFWIN32_MESSAGE_\w+ (\(WM_\w+ \+ \d+\))', self.windows)

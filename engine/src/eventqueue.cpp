@@ -60,15 +60,6 @@ void OXTEventQueueFinalize(void)
 		t_event = s_first_event;
 		s_first_event = s_first_event -> next;
 
-		switch(t_event -> type)
-		{
-		case kOXTEventTypeNotify:
-			t_event -> notify . callback(t_event -> notify . state, false);
-			break;
-		default:
-			break;
-		}
-
 		if (t_event -> type == kOXTEventTypeImeCompose)
 			OXTMemoryDeleteArray(t_event -> ime . compose . chars);
 
@@ -138,15 +129,6 @@ void OXTEventQueueDestroyEvent(OXTEvent *p_event)
 {
     if (p_event -> type == kOXTEventTypeImeCompose)
         OXTMemoryDeleteArray(p_event -> ime . compose . chars);
-    else if (p_event -> type == kOXTEventTypeUpdateMenu)
-    {
-		OXTObjectHandle(p_event->menu.target).ExternalRelease();
-    }
-    else if (p_event -> type == kOXTEventTypeMenuPick)
-    {
-		OXTObjectHandle(p_event->menu.target).ExternalRelease();
-        OXTValueRelease(p_event -> menu . pick . string);
-    }
     else if (OXTEventQueueGetEventStack(p_event) != nil)
     {
         OXTStackHandle(OXTEventQueueGetEventStack(p_event)).ExternalRelease();
@@ -427,6 +409,9 @@ bool OXTEventQueuePostWindowReshape(OXTStack *p_stack, OXTGFloat p_backing_scale
 
 static bool OXTEventQueuePostMouse(OXTEventType p_type, OXTStack *p_stack, uint32_t p_time, OXTEvent*& r_event)
 {
+	if (p_stack == nil)
+		return false;
+
 	if (!OXTEventQueuePost(p_type, r_event))
 		return false;
 

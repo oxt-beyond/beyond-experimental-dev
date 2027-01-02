@@ -36,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxtutility.h"
 #include "network-settings.h"
 
-#include "startup.h"
 #include "osspec.h"
 
 #include "socket.h"
@@ -44,11 +43,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "socket_list.h"
 #include "socket_system.h"
 
-#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-extern "C" char *strdup(const char *);
-#endif
-
 #define READ_SOCKET_SIZE  4096
+
+// What a script is told when there is no memory for what has come, or for what it
+// writes: in the result, or with socketError
+static const char kOutOfMemory[] = "Out of memory";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -67,22 +66,26 @@ OXTDataRef OXTS_read_socket(OXTSocket *s, OXTExecContext &ctxt, uint4 length, co
 		OXTsockets.GetScriptHost()->SetResult("can't read from this socket");
 	else
 	{
-		OXTSocketread *eptr = new (nothrow) OXTSocketread(length, until != nil ? strdup(until) : nil, ctxt . GetObject(), mptr);
+		OXTAutoMallocPointer<char> t_until;
+		if (until != nil && !OXTCStringClone(until, &t_until))
+		{
+			OXTsockets.GetScriptHost()->SetResult(kOutOfMemory);
+			return nil;
+		}
+		OXTSocketread *eptr = new (nothrow) OXTSocketread(length, t_until . Release(), ctxt . GetObject(), mptr);
 		eptr->appendto(s->revents);
 		s->setselect();
 		if (until == NULL)
 		{
-			if (length > s->rsize - s->nread)
-			{
-				OXTU_realloc((char **)&s->rbuffer, s->nread,
-				            length + s->nread, sizeof(char));
+			// (Without memory for all of it, readsome gets some for what has come)
+			if (length > s->rsize - s->nread && length <= UINT32_MAX - s->nread
+				&& OXTU_tryrealloc(&s->rbuffer, s->nread, length + s->nread, sizeof(char)))
 				s->rsize = length + s->nread;
-			}
 		}
 		if (mptr != NULL)
 		{
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-			if (!OXTStartupHasUI())
+			if (!OXTWindowsSocketsHaveWindow())
 			{
 				s->doread = True;
 				SetEvent(OXTWindowsGetSocketEvent());
@@ -136,7 +139,12 @@ OXTDataRef OXTS_read_socket(OXTSocket *s, OXTExecContext &ctxt, uint4 length, co
 					if (until != NULL && *until == '\n' && !*(until + 1)
 					        && size && s->rbuffer[size - 1] == '\r')
 						size--;
-					/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t *)s->rbuffer, size, t_data);
+					// (What there is no memory for stays, for the next read)
+					if (!OXTDataCreateWithBytes((const byte_t *)s->rbuffer, size, t_data))
+					{
+						OXTsockets.GetScriptHost()->SetResult(kOutOfMemory);
+						break;
+					}
 					s->nread -= eptr->size;
 					// MW-2010-11-19: [[ Bug 9182 ]] This should be a memmove (I think)
 					memmove(s->rbuffer, s->rbuffer + eptr->size, s->nread);
@@ -182,13 +190,13 @@ void OXTS_write_socket(const OXTStringRef d, OXTSocket *s, OXTObject *optr, OXTN
         // OXT-Beyond: (as long as it is itself: the text can have more units
         // than it has chars, and what is behind them in the memory went out)
         OXTAutoStringRefAsCString temp_d;
-        /* UNCHECKED */ temp_d.Lock(d);
+        bool t_has_text = temp_d.Lock(d);
 
         // OXT-Beyond: a sender's name whose listener has closed answers
         // with the error a closed descriptor gave in LiveCode, without
         // touching the descriptor: its number may be someone else's by now
         // (LiveCode sent the datagram through whatever held it)
-        if (s->shared && s->orphaned)
+        if (!t_has_text || (s->shared && s->orphaned))
         {
             mptr = NULL;
             OXTsockets.GetScriptHost()->SetResult("error sending datagram");
@@ -196,8 +204,7 @@ void OXTS_write_socket(const OXTStringRef d, OXTSocket *s, OXTObject *optr, OXTN
         else if (s->shared)
 		{
             OXTAutoCustomPointer<char,OXTMemoryDeleteArray> t_name_copy;
-            /* UNCHECKED */ OXTStringConvertToCString(OXTNameGetString(s->name),
-                                                     &t_name_copy);
+            OXTMust(OXTStringConvertToCString(OXTNameGetString(s->name), &t_name_copy));
 
 			char *portptr = strchr(*t_name_copy, ':');
 			*portptr = '\0';
@@ -229,7 +236,13 @@ void OXTS_write_socket(const OXTStringRef d, OXTSocket *s, OXTObject *optr, OXTN
 	{
 		// MM-2014-02-12: [[ SecureSocket ]] Store against the write if it should be encrypted.
 		//  This way, upon securing a socket, all pending writes will remain unencrypted whilst all new writes will be encrypted.
-		OXTSocketwrite *eptr = new (nothrow) OXTSocketwrite(d, optr, mptr, s->secure);
+		OXTAutoMallocPointer<char> t_buffer;
+		if (!OXTStringConvertToCString(d, &t_buffer))
+		{
+			OXTsockets.GetScriptHost()->SetResult(kOutOfMemory);
+			return;
+		}
+		OXTSocketwrite *eptr = new (nothrow) OXTSocketwrite(t_buffer . Release(), OXTStringGetLength(d), optr, mptr, s->secure);
 		eptr->appendto(s->wevents);
 		s->setselect();
 		if (mptr == NULL)
@@ -299,17 +312,13 @@ OXTSocketread::OXTSocketread(uint4 s, char *u, OXTObject *o, OXTNameRef m)
 OXTSocketread::~OXTSocketread()
 {
 	OXTValueRelease(message);
-	// OXT-Beyond: until is a strdup (malloc)
-	free(until);
+	OXTMemoryDeleteArray(until);
 }
 
-OXTSocketwrite::OXTSocketwrite(OXTStringRef d, OXTObject *o, OXTNameRef m, Boolean securewrite)
+OXTSocketwrite::OXTSocketwrite(char *p_buffer, uint4 p_size, OXTObject *o, OXTNameRef m, Boolean securewrite)
 {
-    char *temp_d;
-    /* UNCHECKED */ OXTStringConvertToCString(d, temp_d);
-	
-    buffer = temp_d;
-	size = OXTStringGetLength(d);
+	buffer = p_buffer;
+	size = p_size;
 	timeout = OXTS_lasttime() + OXTNetworkConnectionSettings() . socket_timeout;
 	secure = securewrite;
 	optr = o;
@@ -324,10 +333,7 @@ OXTSocketwrite::~OXTSocketwrite()
 {
 	if (message != NULL)
 		OXTValueRelease(message);
-	// OXT-Beyond: buffer is the C string the constructor made with
-	//   OXTStringConvertToCString (malloc). It was freed with delete, and
-	//   only when the write had a message: a write without one leaked it
-	OXTMemoryDeallocate(buffer);
+	OXTMemoryDeleteArray(buffer);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -490,6 +496,32 @@ Boolean OXTSocket::read_done()
 	return False;
 }
 
+// What a script knows the other end by. (It is short: a number for each part of the address)
+static void copy_name_of_sender(const struct sockaddr_in& p_address, int p_number, OXTNameRef& r_name)
+{
+	OXTAutoStringRef t_name;
+	OXTMust(OXTStringFormat(&t_name, "%s:%d", inet_ntoa(p_address.sin_addr), p_number));
+	OXTMust(OXTNameCreate(*t_name, r_name));
+}
+
+// The name of a connection that has come. One computer can come to two listeners from the
+// same port: an FTP server does that, which sends all its files from port 20. Then there is
+// a number behind the name of the second connection, as the dictionary always said. (In
+// LiveCode both had one name, and what a script did with the second it did to the first.)
+static void copy_name_of_connection(const struct sockaddr_in& p_address, int p_number, OXTNameRef& r_name)
+{
+	OXTNewAutoNameRef t_name;
+	copy_name_of_sender(p_address, p_number, &t_name);
+	for (unsigned int i = 2; OXTsockets.IsTaken(*t_name); i++)
+	{
+		OXTAutoStringRef t_numbered;
+		OXTMust(OXTStringFormat(&t_numbered, "%s:%d|%u", inet_ntoa(p_address.sin_addr), p_number, i));
+		t_name.Reset();
+		OXTMust(OXTNameCreate(*t_numbered, &t_name));
+	}
+	r_name = t_name.Take();
+}
+
 // A connection has come to this listener. The script is told the name of a socket
 // of its own for it, which on Windows ends in the number of its handle and not in
 // the port that it came from.
@@ -520,10 +552,8 @@ void OXTSocket::acceptone()
 	Boolean t_secure = secure;
 #endif
 
-	OXTAutoStringRef t_name_string;
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTStringFormat(&t_name_string, "%s:%d", inet_ntoa(t_address.sin_addr), t_number);
-	/* UNCHECKED */ OXTNameCreate(*t_name_string, &t_name);
+	copy_name_of_connection(t_address, t_number, &t_name);
 
 	OXTSocket *t_socket;
 	t_socket = new (nothrow) OXTSocket(*t_name, NULL, object, NULL, False, t_handle, False, False, t_secure);
@@ -546,9 +576,11 @@ void OXTSocket::readsome()
 	if (datagram)
 	{
 		int l = 0;
-		unsigned long t_available;
+		// (Only on Windows is it all of this that is written)
+		unsigned long t_available = 0;
 		OXTS_socket_ioctl(fd, FIONREAD, t_available);
-		l = t_available;
+		// (That can be all that waits. A datagram is never longer than this.)
+		l = t_available < 65535 ? (int)t_available : 65535;
 
 		char *dbuffer = new (nothrow) char[l + 1]; // don't allocate 0
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
@@ -559,7 +591,7 @@ void OXTSocket::readsome()
 		{
 			delete[] dbuffer;
 			error = new (nothrow) char[21 + I4L];
-			sprintf(error, "Error %d on socket", WSAGetLastError());
+			snprintf(error, 21 + I4L, "Error %d on socket", WSAGetLastError());
 			doclose();
 		}
 #else
@@ -570,7 +602,7 @@ void OXTSocket::readsome()
 			if (!doread && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
 			{
 				error = new (nothrow) char[21 + I4L];
-				sprintf(error, "Error %d reading socket", errno);
+				snprintf(error, 21 + I4L, "Error %d reading socket", errno);
 				doclose();
 			}
 		}
@@ -579,12 +611,8 @@ void OXTSocket::readsome()
 		{
 			if (message != NULL && object . IsValid())
 			{
-				char *t = inet_ntoa(addr.sin_addr);
-				OXTAutoStringRef n;
 				OXTNewAutoNameRef t_name;
-				/* UNCHECKED */ OXTStringCreateMutable(OXTCStringLength(t) + U2L, &n);
-				/* UNCHECKED */ OXTStringAppendFormat(*n, "%s:%d", t, OXTSwapInt16NetworkToHost(addr.sin_port));
-				/* UNCHECKED */ OXTNameCreate(*n, &t_name);
+				copy_name_of_sender(addr, OXTSwapInt16NetworkToHost(addr.sin_port), &t_name);
 				uindex_t index;
 				if (accepting && !IO_findsocket(*t_name, index))
 				{
@@ -632,7 +660,7 @@ void OXTSocket::readsome()
 					l = READ_SOCKET_SIZE * 16;
 				else
 				{
-					unsigned long t_available;
+					unsigned long t_available = 0;
 					OXTS_socket_ioctl(fd, FIONREAD, t_available);
 					l = t_available;
 
@@ -642,10 +670,9 @@ void OXTSocket::readsome()
 				if (newsize > rsize)
 				{
 					newsize += READ_SOCKET_SIZE;
-					OXTU_realloc((char **)&rbuffer, nread, newsize, sizeof(char));
-					if (rbuffer == NULL)
+					if (!OXTU_tryrealloc(&rbuffer, nread, newsize, sizeof(char)))
 					{
-						error = strclone("Out of memory");
+						error = strclone(kOutOfMemory);
 						doclose();
 
 						return;
@@ -685,7 +712,7 @@ void OXTSocket::readsome()
 							else
 							{
 								error = new (nothrow) char[21 + I4L];
-								sprintf(error, "Error %d reading socket", errno);
+								snprintf(error, 21 + I4L, "Error %d reading socket", errno);
 							}
 						}
 						doend();
@@ -735,7 +762,14 @@ void OXTSocket::processreadqueue()
 				rbuffer[--size] = '\n';
 
 			OXTAutoDataRef t_data;
-			/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data);
+			if (!OXTDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data))
+			{
+				// (It can have failed before, with what came for another read)
+				delete[] error;
+				error = strclone(kOutOfMemory);
+				doclose();
+				return;
+			}
 			
 			nread -= revents->size;
 			// MW-2010-11-19: [[ Bug 9182 ]] This should be a memmove (I think)
@@ -801,7 +835,7 @@ void OXTSocket::writesome()
 				else
 				{
 					error = new (nothrow) char[16 + I4L];
-					sprintf(error, "Error %d on socket", errno);
+					snprintf(error, 16 + I4L, "Error %d on socket", errno);
 				}
 				doclose();
 			}
@@ -848,7 +882,7 @@ void OXTSocket::doclose()
             if (object . IsValid())
             {
                 OXTAutoStringRef t_error;
-                /* UNCHECKED */ OXTStringCreateWithCString(error, &t_error);
+                OXTMust(OXTStringCreateWithCString(error, &t_error));
                 OXTsockets.GetScriptHost()->Send(object, OXTM_socket_error, OXTNameGetString(name), *t_error);
             }
 			added = True;

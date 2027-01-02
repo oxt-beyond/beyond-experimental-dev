@@ -57,8 +57,8 @@ bool OXTS_getnetworkinterfaces(OXTStringRef& r_interfaces)
 			if (t_success && t_curr_if_addr->ifa_addr != NULL && t_curr_if_addr->ifa_addr->sa_family == AF_INET)
 			{
 				OXTAutoStringRef t_interface;
-				OXTStringFormat(&t_interface, "%s", inet_ntop(AF_INET, &((struct sockaddr_in *) t_curr_if_addr->ifa_addr)->sin_addr, t_ip_buff, INET_ADDRSTRLEN));
-				t_success = OXTListAppend(*t_list, *t_interface);
+				t_success = OXTStringFormat(&t_interface, "%s", inet_ntop(AF_INET, &((struct sockaddr_in *) t_curr_if_addr->ifa_addr)->sin_addr, t_ip_buff, INET_ADDRSTRLEN)) &&
+					OXTListAppend(*t_list, *t_interface);
 			}
 		}
 		freeifaddrs(t_if_addrs);

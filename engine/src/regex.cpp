@@ -23,6 +23,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globdefs.h"
 #include "parsedef.h"
 #include "regex.h"
+#include "nomemory.h"
 
 // The engine's text is in 16-bit units
 #define PCRE2_CODE_UNIT_WIDTH 16
@@ -175,6 +176,8 @@ static void regerror(int errcode)
 		break;
 	case REG_ESPACE:
 		t_message = "failed to get memory";
+		// (For who says why the pattern can't be used. PCRE has its memory from malloc.)
+		OXTErrorThrowOutOfMemory();
 		break;
 	default:
 		t_message = "internal error";
@@ -234,7 +237,8 @@ regexp *OXTR_compile(OXTStringRef exp, bool casesensitive)
 	// If the pattern isn't found with the given flags, then create a new one.
 	if (re == nil)
 	{
-		/* UNCHECKED */ re = new(std::nothrow) regex_t;
+		re = new(std::nothrow) regex_t;
+		OXTMust(re != nullptr);
 		int status;
 		status = regcomp(re, exp, flags);
 		if (status != REG_OKAY)
@@ -263,7 +267,8 @@ regexp *OXTR_compile(OXTStringRef exp, bool casesensitive)
 	}
 	
 	regexp *treg = nil;
-	/* UNCHECKED */ treg = new(std::nothrow) regexp;
+	treg = new(std::nothrow) regexp;
+	OXTMust(treg != nullptr);
 	treg->rexp = re;
 	
 	return treg;
@@ -280,6 +285,7 @@ int OXTR_exec(regexp *prog, OXTStringRef string, OXTRange p_range)
 	if (!OXTStringUnicodeCopy(string, &t_uni_string))
 	{
 		regerror(REG_ESPACE);
+		OXTNoMemoryTellScript();
 		return 0;
 	}
 	
@@ -297,6 +303,9 @@ int OXTR_exec(regexp *prog, OXTStringRef string, OXTRange p_range)
 			return (0);
 		}
 		regerror(status);
+		// (That there is no match isn't known then)
+		if (status == REG_ESPACE)
+			OXTNoMemoryTellScript();
 		return(0);
 	}
 	return (1);

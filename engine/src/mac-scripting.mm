@@ -28,7 +28,7 @@
 
 #include "mac-internal.h"
 
-#include <mach-o/dyld.h>
+#include <dlfcn.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -145,7 +145,7 @@ typedef JSValueRef (*JSObjectCallAsFunctionPtr)(JSContextRef ctx, JSObjectRef ob
 
 static const char kJavaScriptCoreLibraryPath[] = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore";
 
-static const void *JavaScriptCoreLibrary = NULL;
+static void *JavaScriptCoreLibrary = NULL;
 
 static JSGlobalContextCreatePtr JSGlobalContextCreate;
 static JSGlobalContextReleasePtr JSGlobalContextRelease;
@@ -188,7 +188,7 @@ public:
 private:
 	struct Function
 	{
-		char *name;
+		OXTAutoMallocPointer<char> name;
 		OXTPlatformScriptEnvironmentCallback callback;
 	};
 	
@@ -196,14 +196,13 @@ private:
 	
 	JSGlobalContextRef m_runtime;
 	
-	Function *m_functions;
-	uint4 m_function_count;
+	OXTAutoArrayZeroedNonPod<Function> m_functions;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
 
 #define GET_JSC_SYMBOL(sym) \
-sym = (sym##Ptr)NSAddressOfSymbol(NSLookupSymbolInImage((const mach_header *)JavaScriptCoreLibrary, "_"#sym, NSLOOKUPSYMBOLINIMAGE_OPTION_BIND));
+sym = (sym##Ptr)dlsym(JavaScriptCoreLibrary, #sym);
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -297,63 +296,48 @@ static bool ConvertJSValueToCString(JSContextRef p_context, JSValueRef p_value, 
 	return t_success;
 }
 
+static void give_back_cstring(char *p_cstring)
+{
+	free(p_cstring);
+}
+
 static JSValueRef InvokeHostFunction(JSContextRef p_context, JSObjectRef p_function, JSObjectRef p_this, size_t p_argument_count, const JSValueRef p_arguments[], JSValueRef *p_exception)
 {
 	OXTPlatformScriptEnvironmentCallback t_callback;
 	t_callback = (OXTPlatformScriptEnvironmentCallback)JSObjectGetPrivate(p_function);
 	
-	bool t_success;
-	t_success = true;
+	// (an argument that has no text is not passed on, and then neither are the others)
+	OXTAutoCustomPointerArray<char *, give_back_cstring> t_arguments;
+	if (!t_arguments . New(p_argument_count))
+		return NULL;
 	
-	char **t_arguments;
-	t_arguments = NULL;
-	if (t_success)
+	for(uindex_t i = 0; i < p_argument_count; i++)
 	{
-		t_arguments = new char *[p_argument_count];
-		if (t_arguments != NULL)
-			memset(t_arguments, 0, sizeof(char *) * p_argument_count);
-		else
-			t_success = false;
+		JSStringRef t_string_arg;
+		t_string_arg = JSValueToStringCopy(p_context, p_arguments[i], NULL);
+		if (t_string_arg == NULL)
+			return NULL;
+		
+		bool t_success;
+		t_success = ConvertJSStringToCString(t_string_arg, t_arguments[i]);
+		JSStringRelease(t_string_arg);
+		if (!t_success)
+			return NULL;
 	}
-	
-	if (t_success)
-		for(uindex_t i = 0; i < p_argument_count; i++)
-		{
-			JSStringRef t_string_arg;
-			t_string_arg = JSValueToStringCopy(p_context, p_arguments[i], NULL);
-			if (t_string_arg != NULL)
-			{
-				ConvertJSStringToCString(t_string_arg, t_arguments[i]);
-				JSStringRelease(t_string_arg);
-			}
-			
-			if (t_arguments[i] == NULL)
-				t_success = false;
-		}
 	
 	JSValueRef t_result;
 	t_result = NULL;
-	if (t_success)
-	{
-		char *t_str_result;
-		t_str_result = t_callback(t_arguments, p_argument_count);
-		if (t_str_result != NULL)
-		{
-			JSStringRef t_js_string;
-			if (ConvertCStringToJSString(t_str_result, t_js_string))
-			{
-				t_result = JSValueMakeString(p_context, t_js_string);
-				JSStringRelease(t_js_string);
-			}
-		}
-		delete t_str_result;
-	}
 	
-	if (t_arguments != NULL)
+	OXTAutoMallocPointer<char> t_str_result;
+	t_str_result = t_callback(t_arguments . Ptr(), p_argument_count);
+	if (t_str_result)
 	{
-		for(uint4 i = 0; i < p_argument_count; ++i)
-			delete[] t_arguments[i];
-		delete[] t_arguments;
+		JSStringRef t_js_string;
+		if (ConvertCStringToJSString(*t_str_result, t_js_string))
+		{
+			t_result = JSValueMakeString(p_context, t_js_string);
+			JSStringRelease(t_js_string);
+		}
 	}
 	
 	return t_result;
@@ -365,17 +349,10 @@ OXTPlatformScriptEnvironment::OXTPlatformScriptEnvironment(void)
 {
 	m_references = 1;
 	m_runtime = NULL;
-	m_functions = NULL;
-	m_function_count = 0;
 }
 
 OXTPlatformScriptEnvironment::~OXTPlatformScriptEnvironment(void)
 {
-	for(uint4 i = 0; i < m_function_count; ++i)
-		delete m_functions[i] . name;
-	
-	delete m_functions;
-	
 	if (m_runtime != NULL)
 		JSGlobalContextRelease(m_runtime);
 }
@@ -394,16 +371,13 @@ void OXTPlatformScriptEnvironment::Release(void)
 
 bool OXTPlatformScriptEnvironment::Define(const char *p_name, OXTPlatformScriptEnvironmentCallback p_callback)
 {
-	Function *t_new_functions;
-	t_new_functions = (Function *)realloc(m_functions, sizeof(Function) * (m_function_count + 1));
-	if (t_new_functions == NULL)
+	OXTAutoMallocPointer<char> t_name(strdup(p_name));
+	if (!t_name || !m_functions . Extend(m_functions . Size() + 1))
 		return false;
 	
-	t_new_functions[m_function_count] . name = strdup(p_name);
-	t_new_functions[m_function_count] . callback = p_callback;
-	
-	m_functions = t_new_functions;
-	m_function_count += 1;
+	Function &t_function = m_functions[m_functions . Size() - 1];
+	t_function . name . Reset(t_name . Release());
+	t_function . callback = p_callback;
 	
 	return true;
 }
@@ -457,10 +431,10 @@ void OXTPlatformScriptEnvironment::Run(OXTStringRef p_script, OXTStringRef &r_re
 	
 	if (t_success)
 	{
-		for(uint4 i = 0; i < m_function_count && t_success; ++i)
+		for(uint4 i = 0; i < m_functions . Size() && t_success; ++i)
 		{
 			JSStringRef t_js_function_name;
-			t_success = ConvertCStringToJSString(m_functions[i] . name, t_js_function_name);
+			t_success = ConvertCStringToJSString(*m_functions[i] . name, t_js_function_name);
 			
 			JSObjectRef t_function;
 			t_function = NULL;
@@ -578,7 +552,7 @@ void OXTPlatformScriptEnvironmentCreate(OXTStringRef language, OXTPlatformScript
 {
 	if (JavaScriptCoreLibrary == NULL)
 	{
-		JavaScriptCoreLibrary = (void *)NSAddImage(kJavaScriptCoreLibraryPath, NSADDIMAGE_OPTION_WITH_SEARCHING | NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME);
+		JavaScriptCoreLibrary = dlopen(kJavaScriptCoreLibraryPath, RTLD_LAZY);
 		GET_JSC_SYMBOL(JSGlobalContextCreate);
 		GET_JSC_SYMBOL(JSGlobalContextRelease);
 		GET_JSC_SYMBOL(JSContextGetGlobalObject);

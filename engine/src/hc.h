@@ -190,6 +190,8 @@ public:
 	~OXTHctext();
 	IO_stat parse(char *sptr, uint4 p_avail, uint4 &r_length);
 	OXTCdata *buildf(OXTHcstak *hcsptr, OXTField *parent);
+	// The memory that what buildf makes takes, about, in bytes
+	size_t getsizeofparagraphs() const;
 	OXTCdata *buildb();
 	char *buildm();
 	OXTHctext *next()
@@ -297,6 +299,7 @@ public:
 	OXTHcbmap();
 	~OXTHcbmap();
 	void setvisible(Boolean newvis);
+	void toobig(void);
 	void icon(uint4 inid, OXTNameRef inname, char *sptr, uint4 p_length);
 	void cursor(uint4 inid, OXTNameRef inname, char *sptr, uint4 p_length);
 	IO_stat parse(char *sptr, uint4 p_size);
@@ -482,7 +485,9 @@ class OXTHcstak
 {
 public:
 	OXTRectangle rect;
-	char *name;
+	// what the stack is named after: its file, by the path as given, or the
+	// Mac file that a MacBinary, AppleSingle or BinHex file holds
+	OXTStringRef name;
 	char *script;
 	char *fullbuffer;
 	char *buffer;
@@ -516,15 +521,17 @@ public:
 	OXTHcpict *pictures;
 	OXTHcplte *palettes;
 	OXTHcaddcolor *addcolors;
-	// the path of the file being imported, or nil
+	// the path as given of the file being imported, to look for its resource
+	// fork beside it
 	OXTStringRef path;
 	// the resource fork's inventory and where it came from, for the stack's
 	// custom property set "uHyperCard"
 	OXTListRef resourcelist;
 	OXTListRef externallist;
 	OXTStringRef forksource;
-	OXTHcstak(char *inname);
+	OXTHcstak(OXTStringRef p_path);
 	~OXTHcstak();
+	void setmacname(const char *p_name, uindex_t p_length);
 	uint4 geticon(uint2 iid);
 	OXTHcbmap *getbmap(uint4 bid);
 	OXTHcbmap *removebmap(uint4 bid);
@@ -541,6 +548,18 @@ public:
 	void storeinventory(OXTStack *p_stack);
 	bool readsidecarresources();
 	OXTStack *build();
+	// The memory that what build makes takes, about, in bytes
+	size_t getsizeofobjects();
+	// the parts of build()
+	void readpages();
+	void buildcards(OXTStack *sptr);
+	static void putbackcards(OXTStack *sptr, OXTCard *t_made_cards);
+	void buildbkgds(OXTStack *sptr);
+	static void buildbitmaps(OXTHcbmap *&x_bitmaps, OXTObject *p_owner, OXTControl *&x_controls);
+	static uint4 getmaxid(OXTHcbmap *p_bitmaps);
+	static OXTGroup *buildgroup(const char *p_name, OXTStack *sptr);
+	void buildcolorlayers(OXTStack *sptr);
+	static void buildinstruments(OXTStack *sptr);
 	
 #ifdef _MAC_DESKTOP
 	IO_stat macreadresources(void);

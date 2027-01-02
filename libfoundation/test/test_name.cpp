@@ -42,7 +42,7 @@ TEST(name, index_equal_string)
             int64_t t_full_index = s_test_indicies[i] + j;
             index_t t_index = (index_t)t_full_index;
             char_t t_index_str[32];
-            sprintf((char *)t_index_str, "%lld", (long long)t_full_index);
+            snprintf((char *)t_index_str, sizeof(t_index_str), "%lld", (long long)t_full_index);
             
             // fprintf(stderr, "%lld, %d\n", t_full_index, t_index);
             

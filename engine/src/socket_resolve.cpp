@@ -134,7 +134,10 @@ void notify_thread(void *p_context)
 
 	// IM-2011-08-23: call OXTNotifyPush() with safe == false, as notification can be dispatched
 	// during unsafe wait.  fixes broken hostnametoaddress call
-	OXTNotifyPush(t_info->m_callback, t_info->m_context, false, false);
+	// (Somebody can wait for what was found. To add it takes memory, but not if this waits
+	// until it was dealt with.)
+	if (!OXTNotifyPush(t_info->m_callback, t_info->m_context, false, false))
+		OXTNotifyPush(t_info->m_callback, t_info->m_context, true, false);
 	OXTMemoryDelete(t_info);
     
 #ifdef TARGET_SUBPLATFORM_ANDROID

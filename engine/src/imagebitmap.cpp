@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 
 #include "uidc.h"
+#include "nomemory.h"
 
 #include "image.h"
 
@@ -666,6 +667,10 @@ bool OXTImageForceBitmapToIndexed(OXTImageBitmap *p_bitmap, bool p_dither, OXTIm
 
 	if (OXTImageConvertBitmapToIndexed(p_bitmap, false, r_indexed))
 		return true;
+	
+	// (Without memory for that nobody knows whether these few colors would have done)
+	if (OXTNoMemoryIsWhy())
+		return false;
 
 	OXTColor *t_colors = nil;
 	

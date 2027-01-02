@@ -118,6 +118,121 @@ on TestAStatementInsideItself
    TestAssertIs "the word", _Look(), "One two <b>three</b>/five,six/seven"
 end TestAStatementInsideItself
 
+-- (The place of a text was let go of while its number was worked out)
+function partsNextPlace
+   local tWhere
+   add 1 to sTimes
+   put "word partsNextPlace() of group 1" into tWhere
+   if sTimes < 3 then get _FirstCharOf(tWhere)
+   return sTimes
+end partsNextPlace
+
+private function _FirstCharOf pWhere
+   return char 1 of field "f" of pWhere
+end _FirstCharOf
+
+on TestAPlaceInsideItself
+   local tFound
+   _Start
+   group field "f"
+   put 0 into sTimes
+   insert script of me into front
+   try
+      put _FirstCharOf("word partsNextPlace() of group 1") into tFound
+   catch tError
+   end try
+   remove script of me from front
+   TestAssertIs "it was called", sTimes, 3
+   TestAssertIs "the char", tFound, "t"
+end TestAPlaceInsideItself
+
+private command _Menu
+   _Start
+   create button "m"
+   set the style of button "m" to "menu"
+   set the text of button "m" to "!none" & return & "!ntwo" & return & "!nthree"
+end _Menu
+
+private function _Items
+   return the disabled of button "m" && replaceText(the text of button "m", return, "/")
+end _Items
+
+private command _Disable pWhat
+   disable pWhat
+end _Disable
+
+private command _Enable pWhat
+   enable pWhat
+end _Enable
+
+private command _Hilite pWhat
+   hilite pWhat
+end _Hilite
+
+private command _Unhilite pWhat
+   unhilite pWhat
+end _Unhilite
+
+-- An item of a menu is that item the first time, too, and a button after it is the button
+on TestAnItemOfAMenu
+   _Menu
+   _Disable "line 2 of button 1"
+   TestAssertIs "an item", _Items(), "false !none/(!ntwo/!nthree"
+   _Disable "line 3 of button 1"
+   TestAssertIs "another one", _Items(), "false !none/(!ntwo/(!nthree"
+   _Disable "button 1"
+   TestAssertIs "the button", _Items(), "true !none/(!ntwo/(!nthree"
+   _Enable "button 1"
+   TestAssertIs "and back", _Items(), "false !none/(!ntwo/(!nthree"
+   _Enable "line 2 of button 1"
+   TestAssertIs "an item back", _Items(), "false !none/!ntwo/(!nthree"
+   _Hilite "line 1 of button 1"
+   TestAssertIs "a check mark", _Items(), "false !cone/!ntwo/(!nthree"
+   TestAssertIs "the button has none", the hilite of button "m", false
+   _Hilite "button 1"
+   TestAssertIs "the button has one", the hilite of button "m", true
+   _Unhilite "line 1 of button 1"
+   TestAssertIs "no check mark", _Items(), "false !none/!ntwo/(!nthree"
+   TestAssertIs "the button still has one", the hilite of button "m", true
+end TestAnItemOfAMenu
+
+-- Only a button has parts that can be disabled. Of a field it is the whole, each time
+on TestDisableAPartOfAField
+   _Menu
+   repeat 2 times
+      enable field 1
+      _Disable "word 2 of field 1"
+      TestAssertIs "the field", the disabled of field 1, true
+   end repeat
+   _Disable "button 1"
+   TestAssertIs "a button after it", _Items(), "true !none/!ntwo/!nthree"
+   _EnsureError "button 99"
+   _EnsureError "word 2 of field 99"
+end TestDisableAPartOfAField
+
+private command _EnsureError pWhat
+   local tError
+   try
+      _Disable pWhat
+   catch tError
+   end try
+   TestAssert pWhat && "is not there", tError is not empty
+end _EnsureError
+
+-- Objects that are copied together are whole ones, each time
+on TestCopyWithAPartOfAField
+   local tWhat, tError
+   _Menu
+   repeat for each item tWhat in "field 1,word 2 of field 1,word 2 of field 1,field 1"
+      put empty into tError
+      try
+         copy button 1 and tWhat
+      catch tError
+      end try
+      TestAssertIs tWhat, tError, empty
+   end repeat
+end TestCopyWithAPartOfAField
+
 -- The commas that are missing come into the line that the item is in
 on TestAnItemThatIsNotThere
    _Start

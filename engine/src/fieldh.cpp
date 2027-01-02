@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "line.h"
 #include "scriptresult.h"
 #include "text.h"
+#include "textwriter.h"
 #include "osspec.h"
 
 #include "variable.h"
@@ -225,6 +226,10 @@ bool OXTField::doexport(OXTFieldExportFlags p_flags, OXTParagraph *p_paragraphs,
 	t_paragraph = t_first_paragraph;
 	for(;;)
 	{
+		// (The callback can make an array for each paragraph, and for each of its runs)
+		if (!OXTMemoryHasRoom())
+			return false;
+
 		t_data . is_last_paragraph = t_last_offset <= t_paragraph -> gettextlength() || t_paragraph -> next() == t_paragraphs;
 
 		// Compute the numbering (if required).
@@ -334,6 +339,9 @@ bool OXTField::doexport(OXTFieldExportFlags p_flags, OXTParagraph *p_paragraphs,
 			t_last_block_on_line = false;
 			for(;;)
 			{
+				if (!OXTMemoryHasRoom())
+					return false;
+
 				// Skip any null blocks (as long as we are not on the last one).
 				while(t_block -> next() != t_blocks && t_block -> GetLength() == 0)
 					t_block = t_block -> next();
@@ -511,51 +519,34 @@ bool OXTField::doexport(OXTFieldExportFlags p_flags, OXTParagraph *p_paragraphs,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// This method calculates the size of the text content of the field when encoded
-// as native.
-static bool estimate_char_count(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
-{
-	uint32_t& t_count = *(uint32_t *)p_context;
-	
-	// TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged
-	if (p_event_type == kOXTFieldExportEventUnicodeRun || p_event_type == kOXTFieldExportEventNativeRun)
-		t_count += p_event_data . m_range . length;
-	else if (p_event_type == kOXTFieldExportEventEndParagraph && !p_event_data . is_last_paragraph)
-		t_count += 1;
-		
-	return true;
-}
-
 // This method extracts the text content of the field.
 static bool export_text(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
 {
-	OXTStringRef t_buffer = (OXTStringRef)p_context;
+	OXTTextWriter& x_text = *(OXTTextWriter *)p_context;
 	
+	// TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged
 	if (p_event_type == kOXTFieldExportEventUnicodeRun || p_event_type == kOXTFieldExportEventNativeRun)
-		/* UNCHECKED */ OXTStringAppendSubstring(t_buffer, p_event_data.m_text, p_event_data.m_range);
+		x_text . AppendSubstring(p_event_data . m_text, p_event_data . m_range);
 	else if (p_event_type == kOXTFieldExportEventEndParagraph && !p_event_data . is_last_paragraph)
-		/* UNCHECKED */ OXTStringAppendChar(t_buffer, '\n');
+		x_text . AppendChar('\n');
 
-	return true;
+	return x_text . IsWhole();
 }
 
-// This method appends a list label to the buffer.
-static void append_list_label(OXTStringRef p_buffer, uint32_t p_list_depth, uint32_t p_list_style, uint32_t p_paragraph_number)
+// This method writes the list label of a paragraph.
+static void export_list_label(OXTTextWriter& x_text, const OXTFieldExportEventData& p_paragraph)
 {
+	uint32_t t_list_style = p_paragraph . paragraph_style . list_style;
+
 	static const char s_tabs[16] = "\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t";
+	x_text . AppendFormat("%.*s", p_paragraph . paragraph_style . list_depth, s_tabs);
 
-	/* UNCHECKED */ OXTStringAppendFormat(p_buffer, "%.*s", p_list_depth, s_tabs);
-
-	switch(p_list_style)
+	switch(t_list_style)
 	{
 	case kOXTParagraphListStyleDisc:
 	case kOXTParagraphListStyleCircle:
 	case kOXTParagraphListStyleSquare:
-		{
-			uint16_t t_bullet;
-			t_bullet = OXTParagraph::getliststylebullet(p_list_style, true);
-			/* UNCHECKED */ OXTStringAppendChar(p_buffer, t_bullet);
-		}
+		x_text . AppendChar(OXTParagraph::getliststylebullet(t_list_style, true));
 		break;
 
 	case kOXTParagraphListStyleNumeric:
@@ -567,11 +558,11 @@ static void append_list_label(OXTStringRef p_buffer, uint32_t p_list_depth, uint
 		char t_label_buffer[PG_MAX_INDEX_SIZE];
 		const char *t_label_string;
 		uint32_t t_label_length;
-		OXTParagraph::formatliststyleindex(p_list_style, p_paragraph_number, t_label_buffer, t_label_string, t_label_length);
+		OXTParagraph::formatliststyleindex(t_list_style, p_paragraph . paragraph_number, t_label_buffer, t_label_string, t_label_length);
 		// OXT-Beyond: the label is not at the start of the buffer when it has
 		//   letters. What was there was taken, which nothing had set: mostly the
 		//   label of the list before (inherited from LiveCode).
-		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, "%.*s", t_label_length, t_label_string);
+		x_text . AppendFormat("%.*s", t_label_length, t_label_string);
 	}
 	break;
 
@@ -579,80 +570,51 @@ static void append_list_label(OXTStringRef p_buffer, uint32_t p_list_depth, uint
 		break;
 	}
 
-	/* UNCHECKED */ OXTStringAppendChar(p_buffer, '\t');
+	x_text . AppendChar('\t');
 }
 
 // This method extracts the text content of the field including lists.
 static bool export_plain_text(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
 {
-	OXTStringRef t_buffer = (OXTStringRef)p_context;
+	OXTTextWriter& x_text = *(OXTTextWriter *)p_context;
 
 	if (p_event_type == kOXTFieldExportEventBeginParagraph && p_event_data . paragraph_style . list_style != kOXTParagraphListStyleNone)
-		append_list_label(t_buffer, p_event_data . paragraph_style . list_depth, p_event_data . paragraph_style . list_style, p_event_data . paragraph_number);
-	else if (p_event_type == kOXTFieldExportEventUnicodeRun || p_event_type == kOXTFieldExportEventNativeRun)
-		/* UNCHECKED */ OXTStringAppendSubstring(t_buffer, p_event_data.m_text, p_event_data.m_range);
-	else if (p_event_type == kOXTFieldExportEventEndParagraph && !p_event_data . is_last_paragraph)
-		/* UNCHECKED */ OXTStringAppendChar(t_buffer, '\n');
+		export_list_label(x_text, p_event_data);
 
-	return true;
+	return export_text(p_context, p_event_type, p_event_data);
 }
 
 static bool export_formatted_text(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
 {
-	OXTStringRef t_buffer = (OXTStringRef)p_context;
+	OXTTextWriter& x_text = *(OXTTextWriter *)p_context;
 
-	if (p_event_type == kOXTFieldExportEventBeginParagraph && p_event_data . paragraph_style . list_style != kOXTParagraphListStyleNone)
-		append_list_label(t_buffer, p_event_data . paragraph_style . list_depth, p_event_data . paragraph_style . list_style, p_event_data . paragraph_number);
-	else if (p_event_type == kOXTFieldExportEventUnicodeRun || p_event_type == kOXTFieldExportEventNativeRun)
-		/* UNCHECKED */ OXTStringAppendSubstring(t_buffer, p_event_data.m_text, p_event_data.m_range);
-	else if (p_event_type == kOXTFieldExportEventLineBreak)
+	if (p_event_type == kOXTFieldExportEventLineBreak)
 	{
 		static const char s_tabs[17] = "\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t";
-		/* UNCHECKED */ OXTStringAppendChar(t_buffer, '\n');
+		x_text . AppendChar('\n');
 		if (p_event_data . paragraph_style . list_style != kOXTParagraphListStyleNone)
-			/* UNCHECKED */ OXTStringAppendFormat(t_buffer, "%.*s", p_event_data.paragraph_style.list_depth+1, s_tabs);
+			x_text . AppendFormat("%.*s", p_event_data . paragraph_style . list_depth + 1, s_tabs);
 	}
-	else if (p_event_type == kOXTFieldExportEventEndParagraph && !p_event_data . is_last_paragraph)
-		/* UNCHECKED */ OXTStringAppendChar(t_buffer, '\n');
 
-	return true;
+	return export_plain_text(p_context, p_event_type, p_event_data);
 }
-
 
 // MW-2012-02-20: [[ FieldExport ]] This method exports the content of the
 //   field as either native or unicode.
-
-/* UNSAFE */ bool OXTField::exportastext(uint32_t p_part_id, int32_t p_start_index, int32_t p_finish_index, OXTStringRef& r_string)
+bool OXTField::exportastext(uint32_t p_part_id, int32_t p_start_index, int32_t p_finish_index, OXTStringRef& r_string)
 {
-	uint32_t t_char_count;
-	t_char_count = 0;
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns, p_part_id, p_start_index, p_finish_index, estimate_char_count, &t_char_count);
-
-	OXTStringRef t_buffer;
-	/* UNCHECKED */ OXTStringCreateMutable(0, t_buffer);
-
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns, p_part_id, p_start_index, p_finish_index, export_text, t_buffer);
-	
-	/* UNCHECKED */ OXTStringCopyAndRelease(t_buffer, r_string);
-	return true;
+	OXTTextWriter t_text;
+	return doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns, p_part_id, p_start_index, p_finish_index, export_text, &t_text) &&
+			t_text . Finish(r_string);
 }
 
 // MW-2012-02-20: [[ FieldExport ]] This method exports the content of the
 //   field as either native or unicode including any list indices.
-
 bool OXTField::exportasplaintext(OXTParagraph *p_paragraphs, int32_t p_start_index, int32_t p_finish_index, OXTStringRef& r_string)
 {
-	uint32_t t_char_count;
-	t_char_count = 0;
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns, p_paragraphs, p_start_index, p_finish_index, estimate_char_count, &t_char_count);
-
-	OXTStringRef t_buffer;
-	/* UNCHECKED */ OXTStringCreateMutable(0, t_buffer);
-
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns | kOXTFieldExportParagraphStyles | kOXTFieldExportNumbering, p_paragraphs, p_start_index, p_finish_index, export_plain_text, t_buffer);
-
-	/* UNCHECKED */ OXTStringCopyAndRelease(t_buffer, r_string);
-	return true;
+	OXTTextWriter t_text;
+	return doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns | kOXTFieldExportParagraphStyles | kOXTFieldExportNumbering, p_paragraphs, p_start_index, p_finish_index, export_plain_text, &t_text) &&
+			t_text . Finish(r_string);
 }
 
 bool OXTField::exportasplaintext(uint32_t p_part_id, int32_t p_start_index, int32_t p_finish_index, OXTStringRef& r_string)
@@ -665,17 +627,9 @@ bool OXTField::exportasplaintext(uint32_t p_part_id, int32_t p_start_index, int3
 //   line breaks.
 bool OXTField::exportasformattedtext(uint32_t p_part_id, int32_t p_start_index, int32_t p_finish_index, OXTStringRef& r_string)
 {
-	uint32_t t_char_count;
-	t_char_count = 0;
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns, p_part_id, p_start_index, p_finish_index, estimate_char_count, &t_char_count);
-
-	OXTStringRef t_buffer;
-	/* UNCHECKED */ OXTStringCreateMutable(0, t_buffer);
-
-	doexport(kOXTFieldExportParagraphs | kOXTFieldExportLines | kOXTFieldExportRuns | kOXTFieldExportParagraphStyles | kOXTFieldExportNumbering, p_part_id, p_start_index, p_finish_index, export_formatted_text, t_buffer);
-
-	/* UNCHECKED */ OXTStringCopyAndRelease(t_buffer, r_string);
-	return true;
+	OXTTextWriter t_text;
+	return doexport(kOXTFieldExportParagraphs | kOXTFieldExportLines | kOXTFieldExportRuns | kOXTFieldExportParagraphStyles | kOXTFieldExportNumbering, p_part_id, p_start_index, p_finish_index, export_formatted_text, &t_text) &&
+			t_text . Finish(r_string);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -707,7 +661,8 @@ bool OXTField::importparagraph(OXTParagraph*& x_paragraphs, const OXTFieldParagr
 }
 
 // MW-2012-03-05: [[ FieldImport ]] Appends the given text to the end of the paragraph,
-//   applying the specified style to it.
+//   applying the specified style to it. Returns false only if there is no memory
+//   for the text.
 bool OXTField::importblock(OXTParagraph *p_paragraph, const OXTFieldCharacterStyle& p_style, const void *p_bytes, uint32_t p_byte_count, bool p_is_unicode)
 {
 	// Do nothing if there is nothing to import
@@ -716,8 +671,11 @@ bool OXTField::importblock(OXTParagraph *p_paragraph, const OXTFieldCharacterSty
 	
 	// Give the text to the paragraph to create a new block
 	OXTAutoStringRef t_text;
-	/* UNCHECKED */ OXTStringCreateWithBytes((const char_t*)p_bytes, p_byte_count, p_is_unicode?kOXTStringEncodingUTF16:kOXTStringEncodingNative, false, &t_text);
+	if (!OXTStringCreateWithBytes((const char_t*)p_bytes, p_byte_count, p_is_unicode?kOXTStringEncodingUTF16:kOXTStringEncodingNative, false, &t_text))
+		return false;
 	OXTBlock *t_block = p_paragraph->AppendText(*t_text);
+	if (t_block == nil)
+		return false;
 	
 	// Import the block attributes.
 	t_block -> importattrs(p_style);
@@ -727,71 +685,69 @@ bool OXTField::importblock(OXTParagraph *p_paragraph, const OXTFieldCharacterSty
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// What a field is given is read first. If there is no memory for it, the field keeps the text it
+// has, and the result is ES_ERROR.
+Exec_stat OXTField::setimportedparagraphs(OXTParagraph *p_paragraphs, uint4 parid, bool p_preserve_zero_length_styles)
+{
+	bool t_is_set = p_paragraphs != nil && setparagraphs(p_paragraphs, parid, p_preserve_zero_length_styles);
+	state &= ~CS_NO_FILE;
+	return t_is_set ? ES_NORMAL : ES_ERROR;
+}
+
 Exec_stat OXTField::sethtml(uint4 parid, OXTValueRef data)
 {
 	if (state & CS_NO_FILE)
 	{
 		OXTScriptResultSet("can't set HTMLtext while images are loading");
-		return ES_ERROR;
+		return ES_NORMAL;
 	}
 	state |= CS_NO_FILE; // prevent interactions while downloading images
 	// MW-2012-03-08: [[ FieldImport ]] Use the new htmlText importer.
-	OXTParagraph *htmlpgptr = importhtmltext(data);
-	setparagraphs(htmlpgptr, parid, false);
-	state &= ~CS_NO_FILE;
-	return ES_NORMAL;
+	return setimportedparagraphs(importhtmltext(data), parid, false);
 }
 
 Exec_stat OXTField::setrtf(uint4 parid, OXTStringRef data)
 {
 	state |= CS_NO_FILE; // prevent interactions while downloading images
-	OXTParagraph *htmlpgptr = rtftoparagraphs(data);
-	setparagraphs(htmlpgptr, parid);
-	state &= ~CS_NO_FILE;
-	return ES_NORMAL;
+	return setimportedparagraphs(rtftoparagraphs(data), parid, false);
 }
 
 // OXT-Beyond: from HyperXTalk (Emily-Elizabeth Howard, commit 6d114085)
 Exec_stat OXTField::setmarkdown(uint4 parid, OXTStringRef data)
 {
 	state |= CS_NO_FILE;
-	OXTParagraph *t_paragraphs = importmarkdowntext(data);
-	setparagraphs(t_paragraphs, parid);
-	state &= ~CS_NO_FILE;
-	return ES_NORMAL;
+	return setimportedparagraphs(importmarkdowntext(data), parid, false);
 }
 
-void OXTField::setstyledtext(uint32_t part_id, OXTArrayRef p_text)
+Exec_stat OXTField::setstyledtext(uint32_t part_id, OXTArrayRef p_text)
 {
 	state |= CS_NO_FILE; // prevent interactions while downloading images
-	OXTParagraph *stpgptr = styledtexttoparagraphs(p_text);
-	if (stpgptr == nil)
-		setpartialtext(part_id, kOXTEmptyString);
-	else
-		setparagraphs(stpgptr, part_id);
-	state &= ~CS_NO_FILE;
+	OXTParagraph *t_paragraphs;
+	if (styledtexttoparagraphs(p_text, t_paragraphs) && t_paragraphs == nil)
+		return setpartialtext(part_id, kOXTEmptyString);
+	return setimportedparagraphs(t_paragraphs, part_id, false);
 }
 
 Exec_stat OXTField::setpartialtext(uint4 parid, OXTStringRef p_text)
 {
 	state |= CS_NO_FILE; // prevent interactions while downloading images
-	OXTParagraph *htmlpgptr = texttoparagraphs(p_text);
     // SN-2014-06-23: [[ Bug 12303 ]] Parameter added to preserve the 0-length styles
-	setparagraphs(htmlpgptr, parid, true);
-	state &= ~CS_NO_FILE;
-	return ES_NORMAL;
+	return setimportedparagraphs(texttoparagraphs(p_text), parid, true);
 }
 
+// The paragraphs of a text, or nil if there is no memory for them.
 OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
 {
+	const unichar_t* t_unicode_text;
+    t_unicode_text = OXTStringGetCharPtr(p_text);
+	if (t_unicode_text == nil)
+		return nil;
+
     // Create a new list of paragraphs
     OXTParagraph *t_paragraphs;
 	t_paragraphs = new (nothrow) OXTParagraph;
 	t_paragraphs -> setparent(this);
 	t_paragraphs -> inittext();
-
-	const unichar_t* t_unicode_text;
-    t_unicode_text = OXTStringGetCharPtr(p_text);
 
     uindex_t t_text_length;
     t_text_length = OXTStringGetLength(p_text);
@@ -816,7 +772,11 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
             t_block . string_buffer = (const uint2*)t_unicode_text;
 			t_block . string_length = t_next;
             
-			converttoparagraphs(t_paragraphs, NULL, &t_block);
+			if (!converttoparagraphs(t_paragraphs, NULL, &t_block))
+			{
+				OXTFieldFreeParagraphs(t_paragraphs);
+				return nil;
+			}
 		}
 
 		while(t_next < t_text_length)
@@ -824,7 +784,11 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
             if (t_unicode_text[t_next] != (uint2)'\n')
                 break;
 
-			converttoparagraphs(t_paragraphs, NULL, NULL);
+			if (!converttoparagraphs(t_paragraphs, NULL, NULL))
+			{
+				OXTFieldFreeParagraphs(t_paragraphs);
+				return nil;
+			}
 
 			t_next += 1;
 		}
@@ -833,7 +797,11 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
         t_unicode_text += t_next;
 	}
 
-	converttoparagraphs(t_paragraphs, NULL, NULL);
+	if (!converttoparagraphs(t_paragraphs, NULL, NULL))
+	{
+		OXTFieldFreeParagraphs(t_paragraphs);
+		return nil;
+	}
 	delete t_paragraphs -> prev();
 
 	return t_paragraphs;
@@ -850,8 +818,12 @@ static OXTColor color_of_converted_text(uint32_t p_color)
 	return t_color;
 }
 
+// Returns false only if there is no memory for the paragraph, or for the block and its text.
 bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_paragraph, const OXTTextBlock *p_block)
 {
+	if (!OXTMemoryHasRoom())
+		return false;
+
 	OXTParagraph *t_paragraphs;
 	t_paragraphs = (OXTParagraph *)p_context;
 
@@ -925,11 +897,16 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 		OXTAutoStringRef t_text;
         
         if (p_block -> string_native)
-            /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_block->string_buffer, p_block->string_length, &t_text);
-        else
-            /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_block->string_buffer, p_block->string_length, &t_text);
+        {
+            if (!OXTStringCreateWithNativeChars((const char_t*)p_block->string_buffer, p_block->string_length, &t_text))
+                return false;
+        }
+        else if (!OXTStringCreateWithChars((const unichar_t*)p_block->string_buffer, p_block->string_length, &t_text))
+            return false;
         
 		OXTBlock *t_block = t_paragraph->AppendText(*t_text);
+		if (t_block == nil)
+			return false;
 
 		// MW-2008-06-12: [[ Bug 6397 ]] Pasting styled text munges the color.
 		if (p_block -> foreground_color != 0xffffffff)
@@ -972,7 +949,7 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 #endif
         
         OXTAutoStringRef t_font_name_ref;
-        OXTStringCreateWithCString(t_font_name, &t_font_name_ref);
+        OXTMust(OXTStringCreateWithCString(t_font_name, &t_font_name_ref));
         t_block -> SetTextFont(ctxt, *t_font_name_ref);
 		
 		if (p_block -> font_size != 0)
@@ -996,6 +973,7 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 extern bool RTFRead(const char *p_rtf, uint4 p_length, OXTTextConvertCallback p_writer, void *p_writer_context);
 
 
+// The paragraphs of an RTF text, as far as it can be read, or nil if there is no memory for them.
 OXTParagraph *OXTField::rtftoparagraphs(OXTStringRef p_data)
 {
 	OXTParagraph *t_paragraphs;
@@ -1004,8 +982,12 @@ OXTParagraph *OXTField::rtftoparagraphs(OXTStringRef p_data)
 	t_paragraphs -> inittext();
 
     OXTAutoMallocPointer<char> t_data;
-    /* UNCHECKED */ OXTStringConvertToCString(p_data, &t_data);
-	RTFRead(*t_data, OXTStringGetLength(p_data), converttoparagraphs, t_paragraphs);
+    if (!OXTStringConvertToCString(p_data, &t_data) ||
+        !RTFRead(*t_data, OXTStringGetLength(p_data), converttoparagraphs, t_paragraphs))
+    {
+        OXTFieldFreeParagraphs(t_paragraphs);
+        return nil;
+    }
 	
 	// MW-2012-03-13: [[ RtfParaStyles ]] Delete the first paragraph which is only
 	//   needed as an initial starting point.

@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "srvmultipart.h"
 #include "srvsession.h"
+#include "nomemory.h"
 
 #ifndef _WINDOWS_SERVER
 #include <unistd.h>
@@ -240,6 +241,8 @@ private:
 	bool ReadFromCache(void *p_buffer, uint32_t p_offset, uint32_t p_length, uint32_t &r_read);
 	bool ReadFromStream(void *p_buffer, uint32_t p_length, uint32_t &r_read);
 	bool AppendToCache(void *p_buffer, uint32_t p_length, uint32_t &r_written);
+	void MoveToFile(void);
+	bool PlaceFile(uint32_t p_offset, bool p_to_write);
 	
 	static const uint32_t m_buffer_limit = 64 * 1024;
 	static const uint32_t m_min_read = 1024;
@@ -247,8 +250,15 @@ private:
     IO_handle m_source_stream;
 	uint32_t m_cache_length;
 	void *m_cache_buffer;
+	uint32_t m_cache_capacity;
 	IO_handle m_cache_file;
 	OXTStringRef m_cache_filename;
+
+	// Where the file is, and what was done to it last
+	uint32_t m_file_offset;
+	bool m_file_written;
+	// Whether it was tried to have one
+	bool m_file_tried;
 };
 
 OXTStreamCache::OXTStreamCache(IO_handle p_source_stream)
@@ -256,8 +266,12 @@ OXTStreamCache::OXTStreamCache(IO_handle p_source_stream)
 	m_source_stream = p_source_stream;
 	m_cache_length = 0;
 	m_cache_buffer = NULL;
+	m_cache_capacity = 0;
 	m_cache_file = NULL;
 	m_cache_filename = NULL;
+	m_file_offset = 0;
+	m_file_written = false;
+	m_file_tried = false;
 }
 
 OXTStreamCache::~OXTStreamCache()
@@ -266,6 +280,7 @@ OXTStreamCache::~OXTStreamCache()
 		OXTS_close(m_cache_file);
 	if (m_cache_buffer)
 		OXTMemoryDeallocate(m_cache_buffer);
+	OXTValueRelease(m_cache_filename);
 }
 
 bool OXTStreamCache::Read(void *p_buffer, uint32_t p_offset, uint32_t p_length, uint32_t &r_read)
@@ -315,13 +330,14 @@ bool OXTStreamCache::ReadFromCache(void *p_buffer, uint32_t p_offset, uint32_t p
 		bool t_success = true;
 		
 		
-		t_success = (IO_NORMAL == OXTS_seek_set(m_cache_file, p_offset));
+		t_success = PlaceFile(p_offset, false);
 		if (t_success)
 			t_success = (IO_ERROR != OXTS_readall(p_buffer, p_length, m_cache_file, p_length));
 		
 		if (t_success)
 		{
 			r_read = p_length;
+			m_file_offset = p_offset + p_length;
 		}
 		
 		return t_success;
@@ -352,38 +368,80 @@ bool OXTStreamCache::AppendToCache(void *p_buffer, uint32_t p_length, uint32_t &
 {
     bool t_success = true;
 	
-	if (m_cache_length + p_length > m_buffer_limit)
+	if (p_length > UINT32_MAX - m_cache_length)
+		return false;
+
+	if (m_cache_length + p_length > m_buffer_limit && !m_file_tried)
 	{
-		if (m_cache_file == NULL)
-		{
-			t_success = OXTMultiPartCreateTempFile(cgi_get_upload_temp_dir(), m_cache_file, m_cache_filename);
-			if (t_success && m_cache_buffer != NULL)
-				t_success = (IO_NORMAL == OXTS_write(m_cache_buffer, 1, m_cache_length, m_cache_file));
-			
-			OXTMemoryDeallocate(m_cache_buffer);
-			m_cache_buffer = NULL;
-		}
-		
+		m_file_tried = true;
+		MoveToFile();
+	}
+
+	if (m_cache_file != NULL)
+	{
+		t_success = PlaceFile(m_cache_length, true) && IO_NORMAL == OXTS_write(p_buffer, 1, p_length, m_cache_file);
 		if (t_success)
-			t_success = (IO_NORMAL == OXTS_write(p_buffer, 1, p_length, m_cache_file));
-		
-		m_cache_length += p_length;
-		r_written = p_length;
+			m_file_offset += p_length;
 	}
 	else
 	{
-		if (m_cache_buffer == NULL)
-			t_success = OXTMemoryAllocate(m_buffer_limit, m_cache_buffer);
-		if (t_success)
+		if (m_cache_length + p_length > m_cache_capacity)
 		{
-			OXTMemoryCopy((uint8_t*)m_cache_buffer + m_cache_length, p_buffer, p_length);
-			m_cache_length += p_length;
-			
-			r_written = p_length;
+			uint32_t t_capacity;
+			t_capacity = OXTMax(m_cache_length + p_length, m_cache_capacity > UINT32_MAX / 2 ? UINT32_MAX : OXTMax(m_cache_capacity * 2, m_buffer_limit));
+			t_success = OXTMemoryReallocate(m_cache_buffer, t_capacity, m_cache_buffer);
+			if (t_success)
+				m_cache_capacity = t_capacity;
 		}
+		if (t_success)
+			OXTMemoryCopy((uint8_t*)m_cache_buffer + m_cache_length, p_buffer, p_length);
+	}
+
+	if (t_success)
+	{
+		m_cache_length += p_length;
+		r_written = p_length;
 	}
 
 	return t_success;
+}
+
+// OXT-Beyond: what is in the buffer goes to a file. When that can not be, as in a folder
+// that is not there or on a disk that is full, the buffer grows instead: the engine ended
+// then.
+void OXTStreamCache::MoveToFile(void)
+{
+	if (!OXTMultiPartCreateTempFile(cgi_get_upload_temp_dir(), m_cache_file, m_cache_filename))
+	{
+		m_cache_file = NULL;
+		return;
+	}
+
+	if (m_cache_buffer != NULL && OXTS_write(m_cache_buffer, 1, m_cache_length, m_cache_file) != IO_NORMAL)
+	{
+		OXTS_close(m_cache_file);
+		m_cache_file = NULL;
+		return;
+	}
+
+	OXTMemoryDeallocate(m_cache_buffer);
+	m_cache_buffer = NULL;
+	m_cache_capacity = 0;
+	m_file_offset = m_cache_length;
+	m_file_written = true;
+}
+
+// OXT-Beyond: a file is placed anew only when it is elsewhere, or between a read and a
+// write: a form is read byte by byte.
+bool OXTStreamCache::PlaceFile(uint32_t p_offset, bool p_to_write)
+{
+	if (m_file_offset == p_offset && m_file_written == p_to_write)
+		return true;
+	if (OXTS_seek_set(m_cache_file, p_offset) != IO_NORMAL)
+		return false;
+	m_file_offset = p_offset;
+	m_file_written = p_to_write;
+	return true;
 }
 
 bool OXTStreamCache::Ensure(uint32_t p_offset)
@@ -560,7 +618,8 @@ static bool cgi_data_byte_is(OXTDataRef p_data, uindex_t p_index, byte_t p_byte)
 	return p_index < OXTDataGetLength(p_data) && OXTDataGetByteAtIndex(p_data, p_index) == p_byte;
 }
 
-static void cgi_unescape_url(OXTDataRef p_url, OXTRange p_url_range, OXTDataRef &r_unescaped_url)
+// False if there is no memory for it
+static bool cgi_unescape_url(OXTDataRef p_url, OXTRange p_url_range, OXTDataRef &r_unescaped_url)
 {
     uindex_t t_index;
     uindex_t t_last_index;
@@ -576,13 +635,15 @@ static void cgi_unescape_url(OXTDataRef p_url, OXTRange p_url_range, OXTDataRef 
     
     // SN-2014-09-04: [[ Bug 13340 ]] Creating a mutable data with an initial capacity increases the byte_count
     //  and any appending goes after those unitialised, original bytes.
-    /* UNCHECKED */ OXTDataCreateMutable(0, &t_unescaped_url);
+    if (!OXTDataCreateMutable(0, &t_unescaped_url))
+        return false;
 
     while (t_index < t_last_index)
     {
         if (t_url_string[t_index] == '+')
         {
-            OXTDataAppendByte(*t_unescaped_url, ' ');
+            if (!OXTDataAppendByte(*t_unescaped_url, ' '))
+                return false;
             t_unescaped_length++;
             t_index++;
         }
@@ -593,7 +654,8 @@ static void cgi_unescape_url(OXTDataRef p_url, OXTRange p_url_range, OXTDataRef 
 
             if (OXTUnicodeIsHexDigit(t_url_string[t_index + 1]) && OXTUnicodeIsHexDigit(t_url_string[t_index + 2]))
             {
-                OXTDataAppendByte(*t_unescaped_url, (convxdigit(t_url_string[t_index + 1]) << 4) | (convxdigit(t_url_string[t_index + 2])));
+                if (!OXTDataAppendByte(*t_unescaped_url, (convxdigit(t_url_string[t_index + 1]) << 4) | (convxdigit(t_url_string[t_index + 2]))))
+                    return false;
                 t_unescaped_length++;
             }
 
@@ -610,14 +672,14 @@ static void cgi_unescape_url(OXTDataRef p_url, OXTRange p_url_range, OXTDataRef 
             if (OXTDataGetLength(*t_unescaped_url) >= 2
                     && cgi_data_byte_is(*t_unescaped_url, t_unescaped_length - 1, 10)
                     && cgi_data_byte_is(*t_unescaped_url, t_unescaped_length - 2, 13))
-                OXTDataRemove(*t_unescaped_url, OXTRangeMake(t_unescaped_length - 2, 1));
+                (void)OXTDataRemove(*t_unescaped_url, OXTRangeMake(t_unescaped_length - 2, 1));
 
         }
-        else
-            OXTDataAppendByte(*t_unescaped_url, t_url_string[t_index++]);
+        else if (!OXTDataAppendByte(*t_unescaped_url, t_url_string[t_index++]))
+            return false;
     }
 
-    /* UNCHECKED */ OXTDataCopy(*t_unescaped_url, r_unescaped_url);
+    return OXTDataCopy(*t_unescaped_url, r_unescaped_url);
 }
 
 static void cgi_fetch_valueref_for_key(OXTVariable *p_variable, OXTNameRef p_key, OXTValueRef &r_var_value)
@@ -657,7 +719,6 @@ static bool cgi_store_control_value(OXTVariable *p_variable, OXTNameRef p_raw_ke
 
     // Store the key path.
     OXTAutoNameRefArray t_path;
-    OXTValueRef t_fetched_value;
 
     // We get the value for the first key.
     OXTAutoStringRef t_key_str;
@@ -669,8 +730,6 @@ static bool cgi_store_control_value(OXTVariable *p_variable, OXTNameRef p_raw_ke
             || !t_path . Push(*t_key))
         return false;
 
-    t_fetched_value = p_variable -> getvalueref(t_path.Span(), false);
-
     uindex_t t_subkey_start, t_subkey_end;
 
     // Initialise t_subkey_end to find the first subkey after the initial key
@@ -679,7 +738,7 @@ static bool cgi_store_control_value(OXTVariable *p_variable, OXTNameRef p_raw_ke
     while (OXTStringFirstIndexOfChar(t_raw_key_str, '[', t_subkey_end, kOXTStringOptionCompareExact, t_subkey_start))
     {
         // Fetch the value at the current path.
-        t_fetched_value = p_variable -> getvalueref(t_path.Span(), false);
+        OXTValueRef t_fetched_value = p_variable -> getvalueref(t_path.Span(), false);
 
         // The subkey starts after the '['
         t_subkey_start++;
@@ -773,7 +832,8 @@ static bool cgi_native_from_encoding(OXTSOutputTextEncoding p_encoding, OXTDataR
         return false;
 }
 
-static void cgi_store_data_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native_encoding, char p_delimiter, bool p_remove_whitespace, uint32_t p_max_values)
+// False if there is no memory for it
+static bool cgi_store_data_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native_encoding, char p_delimiter, bool p_remove_whitespace, uint32_t p_max_values)
 {
     uindex_t t_length;
     uindex_t t_encoded_index;
@@ -829,11 +889,12 @@ static void cgi_store_data_urlencoded(OXTVariable *p_variable, OXTDataRef p_data
         OXTAutoDataRef t_key;
         OXTNewAutoNameRef t_key_as_name;
         OXTAutoStringRef t_key_as_string;
-        cgi_unescape_url(p_data, OXTRangeMakeMinMax(t_encoded_index, t_encoded_key_end), &t_key);
 
         // The key should be native
-        /* UNCHECKED */ OXTStringCreateWithNativeChars((char_t*)OXTDataGetBytePtr(*t_key), OXTDataGetLength(*t_key), &t_key_as_string);
-        /* UNCHECKED */ OXTNameCreate(*t_key_as_string, &t_key_as_name);
+        if (!cgi_unescape_url(p_data, OXTRangeMakeMinMax(t_encoded_index, t_encoded_key_end), &t_key)
+                || !OXTStringCreateWithNativeChars((char_t*)OXTDataGetBytePtr(*t_key), OXTDataGetLength(*t_key), &t_key_as_string)
+                || !OXTNameCreate(*t_key_as_string, &t_key_as_name))
+            return false;
 
         uindex_t t_encoded_value_end;
         t_encoded_value_end = t_delimiter_index;
@@ -844,56 +905,58 @@ static void cgi_store_data_urlencoded(OXTVariable *p_variable, OXTDataRef p_data
 				t_encoded_value_end--;
 		
         OXTAutoDataRef t_value;
-        cgi_unescape_url(p_data, OXTRangeMakeMinMax(t_encoded_value_index, t_encoded_value_end), &t_value);
+        if (!cgi_unescape_url(p_data, OXTRangeMakeMinMax(t_encoded_value_index, t_encoded_value_end), &t_value))
+            return false;
 
 		// MM-2011-07-13: Added p_native_encoding flag that specifies if the text should 
 		//   be converted from the outputTextEncoding to the native character set.
         // IM-2011-07-13 convert from the outputTextEncoding to native
 
+        bool t_is_stored;
         if (!p_native_encoding)
         {
             // We need to store the value as it comes: DataRef
-            cgi_store_control_value(p_variable, *t_key_as_name, (OXTValueRef)*t_value);
+            t_is_stored = cgi_store_control_value(p_variable, *t_key_as_name, (OXTValueRef)*t_value);
         }
 		else
         {
             OXTAutoStringRef t_native_text;
-            if (cgi_native_from_encoding(OXTS_get_outputtextencoding(), *t_value, &t_native_text))
-                cgi_store_control_value(p_variable, *t_key_as_name, (OXTValueRef)*t_native_text);
+            t_is_stored = cgi_native_from_encoding(OXTS_get_outputtextencoding(), *t_value, &t_native_text)
+                && cgi_store_control_value(p_variable, *t_key_as_name, (OXTValueRef)*t_native_text);
         }
+
+        // (a name that nothing can be stored under, as "a[b", is left out)
+        if (!t_is_stored && OXTNoMemoryIsWhy())
+            return false;
 
         t_encoded_index = t_delimiter_index + 1;
 		++t_num_values;
     }
+
+    return true;
 }
 
-static void cgi_store_cookie_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native)
+static bool cgi_store_cookie_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native)
 {
-    cgi_store_data_urlencoded(p_variable, p_data, p_native, ';', true, 0);
+    return cgi_store_data_urlencoded(p_variable, p_data, p_native, ';', true, 0);
 }
 
-static void cgi_store_form_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native)
+static bool cgi_store_form_urlencoded(OXTVariable *p_variable, OXTDataRef p_data, bool p_native)
 {
-    cgi_store_data_urlencoded(p_variable, p_data, p_native, '&', false,
+    return cgi_store_data_urlencoded(p_variable, p_data, p_native, '&', false,
 							  kOXTCGIMaxFormFields);
 }
 
 
 static void cgi_fix_path_variables()
 {
-    char *t_path;
+    OXTAutoStringRef t_path;
 
-	OXTStringRef env;
-    env = nil;
-    t_path = nil;
-    
     // SN-2014-07-29: [[ Bug 12865 ]] When a LiveCode CGI script has a .cgi extension and has
     //  the appropriate shebang pointing to the LiveCode server, PATH_TRANSLATED is not set by Apache.
     //  The current file (stored in SCRIPT_FILENAME) is the one containing the script.
-	if (OXTS_getenv(OXTSTR("PATH_TRANSLATED"), env))
-		t_path = strdup(OXTStringGetCString(env));
-    else if (OXTS_getenv(OXTSTR("SCRIPT_FILENAME"), env))
-        t_path = strdup(OXTStringGetCString(env));
+	bool t_has_path = OXTS_getenv(OXTSTR("PATH_TRANSLATED"), &t_path)
+        || OXTS_getenv(OXTSTR("SCRIPT_FILENAME"), &t_path);
 
     // SN-2015-02-11: [[ Bug 14457 ]] We want to split PATH_TRANSLATED
     //  between what is the real filename (into PATH_TRANSLATED)
@@ -901,21 +964,23 @@ static void cgi_fix_path_variables()
     OXTStringRef t_path_string;
     OXTStringRef t_path_info;
              
-    if (t_path != nil)
+    if (t_has_path)
     {
-#ifdef _WINDOWS_SERVER
-		for(uint32_t i = 0; t_path[i] != '\0'; i++)
-			if (t_path[i] == '\\')
-				t_path[i] = '/';
-#endif
 
         // SN-2015-02-12: [[ Bug 14457 ]] We use a mutable string for
         //  the path info, as we will need to prepend each segment we
         //  cut off of the TRANSLATED_PATH.
         // Initialise path_string and path_info
         OXTAutoStringRef t_mutable_path_info;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_path, t_path_string);
-        OXTStringCreateMutable(0, &t_mutable_path_info);
+#ifdef _WINDOWS_SERVER
+        OXTAutoStringRef t_mutable_path;
+        OXTMust(OXTStringMutableCopy(*t_path, &t_mutable_path)
+            && OXTStringFindAndReplaceChar(*t_mutable_path, '\\', '/', kOXTStringOptionCompareExact)
+            && OXTStringCopy(*t_mutable_path, t_path_string));
+#else
+        t_path_string = OXTValueRetain(*t_path);
+#endif
+        OXTMust(OXTStringCreateMutable(0, &t_mutable_path_info));
         
         // SN-2015-02-12: [[ Bug 14457 ]] As long as the path does not lead
         //  to an existing file, we cut it at the last path separator.
@@ -938,11 +1003,11 @@ static void cgi_fix_path_variables()
 
             // SN-2015-02-11: [[ Bug 14457 ]] Update path and path_info
             OXTValueAssign(t_path_string, *t_new_path);
-           /* UNCHECKED */ OXTStringPrepend(*t_mutable_path_info, *t_new_path_info);
+            OXTMust(OXTStringPrepend(*t_mutable_path_info, *t_new_path_info));
         }
 
         // SN-2015-02-12: [[ Bug 14457 ]] We get the constructed path info
-        /* UNCHECKED */ OXTStringCopy(*t_mutable_path_info, t_path_info);
+        OXTMust(OXTStringCopy(*t_mutable_path_info, t_path_info));
     }
     else
     {
@@ -957,7 +1022,6 @@ static void cgi_fix_path_variables()
 
     OXTValueRelease(t_path_string);
     OXTValueRelease(t_path_info);
-	free(t_path);
 }
 
 // OXT-Beyond: the bytes of a query or of cookies, which are then taken apart.
@@ -977,10 +1041,11 @@ static bool cgi_compute_get_var(void *p_context, OXTVariable *p_var)
 	if (OXTS_getenv(OXTSTR("QUERY_STRING"), &t_query_string))
     {
         OXTAutoDataRef t_query_data;
-        /* UNCHECKED */ cgi_copy_bytes(*t_query_string, &t_query_data);
-
-        cgi_store_form_urlencoded(s_cgi_get, *t_query_data, true);
+        return cgi_copy_bytes(*t_query_string, &t_query_data)
+            && cgi_store_form_urlencoded(s_cgi_get, *t_query_data, true);
 	}
+	else if (OXTNoMemoryIsWhy())
+		return false;
 	else
 	{
 		// Set the $_GET variable to the empty array
@@ -998,9 +1063,9 @@ static bool cgi_compute_get_raw_var(void *p_context, OXTVariable *p_var)
 	
 	if (OXTS_getenv(OXTSTR("QUERY_STRING"), &t_query_string))
 	{
-        s_cgi_get_raw -> setvalueref(*t_query_string);
+        return s_cgi_get_raw -> setvalueref(*t_query_string);
     }
-    return true;
+    return !OXTNoMemoryIsWhy();
 }
 
 // MM-2011-07-13: Added new deferred variable $_GET_BINARY.
@@ -1012,10 +1077,11 @@ static bool cgi_compute_get_binary_var(void *p_context, OXTVariable *p_var)
 	if (OXTS_getenv(OXTSTR("QUERY_STRING"), &t_query_string))
     {
         OXTAutoDataRef t_query_data;
-        /* UNCHECKED */ cgi_copy_bytes(*t_query_string, &t_query_data);
-
-        cgi_store_form_urlencoded(s_cgi_get_binary, *t_query_data, true);
+        return cgi_copy_bytes(*t_query_string, &t_query_data)
+            && cgi_store_form_urlencoded(s_cgi_get_binary, *t_query_data, true);
 	}
+	else if (OXTNoMemoryIsWhy())
+		return false;
 	else
 	{
 		// Set the $_GET_BINARY variable to the empty array
@@ -1028,6 +1094,7 @@ static bool cgi_compute_get_binary_var(void *p_context, OXTVariable *p_var)
 static bool cgi_compute_post_raw_var(void *p_context, OXTVariable *p_var)
 {
 	OXTCacheHandle *t_stdin = new (nothrow) OXTCacheHandle(s_cgi_stdin_cache);
+	OXTMust(t_stdin != nullptr);
 	
 	bool t_success = true;
 
@@ -1043,6 +1110,12 @@ static bool cgi_compute_post_raw_var(void *p_context, OXTVariable *p_var)
 		
 		char *t_data;
 		t_data = new (nothrow) char[t_length];
+		if (t_data == nullptr)
+		{
+			delete t_stdin;
+			return OXTErrorThrowOutOfMemory();
+		}
+
 		// OXT-Beyond: each read goes on from where the last one ended. A
 		// read put its bytes at the start, over those before, so that a
 		// body that came in more than one read was spoiled: on Windows a
@@ -1066,12 +1139,14 @@ static bool cgi_compute_post_raw_var(void *p_context, OXTVariable *p_var)
 		if (t_success)
         {
             OXTAutoDataRef t_valueref_data;
-            OXTDataCreateWithBytes((byte_t*)t_data, t_length, &t_valueref_data);
-            s_cgi_post_raw -> setvalueref(*t_valueref_data);
+            t_success = OXTDataCreateWithBytes((byte_t*)t_data, t_length, &t_valueref_data)
+                && s_cgi_post_raw -> setvalueref(*t_valueref_data);
         }
 		
 		delete[] t_data;
 	}
+	else if (OXTNoMemoryIsWhy())
+		t_success = false;
 	
 	delete t_stdin;
 
@@ -1093,7 +1168,9 @@ static bool cgi_compute_post_variables()
 	OXTAutoStringRef t_content_type;
 
 	bool gotenv = OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type);
-    if (gotenv
+    if (!gotenv && OXTNoMemoryIsWhy())
+        t_success = false;
+    else if (gotenv
             && (OXTStringIsEqualToCString(*t_content_type, "application/x-www-form-urlencoded", kOXTCompareCaseless)
                 || OXTStringBeginsWithCString(*t_content_type, (const char_t*)"application/x-www-form-urlencoded;", kOXTCompareCaseless)))
 	{
@@ -1118,8 +1195,8 @@ static bool cgi_compute_post_variables()
 
             if (t_success)
             {
-                cgi_store_form_urlencoded(s_cgi_post_binary, *t_data, false);
-                cgi_store_form_urlencoded(s_cgi_post, *t_data, true);
+                t_success = cgi_store_form_urlencoded(s_cgi_post_binary, *t_data, false)
+                    && cgi_store_form_urlencoded(s_cgi_post, *t_data, true);
             }
 		}
         else
@@ -1130,9 +1207,12 @@ static bool cgi_compute_post_variables()
 	else if (gotenv && OXTStringBeginsWithCString(*t_content_type, (const char_t *)"multipart/form-data;", kOXTStringOptionCompareCaseless))
     {
 		OXTCacheHandle *t_stdin = new (nothrow) OXTCacheHandle(s_cgi_stdin_cache);
+		OXTMust(t_stdin != nullptr);
         IO_handle t_stdin_handle = t_stdin;
 		
-        cgi_store_form_multipart(t_stdin_handle);
+		// (a form that is not as it should be gives empty variables)
+        if (!cgi_store_form_multipart(t_stdin_handle) && OXTNoMemoryIsWhy())
+            t_success = false;
 		OXTS_close(t_stdin_handle);
 	}
 	else
@@ -1172,7 +1252,8 @@ static bool cgi_multipart_get_boundary(char *&r_boundary)
 
 	OXTAutoStringRef t_content_type;
 	
-	OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type);
+	if (!OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type))
+		return false;
 	
 	uint32_t t_index = 0;
 	
@@ -1282,6 +1363,17 @@ static bool cgi_context_is_file(cgi_multipart_context_t *p_context)
 	return (p_context->disposition == kOXTDispositionFile || p_context->disposition == kOXTDispositionFormData) && p_context->file_name != NULL;
 }
 
+// Put the text in place of the one there was: a header can say a thing twice, and the last one counts
+static bool cgi_set_text(OXTStringRef& x_text, const char *p_value)
+{
+	OXTAutoStringRef t_text;
+	if (!OXTStringCreateWithCString(p_value, &t_text))
+		return false;
+
+	OXTValueAssign(x_text, *t_text);
+	return true;
+}
+
 static bool cgi_multipart_header_callback(void *p_context, OXTMultiPartHeader *p_header)
 {
 	bool t_success = true;
@@ -1299,57 +1391,50 @@ static bool cgi_multipart_header_callback(void *p_context, OXTMultiPartHeader *p
 			else
 				t_context->disposition = kOXTDispositionUnknown;
 			
-			for (uint32_t i = 0; i < p_header->param_count; i++)
+			for (uint32_t i = 0; t_success && i < p_header->param_count; i++)
 			{
 				if (OXTCStringEqualCaseless(p_header->param_name[i], "name"))
                 {
-                    OXTAutoStringRef t_name;
-                    // SN-2015-02-06: [[ Bug 14477 ]] We don't want to release this values
-                    //  that are released again later in srvmultipart.cpp
-                    OXTStringCreateWithCString(p_header->param_value[i], &t_name);
-                    OXTNameCreate(*t_name, t_context->name);
+                    OXTAutoStringRef t_name_text;
+                    OXTNewAutoNameRef t_name;
+                    t_success = OXTStringCreateWithCString(p_header->param_value[i], &t_name_text)
+                        && OXTNameCreate(*t_name_text, &t_name);
+                    if (t_success)
+                        OXTValueAssign(t_context->name, *t_name);
                 }
 				else if (OXTCStringEqualCaseless(p_header->param_name[i], "filename"))
-                    // SN-2015-02-06: [[ Bug 14477 ]] We don't want to release this values
-                    //  that are released again later in srvmultipart.cpp
-                    OXTStringCreateWithCString(p_header->param_value[i], t_context->file_name);
+                    t_success = cgi_set_text(t_context->file_name, p_header->param_value[i]);
 			}
 		}
 		else if (OXTCStringEqualCaseless(p_header->name, "Content-Type"))
 		{
-            // SN-2015-02-06: [[ Bug 14477 ]] We don't want to release this values
-            //  that are released again later in srvmultipart.cpp
-            OXTStringCreateWithCString(p_header->value, t_context->type);
+            t_success = cgi_set_text(t_context->type, p_header->value);
 			
-			for (uint32_t i = 0; i < p_header->param_count; i++)
+			for (uint32_t i = 0; t_success && i < p_header->param_count; i++)
 			{
 				if (OXTCStringEqualCaseless(p_header->param_name[i], "boundary"))
-                    // SN-2015-02-06: [[ Bug 14477 ]] We don't want to release this values
-                    //  that are released again later in srvmultipart.cpp
-                    OXTStringCreateWithCString(p_header->param_value[i], t_context->boundary);
+                    t_success = cgi_set_text(t_context->boundary, p_header->param_value[i]);
 			}
 		}
 	}
 	else
 	{
+		// OXT-Beyond: a part without a name is passed over, as one that is not
+		// form data is. A file without one ended the engine when its body had
+		// been read, and a field without one took all other fields with it.
+		if (t_context->name == NULL)
+			t_context->disposition = kOXTDispositionUnknown;
+
 		if (cgi_context_is_form_data(t_context))
-        {
-            t_success = t_context->name != NULL;
+		{
+			// Allocate storage for the data
+			OXTAutoDataRef t_data;
+			t_success = OXTDataCreateMutable(0, &t_data);
 			if (t_success)
-			{
-				// Allocate storage for the data
-				OXTAutoDataRef t_data;
-				t_success = OXTDataCreateMutable(0, &t_data);
 				OXTValueAssign(t_context->data, *t_data);
-			}
 		}
 		else if (cgi_context_is_file(t_context))
 		{
-			// OXT-Beyond: a file that says no name can't be in $_FILES: the
-			// form is as broken as with a field that says none.
-			if (t_context->name == nil)
-				return false;
-
 			OXTStringRef t_temp_dir;
             OXTAutoStringRef t_temp_name;
 
@@ -1372,11 +1457,13 @@ static bool cgi_multipart_header_callback(void *p_context, OXTMultiPartHeader *p
 	return t_success;
 }
 
-// OXT-Beyond: what $_FILES says of a file. What the form has not said is empty:
-// the type, where the part of the file had no "Content-Type".
-static void cgi_store_file_detail(OXTArrayRef p_file, OXTNameRef p_detail, OXTStringRef p_value)
+// What $_FILES says of a file. What the form has not said is empty: the type, where the part of
+// the file had no "Content-Type" (it need not have one: RFC 7578, 4.4), or the name on the server,
+// where there is no folder for it.
+// (The engine ended with signal 11.)
+static bool cgi_store_file_detail(OXTArrayRef p_file, OXTNameRef p_detail, OXTStringRef p_value)
 {
-	OXTArrayStoreValue(p_file, false, p_detail, p_value != nil ? p_value : kOXTEmptyString);
+	return OXTArrayStoreValue(p_file, false, p_detail, p_value != nil ? p_value : kOXTEmptyString);
 }
 
 static bool cgi_multipart_body_callback(void *p_context, const char *p_data, uint32_t p_data_length, bool p_finished, bool p_truncated)
@@ -1397,7 +1484,8 @@ static bool cgi_multipart_body_callback(void *p_context, const char *p_data, uin
 				
 				// Convert the binary data to a string
 				OXTAutoStringRef t_native_string;
-				t_success = cgi_native_from_encoding(OXTS_get_outputtextencoding(), t_context->data, &t_native_string);
+				if (t_success)
+					t_success = cgi_native_from_encoding(OXTS_get_outputtextencoding(), t_context->data, &t_native_string);
 				
 				// Store the string into its output variable
 				if (t_success)
@@ -1441,19 +1529,20 @@ static bool cgi_multipart_body_callback(void *p_context, const char *p_data, uin
             OXTAutoNumberRef t_size;
             OXTAutoStringRef t_error;
 
-            OXTNumberCreateWithUnsignedInteger(t_context->file_size, &t_size);
-
-            cgi_store_file_detail(*t_file_array, OXTNAME("name"), t_context->file_name);
-            cgi_store_file_detail(*t_file_array, OXTNAME("type"), t_context->type);
-            cgi_store_file_detail(*t_file_array, OXTNAME("filename"), t_context->temp_name);
-            OXTArrayStoreValue(*t_file_array, false, OXTNAME("size"), *t_size);
-
-            if (t_context->file_status != kOXTFileStatusOK
-                    && OXTMultiPartGetErrorMessage(t_context->file_status, &t_error))
-                OXTArrayStoreValue(*t_file_array, false, OXTNAME("error"), *t_error);
-
             if (t_success)
-                cgi_store_control_value(s_cgi_files, t_context->name, *t_file_array);
+                t_success = OXTNumberCreateWithUnsignedInteger(t_context->file_size, &t_size)
+                    && cgi_store_file_detail(*t_file_array, OXTNAME("name"), t_context->file_name)
+                    && cgi_store_file_detail(*t_file_array, OXTNAME("type"), t_context->type)
+                    && cgi_store_file_detail(*t_file_array, OXTNAME("filename"), t_context->temp_name)
+                    && OXTArrayStoreValue(*t_file_array, false, OXTNAME("size"), *t_size);
+
+            if (t_success && t_context->file_status != kOXTFileStatusOK)
+                t_success = OXTMultiPartGetErrorMessage(t_context->file_status, &t_error)
+                    && cgi_store_file_detail(*t_file_array, OXTNAME("error"), *t_error);
+
+            // (a name that nothing can be stored under, as "a[b", is left out)
+            if (t_success && !cgi_store_control_value(s_cgi_files, t_context->name, *t_file_array))
+                t_success = !OXTNoMemoryIsWhy();
 		}
 	}
 	
@@ -1497,16 +1586,16 @@ static bool cgi_store_form_multipart(IO_handle p_stream)
 	if (t_success)
     {
         OXTAutoStringRef t_boundary_str;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_boundary, &t_boundary_str);
-		t_success = OXTMultiPartReadMessageFromStream(p_stream, *t_boundary_str, t_bytes_read,
+		t_success = OXTStringCreateWithCString(t_boundary, &t_boundary_str)
+			&& OXTMultiPartReadMessageFromStream(p_stream, *t_boundary_str, t_bytes_read,
 													 cgi_multipart_header_callback, cgi_multipart_body_callback, &t_context);
     }
 
 	// Assign the values for the $_POST and $_POST_BINARY variables
 	if (t_success)
 	{
-		s_cgi_post->setvalueref(*t_post_array);
-		s_cgi_post_binary->setvalueref(*t_post_binary_array);
+		t_success = s_cgi_post->setvalueref(*t_post_array)
+			&& s_cgi_post_binary->setvalueref(*t_post_binary_array);
 	}
 
 	// clean up in case of errors;
@@ -1528,11 +1617,11 @@ static bool cgi_compute_cookie_var(void *p_context, OXTVariable *p_var)
     if (OXTS_getenv(OXTSTR("HTTP_COOKIE"), &t_cookie) && !OXTStringIsEmpty(*t_cookie))
     {
         OXTAutoDataRef t_query_data;
-        t_success = cgi_copy_bytes(*t_cookie, &t_query_data);
-
-        if (t_success)
-            cgi_store_cookie_urlencoded(s_cgi_cookie, *t_query_data, true);
+        t_success = cgi_copy_bytes(*t_cookie, &t_query_data)
+            && cgi_store_cookie_urlencoded(s_cgi_cookie, *t_query_data, true);
     }
+    else if (OXTNoMemoryIsWhy())
+        t_success = false;
     else
 	{
         // There is no cookie data so set the variable to the empty array (it
@@ -1841,7 +1930,6 @@ static bool cgi_send_cookies(void)
     bool t_success = true;
 
     char *t_cookie_header = NULL;
-    OXTExecContext ctxt;
 	
 	for (uint32_t i = 0; t_success && i < OXTServerGetCookieCount(); i++)
 	{
@@ -1850,14 +1938,19 @@ static bool cgi_send_cookies(void)
 		
 		if (t_success && t_cookie.expires != 0)
 		{
-			OXTAutoNumberRef t_num;
-			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTNumberCreateWithInteger(t_cookie.expires, &t_num);
-			t_success = OXTD_convert(ctxt, *t_num, CF_SECONDS, CF_UNDEFINED, CF_INTERNET_DATE, CF_UNDEFINED, &t_string);
+			// OXT-Beyond: the time is that of Greenwich, in the form of RFC 6265 (4.1.1).
+			// It was that of the computer with its time zone behind it, which a browser
+			// does not look at (5.1.1): a cookie for an hour from a computer in New York
+			// had ended before it came. And a time from 2038 on was one in 1901.
+			static const char *s_days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+			static const char *s_months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+			OXTDateTime t_date;
+			t_success = OXTS_secondstodatetime(t_cookie.expires, t_date);
 			if (t_success)
-			{
-				t_success = OXTCStringAppendFormat(t_cookie_header, "; Expires=%s", OXTStringGetCString(*t_string));
-			}
+				// (1 January 1970 was a Thursday)
+				t_success = OXTCStringAppendFormat(t_cookie_header, "; Expires=%s, %02d %s %04d %02d:%02d:%02d GMT",
+												  s_days[(t_cookie.expires / 86400 + 4) % 7], t_date . day, s_months[t_date . month - 1], t_date . year,
+												  t_date . hour, t_date . minute, t_date . second);
 		}
 		
 		// OXT-Beyond: an empty path or domain is no attribute. A cookie put
@@ -1929,16 +2022,16 @@ static bool cgi_send_headers(void)
 		switch(OXTS_get_outputtextencoding())
 		{
 			case kOXTSOutputTextEncodingWindows1252:
-				sprintf(t_content_header, "Content-Type: text/html; charset=windows-1252\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=windows-1252\n");
 				break;
 			case kOXTSOutputTextEncodingMacRoman:
-				sprintf(t_content_header, "Content-Type: text/html; charset=macintosh\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=macintosh\n");
 				break;
 			case kOXTSOutputTextEncodingISO8859_1:
-				sprintf(t_content_header, "Content-Type: text/html; charset=iso-8859-1\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=iso-8859-1\n");
 				break;
 			case kOXTSOutputTextEncodingUTF8:
-				sprintf(t_content_header, "Content-Type: text/html; charset=utf-8\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=utf-8\n");
 				break;
 		}
 		
@@ -1981,11 +2074,12 @@ bool OXTServerStartSession(OXTExecContext &ctxt)
 	if (s_next_session_id == nil)
 	{
         t_success = OXTServerGetSessionIdFromCookie(ctxt, &t_cookie_id);
-		t_session_id = *t_cookie_id;
+		if (t_success)
+			t_session_id = *t_cookie_id;
 		t_known_only = OXTServerGetSessionSettings() . strict_mode;
 	}
 	else
-        /* UNCHECKED */ OXTStringCopy(s_next_session_id, &t_session_id);
+		t_success = OXTStringCopy(s_next_session_id, &t_session_id);
 	
 	if (t_success)
 	{
@@ -2011,8 +2105,15 @@ bool OXTServerStartSession(OXTExecContext &ctxt)
 	
 	if (t_success)
     {
-        if (s_current_session->data_length > 0)
-            t_success = t_session_var->decode(s_current_session->data, s_current_session->data_length);
+        // OXT-Beyond: what was in a file that is damaged is lost, and the session
+        // begins with nothing in it, as it does when the file is cut off
+        // (OXTSessionReadSession)
+        if (s_current_session->data_length > 0 &&
+            !t_session_var->decode(s_current_session->data, s_current_session->data_length))
+        {
+            t_success = !OXTNoMemoryIsWhy();
+            t_session_var->clear();
+        }
 	}
 	
 	if (t_success)
@@ -2198,7 +2299,8 @@ bool OXTServerGetSessionIdFromCookie(OXTExecContext &ctxt, OXTStringRef &r_id)
 	if (!OXTS_get_session_name(&t_name))
 		return false;
     OXTNewAutoNameRef t_key;
-	/* UNCHECKED */ OXTNameCreate(*t_name, &t_key);
+	if (!OXTNameCreate(*t_name, &t_key))
+		return false;
 		
     if (!ctxt.CopyOptElementAsString((OXTArrayRef)t_cookie_array -> getvalueref(), *t_key, false, r_id))
 		return false;

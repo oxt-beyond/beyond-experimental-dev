@@ -499,6 +499,9 @@ extern void RemoveRunloopAction(OXTRunloopActionRef p_action, int *r_success);
 
 // IM-2014-03-06: [[ revBrowserCEF ]] Run the engine runloop
 extern void RunloopWait(int *r_success);
+// OXT-Beyond: End RunloopWait, from any thread, as what it waits for has come. Else it goes on until something
+// else happens, or for a minute
+extern void RunloopBreakWait(int *r_success);
 
 // IM-2014-07-09: [[ Bug 12225 ]] Convert stack coords to logical window coords
 extern void StackToWindowRect(uintptr_t p_win_id, OXTRectangle32 *x_rect, int *r_success);
@@ -613,16 +616,14 @@ template<ExternalHandler u_handler> void ExternalWrapper(char *p_arguments[], in
 	}
 	catch(std::exception& t_exception)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup(t_exception . what());
 		*r_err = True;
 	}
 	catch(...)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup("unknown C++ exception");
 		*r_err = True;
@@ -672,16 +673,14 @@ template<ExternalHandler u_handler> void ExternalWrapperObjC(char *p_arguments[]
 	}
 	catch(std::exception& t_exception)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup(t_exception . what());
 		*r_err = True;
 	}
 	catch(...)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup("unknown C++ exception");
 		*r_err = True;

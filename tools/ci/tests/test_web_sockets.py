@@ -157,7 +157,8 @@ class TheEcho(unittest.TestCase):
 
 # The library in Node: mergeInto hands over its object, and stand-ins
 # for LiveCodeAsync (resume runs the closure), LiveCodeUtil, and Module
-# (_malloc, HEAPU8, and a ccall that records the engine's events)
+# (_malloc, which has nothing left while "full" is set, HEAPU8, and a ccall
+# that records the engine's events)
 NODE_HARNESS = r'''
 const fs = require('fs');
 const lib = {};
@@ -168,17 +169,21 @@ global.LiveCodeSocket = lib.$LiveCodeSocket;
 global.LiveCodeAsync = { resume: (f) => f() };
 const heap = new Uint8Array(1 << 20);
 let top = 8;
+let full = false;
 const events = [];
 global.Module = {
     HEAPU8: heap,
-    _malloc: (n) => { const p = top; top += n; return p; },
+    _malloc: (n) => { if (full) return 0; const p = top; top += n; return p; },
     ccall: (name, ret, types, args) => {
         const [id, event, ptr, length, flag] = args;
-        events.push({ name, id, event, flag,
-                      bytes: Array.from(heap.slice(ptr, ptr + length)) });
+        events.push({ name, id, event, flag, length,
+                      bytes: ptr || !length ? Array.from(heap.slice(ptr, ptr + length)) : null });
     },
 };
-global.LiveCodeUtil = { stringFromUTF16: (s) => s };
+global.LiveCodeUtil = {
+    stringFromUTF16: (s) => s,
+    bytesToHeap: (bytes) => { const p = Module._malloc(bytes.length); if (p) heap.set(bytes, p); return p; },
+};
 const url = process.argv[3];
 const done = () => { console.log(JSON.stringify({ events, refused })); process.exit(0); };
 const refused = lib.OXTEmscriptenSocketOpen('ftp://not-a-websocket/', 0);
@@ -195,7 +200,13 @@ const step = () => {
         // UTF-8 that starts with a byte order mark: it goes as it is
         sent.push(lib.OXTEmscriptenSocketSend(id, ...put(new Uint8Array([0xEF, 0xBB, 0xBF, 0x61, 10]))));
     }
+    // one that there is no memory for when it comes back
     if (datas == 4 && sent.length == 4) {
+        full = true;
+        sent.push(lib.OXTEmscriptenSocketSend(id, ...put(Buffer.from('too much'))));
+    }
+    if (datas == 5 && sent.length == 5) {
+        full = false;
         sent.push(lib.OXTEmscriptenSocketSend(id, ...put(Buffer.from('please close'))));
     }
     if (events.some(e => e.event == 4)) {
@@ -247,14 +258,17 @@ class TheLibrary(unittest.TestCase):
         engine = [e for e in events if 'event' in e]
         self.assertTrue(all(e['name'] == 'OXTEmscriptenSocketHandleEvent' for e in engine))
         self.assertTrue(all(e['id'] == engine[0]['id'] and e['id'] > 0 for e in engine))
-        self.assertEqual([e['event'] for e in engine], [1, 2, 2, 2, 2, 4])
+        self.assertEqual([e['event'] for e in engine], [1, 2, 2, 2, 2, 2, 4])
         # text as UTF-8, binary as it was
-        self.assertEqual([bytes(e['bytes']) for e in engine if e['event'] == 2],
+        data = [e for e in engine if e['event'] == 2]
+        self.assertEqual([bytes(e['bytes']) for e in data[:4]],
                          [b'hello\n', bytes([0, 255, 10]), 'héllo\n'.encode('utf-8'),
                           bytes([0xEF, 0xBB, 0xBF, 0x61, 10])])
+        # what there is no memory for is told with its length, and no bytes
+        self.assertEqual((data[4]['bytes'], data[4]['length']), (None, len('too much')))
         # the server closed it cleanly (1000)
         self.assertEqual(engine[-1]['flag'], 1)
-        self.assertEqual(events[-2], {'sent': [True, True, True, True, True]})
+        self.assertEqual(events[-2], {'sent': [True] * 6})
         self.assertEqual(events[-1], {'after': False})
 
 

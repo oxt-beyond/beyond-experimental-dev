@@ -30,7 +30,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "processtable.h"
 
+#include <atomic>
 #include <string>
+#include <thread>
 
 #if defined(__linux__) || defined(_MACOSX)
 #define TEST_UNIX
@@ -39,11 +41,16 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <errno.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+#include <stdio.h>
 #include <time.h>
 #include <unistd.h>
+
+#include <atomic>
+#include <thread>
 #endif
 
 namespace
@@ -155,6 +162,7 @@ TEST_F(process_table, a_new_process_has_not_been_started)
 		EXPECT_EQ(t_process.ihandle, nullptr);
 		EXPECT_EQ(t_process.ohandle, nullptr);
 		EXPECT_FALSE(t_process.read_to_end);
+		EXPECT_FALSE(t_process.has_just_ended);
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
 		EXPECT_EQ(t_process.phandle, nullptr);
 #elif defined(_MAC_DESKTOP) || defined(_MAC_SERVER)
@@ -165,6 +173,7 @@ TEST_F(process_table, a_new_process_has_not_been_started)
 		t_process.pid = 4711;
 		t_process.retcode = 13;
 		t_process.read_to_end = true;
+		t_process.has_just_ended = true;
 		if (i % 3 == 2)
 			t_table.Remove(0);
 	}
@@ -384,6 +393,63 @@ TEST_F(process_table, output_after_the_end)
 	EXPECT_EQ(t_read, 5u);
 	EXPECT_STREQ(t_bytes, "late\n");
 	OXTUnixCloseProcess(0);
+}
+
+// The handler of a signal can come while the engine reads from a process that
+// ends. The stream is locked then, and the handler does not wait for it.
+TEST_F(process_table, a_process_that_ends_while_it_is_read)
+{
+	OXTUnixPipe t_output;
+	pid_t t_pid = StartScript("echo late; exit 3", nullptr, &t_output);
+	Add(OXTprocesses, m_a, t_pid);
+	OXTprocesses[0].ihandle = OXTsystem->OpenFd(t_output.TakeReadEnd(), kOXTOpenFileModeRead);
+	FILE *t_stream = static_cast<FILE *>(OXTprocesses[0].ihandle->GetFilePointer());
+	WaitUntilEnded(t_pid);
+
+	// (whoever reads here gives the stream back after some seconds, so that this fails and
+	// does not wait for ever)
+	std::atomic<bool> t_is_locked(false), t_is_noted(false), t_was_noted(false);
+	std::thread t_reader([&]
+	{
+		flockfile(t_stream);
+		t_is_locked = true;
+		for (int i = 0; i < 5000 && !t_is_noted; i++)
+			usleep(1000);
+		t_was_noted = t_is_noted.load();
+		funlockfile(t_stream);
+	});
+	while (!t_is_locked)
+		usleep(1000);
+	OXTUnixNoteEndedProcesses();
+	t_is_noted = true;
+	t_reader.join();
+	EXPECT_TRUE(t_was_noted);
+	EXPECT_EQ(OXTprocesses[0].pid, 0);
+	EXPECT_EQ(OXTprocesses[0].retcode, 3);
+
+	// An end that was seen before is forgotten with the next look, once
+	while (fgetc(t_stream) != EOF)
+		;
+	EXPECT_TRUE(feof(t_stream));
+	OXTS_checkprocesses();
+	EXPECT_FALSE(feof(t_stream));
+	EXPECT_EQ(fgetc(t_stream), EOF);
+	OXTS_checkprocesses();
+	EXPECT_TRUE(feof(t_stream));
+	OXTUnixCloseProcess(0);
+}
+
+// ...and the handler leaves errno as it was, as what it interrupts can be about to look
+// at it
+TEST_F(process_table, the_error_of_what_a_signal_interrupts)
+{
+	pid_t t_pid = StartScript("exit 3");
+	Add(OXTprocesses, m_a, t_pid);
+	// (the system says that there is no such process once somebody has waited for it)
+	EXPECT_EQ(waitpid(t_pid, nullptr, 0), t_pid);
+	errno = EAGAIN;
+	OXTUnixNoteEndedProcesses();
+	EXPECT_EQ(errno, EAGAIN);
 }
 
 TEST_F(process_table, close)

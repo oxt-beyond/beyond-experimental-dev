@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "paragraf.h"
 
 #include "util.h"
+#include "nomemory.h"
 #include "oxterror.h"
 #include "segment.h"
 
@@ -106,18 +107,23 @@ void OXTParagraph::fetchattrs(OXTArrayRef src)
     if (ctxt . CopyElementAsString(src, OXTNAME("tabStops"), false, t_stringref_value))
     {
         uint16_t t_count;
-        vector_t<uinteger_t> t_tabstops;
         uint16_t *t_uint16_tabs;
 
         if (OXTField::parsetabstops(P_TAB_STOPS, t_stringref_value, t_uint16_tabs, t_count))
         {
-            /* UNCHECKED */ OXTMemoryAllocate(sizeof(uinteger_t) * t_count, t_tabstops . elements);
-            for (uint16_t i = 0; i < t_count; ++i)
-                t_tabstops . elements[i] = t_uint16_tabs[i];
+            OXTAutoArray<uinteger_t> t_stops;
+            bool t_has_room = t_stops . New(t_count);
+            OXTOrTellScript(t_has_room);
+            if (t_has_room)
+            {
+                for (uint16_t i = 0; i < t_count; ++i)
+                    t_stops[i] = t_uint16_tabs[i];
 
-			t_tabstops . count = t_count;
-            SetTabStops(ctxt, t_tabstops);
-            OXTMemoryDeallocate(t_tabstops . elements);
+                vector_t<uinteger_t> t_tabstops;
+                t_tabstops . elements = t_stops . Ptr();
+                t_tabstops . count = t_count;
+                SetTabStops(ctxt, t_tabstops);
+            }
             OXTMemoryDeallocate(t_uint16_tabs);
         }
 
@@ -204,6 +210,21 @@ bool OXTParagraph::hasextraflag(void)
     return (attrs -> flags > UINT16_MAX);
 }
 
+// The tab stops, or what the tabs align, for the attrs of a paragraph that has none yet. If there
+// is no memory for them it goes without, and the script is told.
+template<typename T, typename C>
+static void copytabs(const T *p_from, uindex_t p_count, T*& r_to, C& r_count)
+{
+	r_to = nil;
+	r_count = C(p_count);
+	if (OXTMemoryAllocateCopy(p_from, sizeof(T) * p_count, r_to))
+		return;
+
+	r_to = nil;
+	r_count = 0;
+	OXTNoMemoryTellScript();
+}
+
 void OXTParagraph::copyattrs(const OXTParagraph& other)
 {
 	// Get rid of any attrs we have.
@@ -227,20 +248,16 @@ void OXTParagraph::copyattrs(const OXTParagraph& other)
 	//   delete.)
 	if ((other . attrs -> flags & PA_HAS_TABS) != 0)
 	{
-		attrs -> tabs = nil;
-		if (!OXTMemoryAllocateCopy(other . attrs -> tabs, sizeof(uint16_t) * other . attrs -> tab_count, attrs -> tabs))
-			attrs -> tab_count = 0;
+		copytabs(other . attrs -> tabs, other . attrs -> tab_count, attrs -> tabs, attrs -> tab_count);
 	}
 
 	// If the struct has tabalignments then copy them properly
 	if ((other . attrs -> flags & PA_HAS_TAB_ALIGNMENTS) != 0)
-	{
-		/* UNCHECKED */ OXTMemoryAllocateCopy(other . attrs -> alignments, sizeof(intenum_t) * other . attrs -> alignments_count, attrs -> alignments);
-	}
+		copytabs(other . attrs -> alignments, other . attrs -> alignments_count, attrs -> alignments, attrs -> alignments_count);
 
 	// MW-2012-12-04: [[ Bug 10577 ]] If the struct has metadata, then copy it properly.
 	if ((other . attrs -> flags & PA_HAS_METADATA) != 0)
-        /* UNCHECKED */ OXTStringCopy(other . attrs -> metadata, attrs -> metadata);
+		attrs -> metadata = OXTValueRetain(other . attrs -> metadata);
 }
 
 void OXTParagraph::clearattrs(void)
@@ -430,15 +447,12 @@ void OXTParagraph::importattrs(const OXTFieldParagraphStyle& p_style)
 	{
 		// OXT-Beyond: C heap memory, as copyattrs says.
 		attrs -> flags |= PA_HAS_TABS;
-		attrs -> tab_count = p_style . tab_count;
-		if (!OXTMemoryAllocateCopy(p_style . tabs, sizeof(uint16_t) * p_style . tab_count, attrs -> tabs))
-			attrs -> tab_count = 0;
+		copytabs(p_style . tabs, p_style . tab_count, attrs -> tabs, attrs -> tab_count);
 	}
 	if (p_style . has_tab_alignments)
 	{
 		attrs -> flags |= PA_HAS_TAB_ALIGNMENTS;
-		attrs -> alignments_count = p_style . tab_alignment_count;
-		/* UNCHECKED */ OXTMemoryAllocateCopy(p_style . tab_alignments, sizeof(intenum_t) * p_style . tab_alignment_count, attrs -> alignments);
+		copytabs(p_style . tab_alignments, p_style . tab_alignment_count, attrs -> alignments, attrs -> alignments_count);
 	}
 	if (p_style . has_background_color)
 	{
@@ -489,7 +503,7 @@ void OXTParagraph::importattrs(const OXTFieldParagraphStyle& p_style)
 	if (p_style . has_metadata)
 	{
 		attrs -> flags |= PA_HAS_METADATA;
-        /* UNCHECKED */ OXTStringCopy(p_style . metadata, attrs -> metadata);
+		attrs -> metadata = OXTValueRetain(p_style . metadata);
 	}
 	// MW-2012-11-13: [[ ParaListIndex ]] Import the listIndex setting.
 	if (p_style . has_list_index)
@@ -543,8 +557,10 @@ void OXTParagraph::setmetadata(OXTStringRef p_metadata)
 
 	if (attrs == nil)
 		attrs = new (nothrow) OXTParagraphAttrs;
-    attrs -> flags |= PA_HAS_METADATA;
-    /* UNCHECKED */ OXTValueInter(p_metadata, attrs -> metadata);
+	if (OXTValueInter(p_metadata, attrs -> metadata))
+		attrs -> flags |= PA_HAS_METADATA;
+	else
+		OXTNoMemoryTellScript();
 }
 
 void OXTParagraph::setlistindex(uint32_t p_new_list_index)
@@ -578,13 +594,6 @@ uint32_t OXTParagraph::gettextalign(void) const
 	return kOXTParagraphTextAlignLeft;
 }
 
-uint32_t OXTParagraph::getliststyle(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return attrs -> list_style;
-	return kOXTParagraphListStyleNone;
-}
-
 bool OXTParagraph::haslistindex(void) const
 {
 	return attrs != nil && (attrs -> flags & PA_HAS_LIST_INDEX) != 0;
@@ -597,87 +606,16 @@ uint32_t OXTParagraph::getlistindex(void) const
 	return 0;
 }
 
-uint32_t OXTParagraph::getlistdepth(void) const
+// A list of tab stops that has none in it, such as html's tabstops="" makes, counts as no list: the
+// field's are used. Everything that lays out or draws a line counts on at least one.
+bool OXTParagraph::hastabs(void) const
 {
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return attrs -> list_depth;
-	return 0;
-}
-
-int32_t OXTParagraph::getspaceabove(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_ABOVE) != 0)
-		return attrs -> space_above;
-	return 0;
-}
-
-int32_t OXTParagraph::getspacebelow(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_BELOW) != 0)
-		return attrs -> space_below;
-	return 0;
-}
-
-int32_t OXTParagraph::getborderwidth(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_BORDER_WIDTH) != 0)
-		return attrs -> border_width;
-	return 0;
-}
-
-int32_t OXTParagraph::getpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	return 0;
-}
-
-// MW-2012-03-19: [[ Bug 10069 ]] The horizontal padding is a function of the leftMargin
-//   of the field if the padding and vgrid props are not set on the paragraph but vgrid
-//   is set on the field.
-int32_t OXTParagraph::gethpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	if ((attrs == nil || (attrs -> flags & PA_HAS_VGRID) == 0) && parent -> getflag(F_VGRID))
-		return OXTU_max(0, parent -> getleftmargin() - 3);
-	return 0;
-}
-
-// MW-2012-03-19: [[ Bug 10069 ]] The vertical padding always defaults to zero.
-int32_t OXTParagraph::getvpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	return 0;
-}
-
-int32_t OXTParagraph::getfirstindent(void) const
-{
-	if (getvgrid())
-		return 0;
-	if (attrs != nil && (attrs -> flags & PA_HAS_FIRST_INDENT) != 0)
-		return attrs -> first_indent;
-	return parent -> getfirstindent();
-}
-
-int32_t OXTParagraph::getleftindent(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LEFT_INDENT) != 0)
-		return attrs -> left_indent;
-	return 0;
-}
-
-int32_t OXTParagraph::getrightindent(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_RIGHT_INDENT) != 0)
-		return attrs -> right_indent;
-	return 0;
+	return attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0 && attrs -> tab_count != 0;
 }
 
 void OXTParagraph::gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const
 {
-	if (attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0)
+	if (hastabs())
 	{
 		r_tabs = attrs -> tabs;
 		r_tab_count = attrs -> tab_count;
@@ -697,43 +635,6 @@ void OXTParagraph::gettabaligns(intenum_t*& r_tab_aligns, uint16_t& r_tab_count)
     }
     else
         parent -> gettabaligns(r_tab_aligns, r_tab_count);
-}
-
-bool OXTParagraph::getvgrid(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return false;
-	if (attrs != nil && (attrs -> flags & PA_HAS_VGRID) != 0)
-		return attrs -> vgrid;
-	return (parent -> getflags() & F_VGRID) != 0;
-}
-
-bool OXTParagraph::gethgrid(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_HGRID) != 0)
-		return attrs -> hgrid;
-	return (parent -> getflags() & F_HGRID) != 0;
-}
-
-bool OXTParagraph::getdontwrap(void) const
-{
-	if (getvgrid())
-		return true;
-
-	if (attrs != nil && (attrs -> flags & PA_HAS_DONT_WRAP) != 0)
-		return attrs -> dont_wrap;
-
-	return (parent -> getflags() & F_DONT_WRAP) != 0;
-}
-
-// MW-2012-03-05: [[ HiddenText ]] Compute whether the paragraph is hidden or not.
-//   If there are no attributes, its not hidden; otherwise take the value in the
-//   attrs struct.
-bool OXTParagraph::gethidden(void) const
-{
-	if (attrs == nil)
-		return false;
-	return attrs -> hidden;
 }
 
 // MW-2012-02-10: [[ FixedTable ]] Compute the fixed table width (if there is one).

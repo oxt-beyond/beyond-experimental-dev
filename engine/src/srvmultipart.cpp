@@ -153,7 +153,7 @@ private:
 	// based on KMP algorithm (see http://en.wikipedia.org/wiki/Knuth–Morris–Pratt_algorithm)
 	void create_table()
 	{
-		OXTMemoryNewArray(OXTStringGetLength(m_boundary), m_table);
+		OXTMust(OXTMemoryNewArray(OXTStringGetLength(m_boundary), m_table));
 		m_table[0] = -1;
 		if (OXTStringGetLength(m_boundary) > 1)
 			m_table[1] = 0;
@@ -300,8 +300,8 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 	
 	p_header++;
 
-	// OXT-Beyond: a text whose closing quotation mark is missing ends where
-	// the header does.
+	// (A text whose closing quotation mark is missing ends where the header does. What came after
+	// that in memory was read on until there was one.)
 	while (t_success && p_header[0] != '"' && p_header[0] != '\0')
 	{
 		char t_char;
@@ -369,16 +369,21 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 		p_params = t_next_param;
 		consume_whitespace(p_params);
 		
+		// OXT-Beyond: a ";" at the end of the header begins no parameter. It made
+		// the whole header, and so all fields of the form, unreadable.
+		if (p_params[0] == '\0')
+			break;
+
 		bool t_has_value = false;
 		
 		t_success = read_token(p_params, p_params, t_name);
 		if (t_success)
 		{
 			consume_whitespace(p_params);
+			// OXT-Beyond: only an "=" is stepped over. Without one this went past the
+			// end of the header, or past the ";" in front of the next parameter.
 			t_has_value = p_params[0] == '=';
-
-			// OXT-Beyond: the last one can be a name alone
-			if (p_params[0] != '\0')
+			if (t_has_value)
 				p_params++;
 		}
 		if (t_success && t_has_value)
@@ -397,13 +402,16 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 				t_next_param = NULL;
 			}
 			
-			t_success = OXTMemoryResizeArray(r_param_count + 1, r_names, r_param_count) &&
-			OXTMemoryResizeArray(r_param_count, r_values, r_param_count);
+			// (There is one more once both have room for it: the caller frees as many of each)
+			uint32_t t_names = r_param_count, t_values = r_param_count;
+			t_success = OXTMemoryResizeArray(r_param_count + 1, r_names, t_names) &&
+				OXTMemoryResizeArray(r_param_count + 1, r_values, t_values);
 		}
 		if (t_success)
 		{
-			r_names[r_param_count - 1] = t_name;
-			r_values[r_param_count - 1] = t_value;
+			r_names[r_param_count] = t_name;
+			r_values[r_param_count] = t_value;
+			r_param_count++;
 		}
 		else
 		{
@@ -430,7 +438,8 @@ bool OXTMultiPartParseHeader(const char *p_header, OXTMultiPartHeaderCallback p_
 	{
 		consume_whitespace(p_header);
 		t_success = p_header[0] == ':';
-		p_header++;
+		if (t_success)
+			p_header++;
 	}
 
 	if (t_success)
@@ -477,6 +486,7 @@ bool OXTMultiPartReadHeaders(IO_handle p_stream, uint32_t &r_bytes_read, OXTMult
 	
 	OXTBoundaryReader *t_reader;
 	t_reader = new (nothrow) OXTBoundaryReader(p_stream, OXTSTR("\r\n"));
+	OXTMust(t_reader != nullptr);
 	
 	r_bytes_read = 0;
 	
@@ -538,7 +548,7 @@ bool OXTMultiPartReadMessageFromStream(IO_handle p_stream, OXTStringRef p_bounda
 									  OXTMultiPartHeaderCallback p_header_callback, OXTMultiPartBodyCallback p_body_callback, void *p_context)
 {
 	bool t_success = true;
-	OXTStringRef t_boundary;
+	OXTStringRef t_boundary = nil;
 	uint32_t t_boundary_length;
 	uint32_t t_bytes_read = 0;
 	uint32_t t_bytes_consumed = 0;
@@ -678,7 +688,7 @@ bool OXTS_create_temporary_file(OXTStringRef p_path, OXTStringRef p_prefix, IO_h
 
 typedef struct _mcmultiparttempfilelist
 {
-	char *file_name;
+	OXTStringRef file_name;
 	
 	struct _mcmultiparttempfilelist *next;
 } OXTMultiPartTempFileList;
@@ -697,14 +707,15 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	if (t_success)
 		t_success = OXTMemoryNew(t_list_item);
 	
+	// OXT-Beyond: (there may be no folder at all)
 	if (t_success)
 	{
-		t_success = OXTS_create_temporary_file(p_temp_folder, OXTSTR(TEMP_PREFIX), t_file_handle, &t_temp_name_string);
+		t_success = p_temp_folder != nil && OXTS_create_temporary_file(p_temp_folder, OXTSTR(TEMP_PREFIX), t_file_handle, &t_temp_name_string);
 	}
 
 	if (t_success)
 	{
-		t_list_item->file_name = strdup(OXTStringGetCString(*t_temp_name_string));
+		t_list_item->file_name = OXTValueRetain(*t_temp_name_string);
 		t_list_item->next = s_temp_files;
 		s_temp_files = t_list_item;
 		
@@ -714,7 +725,10 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	else
 	{
 		OXTMemoryDelete (t_list_item);
-		OXTS_close(t_file_handle);
+		// (There is no file to close when it could not be made: the folder is not for this user, or
+		// the disk is full. The engine ended with signal 11.)
+		if (t_file_handle != nil)
+			OXTS_close(t_file_handle);
 	}
 	
 	return t_success;
@@ -724,11 +738,8 @@ void OXTMultiPartRemoveTempFiles()
 {
 	while (s_temp_files != NULL)
 	{
-		OXTAutoStringRef file_name_string;
-		/* UNCHECKED */ OXTStringCreateWithCString(s_temp_files->file_name, &file_name_string);
-
-		OXTS_unlink(*file_name_string);
-		OXTCStringFree(s_temp_files->file_name);
+		OXTS_unlink(s_temp_files->file_name);
+		OXTValueRelease(s_temp_files->file_name);
 
 		OXTMultiPartTempFileList *t_item;
 		t_item = s_temp_files;

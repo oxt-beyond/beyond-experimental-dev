@@ -89,7 +89,8 @@ class AnUpdateKeepsTheResult(unittest.TestCase):
         # An external keeps a container on the variable that the result was
         # when the first external asked for it
         external = read('engine', 'src', 'externalv1.cpp')
-        self.assertRegex(external, r'if \(s_external_v1_result == nil\)\s*\{\s*s_external_v1_result_container = '
+        self.assertRegex(external, r'if \(s_external_v1_result == nil\)\s*\{\s*'
+                                   r'if \(s_external_v1_result_container == nil\)\s*s_external_v1_result_container = '
                                    r'new \(nothrow\) OXTContainer\(OXTScriptResultGetVariable\(\)\);')
         self.assertNotIn('OXTScriptResultGetVariable', self.source)
         # and nothing makes the result another variable, but where the engine

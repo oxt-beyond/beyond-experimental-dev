@@ -113,10 +113,6 @@ OXTUIDC::OXTUIDC()
 	moving = NULL;
 	lockmoves = False;
 	locktime = 0.0;
-	ncolors = 0;
-	colors = NULL;
-	allocs = NULL;
-	colornames = nil;
 	lockmods = False;
     
 	redbits = greenbits = bluebits = 8;
@@ -336,7 +332,7 @@ const OXTDisplayList& OXTUIDC::getdisplays(bool p_effective)
 	
 	if (m_displays . get_count() == 0)
 	{
-		/* UNCHECKED */ platform_getdisplays(p_effective, m_displays);
+		(void)platform_getdisplays(p_effective, m_displays);
 		m_displays_effective = p_effective;
 	}
 	
@@ -346,7 +342,7 @@ const OXTDisplayList& OXTUIDC::getdisplays(bool p_effective)
 void OXTUIDC::updatedisplayinfo(bool &r_changed)
 {
 	OXTDisplayList t_displays;
-	/* UNCHECKED */ platform_getdisplays(m_displays_effective, t_displays);
+	(void)platform_getdisplays(m_displays_effective, t_displays);
 
 	r_changed = t_displays != m_displays;
 	m_displays = std::move(t_displays);
@@ -417,6 +413,9 @@ void OXTUIDC::setmouse(int2 x, int2 y)
 //////////
 
 void OXTUIDC::platform_setmouse(int2 x, int2 y)
+{ }
+
+void OXTUIDC::setscriptpress(bool p_presses)
 { }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -594,6 +593,26 @@ Boolean OXTUIDC::getmouseclick(uint2 button, Boolean& r_abort)
 
 Boolean OXTUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 {
+	return waitwithinput(duration, dispatch, anyevent, -1);
+}
+
+// OXT-Beyond: in the server engine on Linux "wait for messages" ends, and "wait until" looks
+// at its condition again, when there is something to read from the standard input, or that is
+// at its end. All waits looked there in LiveCode, and nothing reads it: so a "wait 10
+// seconds" went round and round until its time was over, with the input of a service or a
+// cron job always, and a read from a process that waited for the end of a line gave up at
+// once, as it counts how often it has waited.
+Boolean OXTUIDC::waitforscript(real8 duration, Boolean dispatch, Boolean anyevent)
+{
+#if defined(_LINUX_SERVER)
+	if (anyevent)
+		return waitwithinput(duration, dispatch, anyevent, STDIN_FILENO);
+#endif
+	return wait(duration, dispatch, anyevent);
+}
+
+Boolean OXTUIDC::waitwithinput(real8 duration, Boolean dispatch, Boolean anyevent, int p_input)
+{
 	m_wait_depth++;
     OXTDeletedObjectsEnterWait(dispatch);
     
@@ -604,17 +623,6 @@ Boolean OXTUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
     Boolean abort = False;
 	Boolean done = False;
 	Boolean donepending = False;
-
-	// OXT-Beyond: in the server engine on Linux "wait for messages" ends, and
-	// "wait until" looks at its condition again, when there is something to read
-	// from the standard input, or that is at its end. All waits looked there in
-	// LiveCode, and nothing reads it: so a "wait 10 seconds" went round and round
-	// until its time was over, with the input of a service or a cron job always.
-	int t_input = -1;
-#if defined(_LINUX_SERVER)
-	if (anyevent)
-		t_input = STDIN_FILENO;
-#endif
 
 	do
 	{
@@ -647,7 +655,7 @@ Boolean OXTUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         
 		if (curtime < eventtime)
 		{
-			done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : eventtime - curtime, t_input);
+			done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : eventtime - curtime, p_input);
 			curtime = clocktime();
 		}
 		else

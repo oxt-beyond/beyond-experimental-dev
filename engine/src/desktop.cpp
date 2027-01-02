@@ -296,7 +296,7 @@ void OXTPlatformHandleViewFocusSwitched(OXTPlatformWindowRef p_window, uint32_t 
 	{
 		OXTControl *t_control;
         OXTAutoStringRef t_id;
-        /* UNCHECKED */ OXTStringFormat(&t_id, "%d", p_view_id);
+        OXTMust(OXTStringFormat(&t_id, "%d", p_view_id));
         
 		t_control = t_stack -> getcard() -> getchild(CT_ID, *t_id, CT_LAYER, CT_UNDEFINED);
 		if (t_control != nil)
@@ -380,6 +380,8 @@ void OXTPlatformHandleMouseMove(OXTPlatformWindowRef p_window, OXTPoint p_locati
 
 void OXTPlatformHandleMouseDown(OXTPlatformWindowRef p_window, uint32_t p_button, uint32_t p_count)
 {
+	OXTInputPress t_press(kOXTInputPresserMouse);
+	
     if (((OXTScreenDC *)OXTscreen) -> isbackdrop(p_window))
 	{
 		((OXTScreenDC *)OXTscreen) -> mousedowninbackdrop(p_button, p_count);
@@ -429,6 +431,8 @@ void OXTPlatformHandleMouseDown(OXTPlatformWindowRef p_window, uint32_t p_button
 
 void OXTPlatformHandleMouseUp(OXTPlatformWindowRef p_window, uint32_t p_button, uint32_t p_count)
 {
+	OXTInputPress t_press(kOXTInputPresserMouse);
+	
 	if (((OXTScreenDC *)OXTscreen) -> isbackdrop(p_window))
 	{
 		((OXTScreenDC *)OXTscreen) -> mouseupinbackdrop(p_button, p_count);
@@ -473,6 +477,8 @@ void OXTPlatformHandleMouseDrag(OXTPlatformWindowRef p_window, uint32_t p_button
 
 void OXTPlatformHandleMouseRelease(OXTPlatformWindowRef p_window, uint32_t p_button, bool p_was_menu)
 {
+	OXTInputPress t_press(kOXTInputPresserMouse);
+	
 	if (((OXTScreenDC *)OXTscreen) -> isbackdrop(p_window))
 	{
 		((OXTScreenDC *)OXTscreen) -> mousereleaseinbackdrop(p_button);

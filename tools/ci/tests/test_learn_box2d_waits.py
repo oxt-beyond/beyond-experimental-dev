@@ -328,6 +328,67 @@ class Waits(unittest.TestCase):
         self.assertLess(clock.now, 2 * (0.15 + module.ANSWER / 2 + 0.1) + 2 * (module.ANSWER + 0.5) + 10 * 1.0)
 
 
+class TheCar(unittest.TestCase):
+    """drive(): the right arrow key is down until the state says that the
+    car drives. (It was up again after 1.5 s, and the state was read 0.1 s
+    later: one of a busy machine said "speed 0.1".)"""
+
+    def driven(self, lag, moving=0.0, answers=True):
+        """What drive() says of a car that the state shows lag seconds
+        late, that rolls for so many seconds before, and that the key
+        drives, or not; and when the key went down and up"""
+        module = driver()
+        clock = module.time = Clock()
+        keys = []
+
+        class StandIn(module.Run):
+            def __init__(self):
+                self.results = []
+
+            def xdo(self, *words):
+                keys.append((clock.now, words))
+
+            def state(self):
+                then = clock.now - lag
+                made = [words[0] for when, words in keys if when <= then]
+                fast = then < moving or (answers and made and made[-1] == 'keydown')
+                return {'readout': 'speed %s m/s    motor torque -0.3 N m    springs 4.0 hertz' % ('1.7' if fast else '0.0')}
+
+            def check(self, ok, what, detail=''):
+                self.results.append((bool(ok), what, detail.split('    ')[0]))
+                return ok
+
+        run = StandIn()
+        module.drive(run)
+        self.assertEqual([words for when, words in keys], [('keydown', 'Right'), ('keyup', 'Right')])
+        return module, run.results, keys[0][0], keys[1][0]
+
+    WHAT = 'Wheels: the right arrow key drives the car'
+
+    def test_a_car_that_drives_late_passes(self):
+        for lag in (0.0, 0.3, 1.7, 4.0):
+            with self.subTest(lag=lag):
+                module, results, down, up = self.driven(lag)
+                self.assertEqual(results, [(True, self.WHAT, 'speed 1.7 m/s')])
+                self.assertLess(up - down, lag + 0.2)
+
+    def test_a_car_that_rolls_already_rests_first(self):
+        module, results, down, up = self.driven(0.5, moving=2.0)
+        self.assertEqual(results, [(True, self.WHAT, 'speed 1.7 m/s')])
+        self.assertGreaterEqual(down, 2.5)
+
+    def test_a_key_that_drives_nothing_fails(self):
+        module, results, down, up = self.driven(0.3, answers=False)
+        self.assertEqual(results, [(False, self.WHAT, 'speed 0.0 m/s')])
+        self.assertGreaterEqual(up - down, module.ANSWER)
+        self.assertLess(up - down, module.ANSWER + 0.5)
+
+    def test_the_lesson_has_it(self):
+        text = read('learn-box2d-clicks.py')
+        lesson = text.split('\ndef lesson(', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn("    if name == 'Wheels':\n        run.click(*middle(lab['LabReset']), settle=1.5)\n        drive(run)\n", lesson)
+
+
 class TheLesson(unittest.TestCase):
     """What lesson() and front() click, read from the driver: what a click
     must show is waited for, and what it must NOT change is still read a

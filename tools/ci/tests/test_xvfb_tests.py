@@ -45,13 +45,18 @@ import run_engine_tests  # noqa: E402
 # Stands in for the engine: "invoke" runs a handler of a test file, which
 # here says by its name what happens to it. Every run is a line in the log.
 ENGINE = '''#!%(python)s
-import json, os, signal, sys
+import json, os, signal, sys, time
 args = sys.argv[1:]
 ui = args[0] != "-ui"
 name = args[-1]
 display = os.environ.get("DISPLAY")
-with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "runs"), "a") as f:
+log = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "runs")
+with open(log, "a") as f:
     f.write(json.dumps(["run", name, ui, display]) + "\\n")
+if "Slow" in name and (ui or "Launch" in name):
+    time.sleep(0.2)
+    with open(log, "a") as f:
+        f.write(json.dumps(["ends", name, ui, display]) + "\\n")
 if "Skips" in name:
     print("ok # SKIP test requires internet")
 elif "Window" in name and not ui:
@@ -261,6 +266,82 @@ class Runs(unittest.TestCase):
         self.assertEqual((status, runs), (2, []))
         self.assertIn('error: --with-windows is not for Linux', printed)
 
+    def test_on_this_computers_own_screen(self):
+        """--on-screen, for the systems that have no Xvfb."""
+        for family in ('windows', 'mac'):
+            with mock.patch.object(run_engine_tests, 'host_family', lambda: family):
+                status, printed, runs = self.run_tests('--on-screen', '--filter', 'Plain|InAWindow|WindowFails|Skips',
+                                                       '--with-windows', 'Plain|InAWindow')
+            self.assertEqual(status, 1, printed)
+            self.assertEqual([x[1:3] for x in runs], [
+                ['TestPlain', False], ['TestPlain', True],
+                # (that was with windows already)
+                ['TestInAWindow', False], ['TestInAWindow', True],
+                ['TestSkips', False], ['TestWindowFails', False], ['TestWindowFails', True]])
+            for line in ('PASS  some: TestPlain [1/1]\n', 'PASS  some: TestPlain (with windows) [1/1]\n',
+                         'PASS  some: TestInAWindow [1/1] (on a screen)\n', 'SKIP  some: TestSkips [1/1]\n',
+                         'FAIL  some: TestWindowFails [0/1] (on a screen)\n', '; 2 of them on a screen\n',
+                         'Failures: 0 in the baseline, 1 new\n  NEW   lcs: some: TestWindowFails\n'):
+                self.assertIn(line, printed)
+            self.assertNotIn('SKIP  some: TestInAWindow', printed)
+        status, printed, runs = self.run_tests('--on-screen')
+        self.assertEqual((status, runs), (2, []))
+        self.assertIn('error: --on-screen is not for Linux', printed)
+
+    def test_the_mouse_begins_in_the_middle_of_this_computers_screen(self):
+        """A test leaves it where it needed it, which can be on a button of the next one."""
+        def move():
+            with open(os.path.join(self.programs, 'runs'), 'a', encoding='utf-8') as f:
+                f.write(json.dumps(['the mouse moves']) + '\n')
+
+        with mock.patch.object(run_engine_tests, 'host_family', lambda: 'mac'), \
+                mock.patch.object(run_engine_tests, 'mouse_to_the_middle', move):
+            for with_windows, plain in ((('--with-windows', 'Plain'), [['the mouse moves'], ['TestPlain', True]]),
+                                        ((), [])):
+                status, printed, runs = self.run_tests('--on-screen', '--filter', 'Plain|InAWindow', *with_windows)
+                self.assertEqual(status, 0, printed)
+                self.assertEqual([x[1:3] or x for x in runs], [
+                    ['TestPlain', False], *plain,
+                    ['TestInAWindow', False], ['the mouse moves'], ['TestInAWindow', True]])
+            # (the tests of --with-windows alone have their windows beside each other)
+            status, printed, runs = self.run_tests('--filter', 'Plain', '--with-windows', 'Plain')
+            self.assertEqual([x[1:3] or x for x in runs], [['TestPlain', False], ['TestPlain', True]])
+
+    def test_how_the_mouse_is_moved(self):
+        """(The systems' own functions, which are not here.)"""
+        with mock.patch.object(run_engine_tests.sys, 'platform', 'win32'), \
+                mock.patch.object(run_engine_tests.ctypes, 'windll', create=True) as windll:
+            windll.user32.GetSystemMetrics.side_effect = lambda which: (1024, 768)[which]
+            run_engine_tests.mouse_to_the_middle()
+        windll.user32.SetCursorPos.assert_called_once_with(512, 384)
+        with mock.patch.object(run_engine_tests.sys, 'platform', 'darwin'), \
+                mock.patch.object(run_engine_tests.ctypes, 'CDLL') as library:
+            graphics = library.return_value
+            graphics.CGDisplayPixelsWide.return_value, graphics.CGDisplayPixelsHigh.return_value = 1920, 1080
+            run_engine_tests.mouse_to_the_middle()
+        (where,), _ = graphics.CGWarpMouseCursorPosition.call_args
+        self.assertEqual((where.x, where.y), (960, 540))
+        with mock.patch.object(run_engine_tests.ctypes, 'CDLL', side_effect=AssertionError):
+            run_engine_tests.mouse_to_the_middle()
+
+    def test_one_at_a_time_has_this_computers_screen(self):
+        """Nothing else has the mouse or the clipboard then, or opens a program in front."""
+        for i in range(3):
+            self.write_tests('more%d' % i, 'on TestSlowWindow%d\nend TestSlowWindow%d\n' % (i, i))
+        self.write_tests('core/files/files', 'on TestLaunch\nend TestLaunch\n')
+        self.write_tests('core/engine/clipboard', 'on TestSlowLaunchNothing\nend TestSlowLaunchNothing\n')
+        with mock.patch.object(run_engine_tests, 'host_family', lambda: 'windows'):
+            status, printed, runs = self.run_tests('--on-screen', '--jobs', '4', '--desktop-tests',
+                                                   '--filter', 'more|TestLaunch|clipboard')
+        self.assertEqual(status, 0, printed)
+        on_screen = [x for x in runs if x[2] or 'Launch' in x[1]]
+        slow = [x for x in on_screen if x[1] != 'TestLaunch']
+        self.assertEqual(len(slow), 8)
+        for begins, ends in zip(slow[::2], slow[1::2]):
+            self.assertEqual((begins[0], ends[0], begins[1]), ('run', 'ends', ends[1]), runs)
+        # (and not in the middle of one of them)
+        self.assertEqual(on_screen.index(['run', 'TestLaunch', False, None]) % 2, 0, runs)
+
 
 class Words(unittest.TestCase):
     """What the runner looks for is what the tests say."""
@@ -328,7 +409,7 @@ class Workflows(unittest.TestCase):
                 self.assertIn(' --xvfb ', step['run'], (workflow, step['name']))
             self.assertIn('xvfb', job['env']['BUILD_PKGS'].split(), workflow)
 
-    def test_the_windows_builds_run_those_of_sockets_and_stacks_with_windows_too(self):
+    def test_the_windows_builds_run_those_of_sockets_stacks_and_fonts_with_windows_too(self):
         for job in ('build', 'build-x86'):
             steps = yaml.safe_load(read('.github', 'workflows', 'build-windows.yml'))['jobs'][job]['steps']
             step, = [x for x in steps if x.get('name') == 'Engine tests']
@@ -336,8 +417,17 @@ class Workflows(unittest.TestCase):
             tests = [x[2] for x in run_engine_tests.lcs_tests(os.path.join(REPO, 'tests', 'lcs'), pattern)]
             for name in ('network/socket: TestTheOtherEndsCloseAtOnce', 'network/datagram: ', 'network/websocket: ',
                          'network/socket-timeout: ', 'interface/stack-windows: TestBlendLevelLeavesTheWindowWhereItIs',
+                         'interface/font-names: TestAFontWithANameInAnotherAlphabet',
                          'engine/other-languages: TestJScript'):
                 self.assertTrue(any(x.startswith('core/' + name) for x in tests), (job, name))
+
+    def test_the_windows_builds_run_them_on_their_own_screen(self):
+        jobs = yaml.safe_load(read('.github', 'workflows', 'build-windows.yml'))['jobs']
+        found = [(name, step['run']) for name, job in jobs.items() for step in job.get('steps', [])
+                 if step.get('name') == 'Engine tests']
+        self.assertEqual(len(found), 2)
+        for name, run in found:
+            self.assertIn(' --on-screen ', run, name)
 
 
 if __name__ == '__main__':

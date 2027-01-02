@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 #include "param.h"
 #include "globals.h"
+#include "nomemory.h"
 #include "interface-settings.h"
 #include "oxttheme.h"
 #include "theme-geometry.h"
@@ -80,11 +81,7 @@ void OXTScrollbar::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated,
 	OXTRectangle dirty;
 	dirty = p_dirty;
 
-	flags &= ~F_STYLE;
-	if (rect.width > rect.height)
-		flags |= F_HORIZONTAL;
-	else
-		flags |= F_VERTICAL;
+	updateorientation();
 
 	if (!p_isolated)
 	{
@@ -484,7 +481,8 @@ void OXTScrollbar::DrawMacProgressBar(OXTDC *dc, OXTRectangle &trect, int2 endpo
 		int2 i, t;
 		for (i = 0; trect.width && trect.height ; i++)
 		{
-			t = (i * MAC_THUMBCOLORS) / (rectCount - 1);
+			// (A low bar has room for a single one)
+			t = rectCount > 1 ? (i * MAC_THUMBCOLORS) / (rectCount - 1) : 0;
 			//in order to draw more lighter blue rect, we increase rectCount + 1
 			//each time. To make sure (MAC_THUMBCOLORS - t) does not go less
 			//than 1, use OXTU_max() function set the color to draw. from outside
@@ -945,7 +943,8 @@ void OXTScrollbar::drawvalue(OXTDC *dc, OXTRectangle &thumb)
 	if (rect.height - thumb.height > fascent)
 	{
 		OXTAutoStringRef t_data;
-		/* UNCHECKED */ OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data);
+		if (!OXTOrTellScript(OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data)))
+			return;
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
         uint2 tw = OXTFontMeasureText(m_font, *t_data, getstack() -> getdevicetransform());
 		if (getstyleint(flags) == F_VERTICAL)
@@ -1066,6 +1065,8 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 	OXTPoint p[3];
 	OXTLineSegment grid[5];
 	uint2 gridpoints;
+	// The lines of the grip, of which the last one isn't drawn. A very small thumb has none
+	uint2 gridlines;
 	if (getstyleint(flags) == F_VERTICAL)
 	{
 		if (thumb.height <= 4)
@@ -1073,6 +1074,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		gridpoints = OXTU_min(10, thumb.height - 4);
 		ty += ((thumb.height - gridpoints) >> 1) + 1;
 		gridpoints >>= 1;
+		gridlines = gridpoints > 0 ? gridpoints - 1 : 0;
 		uint2 offset = thumb.width >> 2;
 		uint2 i;
 		for (i = 0 ; i < gridpoints ; i++)
@@ -1084,7 +1086,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 		dc->setforeground(maccolors[MAC_THUMB_TOP + shift]);
 		dc->setfillstyle(FillSolid, nil, 0, 0);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		for (i = 0 ; i < gridpoints ; i++)
 		{
 			grid[i].y1 = ++grid[i].y2;
@@ -1093,7 +1095,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 
 		dc->setforeground(maccolors[MAC_THUMB_GRIP + shift]);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		ty = thumb.y;
 		by = thumb.y + thumb.height - 1;
 		p[0].x = lx;
@@ -1110,9 +1112,10 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 	{
 		if (thumb.height <= 6)
 			return;
-		gridpoints = OXTU_min(10, thumb.width - 6);
+		gridpoints = thumb.width > 6 ? OXTU_min(10, thumb.width - 6) : 0;
 		lx += ((thumb.width - gridpoints) >> 1) + 1;
 		gridpoints >>= 1;
+		gridlines = gridpoints > 0 ? gridpoints - 1 : 0;
 		uint2 offset = thumb.height >> 2;
 		uint2 i;
 		for (i = 0 ; i < gridpoints ; i++)
@@ -1124,7 +1127,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 		dc->setforeground(maccolors[MAC_THUMB_TOP + shift]);
 		dc->setfillstyle(FillSolid, nil, 0, 0);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		for (i = 0 ; i < gridpoints ; i++)
 		{
 			grid[i].x1 = ++grid[i].x2;
@@ -1132,7 +1135,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 			grid[i].y2++;
 		}
 		dc->setforeground(maccolors[MAC_THUMB_GRIP + shift]);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		lx = thumb.x;
 		rx = thumb.x + thumb.width - 1;
 		p[0].x = p[1].x = lx;

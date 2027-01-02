@@ -340,8 +340,22 @@ Fixed are:
 **Left as they were**, because scripts may count on them: a connection that is refused
 sends the open message before its `socketError` on macOS and Linux, and only the
 `socketError` on Windows; the name of a connection that a listener took ends in a
-port on macOS and Linux and in the number of a handle on Windows; a listener secures
-no connection on Windows; and the server engine sends no messages of sockets.
+port on macOS and Linux and in the number of a handle on Windows; and a listener
+secures no connection on Windows.
+
+**The server engine** has sockets again
+([#111](https://github.com/oxt-beyond/beyond-experimental-dev/pull/111) of the
+development repository). LiveCode 8 took away what watches them in every engine without
+a screen: a script's connection was there, but each `write to socket` and `read from
+socket` ended with "timeout", and no message came. On Linux, a script without an input,
+as a service or a cron job is, kept a processor busy while it waited, and a `read from
+process` of a program that was opened `for binary read` was over before it had begun.
+The server check (`tools/ci/server_check.py`) runs such scripts on all three systems
+now, and the script tests of sockets on Linux. It also has the engine do its work where
+much is missing, as in a container: without GLib every `wait` was a crash, and so was
+the start without a `/proc`; without glibc's converters for text it ended at the start;
+and `get url` of an https address knew only the place where Debian and Ubuntu keep the
+certificates that they trust.
 
 **Secure sockets** were looked at once more ([#27](https://github.com/oxt-beyond/beyond-experimental-dev/pull/27) of the development repository), with servers that each do something wrong: one is a stranger,
 one hangs up, one speaks no TLS, one breaks off into something else, one is slow and

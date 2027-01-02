@@ -23,6 +23,8 @@
 #include "libbrowser.h"
 #include "libbrowser_internal.h"
 
+#include <memory>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void OXTBrowserValueClear(OXTBrowserValue &p_value)
@@ -417,18 +419,11 @@ private:
 OXT_BROWSER_DLLEXPORT_DEF
 bool OXTBrowserListCreate(OXTBrowserListRef &r_browser, uint32_t p_size)
 {
-	OXTBrowserList *t_browser;
-	t_browser = new (nothrow) OXTBrowserList();
-	if (t_browser == nil)
+	std::unique_ptr<OXTBrowserList> t_list(new (nothrow) OXTBrowserList());
+	if (t_list == nil || !t_list->Expand(p_size))
 		return false;
 	
-	if (!t_browser->Expand(p_size))
-	{
-		delete t_browser;
-		return false;
-	}
-	
-	r_browser = t_browser;
+	r_browser = t_list.release();
 	return true;
 }
 
@@ -873,18 +868,11 @@ private:
 OXT_BROWSER_DLLEXPORT_DEF
 bool OXTBrowserDictionaryCreate(OXTBrowserDictionaryRef &r_dict, uint32_t p_size)
 {
-	OXTBrowserDictionary *t_dict;
-	t_dict = new (nothrow) OXTBrowserDictionary();
-	if (t_dict == nil)
+	std::unique_ptr<OXTBrowserDictionary> t_dict(new (nothrow) OXTBrowserDictionary());
+	if (t_dict == nil || !t_dict->Expand(p_size))
 		return false;
 	
-	if (!t_dict->Expand(p_size))
-	{
-		delete t_dict;
-		return false;
-	}
-	
-	r_dict = t_dict;
+	r_dict = t_dict.release();
 	return true;
 }
 

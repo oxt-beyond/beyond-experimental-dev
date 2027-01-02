@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "exec-interface.h"
+#include "nomemory.h"
 
 
 
@@ -81,11 +82,11 @@ OXTGraphic::OXTGraphic(const OXTGraphic &gref) : OXTControl(gref)
 		ndashes = 0;
 	points = NULL;
 	realpoints = NULL;
-	if (gref.realpoints != NULL &&
+	if (gref.realpoints == NULL ||
 	    !OXTMemoryNewArray(nrealpoints, realpoints))
 		nrealpoints = 0;
 	markerpoints = NULL;
-	if (gref.markerpoints != NULL &&
+	if (gref.markerpoints == NULL ||
 	    !OXTMemoryNewArray(nmarkerpoints, markerpoints))
 		nmarkerpoints = 0;
 	uint2 i;
@@ -300,7 +301,7 @@ Boolean OXTGraphic::mdown(uint2 which)
 			end(true, false);
 		}
 		else if (nrealpoints < OXTscreen->getmaxpoints())
-			/* UNCHECKED */ setnumpoints(nrealpoints + 1);
+			(void)setnumpoints(nrealpoints + 1);
 		startx = mx;
 		starty = my;
         
@@ -475,10 +476,19 @@ void OXTGraphic::applyrect(const OXTRectangle &nrect)
 		if (nrect.width != rect.width || nrect.height != rect.height)
 		{
 			OXTRectangle trect = reduce_minrect(nrect);
-			if (oldpoints == NULL)
+			bool t_had_oldpoints = oldpoints != NULL;
+			if (!t_had_oldpoints)
 			{
 				// OXT-Beyond: C heap memory, as the copy constructor says.
-				/* UNCHECKED */ OXTMemoryNewArray(nrealpoints, oldpoints);
+				if (!OXTMemoryNewArray(nrealpoints, oldpoints))
+				{
+					// (The points go where the graphic goes, as large as they are)
+					OXTNoMemoryTellScript();
+					OXTU_offset_points(realpoints, nrealpoints, nrect.x - rect.x, nrect.y - rect.y);
+				}
+			}
+			if (oldpoints != NULL && !t_had_oldpoints)
+			{
 				uint2 i = nrealpoints;
 				while (i--)
 					oldpoints[i] = realpoints[i];
@@ -499,7 +509,7 @@ void OXTGraphic::applyrect(const OXTRectangle &nrect)
 				}
 			}
 			uint2 i;
-			for (i = 0 ; i < nrealpoints ; i++)
+			for (i = 0 ; oldpoints != NULL && i < nrealpoints ; i++)
 				if (oldpoints[i].x == MININT2)
 					realpoints[i] = oldpoints[i];
 				else
@@ -646,9 +656,18 @@ bool OXTGraphic::get_points_for_oval(OXTPoint*& r_points, uindex_t& r_point_coun
 OXTControl *OXTGraphic::clone(Boolean attach, Object_pos p, bool invisible)
 {
 	OXTGraphic *newgraphic = new (nothrow) OXTGraphic(*this);
+	OXTMust(newgraphic != nullptr);
 	if (attach)
 		newgraphic->attach(p, invisible);
 	return newgraphic;
+}
+
+size_t OXTGraphic::getsizeofcopy(size_t& x_largest)
+{
+	// (One that is shown has its points a second time, where they are on its card)
+	size_t t_size_of_points = nrealpoints * sizeof(OXTPoint);
+	x_largest = OXTMax(x_largest, t_size_of_points);
+	return OXTControl::getsizeofcopy(x_largest) + 2 * t_size_of_points + nmarkerpoints * sizeof(OXTPoint);
 }
 
 Boolean OXTGraphic::maskrect(const OXTRectangle &srect)
@@ -830,12 +849,17 @@ void OXTGraphic::draw_lines(OXTDC *dc, OXTPoint *pts, uint2 npts)
 
 void OXTGraphic::fill_polygons(OXTDC *dc, OXTPoint *pts, uint2 npts)
 {
+	// (One that had another style until now has no points yet)
+	if (npts == 0)
+		return;
+
 	if (getfillrule() == kOXTFillRuleNone || !getflag(F_G_ANTI_ALIASED))
 	{
-		uint2 i = 0;
+		// (It gets to one more than the number of points, which can be 65,535)
+		uindex_t i = 0;
 		while (i < npts)
 		{
-			uint2 count = 0;
+			uindex_t count = 0;
 			Boolean vx = False;
 			Boolean vy = False;
 			while (i + count < npts && pts[count + i].x != MININT2)
@@ -1210,7 +1234,7 @@ void OXTGraphic::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, b
 		
 		// MDW-2014-06-18: [[ rect_points ]] refactored
 		uindex_t t_count = 0;
-		/* UNCHECKED */ get_points_for_regular_polygon(points, t_count);
+		OXTOrTellScript(get_points_for_regular_polygon(points, t_count));
         npoints = t_count;
 	}
 	if (points == NULL && getstyleint(flags) == F_OVAL)
@@ -1386,8 +1410,11 @@ void OXTGraphic::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, b
 
 		// Split the string on newlines
 		OXTAutoArrayRef lines;
-		/* UNCHECKED */ OXTStringSplit(slabel, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
-		uindex_t nlines = OXTArrayGetCount(*lines);
+		uindex_t nlines = 0;
+		if (OXTStringSplit(slabel, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+			nlines = OXTArrayGetCount(*lines);
+		else
+			OXTNoMemoryTellScript();
 
 		uint2 fontstyle;
 		fontstyle = gettextstyle();
@@ -1424,7 +1451,7 @@ void OXTGraphic::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, b
 		{
             // Note: 'lines' is an array of strings
 			OXTValueRef lineval = nil;
-			/* UNCHECKED */ OXTArrayFetchValueAtIndex(*lines, i + 1, lineval);
+			(void)OXTArrayFetchValueAtIndex(*lines, i + 1, lineval);
 			OXTStringRef line = (OXTStringRef)(lineval);
             // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
             twidth = OXTFontMeasureText(m_font, line, getstack() -> getdevicetransform());

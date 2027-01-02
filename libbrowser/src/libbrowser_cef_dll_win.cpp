@@ -93,6 +93,11 @@ void OXTBrowserRunloopBreakWait()
 	s_host.runloop_break_wait();
 }
 
+void OXTBrowserTellNoMemory(void)
+{
+	s_host.tell_no_memory();
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // libbrowser_value.cpp
 

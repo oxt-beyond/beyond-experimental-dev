@@ -57,6 +57,9 @@ char *OXTProcessOutput::MakeRoom(size_t p_count)
 char *OXTProcessOutput::Take(size_t& r_length)
 {
 	char *t_bytes = (char *)realloc(m_bytes, m_length > 0 ? m_length : 1);
+	// (The block as it was does as well when it can't be made smaller)
+	if (t_bytes == nullptr)
+		t_bytes = m_bytes;
 	if (t_bytes == nullptr)
 		return nullptr;
 

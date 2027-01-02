@@ -53,8 +53,8 @@ const uint32_t kHelloChecksum = 0x3610a686;
 std::string number(uint32_t p_value, int p_bytes)
 {
 	std::string t_bytes;
-	for (int i = 0; i < p_bytes; i++)
-		t_bytes += (char)(p_value >> (8 * i));
+	for (int i = 0; i < p_bytes; i++, p_value >>= 8)
+		t_bytes += (char)p_value;
 	return t_bytes;
 }
 
@@ -133,7 +133,7 @@ private:
 	{
 		OXTStringRefFor(const char *p_name)
 		{
-			/* UNCHECKED */ OXTStringCreateWithCString(p_name, &m_name);
+			OXTMust(OXTStringCreateWithCString(p_name, &m_name));
 		}
 
 		OXTStringRef operator * () const
@@ -255,6 +255,16 @@ TEST_F(minizip, what_is_no_archive_does_not_open)
 	EXPECT_FALSE(Archive(t_bytes.substr(0, t_bytes.size() - 4)).IsOpen());
 	t_bytes[t_bytes.find("PK\x01\x02")] = 'x';
 	EXPECT_FALSE(Archive(t_bytes).IsOpen());
+	// One whose last name is longer than what is left of the list. It was read
+	// up to 24 bytes past the end of the archive
+	t_bytes = one(kStored, kHello);
+	size_t t_name_length = t_bytes.find("PK\x01\x02") + 28;
+	ASSERT_EQ(2, t_bytes[t_name_length]);
+	for (int t_length : { 3, 20, 46, 47, 48, 49, 200 })
+	{
+		t_bytes[t_name_length] = (char)t_length;
+		EXPECT_FALSE(Archive(t_bytes).IsOpen()) << t_length;
+	}
 }
 
 #endif

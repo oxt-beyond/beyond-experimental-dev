@@ -490,12 +490,14 @@ has (`-vcvars_ver`) and the Windows SDK in `WINSDK_VERSION`, if set, and
 checks that `cl.exe` is that one. OpenSSL is configured with
 `no-shared no-module`, so that its static libraries take the C runtime
 of whatever links them and the legacy provider (the older ciphers that
-`encrypt` offers) is built in; ICU is compiled with `/std:c++17`, which
-ICU 75 and later need. Thirdparty is compiled by the engine's own build
-files (`config.py` and the msbuild target `thirdparty-prebuilts`,
-through `tools\ci\build-windows.ps1`), so it also needs Python 3, and
-it uses the folder `build-win-x86_64`, which the engine build then
-reuses.
+`encrypt` offers) is built in, and with a folder of the computer that it
+runs on for its settings and certificates
+(`C:\Program Files\Common Files\OXT-Beyond\SSL`); ICU is compiled with
+`/std:c++17`, which ICU 75 and later need. Thirdparty is compiled by the
+engine's own build files (`config.py` and the msbuild target
+`thirdparty-prebuilts`, through `tools\ci\build-windows.ps1`), so it
+also needs Python 3, and it uses the folder `build-win-x86_64`, which
+the engine build then reuses.
 
 Options: `-Libraries` (any of `OpenSSL`, `Curl`, `ICU`, `CEF`,
 `Thirdparty`; curl needs the OpenSSL archive in the output folder
@@ -1570,7 +1572,7 @@ is `true`) and are skipped elsewhere unless you pass `--desktop-tests`.
 On Windows the tests run with `the hideConsoleWindows` set, so the
 commands they run open no console windows.
 
-About 70 tests need windows, a mouse, a keyboard or (on Linux) the
+About 600 tests need windows, a mouse, a keyboard or (on Linux) the
 clipboard, which an engine with `-ui` does not have, and skip themselves
 (`TestSkipIfNot "ui"`). On Linux, `--xvfb` then runs each of them once
 more without `-ui`, on a screen of its own: an X server (`Xvfb`) that
@@ -1578,6 +1580,11 @@ starts for that one test, so that it shares no mouse and no clipboard
 with other tests or with you. It needs `Xvfb` and the libraries that the
 engine draws with, GTK 2 or GTK 3. The Linux x86-64 and arm64 builds pass
 it; the lines of these tests end with `(on a screen)`.
+
+On Windows and macOS, `--on-screen` does the same on your own screen, one
+test after the other, however many files `--jobs` has side by side. Leave
+the mouse and the keyboard alone while they run. The Windows builds pass
+it.
 
 A Windows engine with windows hears of its sockets in another way than one
 with `-ui`: a message to one of them says what can be done with a socket.
@@ -2220,7 +2227,12 @@ where `<runtime>` is the runtimes asset's `Runtime/Android` folder.
   makes into Java (`OXTAndroid*Call` with its signature letters, and
   `GetMethodID`) finds its method with that signature in the jar or in
   Android's classes (`KNOWN_CALLS` names the calls that never found one,
-  in 9.6.3's jar too); every LCB binding to `com.runrev` classes; every
+  in 9.6.3's jar too), and so does every call that 9.6.3's engine makes
+  ([`tools/ci/android-calls-9.6.3.txt`](tools/ci/android-calls-9.6.3.txt)
+  lists them), because a release runs that engine with the same jar: a
+  method that it calls keeps its name and its signature, and what only this
+  tree's engine needs is a method of its own; every LCB binding to
+  `com.runrev` classes; every
   class the builder and the manifest name (bar a class the builder looks
   for in the jar before it names it, as it does `RelaunchActivity`, which
   a jar without it is said to lack and no more; `--every-named` asks for
@@ -2764,6 +2776,17 @@ engine makes into Java, and stops the app at a wrong one, as the sound
 probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
 a call with the Java environment of another thread, or with an object that
 is gone, otherwise works most of the time. Both can be ticked at once.
+
+On a phone in Arabic, Persian or Bengali, Java writes a number in other
+digits than the 0 to 9 that the engine, SQLite and a page read, where nobody
+asks it for those. The tests of what a phone tells the engine
+(`core/engine/phone-commands`, `android-notifications` and
+`android-browsers`) therefore run a second time, in the job of the engine
+built here, with the app in Arabic: `android_tests.py run --language ar-EG
+--only <regex>`. Android can have one app in another language than the phone
+from version 13 on, and a run fails when the app itself does not say that it
+is in that language. To run all tests in another language, start the
+workflow by hand with a `language`.
 
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
@@ -4413,7 +4436,7 @@ one. [`test_linux_gtk3_workflow.py`](tools/ci/tests/test_linux_gtk3_workflow.py)
 holds the two together: a check that is added to one, or changed, must be
 in the other as well, or the test must say why it is not.
 [`test_linux_gtk3.py`](tools/ci/tests/test_linux_gtk3.py) checks what each
-build is made of. These six look at what depends on the GTK; both
+build is made of. These seven look at what depends on the GTK; both
 workflows run them, and each takes the `standalone-community` of either
 build:
 
@@ -4424,6 +4447,7 @@ python3 tools/ci/drag_drop_check.py --engine linux-x86_64-gtk3-bin/standalone-co
   --other linux-x86_64-bin/standalone-community
 python3 tools/ci/term_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/gnome_check.py --engine linux-x86_64-gtk3-bin/standalone-community
+python3 tools/ci/input_method_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/standalone-community \
   --new linux-x86_64-gtk3-bin/standalone-community --out /tmp/drawing
 ```
@@ -4441,13 +4465,21 @@ screen and apart from the desktop that it is started on, with the engine in
 it and a program for Wayland beside it: the accents that are typed, what is
 copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
-the clipboard when the app has quit. The last compares what the two draw, print
+the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
+with IBus and with Fcitx into fields whose handlers take longer than the next
+key, over the bus of the session and over the display, and looks where the
+letters that a syllable can be are listed. Over the display it also goes to and
+fro between two windows, and quits the app (the workflows do this way once more
+with Ubuntu 26.04's libX11). The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
-where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
+where the theme draws, and nowhere else. They need Xvfb, xdotool, xwininfo, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,
 `gnome-settings-daemon`, `ibus`, `python3-gi`, `gir1.2-gtk-3.0`,
 `gstreamer1.0-plugins-good`, `gstreamer1.0-x` and IBus's part for the engine's
-GTK (`ibus-gtk3`, or `ibus-gtk` for the GTK 2 build). It takes the browser widget
+GTK (`ibus-gtk3`, or `ibus-gtk` for the GTK 2 build), which
+`input_method_check.py` needs as well, with `ibus-hangul`, `ibus-m17n`,
+`m17n-db`, `fcitx5`, `fcitx5-hangul`, `fcitx5-m17n` and Fcitx's part
+(`fcitx5-frontend-gtk3` or `fcitx5-frontend-gtk2`). `gnome_check.py` takes the browser widget
 from the build folder or the package that the engine is in, with CEF, or else
 `libwebkit2gtk-4.1-0`.
 

@@ -16,10 +16,12 @@
 
 /* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
 
 #include <core.h>
 #include <jni.h>
+#include <pthread.h>
 
 #include "libbrowser_internal.h"
 
@@ -64,7 +66,10 @@ bool OXTBrowserJavaStringToUtf8String(JNIEnv* env, jstring p_java_string, char *
 		return true;
 	}
 	
+	// (Java has an error of its own pending where there is no memory for it)
 	t_success = nil != (t_utf8_string = env -> GetStringUTFChars(p_java_string, NULL));
+	if (!t_success)
+		env -> ExceptionClear();
     
     if (t_success)
     {
@@ -78,105 +83,62 @@ bool OXTBrowserJavaStringToUtf8String(JNIEnv* env, jstring p_java_string, char *
 class OXTBrowserJavaConverter
 {
 public:
-	OXTBrowserJavaConverter(JNIEnv *p_env) : m_env(p_env)
+	// How many lists and objects of a page there can be one in the other, as with CEF. (Up to Android 7
+	// Java ends the app that has 512 of its objects at hand, and each of these takes two)
+	enum { kMostLevels = 198 };
+	
+	OXTBrowserJavaConverter(JNIEnv *p_env) : m_env(p_env), m_is_too_deep(false)
 	{
-		m_boolean_class = nil;
-		m_boolean_value_method = nil;
-
-		m_integer_class = nil;
-		m_integer_value_method = nil;
-
-		m_double_class = nil;
-		m_double_value_method = nil;
-
-		m_string_class = nil;
-		
-		m_jsonarray_class = nil;
-		m_jsonarray_length_method = nil;
-		m_jsonarray_get_method = nil;
-		
-		m_jsonobject_class = nil;
-		m_jsonobject_names_method = nil;
-		m_jsonobject_get_method = nil;
 	}
 	
-	~OXTBrowserJavaConverter()
+	// Finds the classes and functions of Java's that the others use. False if there is no memory for
+	// them
+	bool Init()
 	{
+		return InitClass("java/lang/Boolean", m_boolean_class) &&
+			InitMethod(m_boolean_class, "booleanValue", "()Z", m_boolean_value_method) &&
+			InitClass("java/lang/Integer", m_integer_class) &&
+			InitMethod(m_integer_class, "intValue", "()I", m_integer_value_method) &&
+			// (A whole number that an Integer can't hold is a Long)
+			InitClass("java/lang/Number", m_double_class) &&
+			InitMethod(m_double_class, "doubleValue", "()D", m_double_value_method) &&
+			InitClass("java/lang/String", m_string_class) &&
+			InitClass("org/json/JSONArray", m_jsonarray_class) &&
+			InitMethod(m_jsonarray_class, "length", "()I", m_jsonarray_length_method) &&
+			InitMethod(m_jsonarray_class, "get", "(I)Ljava/lang/Object;", m_jsonarray_get_method) &&
+			InitClass("org/json/JSONObject", m_jsonobject_class) &&
+			InitMethod(m_jsonobject_class, "names", "()Lorg/json/JSONArray;", m_jsonobject_names_method) &&
+			InitMethod(m_jsonobject_class, "get", "(Ljava/lang/String;)Ljava/lang/Object;", m_jsonobject_get_method);
 	}
 	
 	bool IsBoolean(jobject p_obj)
 	{
-		if (!InitBoolean())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_boolean_class);
 	}
 	
 	bool IsInteger(jobject p_obj)
 	{
-		if (!InitInteger())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_integer_class);
 	}
 	
 	bool IsDouble(jobject p_obj)
 	{
-		if (!InitDouble())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_double_class);
 	}
 	
 	bool IsString(jobject p_obj)
 	{
-		if (!InitString())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_string_class);
 	}
 	
 	bool IsJSONArray(jobject p_obj)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_jsonarray_class);
 	}
 	
 	bool IsJSONObject(jobject p_obj)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_jsonobject_class);
-	}
-	
-	bool GetBooleanValue(jobject p_obj, bool &r_value)
-	{
-		if (!InitBoolean())
-			return false;
-		
-		r_value = m_env->CallBooleanMethod(p_obj, m_boolean_value_method);
-		return true;
-	}
-	
-	bool GetIntegerValue(jobject p_obj, int &r_value)
-	{
-		if (!InitInteger())
-			return false;
-		
-		r_value = m_env->CallIntMethod(p_obj, m_integer_value_method);
-		return true;
-	}
-	
-	bool GetDoubleValue(jobject p_obj, double &r_value)
-	{
-		if (!InitDouble())
-			return false;
-		
-		r_value = m_env->CallDoubleMethod(p_obj, m_double_value_method);
-		return true;
 	}
 	
 	bool GetStringValue(jstring p_string, char *&r_string)
@@ -184,7 +146,14 @@ public:
 		return OXTBrowserJavaStringToUtf8String(m_env, p_string, r_string);
 	}
 	
-	bool GetBrowserValue(jobject p_obj, OXTBrowserValue &r_value)
+	// Whether a value was not converted as there is too much in it, one in the other
+	bool IsTooDeep() const
+	{
+		return m_is_too_deep;
+	}
+	
+	// (p_levels is how many lists and objects there can be in it, one in the other)
+	bool GetBrowserValue(jobject p_obj, uint32_t p_levels, OXTBrowserValue &r_value)
 	{
 		bool t_success;
 		t_success = true;
@@ -192,62 +161,40 @@ public:
 		if (IsBoolean(p_obj))
 		{
 			bool t_val;
-			t_success = GetBooleanValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetBoolean(r_value, t_val);
+			t_val = m_env->CallBooleanMethod(p_obj, m_boolean_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetBoolean(r_value, t_val);
 		}
 		else if (IsInteger(p_obj))
 		{
-			int t_val;
-			t_success = GetIntegerValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetInteger(r_value, t_val);
+			int32_t t_val;
+			t_val = m_env->CallIntMethod(p_obj, m_integer_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetInteger(r_value, t_val);
 		}
 		else if (IsDouble(p_obj))
 		{
 			double t_val;
-			t_success = GetDoubleValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetDouble(r_value, t_val);
+			t_val = m_env->CallDoubleMethod(p_obj, m_double_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetDouble(r_value, t_val);
 		}
 		else if (IsString(p_obj))
 		{
-			char *t_val;
-			t_val = nil;
-			t_success = GetStringValue((jstring)p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetUTF8String(r_value, t_val);
-			
-			if (t_val != nil)
-				OXTCStringFree(t_val);
+			OXTBrowserAutoString t_val;
+			t_success = GetStringValue((jstring)p_obj, &t_val) &&
+				OXTBrowserValueSetUTF8String(r_value, *t_val);
 		}
 		else if (IsJSONArray(p_obj))
 		{
-			OXTBrowserListRef t_val;
-			t_val = nil;
-			t_success = GetJSONArrayValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetList(r_value, t_val);
-			
-			if (t_val != nil)
-				OXTBrowserListRelease(t_val);
+			OXTBrowserAutoList t_val;
+			t_success = HasLevels(p_levels) &&
+				GetJSONArrayValue(p_obj, p_levels - 1, &t_val) &&
+				OXTBrowserValueSetList(r_value, *t_val);
 		}
 		else if (IsJSONObject(p_obj))
 		{
-			OXTBrowserDictionaryRef t_val;
-			t_val = nil;
-			t_success = GetJSONObjectValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetDictionary(r_value, t_val);
-			
-			if (t_val != nil)
-				OXTBrowserDictionaryRelease(t_val);
+			OXTBrowserAutoDictionary t_val;
+			t_success = HasLevels(p_levels) &&
+				GetJSONObjectValue(p_obj, p_levels - 1, &t_val) &&
+				OXTBrowserValueSetDictionary(r_value, *t_val);
 		}
 		else
 		{
@@ -260,27 +207,18 @@ public:
 	
 	bool GetJSONArrayLength(jobject p_array, uint32_t &r_length)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		r_length = m_env->CallIntMethod(p_array, m_jsonarray_length_method);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONArrayElement(jobject p_array, uint32_t p_index, jobject &r_element)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		r_element = m_env->CallObjectMethod(p_array, m_jsonarray_get_method, (int)p_index);
-		return true;
+		return HasNoError();
 	}
 	
-	bool GetJSONArrayValue(jobject p_array, OXTBrowserListRef &r_list)
+	bool GetJSONArrayValue(jobject p_array, uint32_t p_levels, OXTBrowserListRef &r_list)
 	{
-		if (!InitJSONArray())
-			return  false;
-		
 		bool t_success;
 		t_success = true;
 		
@@ -288,16 +226,14 @@ public:
 		if (t_success)
 			t_success = GetJSONArrayLength(p_array, t_size);
 
-		OXTBrowserListRef t_list;
-		t_list = nil;
+		OXTBrowserAutoList t_list;
 		
 		if (t_success)
-			t_success = OXTBrowserListCreate(t_list, t_size);
+			t_success = OXTBrowserListCreate(&t_list, t_size);
 		
 		for (uint32_t i = 0; t_success && i < t_size; i++)
 		{
-			OXTBrowserValue t_value;
-			OXTBrowserMemoryClear(&t_value, sizeof(OXTBrowserValue));
+			OXTBrowserAutoValue t_value;
 			
 			jobject t_obj;
 			t_obj = nil;
@@ -305,48 +241,35 @@ public:
 			t_success = GetJSONArrayElement(p_array, i, t_obj);
 			
 			if (t_success)
-				t_success = GetBrowserValue(t_obj, t_value);
+				t_success = GetBrowserValue(t_obj, p_levels, t_value);
 			
 			if (t_success)
-				t_success = OXTBrowserListSetValue(t_list, i, t_value);
+				t_success = OXTBrowserListSetValue(*t_list, i, t_value);
 			
 			if (t_obj != nil)
 				m_env->DeleteLocalRef(t_obj);
-			
-			OXTBrowserValueClear(t_value);
 		}
 		
 		if (t_success)
-			r_list = t_list;
-		else
-			OXTBrowserListRelease(t_list);
+			r_list = t_list.Take();
 			
 		return t_success;
 	}
 	
 	bool GetJSONObjectNames(jobject p_object, jobject &r_names_array)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		r_names_array = m_env->CallObjectMethod(p_object, m_jsonobject_names_method);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONObjectElement(jobject p_object, jstring p_key, jobject &r_element)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		r_element = m_env->CallObjectMethod(p_object, m_jsonobject_get_method, p_key);
-		return true;
+		return HasNoError();
 	}
 	
-	bool GetJSONObjectValue(jobject p_object, OXTBrowserDictionaryRef &r_dict)
+	bool GetJSONObjectValue(jobject p_object, uint32_t p_levels, OXTBrowserDictionaryRef &r_dict)
 	{
-		if (!InitJSONObject())
-			return true;
-		
 		bool t_success;
 		t_success = true;
 		
@@ -355,20 +278,20 @@ public:
 		if (t_success)
 			t_success = GetJSONObjectNames(p_object, t_names);
 		
+		// (No names is no error)
 		uint32_t t_size;
-		if (t_success)
+		t_size = 0;
+		if (t_success && t_names != nil)
 			t_success = GetJSONArrayLength(t_names, t_size);
 
-		OXTBrowserDictionaryRef t_dict;
-		t_dict = nil;
+		OXTBrowserAutoDictionary t_dict;
 		
 		if (t_success)
-			t_success = OXTBrowserDictionaryCreate(t_dict, t_size);
+			t_success = OXTBrowserDictionaryCreate(&t_dict, t_size);
 		
 		for (uint32_t i = 0; t_success && i < t_size; i++)
 		{
-			OXTBrowserValue t_value;
-			OXTBrowserMemoryClear(&t_value, sizeof(OXTBrowserValue));
+			OXTBrowserAutoValue t_value;
 			
 			jstring t_key;
 			t_key = nil;
@@ -376,146 +299,65 @@ public:
 			if (t_success)
 				t_success = GetJSONArrayElement(t_names, i, (jobject&)t_key);
 			
-			char *t_key_string;
-			t_key_string = nil;
-			
+			OXTBrowserAutoString t_key_string;
 			if (t_success)
-				t_success = GetStringValue(t_key, t_key_string);
+				t_success = GetStringValue(t_key, &t_key_string);
 			
 			jobject t_obj;
 			t_obj = nil;
 			if (t_success)
 				t_success = GetJSONObjectElement(p_object, t_key, t_obj);
 			
-			if (t_success)
-				t_success = GetBrowserValue(t_obj, t_value);
-			
-			if (t_success)
-				t_success = OXTBrowserDictionarySetValue(t_dict, t_key_string, t_value);
-			
-			if (t_key_string != nil)
-				OXTCStringFree(t_key_string);
-			
+			// (Before the value, which can have more of them in it)
 			if (t_key != nil)
 				m_env->DeleteLocalRef(t_key);
 			
+			if (t_success)
+				t_success = GetBrowserValue(t_obj, p_levels, t_value);
+			
+			if (t_success)
+				t_success = OXTBrowserDictionarySetValue(*t_dict, *t_key_string, t_value);
+			
 			if (t_obj != nil)
 				m_env->DeleteLocalRef(t_obj);
-			
-			OXTBrowserValueClear(t_value);
 		}
 		
 		if (t_names != nil)
 			m_env->DeleteLocalRef(t_names);
 		
 		if (t_success)
-			r_dict = t_dict;
-		else
-			OXTBrowserDictionaryRelease(t_dict);
+			r_dict = t_dict.Take();
 			
 		return t_success;
 	}
 	
 private:
+	bool HasLevels(uint32_t p_levels)
+	{
+		if (p_levels == 0)
+			m_is_too_deep = true;
+		return p_levels > 0;
+	}
+	
 	bool InitClass(const char *p_class, jclass &r_class)
 	{
-		if (m_env == nil)
-			return false;
-
-		jclass t_class;
-		t_class = nil;
-		
-		t_class = m_env->FindClass(p_class);
-		if (t_class == nil)
-			return false;
-		
-		r_class = t_class;
-		return true;
+		r_class = m_env->FindClass(p_class);
+		return HasNoError();
 	}
 	
 	bool InitMethod(jclass p_class, const char *p_method, const char *p_signature, jmethodID &r_method)
 	{
-		if (m_env == nil || p_class == nil)
-			return false;
-
-		jmethodID t_method;
-		t_method = nil;
-		
-		t_method = m_env->GetMethodID(p_class, p_method, p_signature);
-		if (t_method == nil)
-			return false;
-		
-		r_method = t_method;
-		return true;
+		r_method = m_env->GetMethodID(p_class, p_method, p_signature);
+		return HasNoError();
 	}
 	
-	bool InitBoolean()
+	// Java has an error of its own pending where it had no memory for what it was to give
+	bool HasNoError()
 	{
-		if (m_boolean_class == nil && !InitClass("java/lang/Boolean", m_boolean_class))
-			return false;
-		
-		if (m_boolean_value_method == nil && !InitMethod(m_boolean_class, "booleanValue", "()Z", m_boolean_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitInteger()
-	{
-		if (m_integer_class == nil && !InitClass("java/lang/Integer", m_integer_class))
-			return false;
-		
-		if (m_integer_value_method == nil && !InitMethod(m_integer_class, "intValue", "()I", m_integer_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitDouble()
-	{
-		if (m_double_class == nil && !InitClass("java/lang/Double", m_double_class))
-			return false;
-		
-		if (m_double_value_method == nil && !InitMethod(m_double_class, "doubleValue", "()D", m_double_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitString()
-	{
-		if (m_string_class == nil && !InitClass("java/lang/String", m_string_class))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitJSONArray()
-	{
-		if (m_jsonarray_class == nil && !InitClass("org/json/JSONArray", m_jsonarray_class))
-			return false;
-		
-		if (m_jsonarray_length_method == nil && !InitMethod(m_jsonarray_class, "length", "()I", m_jsonarray_length_method))
-			return false;
-		
-		if (m_jsonarray_get_method == nil && !InitMethod(m_jsonarray_class, "get", "(I)Ljava/lang/Object;", m_jsonarray_get_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitJSONObject()
-	{
-		if (m_jsonobject_class == nil && !InitClass("org/json/JSONObject", m_jsonobject_class))
-			return false;
-		
-		if (m_jsonobject_names_method == nil && !InitMethod(m_jsonobject_class, "names", "()Lorg/json/JSONArray;", m_jsonobject_names_method))
-			return false;
-		
-		if (m_jsonobject_get_method == nil && !InitMethod(m_jsonobject_class, "get", "(Ljava/lang/String;)Ljava/lang/Object;", m_jsonobject_get_method))
-			return false;
-		
-		return true;
+		if (!m_env->ExceptionCheck())
+			return true;
+		m_env->ExceptionClear();
+		return false;
 	}
 	
 	jclass m_boolean_class;
@@ -538,14 +380,8 @@ private:
 	jmethodID m_jsonobject_get_method;
 	
 	JNIEnv *m_env;
+	bool m_is_too_deep;
 };
-
-bool OXTBrowserJavaJSONArrayToOXTBrowserList(JNIEnv *env, jobject p_array, OXTBrowserListRef &r_list)
-{
-	OXTBrowserJavaConverter t_converter(env);
-	
-	return t_converter.GetJSONArrayValue(p_array, r_list);
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -553,31 +389,47 @@ extern void OXTAndroidObjectRemoteCall(jobject p_object, const char *p_method, c
 extern void OXTAndroidStaticRemoteCall(const char *p_class_name, const char *p_method, const char *p_signature, void *p_return_value, ...);
 extern JNIEnv *OXTJavaGetThreadEnv();
 
+// What other threads have for the engine (engine/src/notify.h)
+extern bool OXTNotifyPush(void (*callback)(void *), void *state, bool block, bool safe, bool required);
+extern bool OXTNotifyIsInitialized(void);
+
 class OXTAndroidWebViewBrowser : public OXTBrowserBase
 {
 private:
 	jobject m_view;
 	
-	char *m_js_tag;
-	char *m_js_result;
+	// The browsers there are, each with a number that no other one gets. What Java says of a browser
+	// comes with its number, and the browser can be gone by then. (They come and go in the engine's
+	// thread. The lock, which has no end, is for the others')
+	static pthread_mutex_t s_lock;
+	static OXTAndroidWebViewBrowser *s_first;
+	static uint32_t s_last_number;
+	uint32_t m_number;
+	OXTAndroidWebViewBrowser *m_next;
+	
+	// The script that the page runs, until it has answered
+	OXTBrowserAutoString m_js_tag;
+	OXTBrowserAutoString m_js_result;
 
 public:
-	OXTAndroidWebViewBrowser() : m_view(nil), m_js_tag(nil), m_js_result(nil)
+	OXTAndroidWebViewBrowser() : m_view(nil), m_number(0), m_next(nil)
 	{
-		OXTBrowserBase::BrowserListAdd(this);
 	}
 	
 	~OXTAndroidWebViewBrowser()
 	{
-		OXTBrowserBase::BrowserListRemove(this);
+		if (m_view == nil)
+			return;
 		
-		if (m_view != nil)
-		{
-			JNIEnv *env;
-			env = OXTJavaGetThreadEnv();
-			
-			env->DeleteGlobalRef(m_view);
-		}
+		pthread_mutex_lock(&s_lock);
+		OXTAndroidWebViewBrowser **t_link;
+		t_link = &s_first;
+		while (*t_link != this)
+			t_link = &(*t_link)->m_next;
+		*t_link = m_next;
+		pthread_mutex_unlock(&s_lock);
+		
+		OXTJavaGetThreadEnv()->DeleteGlobalRef(m_view);
 	}
 	
 	bool Init()
@@ -590,9 +442,39 @@ public:
 		if (t_view == nil)
 			return false;
 		
+		pthread_mutex_lock(&s_lock);
 		m_view = t_view;
+		m_number = ++s_last_number;
+		m_next = s_first;
+		s_first = this;
+		pthread_mutex_unlock(&s_lock);
 		
 		return true;
+	}
+	
+	// The number of the browser with a view, or 0 if it is gone. For any thread
+	static uint32_t GetNumberOfView(JNIEnv *env, jobject p_view)
+	{
+		uint32_t t_number;
+		t_number = 0;
+		
+		pthread_mutex_lock(&s_lock);
+		for (OXTAndroidWebViewBrowser *t_browser = s_first; t_browser != nil && t_number == 0; t_browser = t_browser->m_next)
+			if (env->IsSameObject(p_view, t_browser->m_view))
+				t_number = t_browser->m_number;
+		pthread_mutex_unlock(&s_lock);
+		
+		return t_number;
+	}
+	
+	// The browser with a number, or nil if it is gone. For the engine's thread
+	static OXTAndroidWebViewBrowser *FindByNumber(uint32_t p_number)
+	{
+		OXTAndroidWebViewBrowser *t_browser;
+		t_browser = s_first;
+		while (t_browser != nil && t_browser->m_number != p_number)
+			t_browser = t_browser->m_next;
+		return t_browser;
 	}
 	
 	virtual void *GetNativeLayer()
@@ -758,44 +640,45 @@ public:
 	
 	virtual bool EvaluateJavaScript(const char *p_script, char *&r_result)
 	{
-		if (m_js_tag != nil)
+		if (*m_js_tag != nil)
 			return false;
 			
-		OXTAndroidObjectRemoteCall(m_view, "executeJavaScript", "tt", &m_js_tag, p_script);
+		char *t_js_tag;
+		t_js_tag = nil;
+		OXTAndroidObjectRemoteCall(m_view, "executeJavaScript", "tt", &t_js_tag, p_script);
+		if (t_js_tag == nil)
+			return false;
+		&m_js_tag = t_js_tag;
 		
 		// wait for result, timeout after 30 seconds    
 		double t_current_time = OXTBrowserTimeInSeconds();
 		double t_timeout = t_current_time + 30.0;
 		
-		while (m_js_tag != nil && t_current_time < t_timeout)
+		while (*m_js_tag != nil && t_current_time < t_timeout)
 		{
 			OXTBrowserRunloopWait();
 			t_current_time = OXTBrowserTimeInSeconds();
 		}
 		
-		if (m_js_tag != nil)
+		if (*m_js_tag != nil)
 		{
 			// timeout
-			OXTCStringFree(m_js_tag);
-			m_js_tag = nil;
+			m_js_tag.Clear();
 			return false;
 		}
 		
-		r_result = m_js_result;
-		m_js_result = nil;
+		r_result = m_js_result.Take();
 		
 		return true;
 	}
 	
-	void SetJavaScriptResult(const char *p_tag, const char *p_result)
+	// (Comes in the engine's wait, which ends with it)
+	void SetJavaScriptResult(const char *p_tag, OXTBrowserAutoString &x_result)
 	{
-		if (p_tag != nil && m_js_tag != nil && OXTCStringEqual(m_js_tag, p_tag))
+		if (p_tag != nil && *m_js_tag != nil && OXTCStringEqual(*m_js_tag, p_tag))
 		{
-			OXTCStringFree(m_js_tag);
-			m_js_tag = nil;
-			/* UNCHECKED */ OXTCStringClone(p_result, m_js_result);
-			
-			OXTBrowserRunloopBreakWait();
+			m_js_tag.Clear();
+			&m_js_result = x_result.Take();
 		}
 	}
 	
@@ -908,67 +791,132 @@ private:
 
 //////////
 
-struct __browser_find_with_java_view_context
+pthread_mutex_t OXTAndroidWebViewBrowser::s_lock = PTHREAD_MUTEX_INITIALIZER;
+OXTAndroidWebViewBrowser *OXTAndroidWebViewBrowser::s_first = nil;
+uint32_t OXTAndroidWebViewBrowser::s_last_number = 0;
+
+//////////
+
+// What Java says of a browser, on its way to the engine
+//
+// Java says it in threads of its own: what happens to a page in the one of the app's windows, and what
+// the page calls or answers in one of the WebView's, where the engine is at work meanwhile. Browsers and
+// the handlers of scripts are for the engine's thread alone, so that is where all of it goes, in the
+// order in which it was said. What Java has is for the calling thread alone, so this has its own copies.
+// (Java can lend its things to all threads, but ends the app at the 51,200th, and a page can call more
+// often than that while a script is busy)
+struct OXTAndroidBrowserEvent
 {
-	JNIEnv* env;
-	jobject view;
-	OXTBrowser *browser;
+	// Tells the browser
+	void (*tell)(OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event);
+	
+	// The browser's number
+	uint32_t browser;
+	
+	// Of a page
+	OXTBrowserAutoString url;
+	OXTBrowserAutoString error;
+	int32_t progress;
+	
+	// Of a handler that the page calls
+	OXTBrowserAutoString handler;
+	OXTBrowserAutoList params;
+	
+	// Of a script that the page was given
+	OXTBrowserAutoString tag;
+	OXTBrowserAutoString result;
+	
+	OXTAndroidBrowserEvent() : tell(nil), browser(0), progress(0)
+	{
+	}
 };
 
-static bool __browser_find_with_java_view_callback(OXTBrowser *p_browser, void *p_context)
+inline void OXTBrowserGiveBack(OXTAndroidBrowserEvent *p_event) { delete p_event; }
+typedef OXTBrowserAuto<OXTAndroidBrowserEvent *> OXTAndroidBrowserAutoEvent;
+
+// (An event is left out where there is no memory for it, and the script is told)
+
+// (False as well if the browser is gone)
+static bool OXTAndroidBrowserEventCreate(JNIEnv *env, jobject p_view, OXTAndroidBrowserAutoEvent &r_event)
 {
-	__browser_find_with_java_view_context *context;
-	context = (__browser_find_with_java_view_context*)p_context;
+	uint32_t t_browser;
+	t_browser = OXTAndroidWebViewBrowser::GetNumberOfView(env, p_view);
+	if (t_browser == 0)
+		return false;
 	
-	if (context->env->IsSameObject(context->view, (jobject)p_browser->GetNativeLayer()))
-	{
-		context->browser = p_browser;
-		return false; // End iterator once browser found
-	}
+	&r_event = new (nothrow) OXTAndroidBrowserEvent();
+	if (!OXTBrowserOrTellNoMemory(*r_event != nil))
+		return false;
 	
+	r_event->browser = t_browser;
 	return true;
 }
 
-bool OXTBrowserFindWithJavaView(JNIEnv *env, jobject p_view, OXTBrowser *&r_browser)
+static bool OXTAndroidBrowserGetText(JNIEnv *env, jstring p_text, OXTBrowserAutoString &r_text)
 {
-	__browser_find_with_java_view_context context;
-	context.env = env;
-	context.view = p_view;
-	context.browser = nil;
+	return OXTBrowserOrTellNoMemory(OXTBrowserJavaStringToUtf8String(env, p_text, &r_text));
+}
+
+// (False as well for what is too deep for a script. That is an error in the page, where it called the
+// handler, as it is with CEF)
+static bool OXTAndroidBrowserGetList(JNIEnv *env, jobject p_array, OXTBrowserAutoList &r_list)
+{
+	OXTBrowserJavaConverter t_converter(env);
+	if (t_converter.Init() && t_converter.GetJSONArrayValue(p_array, OXTBrowserJavaConverter::kMostLevels, &r_list))
+		return true;
 	
-	OXTBrowserBase::BrowserListIterate(__browser_find_with_java_view_callback, &context);
+	if (!t_converter.IsTooDeep())
+		OXTBrowserTellNoMemory();
+	else if (jclass t_error = env->FindClass("java/lang/IllegalArgumentException"))
+		env->ThrowNew(t_error, "A script can't have lists and objects more than 198 deep");
+	return false;
+}
+
+// (False as well before there is a page, and for the page that the browser makes for an HTML text)
+static bool OXTAndroidBrowserPageEventCreate(JNIEnv *env, jobject p_view, jstring p_url, OXTAndroidBrowserAutoEvent &r_event)
+{
+	return OXTAndroidBrowserEventCreate(env, p_view, r_event) &&
+		OXTAndroidBrowserGetText(env, p_url, r_event->url) &&
+		*r_event->url != nil && !OXTCStringBeginsWith(*r_event->url, LIBBROWSER_DUMMY_URL);
+}
+
+// The engine has come to an event, or ends without it
+static void OXTAndroidBrowserEventArrive(void *p_event, int p_is_ending)
+{
+	OXTAndroidBrowserAutoEvent t_event;
+	&t_event = (OXTAndroidBrowserEvent *)p_event;
 	
-	if (context.browser == nil)
-		return false;
-		
-	r_browser = context.browser;
-	return true;
+	OXTAndroidWebViewBrowser *t_browser;
+	t_browser = OXTAndroidWebViewBrowser::FindByNumber(t_event->browser);
+	if (!p_is_ending && t_browser != nil)
+		t_event->tell(t_browser, **t_event);
+}
+
+static void OXTAndroidBrowserEventSend(OXTAndroidBrowserAutoEvent &x_event, void (*p_tell)(OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event))
+{
+	x_event->tell = p_tell;
+	
+	OXTAndroidBrowserEvent *t_event;
+	t_event = x_event.Take();
+	if (OXTNotifyPush(reinterpret_cast<void (*)(void *)>(reinterpret_cast<void (*)(void)>(OXTAndroidBrowserEventArrive)), t_event, false, false, true))
+		return;
+	
+	// (Once the engine has ended it takes none)
+	if (OXTNotifyIsInitialized())
+		OXTBrowserTellNoMemory();
+	delete t_event;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doCallJSHandler(JNIEnv *env, jobject object, jstring handler, jobject args) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doCallJSHandler(JNIEnv *env, jobject object, jstring handler, jobject args)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_handler;
-	t_handler = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, handler, t_handler);
-	
-	OXTBrowserListRef t_args;
-	t_args = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaJSONArrayToOXTBrowserList(env, args, t_args);
-	
-	OXTBrowser *t_browser;
-	if (t_success && OXTBrowserFindWithJavaView(env, object, t_browser))
-		((OXTAndroidWebViewBrowser*)t_browser)->OnJavaScriptCall(t_handler, t_args);
-	
-	if (t_handler != nil)
-		OXTCStringFree(t_handler);
-	if (t_args != nil)
-		OXTBrowserListRelease(t_args);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserEventCreate(env, object, t_event) &&
+		OXTAndroidBrowserGetText(env, handler, t_event->handler) &&
+		OXTAndroidBrowserGetList(env, args, t_event->params))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnJavaScriptCall(*x_event.handler, *x_event.params);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doJSExecutionResult(JNIEnv *env, jobject object, jstring tag, jstring result) __attribute__((visibility("default")));
@@ -976,153 +924,70 @@ JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doJSE
 {
 	OXTLog("doJSExecutionResult");
 	
-	bool t_success;
-	t_success = true;
-	
-	char *t_tag;
-	t_tag = nil;
-    if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, tag, t_tag);
-	
-	char *t_result;
-	t_result = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, result, t_result);
-	
-	OXTBrowser *t_browser;
-	if (t_success && OXTBrowserFindWithJavaView(env, object, t_browser))
-		((OXTAndroidWebViewBrowser*)t_browser)->SetJavaScriptResult(t_tag, t_result);
-	
-	if (t_tag != nil)
-		OXTCStringFree(t_tag);
-	if (t_result != nil)
-		OXTCStringFree(t_result);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserEventCreate(env, object, t_event) &&
+		OXTAndroidBrowserGetText(env, tag, t_event->tag) &&
+		OXTAndroidBrowserGetText(env, result, t_event->result))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->SetJavaScriptResult(*x_event.tag, x_event.result);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doStartedLoading(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doStartedLoading(JNIEnv *env, jobject object, jstring url)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_url;
-	t_url= nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, url, t_url);
-    
-	if (t_success && !OXTCStringBeginsWith(t_url, LIBBROWSER_DUMMY_URL))
-	{
-		OXTBrowser *t_browser;
-		if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		{
-			((OXTAndroidWebViewBrowser*)t_browser)->OnNavigationBegin(false, t_url);
-			((OXTAndroidWebViewBrowser*)t_browser)->OnDocumentLoadBegin(false, t_url);
-		}
-	}
-
-	if (t_url != nil)
-		OXTCStringFree(t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnNavigationBegin(false, *x_event.url);
+			p_browser->OnDocumentLoadBegin(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doFinishedLoading(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doFinishedLoading(JNIEnv *env, jobject object, jstring url)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_url;
-	t_url= nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, url, t_url);
-    
-	if (t_success && !OXTCStringBeginsWith(t_url, LIBBROWSER_DUMMY_URL))
-	{
-		OXTBrowser *t_browser;
-		if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		{
-			((OXTAndroidWebViewBrowser*)t_browser)->OnDocumentLoadComplete(false, t_url);
-			((OXTAndroidWebViewBrowser*)t_browser)->OnNavigationComplete(false, t_url);
-		}
-	}
-
-	if (t_url != nil)
-		OXTCStringFree(t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnDocumentLoadComplete(false, *x_event.url);
+			p_browser->OnNavigationComplete(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doLoadingError(JNIEnv *env, jobject object, jstring url, jstring error) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doLoadingError(JNIEnv *env, jobject object, jstring url, jstring error)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_url;
-	t_url = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, url, t_url);
-    
-    char *t_error;
-    t_error = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, error, t_error);
-    
-	if (t_success && !OXTCStringBeginsWith(t_url, LIBBROWSER_DUMMY_URL))
-	{
-		OXTBrowser *t_browser;
-		if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		{
-			((OXTAndroidWebViewBrowser*)t_browser)->OnDocumentLoadFailed(false, t_url, t_error);
-			((OXTAndroidWebViewBrowser*)t_browser)->OnNavigationFailed(false, t_url, t_error);
-		}
-	}
-
-	if (t_url != nil)
-		OXTCStringFree(t_url);
-	if (t_error != nil)
-		OXTCStringFree(t_error);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event) &&
+		OXTAndroidBrowserGetText(env, error, t_event->error))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnDocumentLoadFailed(false, *x_event.url, *x_event.error);
+			p_browser->OnNavigationFailed(false, *x_event.url, *x_event.error);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doUnsupportedScheme(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doUnsupportedScheme(JNIEnv *env, jobject object, jstring url)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_url;
-	t_url = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, url, t_url);
-	
-	if (t_success && !OXTCStringBeginsWith(t_url, LIBBROWSER_DUMMY_URL))
-	{
-		OXTBrowser *t_browser;
-		if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		{
-			((OXTAndroidWebViewBrowser*)t_browser)->OnNavigationRequestUnhandled(false, t_url);
-		}
-	}
-	
-	if (t_url != nil)
-		OXTCStringFree(t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnNavigationRequestUnhandled(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doProgressChanged(JNIEnv *env, jobject object, jstring url, jint progress) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doProgressChanged(JNIEnv *env, jobject object, jstring url, jint progress)
 {
-	bool t_success = true;
-
-	char *t_url = nil;
-	if (t_success)
-		t_success = OXTBrowserJavaStringToUtf8String(env, url, t_url);
-
-	if (t_success && !OXTCStringBeginsWith(t_url, LIBBROWSER_DUMMY_URL))
-	{
-		OXTBrowser *t_browser;
-		if (OXTBrowserFindWithJavaView(env, object, t_browser))
-			((OXTAndroidWebViewBrowser*)t_browser)->OnProgressChanged(t_url, progress);
-	}
-
-	if (t_url != nil)
-		OXTCStringFree(t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (!OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		return;
+	
+	t_event->progress = progress;
+	OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+		p_browser->OnProgressChanged(*x_event.url, x_event.progress);
+	});
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1131,19 +996,13 @@ class OXTAndroidWebViewBrowserFactory : public OXTBrowserFactory
 {
 	virtual bool CreateBrowser(void *p_display, void *p_parent_view, OXTBrowser *&r_browser)
 	{
-		OXTAndroidWebViewBrowser *t_browser;
-		t_browser = new (nothrow) OXTAndroidWebViewBrowser();
+		OXTBrowserAuto<OXTAndroidWebViewBrowser *> t_browser;
+		&t_browser = new (nothrow) OXTAndroidWebViewBrowser();
 		
-		if (t_browser == nil)
+		if (*t_browser == nil || !t_browser->Init())
 			return false;
-			
-		if (!t_browser->Init())
-		{
-			delete t_browser;
-			return false;
-		}
 		
-		r_browser = t_browser;
+		r_browser = t_browser.Take();
 		
 		return true;
 	}

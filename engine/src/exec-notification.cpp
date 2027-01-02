@@ -67,23 +67,21 @@ void OXTNotificationGetDetails(OXTExecContext& ctxt, int32_t p_id, OXTArrayRef& 
     if (OXTSystemGetNotificationDetails(p_id, t_notification))
     {
         OXTAutoArrayRef t_details;
-        /* UNCHECKED */ OXTArrayCreateMutable(&t_details);
+        OXTMust(OXTArrayCreateMutable(&t_details));
         
-        OXTArrayStoreValue(*t_details, false, OXTNAME("body"), t_notification.body);
-        OXTArrayStoreValue(*t_details, false, OXTNAME("title"), t_notification.action);
-        OXTArrayStoreValue(*t_details, false, OXTNAME("payload"), t_notification.user_info);
+        OXTMust(OXTArrayStoreValue(*t_details, false, OXTNAME("body"), t_notification.body) &&
+                OXTArrayStoreValue(*t_details, false, OXTNAME("title"), t_notification.action) &&
+                OXTArrayStoreValue(*t_details, false, OXTNAME("payload"), t_notification.user_info));
         
         OXTAutoNumberRef t_notification_time;
-        OXTNumberCreateWithUnsignedInteger(t_notification.time, &t_notification_time);
-        OXTArrayStoreValue(*t_details, false, OXTNAME("time"), *t_notification_time);
+        OXTMust(OXTNumberCreateWithUnsignedInteger(t_notification.time, &t_notification_time) &&
+                OXTArrayStoreValue(*t_details, false, OXTNAME("time"), *t_notification_time));
         
         OXTAutoNumberRef t_notification_badge_value;
-        OXTNumberCreateWithUnsignedInteger(t_notification.badge_value, &t_notification_badge_value);
-        OXTArrayStoreValue(*t_details, false, OXTNAME("badge value"), *t_notification_badge_value);
-        
-        OXTArrayStoreValue(*t_details, false, OXTNAME("play sound"), t_notification.play_sound ? kOXTTrue : kOXTFalse);
-        
-        OXTArrayCopy(*t_details, r_details);
+        OXTMust(OXTNumberCreateWithUnsignedInteger(t_notification.badge_value, &t_notification_badge_value) &&
+                OXTArrayStoreValue(*t_details, false, OXTNAME("badge value"), *t_notification_badge_value) &&
+                OXTArrayStoreValue(*t_details, false, OXTNAME("play sound"), t_notification.play_sound ? kOXTTrue : kOXTFalse) &&
+                OXTArrayCopy(*t_details, r_details));
         
         return;
     }
@@ -93,13 +91,13 @@ void OXTNotificationGetDetails(OXTExecContext& ctxt, int32_t p_id, OXTArrayRef& 
 
 void OXTNotificationExecCancelLocalNotification(OXTExecContext& ctxt, int32_t p_id)
 {
-    /* UNCHECKED */ OXTSystemCancelLocalNotification (p_id);
+    (void)OXTSystemCancelLocalNotification (p_id);
     ctxt.SetTheResultToEmpty();
 }
 
 void OXTNotificationExecCancelAllLocalNotifications(OXTExecContext& ctxt)
 {
-    /* UNCHECKED */ OXTSystemCancelAllLocalNotifications ();
+    (void)OXTSystemCancelAllLocalNotifications ();
     ctxt.SetTheResultToEmpty();
 }
 
@@ -116,6 +114,6 @@ void OXTNotificationGetNotificationBadgeValue(OXTExecContext& ctxt)
 
 void OXTNotificationSetNotificationBadgeValue(OXTExecContext& ctxt, uint32_t p_badge_value)
 {
-    /* UNCHECKED */ OXTSystemSetNotificationBadgeValue (p_badge_value);
+    (void)OXTSystemSetNotificationBadgeValue (p_badge_value);
     ctxt.SetTheResultToEmpty();
 }

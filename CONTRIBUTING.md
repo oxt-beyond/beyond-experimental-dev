@@ -129,6 +129,17 @@ format.
   The Mac builds run it on both processors. It adds two printers that
   lead nowhere and takes them away again, so it needs a Mac that has no
   printer, and `sudo`.
+- What a script gets from the panels of macOS for files, folders and
+  colours (`answer file`, `answer folder`, `ask file`, `answer color`),
+  over everything and as sheets, stays as it was:
+  `python3 tools/ci/mac_panels_check.py --engine <your standalone>`
+  opens them and answers them with the keyboard. The Mac builds run it on
+  both processors. It types, so leave the computer alone meanwhile.
+- What a player on a Mac says of its film, what it shows at which time,
+  and what it tells a script while it plays, stays as it was:
+  `python3 tools/ci/mac_player_check.py --engine <your standalone>` makes
+  small films and plays them for two minutes. It takes players away while
+  they play, too. The Mac builds run it on both processors.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
   (`tools/ci/stack_compat.py`; the job's summary lists what differs).

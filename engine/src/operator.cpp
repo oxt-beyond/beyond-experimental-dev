@@ -538,15 +538,6 @@ void OXTMinus::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
     OXTExecTypeRelease(t_right);
 }
 
-void OXTPow::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
-{
-    // OXT-Beyond: 2^2^2^... is 2^(2^(2^...
-    if (OXTExecIsTooDeep(ctxt))
-        return;
-    
-    OXTBinaryOperatorCtxt::eval_ctxt(ctxt, r_value);
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 //
 //  Miscellaneous operators
@@ -554,10 +545,6 @@ void OXTPow::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 
 void OXTGrouping::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 {
-    // OXT-Beyond: 1+(1+(1+...
-    if (OXTExecIsTooDeep(ctxt))
-        return;
-    
     if (right != NULL)
     {
         if (!ctxt . EvaluateExpression(right, EE_GROUPING_BADRIGHT, r_value))
@@ -1650,6 +1637,7 @@ static inline bool OXTCompiledExpressionRun(OXTExecContext& ctxt, const OXTCompi
             case kOXTCompiledCompute:
             {
                 // The result is a number the tree makes (OXTExecValueTraits<double>)
+                OXTAssert(t_depth >= 2);
                 t_depth--;
                 real64_t& t_left = t_values[t_depth - 1];
                 if (!t_instruction . compute(ctxt, t_left, t_values[t_depth], t_left))
@@ -1663,6 +1651,7 @@ static inline bool OXTCompiledExpressionRun(OXTExecContext& ctxt, const OXTCompi
                 // OXTComparisonOperatorCtxt::eval_ctxt compares two numbers
                 // with EvalNumbersMethod but for one value on both sides
                 // and a NAN on either, which it leaves to EvalMethod
+                OXTAssert(t_depth >= 2);
                 t_depth--;
                 real64_t t_left = t_values[t_depth - 1];
                 real64_t t_right = t_values[t_depth];
@@ -1675,10 +1664,12 @@ static inline bool OXTCompiledExpressionRun(OXTExecContext& ctxt, const OXTCompi
             break;
                 
             case kOXTCompiledNot:
+                OXTAssert(t_depth >= 1);
                 t_values[t_depth - 1] = t_values[t_depth - 1] != 0.0 ? 0.0 : 1.0;
                 break;
                 
             case kOXTCompiledAnd:
+                OXTAssert(t_depth >= 1);
                 if (t_values[t_depth - 1] == 0.0)
                     t_at = t_instruction . index;
                 else
@@ -1686,6 +1677,7 @@ static inline bool OXTCompiledExpressionRun(OXTExecContext& ctxt, const OXTCompi
                 break;
                 
             case kOXTCompiledOr:
+                OXTAssert(t_depth >= 1);
                 if (t_values[t_depth - 1] != 0.0)
                     t_at = t_instruction . index;
                 else
@@ -1694,6 +1686,8 @@ static inline bool OXTCompiledExpressionRun(OXTExecContext& ctxt, const OXTCompi
         }
     }
     
+    // A program leaves one value, its own (OXTExpressionCompiler takes no other)
+    OXTAssert(t_depth == 1);
     if (p_program -> truth)
         OXTExecValueTraits<bool>::set(r_value, t_values[0] != 0.0);
     else

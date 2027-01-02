@@ -125,7 +125,7 @@ void OXTSocket::setselect()
 
 void OXTSocketsAppendToSocketList(OXTSocket *p_socket)
 {
-	/* UNCHECKED */ OXTsockets.Add(p_socket);
+	OXTMust(OXTsockets.Add(p_socket));
 	OXTSocketsUpdateWatch();
 }
 

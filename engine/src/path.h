@@ -32,7 +32,7 @@ public:
 	static OXTPath *create_line(int2 fx, int2 fy, int2 tx, int2 ty, bool adjust);
 	static OXTPath *create_polyline(OXTPoint *points, uint2 count, bool adjust);
 	static OXTPath *create_rectangle(const OXTRectangle& rect, bool adjust);
-	static OXTPath *create_rounded_rectangle(const OXTRectangle& rect, uint2 radius, bool adjust);
+	static OXTPath *create_rounded_rectangle(const OXTRectangle& rect, uint2 p_corner, bool adjust);
 	static OXTPath *create_polygon(OXTPoint *points, uint2 count, bool adjust);
 	static OXTPath *create_polypolygon(OXTPoint *points, uint2 count, bool adjust);
 	static OXTPath *create_arc(const OXTRectangle& rect, uint2 p_start, uint2 p_end, bool adjust);

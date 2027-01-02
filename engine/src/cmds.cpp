@@ -266,9 +266,11 @@ void OXTConvert::exec_ctxt(OXTExecContext& ctxt)
 {
     OXTAutoStringRef t_input;
 	OXTAutoStringRef t_output;
+	OXTSamePlace t_same;
 	if (container != NULL)
     {
-        if (!ctxt . EvalExprAsStringRef(container, EE_CONVERT_CANTGET, &t_input))
+        if (!t_same . Begin(ctxt, container) ||
+            !ctxt . EvalExprAsStringRef(container, EE_CONVERT_CANTGET, &t_input))
             return;
     }
 	else
@@ -1151,8 +1153,11 @@ void OXTSort::exec_ctxt(OXTExecContext& ctxt)
     t_object . object = nil;
     t_object . part_id = 0;
     
+	OXTSamePlace t_same;
 	if (of != NULL)
 	{
+		if (!t_same . Begin(ctxt, of))
+			return;
 		{
 			OXTErrorsLocked t_locked;
 			of->getoptionalobj(ctxt, t_object, False);
@@ -1181,6 +1186,11 @@ void OXTSort::exec_ctxt(OXTExecContext& ctxt)
         
         OXTInterfaceExecSortCardsOfStack(ctxt, (OXTStack *)t_object . object, direction == ST_ASCENDING, format, by, chunktype == CT_MARKED);
     }
+	else if (of == NULL)
+	{
+		// (Without a container it is the stack, which has cards and no text)
+		ctxt . LegacyThrow(EE_SORT_CANTSORT);
+	}
 	else if (t_object . object == nil || t_object . object->gettype() == CT_BUTTON)
 	{
         OXTStringRef t_sorted_target;

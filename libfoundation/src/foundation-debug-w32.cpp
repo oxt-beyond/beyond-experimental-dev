@@ -37,13 +37,14 @@ void __OXTLogString(const char *p_file, uint32_t p_line, OXTStringRef p_message)
 {
     OXTAutoStringRef t_file;
     OXTAutoStringRefAsWString t_file_w;
-    /* UNCHECKED */ OXTStringCreateWithCString(p_file, &t_file);
-    /* UNCHECKED */ t_file_w.Lock(*t_file);
     OXTAutoStringRef t_string;
     OXTAutoStringRefAsWString t_wstring;
-    /* UNCHECKED */ OXTStringFormat(&t_string, "[%u] %@\n",
-                                   GetCurrentProcessId(), p_message);
-    /* UNCHECKED */ t_wstring.Lock(*t_string);
+    // (without memory for the line, the log is without it)
+    if (!OXTStringCreateWithCString(p_file, &t_file) ||
+        !t_file_w.Lock(*t_file) ||
+        !OXTStringFormat(&t_string, "[%u] %@\n", GetCurrentProcessId(), p_message) ||
+        !t_wstring.Lock(*t_string))
+        return;
     _CrtDbgReportW(_CRT_WARN, *t_file_w, p_line, NULL, *t_wstring);
 }
 

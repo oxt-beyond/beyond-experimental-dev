@@ -781,3 +781,74 @@ TEST_F(system_files, the_time_that_was_given_last)
 	EXPECT_EQ(7.5, OXTS_time());
 	EXPECT_EQ(7.5, OXTS_lasttime());
 }
+
+// What is written into memory, such as a picture that is exported into a variable
+
+class MemoryFile : public OXTMemoryFileHandle
+{
+public:
+	size_t Room(void) const
+	{
+		return m_capacity;
+	}
+};
+
+TEST(memory_file, makes_room_in_few_steps)
+{
+	const size_t kPieces = 40000;
+	const size_t kPieceSize = 1000;
+
+	MemoryFile *t_file = new MemoryFile;
+	char t_piece[kPieceSize];
+	size_t t_room = 0;
+	int t_steps = 0;
+	for (size_t i = 0; i < kPieces; i++)
+	{
+		memset(t_piece, char(i % 251), kPieceSize);
+		ASSERT_TRUE(t_file->Write(t_piece, kPieceSize));
+		if (t_file->Room() != t_room)
+			t_steps++;
+		t_room = t_file->Room();
+		ASSERT_GE(t_room, (i + 1) * kPieceSize);
+	}
+	EXPECT_LT(t_steps, 40);
+	EXPECT_LE(t_room, kPieces * kPieceSize / 2 * 3 + 4096);
+
+	void *t_bytes = nullptr;
+	size_t t_size = 0;
+	ASSERT_TRUE(t_file->TakeBuffer(t_bytes, t_size));
+	EXPECT_EQ(kPieces * kPieceSize, t_size);
+	size_t t_wrong = 0;
+	for (size_t i = 0; i < t_size; i++)
+		if (static_cast<char *>(t_bytes)[i] != char(i / kPieceSize % 251))
+			t_wrong++;
+	EXPECT_EQ(0u, t_wrong);
+
+	free(t_bytes);
+	t_file->Close();
+}
+
+TEST(memory_file, is_written_over_and_cut_off)
+{
+	MemoryFile *t_file = new MemoryFile;
+	std::string t_text(10000, 'a');
+	ASSERT_TRUE(t_file->Write(t_text.data(), (uint32_t)t_text.size()));
+	ASSERT_TRUE(t_file->Seek(9000, kOXTSystemFileSeekSet));
+	t_text.assign(20000, 'b');
+	ASSERT_TRUE(t_file->Write(t_text.data(), (uint32_t)t_text.size()));
+	EXPECT_EQ(29000u, t_file->GetFileSize());
+	ASSERT_TRUE(t_file->Seek(5000, kOXTSystemFileSeekSet));
+	ASSERT_TRUE(t_file->Write("c", 1));
+	EXPECT_EQ(29000u, t_file->GetFileSize());
+	ASSERT_TRUE(t_file->Seek(9001, kOXTSystemFileSeekSet));
+	ASSERT_TRUE(t_file->Truncate());
+
+	void *t_bytes = nullptr;
+	size_t t_size = 0;
+	ASSERT_TRUE(t_file->TakeBuffer(t_bytes, t_size));
+	EXPECT_EQ(std::string(5000, 'a') + "c" + std::string(3999, 'a') + "b",
+			  std::string(static_cast<char *>(t_bytes), t_size));
+
+	free(t_bytes);
+	t_file->Close();
+}

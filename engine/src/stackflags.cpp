@@ -187,7 +187,7 @@ Window OXTStack::getparentwindow()
 
 const Linkatts *OXTStack::getlinkatts()
 {
-	return linkatts != NULL ? linkatts : &OXTInterfaceLinkSettings();
+	return *linkatts != nil ? *linkatts : &OXTInterfaceLinkSettings();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -411,6 +411,53 @@ def scenarios(kind):
             'later dispatch "windowCheckPopup" to card 1 of %s with "Dialog", "100,50"' % MAIN, 'look'] +
          (['outside 900,650', 'look'] if kind.startswith('linux') else after(['close ' + DIALOG]))),
     ]
+    if kind in ('web', 'mac'):
+        def button(stack, name, rect, script, *more):
+            """Makes a button with this script"""
+            it = 'button "%s"' % name
+            lines = '" & return & "'.join(line.replace('"', '" & quote & "') for line in script)
+            return '\n'.join(['do set the defaultStack to "%s"' % stack, 'create ' + it, 'set the rect of %s to %s' % (it, rect),
+                              'set the script of %s to "%s"' % (it, lines)] + [line % it for line in more] +
+                             ['set the defaultStack to "Exchange"'])
+        inside = button('Third', 'Inside', '20,10,180,50', [
+            'on mouseUp', 'windowCheckSay the short name of me && the clickLoc', 'end mouseUp'])
+        out += [
+            # (nobody can grab the pointer in a browser, and on a Mac that ends with the press. A
+            # click in the popup came as one beside it)
+            ('a popup with a button, and a user clicks that', opened('Main', 'Other') + make('Third') + [
+                inside, 'later dispatch "windowCheckPopup" to card 1 of %s with "Third", "50,100"' % MAIN, 'look',
+                'click Third 100,30', 'look', 'click Other 250,150', 'look']),
+            # (it got what the user did in every other stack from then on)
+            ('a popup of a stack itself, and a user clicks in another', opened('Main', 'Other') + make('Third') + [
+                'later dispatch "windowCheckPopup" to %s with "Third", "50,100"' % MAIN, 'look',
+                'click Other 250,150', 'look', 'click Other 250,150', 'look', 'key a', 'look']),
+            # (the opener is at 220,170 to 320,210, and the popup opens where the mouse is)
+            ('a user picks from the submenu of a popup that a click opens', opened('Main', 'Other') + make('Third') + [
+                inside, button('Third', 'More', '20,60,180,100', [
+                    'on menuPick pItem', 'windowCheckSay "picked" && pItem', 'end menuPick'],
+                               'set the style of %s to "menu"', 'set the autoArm of %s to true',
+                               'set the menuMode of %s to "cascade"',
+                               'set the text of %s to "One" & return & "Two" & return & "Three"'),
+                button('Main', 'Opener', '20,20,120,60', ['on mouseDown', 'popup stack "Third"', 'end mouseDown']),
+                'move 270 190', 'press 1', 'wait 20', 'release 1', 'look', 'move 340 260', 'wait 300', 'move 350 265',
+                'wait 500', 'move 440 268', 'wait 50', 'move 470 270', 'wait 100', 'move 480 283', 'wait 100',
+                'press 1', 'wait 20', 'release 1', 'look', 'click Other 250,150', 'look']),
+        ]
+    if kind == 'web':
+        out += [
+            # (the title bar is the engine's own there. The press on it ended the popup that was
+            # closed already, and the palette closed by that)
+            ('a popup that is a palette by now, and a user closes it', opened('Main') + make('Third') + [
+                'later popup %s at 250,200' % THIRD, 'do close ' + THIRD, 'do palette ' + THIRD, 'look', 'close Third',
+                'look', 'key a', 'look', 'do delete ' + THIRD, 'key b', 'look']),
+            # (the press came to a window that was no more on the screen then, and that took the
+            # keyboard)
+            ('a user presses the title bar of a stack that closes with the popup', opened('Main', 'Other') + make('Third') + [
+                'do set the script of %s to "on closeStack" & return & "close stack" && quote & "Main" & quote & return & '
+                '"end closeStack"' % THIRD,
+                'later dispatch "windowCheckPopup" to card 1 of %s with "Third", "50,100"' % OTHER, 'look',
+                'drag Main 1,1', 'look', 'key a', 'look']),
+        ]
 
     # What a user does with the mouse, and a taskbar
     out += [

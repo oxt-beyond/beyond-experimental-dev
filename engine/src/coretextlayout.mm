@@ -161,10 +161,14 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 		// the character before it, wherever that is: the second half of a
 		// surrogate pair and of a flag, the letters of a ligature behind its
 		// first. (At the end of a run they were not in the text of the PDF.)
-		bool *t_has_glyph;
-		t_has_glyph = new bool[p_char_count + 1]();
+		OXTAutoPointer<bool[]> t_has_glyph(new (nothrow) bool[p_char_count + 1]());
+		if (!t_has_glyph)
+			t_success = OXTErrorThrowOutOfMemory();
 		for(id t_run_id in t_runs)
 		{
+			if (!t_success)
+				break;
+			
 			CTRunRef t_run;
 			t_run = (CTRunRef)t_run_id;
 			for(CFIndex i = 0; i < CTRunGetGlyphCount(t_run); i++)
@@ -177,21 +181,28 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 
 		for(id t_run_id in t_runs)
 		{
+			if (!t_success)
+				break;
+			
 			CTRunRef t_run;
 			t_run = (CTRunRef)t_run_id;
 			
 			CFIndex t_glyph_count;
 			t_glyph_count = CTRunGetGlyphCount(t_run);
+			if (t_glyph_count <= 0)
+				continue;
 			
-			CGGlyph *t_glyphs;
-			CGPoint *t_positions;
-			CFIndex *t_indices;
-			t_glyphs = new CGGlyph[t_glyph_count];
-			t_positions = new CGPoint[t_glyph_count];
-			t_indices = new CFIndex[t_glyph_count];
-			CTRunGetGlyphs(t_run, CFRangeMake(0, t_glyph_count), t_glyphs);
-			CTRunGetPositions(t_run, CFRangeMake(0, t_glyph_count), t_positions);
-			CTRunGetStringIndices(t_run, CFRangeMake(0, t_glyph_count), t_indices);
+			OXTAutoPointer<CGGlyph[]> t_glyphs(new (nothrow) CGGlyph[t_glyph_count]);
+			OXTAutoPointer<CGPoint[]> t_positions(new (nothrow) CGPoint[t_glyph_count]);
+			OXTAutoPointer<CFIndex[]> t_indices(new (nothrow) CFIndex[t_glyph_count]);
+			if (!t_glyphs || !t_positions || !t_indices)
+			{
+				t_success = OXTErrorThrowOutOfMemory();
+				break;
+			}
+			CTRunGetGlyphs(t_run, CFRangeMake(0, t_glyph_count), *t_glyphs);
+			CTRunGetPositions(t_run, CFRangeMake(0, t_glyph_count), *t_positions);
+			CTRunGetStringIndices(t_run, CFRangeMake(0, t_glyph_count), *t_indices);
 			
 			// Work out the string range of the run - the value returned by
 			// CTRunGetCharRange() can't be trusted as it considers a line
@@ -210,10 +221,13 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 			CFRange t_char_range = CFRangeMake(t_min_char_range,
 											   t_max_char_range - t_min_char_range);
 
-			OXTTextLayoutGlyph *t_layout_glyphs;
-			uint16_t *t_clusters;
-			t_layout_glyphs = new OXTTextLayoutGlyph[t_glyph_count];
-			t_clusters = new uint16_t[t_char_range . length];
+			OXTAutoPointer<OXTTextLayoutGlyph[]> t_layout_glyphs(new (nothrow) OXTTextLayoutGlyph[t_glyph_count]);
+			OXTAutoPointer<uint16_t[]> t_clusters(new (nothrow) uint16_t[t_char_range . length]);
+			if (!t_layout_glyphs || !t_clusters)
+			{
+				t_success = OXTErrorThrowOutOfMemory();
+				break;
+			}
 			for(uint32_t i = 0; i < t_glyph_count; i++)
 			{
 				t_layout_glyphs[i] . index = t_glyphs[i];
@@ -261,21 +275,13 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 			
 			OXTTextLayoutSpan t_span;
 			t_span . chars = p_chars + t_char_range . location;
-			t_span . clusters = t_clusters;
+			t_span . clusters = *t_clusters;
 			t_span . char_count = (uint32_t)t_char_range . length;
-			t_span . glyphs = t_layout_glyphs;
+			t_span . glyphs = *t_layout_glyphs;
 			t_span . glyph_count = (uint32_t)t_glyph_count;
 			t_span . font = (void *)ctfont_from_ctfont((CTFontRef)CFDictionaryGetValue(CTRunGetAttributes(t_run), kCTFontAttributeName));
 			p_callback(p_context, &t_span);
-            
-			delete[] t_indices;
-			delete[] t_positions;
-			delete[] t_glyphs;
-			delete[] t_layout_glyphs;
-			delete[] t_clusters;
 		}
-
-		delete[] t_has_glyph;
 	}
 	
 	if (t_line != nil)
@@ -285,7 +291,7 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 	if (t_font != nil)
 		CFRelease(t_font);
 	
-	return true;
+	return t_success;
 }
 
 

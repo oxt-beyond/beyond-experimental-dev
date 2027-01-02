@@ -57,6 +57,7 @@ BSTR ConvertUTF8ToBSTR(const char *p_string)
 	return t_result;
 }
 
+// (new[] gives it, so delete[] takes it back)
 LPOLESTR ConvertUTF8ToOLESTR(const char *p_string)
 {
 	unsigned int t_length;
@@ -70,6 +71,7 @@ LPOLESTR ConvertUTF8ToOLESTR(const char *p_string)
 	return t_result;
 }
 
+// (The same)
 char *ConvertBSTRToUTF8(BSTR p_string)
 {
 	unsigned int t_length;
@@ -114,23 +116,18 @@ public:
 private:
 	ULONG m_references;
 
-	ActiveScriptMethod *m_methods;
-	unsigned int m_method_count;
+	OXTAutoArray<ActiveScriptMethod> m_methods;
 };
 
 ActiveScriptDispatch::ActiveScriptDispatch(void)
 {
 	m_references = 0;
-	m_methods = NULL;
-	m_method_count = 0;
 }
 
 ActiveScriptDispatch::~ActiveScriptDispatch(void)
 {
-	for(unsigned int i = 0; i < m_method_count; ++i)
-		delete m_methods[i] . name;
-
-	delete m_methods;
+	for(uindex_t i = 0; i < m_methods . Size(); ++i)
+		delete[] m_methods[i] . name;
 }
 
 // The standard COM QueryInterface method. In this case, we only implement the
@@ -202,13 +199,13 @@ HRESULT ActiveScriptDispatch::GetIDsOfNames(REFIID p_interface, LPOLESTR* p_name
 
 	for(unsigned int i = 0; i < p_name_count; ++i)
 	{
-		unsigned int t_method_index;
-		
-		for(t_method_index = 0; t_method_index < m_method_count; ++t_method_index)
+		uindex_t t_method_index;
+
+		for(t_method_index = 0; t_method_index < m_methods . Size(); ++t_method_index)
 			if (wcscmp(p_names[i], m_methods[t_method_index] . name) == 0)
 				break;
 
-		if (t_method_index == m_method_count)
+		if (t_method_index == m_methods . Size())
 		{
 			r_disp_ids[i] = DISPID_UNKNOWN;
 			t_result = DISP_E_UNKNOWNNAME;
@@ -231,15 +228,16 @@ HRESULT ActiveScriptDispatch::Invoke(DISPID p_member, REFIID p_interface, LCID p
 	if (p_parameters -> cNamedArgs != 0)
 		return DISP_E_NONAMEDARGS;
 
-	if ((unsigned)p_member >= m_method_count)
+	if ((unsigned)p_member >= m_methods . Size())
 		return DISP_E_MEMBERNOTFOUND;
 
 	HRESULT t_result;
 	t_result = S_OK;
 
-	char **t_str_parameters;
-	t_str_parameters = new (nothrow) char *[p_parameters -> cArgs];
-	memset(t_str_parameters, 0, sizeof(char *) * p_parameters -> cArgs);
+	OXTAutoArrayZeroedNonPod<OXTAutoPointer<char[]>> t_str_parameters;
+	if (!t_str_parameters . New(p_parameters -> cArgs))
+		return E_OUTOFMEMORY;
+
 	for(unsigned int i = 0; i < p_parameters -> cArgs; ++i)
 	{
 		VARIANT t_dst_variant;
@@ -250,49 +248,55 @@ HRESULT ActiveScriptDispatch::Invoke(DISPID p_member, REFIID p_interface, LCID p
 		if (t_conv_result != S_OK)
 		{
 			t_result = t_conv_result;
-			*r_arg_error = i;
+			// (one that does not ask for it gives no place for it)
+			if (r_arg_error != NULL)
+				*r_arg_error = i;
 		}
 		else
 		{
-			t_str_parameters[p_parameters -> cArgs - i - 1] = ConvertBSTRToUTF8(t_dst_variant . bstrVal);
+			OXTAutoPointer<char[]>& t_str_parameter = t_str_parameters[p_parameters -> cArgs - i - 1];
+			t_str_parameter . Reset(ConvertBSTRToUTF8(t_dst_variant . bstrVal));
 			VariantClear(&t_dst_variant);
+			if (!t_str_parameter)
+				t_result = E_OUTOFMEMORY;
 		}
 	}
 
 	if (t_result == S_OK)
 	{
-		char *t_str_result;
-		t_str_result = m_methods[p_member] . callback(t_str_parameters, p_parameters -> cArgs);
+		// (A list of the texts themselves, which belong to t_str_parameters)
+		OXTAutoArray<const char *> t_arguments;
+		if (!t_arguments . New(p_parameters -> cArgs))
+			return E_OUTOFMEMORY;
+		for(unsigned int i = 0; i < p_parameters -> cArgs; ++i)
+			t_arguments[i] = *t_str_parameters[i];
 
-		VariantInit(r_result);
-		if (t_str_result != NULL)
+		// The callback gives us what it returns (scriptenvironment.h)
+		OXTAutoMallocPointer<char> t_str_result = m_methods[p_member] . callback(t_arguments . Ptr(), p_parameters -> cArgs);
+
+		// (A script that calls it as a statement has nowhere to put that)
+		if (r_result != NULL)
+			VariantInit(r_result);
+		if (r_result != NULL && t_str_result)
 		{
-			r_result -> vt = VT_BSTR;
-			r_result -> bstrVal = ConvertUTF8ToBSTR(t_str_result);
+			r_result -> bstrVal = ConvertUTF8ToBSTR(*t_str_result);
+			if (r_result -> bstrVal != NULL)
+				r_result -> vt = VT_BSTR;
+			else
+				t_result = E_OUTOFMEMORY;
 		}
 	}
-
-	for(unsigned int i = 0; i < p_parameters -> cArgs; ++i)
-		delete[] t_str_parameters[i];
-
-	delete[] t_str_parameters;
 
 	return t_result;
 }
 
 bool ActiveScriptDispatch::Define(const char *p_function, OXTScriptEnvironmentCallback p_callback)
 {
-	ActiveScriptMethod *t_new_methods;
-	t_new_methods = (ActiveScriptMethod*)realloc(m_methods, sizeof(ActiveScriptMethod) * (m_method_count + 1));
-	if (t_new_methods == NULL)
+	OXTAutoPointer<OLECHAR[]> t_name = ConvertUTF8ToOLESTR(p_function);
+	if (!t_name || !m_methods . Push({*t_name, p_callback}))
 		return false;
 
-	t_new_methods[m_method_count] . name = ConvertUTF8ToOLESTR(p_function);
-	t_new_methods[m_method_count] . callback = p_callback;
-
-	m_methods = t_new_methods;
-	m_method_count += 1;
-	
+	t_name . Release();
 	return true;
 }
 
@@ -682,29 +686,25 @@ char *OXTWindowsActiveScriptEnvironment::Call(const char *p_method, const char *
 	if (t_result == S_OK)
 		t_result = m_environment -> GetScriptDispatch(NULL, &t_lang_dispatch);
 
-	LPOLESTR t_ole_method;
-	t_ole_method = NULL;
+	OXTAutoPointer<OLECHAR[]> t_ole_method;
 	if (t_result == S_OK)
 	{
-		t_ole_method = ConvertUTF8ToOLESTR(p_method);
-		if (t_ole_method == NULL)
+		t_ole_method . Reset(ConvertUTF8ToOLESTR(p_method));
+		if (!t_ole_method)
 			t_result = E_OUTOFMEMORY;
 	}
 
 	DISPID t_method_id;
 	if (t_result == S_OK)
-		t_result = t_lang_dispatch -> GetIDsOfNames(IID_NULL, &t_ole_method, 1, LOCALE_NEUTRAL, &t_method_id);
-
-	VARIANTARG *t_ole_arguments;
-	t_ole_arguments = NULL;
-	if (t_result == S_OK)
 	{
-		t_ole_arguments = new (nothrow) VARIANTARG[p_argument_count];
-		if (t_ole_arguments != NULL)
-			memset(t_ole_arguments, 0, sizeof(VARIANTARG) * p_argument_count);
-		else
-			t_result = E_OUTOFMEMORY;
+		LPOLESTR t_ole_names[1] = { *t_ole_method };
+		t_result = t_lang_dispatch -> GetIDsOfNames(IID_NULL, t_ole_names, 1, LOCALE_NEUTRAL, &t_method_id);
 	}
+
+	// (All 0 is a variant that holds nothing)
+	OXTAutoArray<VARIANTARG> t_ole_arguments;
+	if (t_result == S_OK && !t_ole_arguments . New(p_argument_count))
+		t_result = E_OUTOFMEMORY;
 
 	if (t_result == S_OK)
 	{
@@ -723,7 +723,7 @@ char *OXTWindowsActiveScriptEnvironment::Call(const char *p_method, const char *
 	if (t_result == S_OK)
 	{
 		DISPPARAMS t_params;
-		t_params . rgvarg = t_ole_arguments;
+		t_params . rgvarg = t_ole_arguments . Ptr();
 		t_params . rgdispidNamedArgs = NULL;
 		t_params . cArgs = p_argument_count;
 		t_params . cNamedArgs = 0;
@@ -736,25 +736,13 @@ char *OXTWindowsActiveScriptEnvironment::Call(const char *p_method, const char *
 		{
 			t_result = VariantChangeType(&t_function_result, &t_function_result, VARIANT_ALPHABOOL, VT_BSTR);
 			if (t_result == S_OK)
-			{
 				t_return_value = ConvertBSTRToUTF8(t_function_result . bstrVal);
-				if (t_return_value == NULL)
-					t_result = E_OUTOFMEMORY;
-			}
 			VariantClear(&t_function_result);
 		}
 	}
 
-	if (t_ole_arguments != NULL)
-	{
-		for(unsigned int i = 0; i < p_argument_count; ++i)
-			VariantClear(&t_ole_arguments[i]);
-
-		delete[] t_ole_arguments;
-	}
-
-	if (t_ole_method != NULL)
-		delete t_ole_method;
+	for(uindex_t i = 0; i < t_ole_arguments . Size(); ++i)
+		VariantClear(&t_ole_arguments[i]);
 
 	if (t_lang_dispatch != NULL)
 		t_lang_dispatch -> Release();
@@ -764,23 +752,14 @@ char *OXTWindowsActiveScriptEnvironment::Call(const char *p_method, const char *
 
 OXTScriptEnvironment *OXTScreenDC::createscriptenvironment(OXTStringRef p_language)
 {
-    OXTAutoStringRefAsUTF8String t_language;
-    /* UNCHECKED */ t_language . Lock(p_language);
-	LPOLESTR t_ole_language;
-	t_ole_language = ConvertUTF8ToOLESTR(*t_language);
+	OXTAutoStringRefAsLPWSTR t_language;
+	if (!t_language . Lock(p_language))
+		return NULL;
 
-	OXTWindowsActiveScriptEnvironment *t_environment;
-	t_environment = new (nothrow) OXTWindowsActiveScriptEnvironment;
+	OXTAutoPointer<OXTWindowsActiveScriptEnvironment> t_environment = new (nothrow) OXTWindowsActiveScriptEnvironment;
+	if (!t_environment || !t_environment -> Initialize(*t_language))
+		return NULL;
 
-	if (t_environment -> Initialize(t_ole_language))
-		t_environment -> Retain();
-	else
-	{
-		delete t_environment;
-		t_environment = NULL;
-	}
-
-	delete t_ole_language;
-
-	return t_environment;
+	t_environment -> Retain();
+	return t_environment . Release();
 }

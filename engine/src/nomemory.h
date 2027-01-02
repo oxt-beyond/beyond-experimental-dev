@@ -33,6 +33,14 @@ class OXTExecContext;
 // memory for it. The script gets the error once the statement is over.
 void OXTNoMemoryTellScript(void);
 
+// The same from a thread that isn't the engine's. (The statement that runs at that time gets the
+// error.)
+void OXTNoMemoryTellScriptFromThread(void);
+
+// How often something was left out since the program began. What is of no use unless it is whole,
+// as a script that is compiled, looks at this before and after
+uint32_t OXTNoMemoryGetCount(void);
+
 // For a step that only makes what a script gets less if it fails, in a function that
 // has no way to say so: a piece that goes after the others of a text. Everything that
 // comes after it has to work without that step. It gives back whether the step is done.
@@ -56,12 +64,26 @@ inline void OXTOrTellIfNoMemory(bool p_is_done)
 		OXTNoMemoryTellScript();
 }
 
+// For a statement that writes a value to where the one before can't be taken back from, and tells in
+// the result how it went: whether nothing of the value is missing for want of memory. (A url that
+// can't be read is empty, and only the result says so. That would be written over next.) If not, ctxt has
+// an error, and it writes nothing. (exec.cpp)
+bool OXTNoMemoryEnsureValueIsWhole(OXTExecContext& ctxt);
+
 // What was left out before now is not the script's business that starts: nothing of it has run
 void OXTNoMemoryForget(void);
 
-// For what follows: whether the script gets an error after a statement that ended with p_stat.
-// This looks at what was noted, and forgets it
-bool OXTNoMemoryIsToBeTold(Exec_stat p_stat);
+// What a statement has said of why it failed
+enum class OXTNoMemoryReason
+{
+	kNone,
+	kNoMemory,
+	kOther,
+};
+
+// For what follows: whether the script gets an error after a statement that ended with p_stat, and has
+// said so much. This looks at what was noted, and forgets it
+bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, OXTNoMemoryReason p_said);
 
 // (exec.cpp)
 Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat);
@@ -73,7 +95,7 @@ Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat);
 //   something to say, OXTError::add puts this before it, if it is why.)
 // - if the statement left something out.
 // - if there is so little left that small things can't be counted on any more. This is said once,
-//   until there is some again.
+//   until there is some again. (A statement that failed for want of memory has said it.)
 inline Exec_stat OXTNoMemoryAfterStatement(OXTExecContext& ctxt, Exec_stat p_stat)
 {
 	return OXTMemoryHasFailed() ? OXTNoMemoryDoTell(ctxt, p_stat) : p_stat;

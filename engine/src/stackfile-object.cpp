@@ -135,7 +135,8 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			if ((stat = IO_read_uint2(&fontstyle, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
             OXTAutoStringRef t_fontname;
-            /* UNCHECKED */ OXTStringCreateWithCString(*fontname, &t_fontname);
+            if (!OXTStringCreateWithCString(*fontname, &t_fontname))
+                return checkloadstat(IO_ERROR);
 			setfontattrs(*t_fontname, fontsize, fontstyle);
 		}
 	}
@@ -166,6 +167,16 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 	{
 		colors = new (nothrow) OXTColor[ncolors];
 		colornames = new (nothrow) OXTStringRef[ncolors];
+		if (colors == nil || colornames == nil)
+		{
+			delete[] colors;
+			colors = nil;
+			delete[] colornames;
+			colornames = nil;
+			ncolors = 0;
+			OXTErrorThrowOutOfMemory();
+			return checkloadstat(IO_ERROR);
+		}
 		for (i = 0 ; i < ncolors ; i++)
 		{
 			if ((stat = IO_read_mccolor(colors[i], stream)) != IO_NORMAL)
@@ -192,7 +203,7 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 	npatterns &= 0x0F;
 	if (npatterns > 0)
 	{
-		/* UNCHECKED */ OXTMemoryNewArray(npatterns, patterns);
+		OXTMust(OXTMemoryNewArray(npatterns, patterns));
 		for (i = 0 ; i < npatterns ; i++)
 			if ((stat = IO_read_uint4(&patterns[i].id, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
@@ -269,10 +280,10 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			// The upshot is that the inputstream is told about the full length, but
 			// we pass t_length - 1 to extendedload (after adjusting for script). We
 			// then verify we've read a nice NUL byte at the end.
-			OXTObjectInputStream *t_stream = nil;
+			OXTAutoPointer<OXTObjectInputStream> t_stream;
             // SN-2014-03-27 [[ Bug 11993 ]] 7.0 file format doesn't put the nil byte needed for decryption
             // We need to provide the information to the ObjectInputStream
-			/* UNCHECKED */ OXTStackSecurityCreateObjectInputStream(stream, t_length, version >= kOXTStackFileFormatVersion_7_0, t_stream);
+			OXTMust(OXTStackSecurityCreateObjectInputStream(stream, t_length, version >= kOXTStackFileFormatVersion_7_0, &t_stream));
 			if (version < kOXTStackFileFormatVersion_7_0)
 			{
 				t_length -= 1;
@@ -295,7 +306,7 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			}
 
 			if (stat == IO_NORMAL && t_length > 0)
-				stat = extendedload(*t_stream, version, t_length);
+				stat = extendedload(**t_stream, version, t_length);
 
 			// Read the implicit nul byte
 			if (version < kOXTStackFileFormatVersion_7_0 && stat == IO_NORMAL)
@@ -309,8 +320,6 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			// Make sure we flush the rest of the (unknown) stream
 			if (stat == IO_NORMAL)
 				stat = checkloadstat(t_stream -> Flush());
-			
-			delete t_stream;
 		}
 		
 		if (stat != IO_NORMAL)
@@ -359,7 +368,15 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			s_last_font_index = t_font_index;
 	}
 	else
+	{
 		flags &= ~F_FONT;
+
+		// OXT-Beyond: A damaged file can have the byte that says which of the
+		//   font's settings are the object's own, and no font. It has none of
+		//   its own then. The engine ended when it looked for one.
+		if (m_font_attrs == nil)
+			m_font_flags &= ~FF_HAS_ALL_FATTR;
+	}
 
 	return IO_NORMAL;
 }
@@ -594,17 +611,15 @@ IO_stat OXTObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 
 			if (stat == IO_NORMAL)
 			{
-				OXTObjectOutputStream *t_stream = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateObjectOutputStream(stream, t_stream);
+				OXTAutoPointer<OXTObjectOutputStream> t_stream;
+				OXTMust(OXTStackSecurityCreateObjectOutputStream(stream, &t_stream));
 				getstack() -> unsecurescript(this);
 				stat = t_stream -> WriteStringRefNew(_getscript(), false);
 				getstack() -> securescript(this);
 				if (stat == IO_NORMAL)
-					stat = extendedsave(*t_stream, p_part, p_version);
+					stat = extendedsave(**t_stream, p_part, p_version);
 				if (stat == IO_NORMAL)
 					stat = t_stream -> Flush(true);
-				
-				delete t_stream;
 			}
 			if (stat == IO_NORMAL)
 				stat = IO_write_uint1(0, stream);
@@ -641,13 +656,12 @@ IO_stat OXTObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			stat = IO_write_uint4(t_length_offset, stream);
 			if (stat == IO_NORMAL)
 			{
-				OXTObjectOutputStream *t_stream = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateObjectOutputStream(stream, t_stream);
+				OXTAutoPointer<OXTObjectOutputStream> t_stream;
+				OXTMust(OXTStackSecurityCreateObjectOutputStream(stream, &t_stream));
 				if (stat == IO_NORMAL)
-					stat = extendedsave(*t_stream, p_part, p_version);
+					stat = extendedsave(**t_stream, p_part, p_version);
 				if (stat == IO_NORMAL)
 					stat = t_stream -> Flush(true);
-				delete t_stream;
 			}
 			if (stat == IO_NORMAL)
 			{
@@ -910,10 +924,9 @@ IO_stat OXTObject::extendedload(OXTObjectInputStream& p_stream, uint32_t version
 			t_stat = p_stream . ReadU32(t_id);
 		
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		OXTNameRef t_stack;
-		t_stack = NULL;
+		OXTNewAutoNameRef t_stack;
 		if (t_stat == IO_NORMAL)
-			t_stat = p_stream . ReadNameRefNew(t_stack, version >= kOXTStackFileFormatVersion_7_0);
+			t_stat = p_stream . ReadNameRefNew(&t_stack, version >= kOXTStackFileFormatVersion_7_0);
 		
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		// This is no longer used, but might remain in older stackfiles.
@@ -923,13 +936,11 @@ IO_stat OXTObject::extendedload(OXTObjectInputStream& p_stream, uint32_t version
 
 		if (t_stat == IO_NORMAL)
 		{
-            if (!setparentscript_onload(t_id, t_stack))
+            if (!setparentscript_onload(t_id, *t_stack))
             {
                 t_stat = IO_ERROR;
             }
         }
-
-		OXTValueRelease(t_stack);
 	}
 	
 	// OXT-Beyond: Only a control has bitmap effects and a layerMode, and the
@@ -1213,11 +1224,6 @@ uint32_t OXTObject::getminimumstackfileversion(void)
 	return kOXTStackFileFormatMinimumExportVersion;
 }
 
-uint32_t OXTParagraph::getminimumstackfileversion(void)
-{
-	return kOXTStackFileFormatMinimumExportVersion;
-}
-
 // IM-2016-07-06: [[ Bug 17690 ]] Test if block sizes or offsets require 32bit
 //   values to store (stack file format v8.1).
 uint32_t OXTBlock::getminimumstackfileversion(void)
@@ -1341,12 +1347,13 @@ IO_stat OXTObject::loadpropsets(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_CUSTOM)
 		{
-			OXTNameRef pname;
-			if ((stat = IO_read_nameref_new(pname, stream, true)) != IO_NORMAL)
+			OXTNewAutoNameRef pname;
+			if ((stat = IO_read_nameref_new(&pname, stream, true)) != IO_NORMAL)
 				return checkloadstat(stat);
 			
 			OXTObjectPropertySet *v = nullptr;
-			/* UNCHECKED */ OXTObjectPropertySet::createwithname_nocopy(pname, v);
+			if (!OXTMemoryHasRoom() || !OXTObjectPropertySet::createwithname(*pname, v))
+				return checkloadstat(IO_ERROR);
 			if (p != nil)
 			{
 				p->setnext(v);
@@ -1429,8 +1436,8 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			return checkloadstat(stat);
 		if (type == OT_CUSTOM)
 		{
-			OXTNameRef pname;
-			if ((stat = IO_read_nameref_new(pname, stream, false)) != IO_NORMAL)
+			OXTNewAutoNameRef pname;
+			if ((stat = IO_read_nameref_new(&pname, stream, false)) != IO_NORMAL)
 				return checkloadstat(stat);
 
 			// OXT-Beyond: The engine writes named sets only after the no-name
@@ -1441,10 +1448,7 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			if (p == nil)
 			{
 				if (!OXTObjectPropertySet::createwithname(kOXTEmptyName, props))
-				{
-					OXTValueRelease(pname);
 					return checkloadstat(IO_ERROR);
-				}
 				p = props;
 			}
 
@@ -1453,18 +1457,15 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			if (p -> getnext() != NULL)
 			{
 				p = p -> getnext();
-				/* UNCHECKED */ p -> changename_nocopy(pname);
+				p -> changename_nocopy(pname . Take());
 			}
 			else
 			{
 				// OXT-Beyond: when there was no memory for the set, this went
 				//   on with a nil one.
 				OXTObjectPropertySet *v = nullptr;
-				if (!OXTObjectPropertySet::createwithname_nocopy(pname, v))
-				{
-					OXTValueRelease(pname);
+				if (!OXTMemoryHasRoom() || !OXTObjectPropertySet::createwithname(*pname, v))
 					return checkloadstat(IO_ERROR);
-				}
 				p->setnext(v);
 				p = p->getnext();
 			}
@@ -1526,7 +1527,7 @@ IO_stat OXTObject::loadarraypropsets_legacy(OXTObjectInputStream& p_stream)
 			// Iterate forward in the props list creating them as we go.
 			while(t_index < t_new_index)
 			{
-				if (t_prop != NULL && t_prop -> getnext() != NULL)
+				if (t_prop -> getnext() != NULL)
 				{
 					t_prop = t_prop -> getnext();
 					continue;
@@ -1558,8 +1559,19 @@ IO_stat OXTObject::loadarraypropsets_legacy(OXTObjectInputStream& p_stream)
 IO_stat OXTObject::saveunnamedpropset_legacy(IO_handle stream)
 {
 	OXTObjectPropertySet *p = props;
-	while (!p->hasname(kOXTEmptyName))
+	while (p != NULL && !p->hasname(kOXTEmptyName))
 		p = p->getnext();
+
+	// OXT-Beyond: The object of a damaged file can have named sets and not the
+	//   one with no name, which is always written: an empty one is then, as
+	//   the loader makes one. This went past the last set, and the engine ended.
+	OXTAutoPointer<OXTObjectPropertySet> t_none;
+	if (p == NULL)
+	{
+		if (!OXTObjectPropertySet::createwithname(kOXTEmptyName, &t_none))
+			return IO_ERROR;
+		p = *t_none;
+	}
 	return p->saveprops_legacy(stream);
 }
 

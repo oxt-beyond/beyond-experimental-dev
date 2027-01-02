@@ -190,7 +190,7 @@ void OXTBinaryDecode::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 		t_result_count++;
     
 	OXTAutoValueRefArray t_results;
-	/* UNCHECKED */ t_results.New(t_result_count);
+	OXTMust(t_results.New(t_result_count));
     
     OXTFiltersEvalBinaryDecode(ctxt, *t_format, *t_data, *t_results, t_result_count, r_value . int_value);
     r_value . type = kOXTExecValueTypeInt;
@@ -212,7 +212,7 @@ void OXTBinaryDecode::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
                     return;
                 }
                 
-                /* UNCHECKED */ t_container.set_valueref(t_results[i]);
+                t_container.set_valueref(t_results[i]);
             }
             else
             {
@@ -264,7 +264,7 @@ void OXTBinaryEncode::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 	for (OXTParameter *p = t_params; p != nil; p = p->getnext())
 		t_value_count++;
     
-	/* UNCHECKED */ t_values.New(t_value_count);
+	OXTMust(t_values.New(t_value_count));
 	for (uindex_t i = 0; i < t_value_count; i++)
 	{
 		if (!t_params->eval(ctxt, t_values[i]))
@@ -1207,7 +1207,11 @@ void OXTUniEncode::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 	{
 		// Explicit language, source is a data ref
 		OXTAutoDataRef t_source;
-        /* UNCHECKED */ ctxt . ConvertToData(*t_source_valueref, &t_source);
+        if (!ctxt . ConvertToData(*t_source_valueref, &t_source))
+        {
+            ctxt . LegacyThrow(EE_UNIENCODE_BADSOURCE);
+            return;
+        }
 				
 		OXTFiltersEvalUniEncodeFromEncoding(ctxt, *t_source, *t_language, r_value . dataref_value);
         r_value . type = kOXTExecValueTypeDataRef;
@@ -1216,7 +1220,11 @@ void OXTUniEncode::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 	{
 		// No language, source encoding is native
 		OXTAutoStringRef t_source;
-		/* UNCHECKED */ ctxt . ConvertToString(*t_source_valueref, &t_source);
+		if (!ctxt . ConvertToString(*t_source_valueref, &t_source))
+		{
+			ctxt . LegacyThrow(EE_UNIENCODE_BADSOURCE);
+			return;
+		}
 		
 		OXTFiltersEvalUniEncodeFromNative(ctxt, *t_source, r_value . dataref_value);
         r_value . type = kOXTExecValueTypeDataRef;
@@ -1379,16 +1387,13 @@ OXTMCISendString::~OXTMCISendString()
 
 Parse_stat OXTMCISendString::parse(OXTScriptPoint &sp, Boolean the)
 {
-	if (!the)
+	// OXT-Beyond: "the mciSendString" was taken without a command, and ended the engine.
+	// It is "the mciSendString of" a command now, as with other functions of one parameter.
+	if (get1param(sp, &string, the) != PS_NORMAL)
 	{
-		if (get1param(sp, &string, the) != PS_NORMAL)
-		{
-			sp.adderror(PE_MCISENDSTRING_BADPARAM);
-			return PS_ERROR;
-		}
+		sp.adderror(PE_MCISENDSTRING_BADPARAM);
+		return PS_ERROR;
 	}
-	else
-		initpoint(sp);
 	return PS_NORMAL;
 }
 
@@ -1451,7 +1456,7 @@ void OXTQueryRegistry::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 	if (!ctxt.HasError())
 	{
         if (type != NULL)
-            /* UNCHECKED */ t_container.set_valueref(*t_type);
+            t_container.set_valueref(*t_type);
 	}
 }
 

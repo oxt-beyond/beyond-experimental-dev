@@ -621,7 +621,7 @@ public class Engine extends View implements EngineApi
 					{
 						// handle string of chars
 						CharSequence t_chars = key.getCharacters();
-						for (int i = 0; i < t_chars.length(); i++)
+						for (int i = 0; t_chars != null && i < t_chars.length(); i++)
 							handleKey(t_key_code, t_chars.charAt(i));
 					}
 					else
@@ -1380,7 +1380,9 @@ public class Engine extends View implements EngineApi
 
 	private String rectToString(int left, int top, int right, int bottom)
 	{
-		return String.format("%d,%d,%d,%d", left, top, right, bottom);
+		// OXT-Beyond: (not String.format, which writes a number as the phone's
+		// language does. The engine does not read Arabic digits, for one)
+		return left + "," + top + "," + right + "," + bottom;
 	}
 
 	private String rectToString(Rect t_rect)
@@ -1742,6 +1744,11 @@ public class Engine extends View implements EngineApi
 	{
 		// Log.i(TAG, "onSizeChanged({" + w + "x" + h + "}, {" + oldw + ", " + oldh + "})");
 		
+		// OXT-Beyond: a window that is being put away. There is no picture without a size, and Android
+		// ended the app that asked for one: the stack keeps what it has until there is room again
+		if (w <= 0 || h <= 0)
+			return;
+		
 		Rect t_rect;
 		t_rect = null;
 		
@@ -1976,9 +1983,16 @@ public class Engine extends View implements EngineApi
         return m_network_module.postURL(p_id, p_url, p_headers, p_post_data);
 	}
 
+	// (LiveCode's engine calls this one. For it a put is over when all is sent)
 	public boolean putURL(int p_id, String p_url, String p_headers, byte[] p_send_data)
 	{
         return m_network_module.putURL(p_id, p_url, p_headers, p_send_data);
+	}
+
+	// OXT-Beyond: the same, but it is over when the server has answered, and what that refuses is an error
+	public boolean putURLAndWait(int p_id, String p_url, String p_headers, byte[] p_send_data)
+	{
+        return m_network_module.putURL(p_id, p_url, p_headers, p_send_data, true);
 	}
 
     public void onUrlDidStart(int p_id)
@@ -2025,15 +2039,22 @@ public class Engine extends View implements EngineApi
 
 	////////
 
+	// (LiveCode's engine calls this one, and does not ask)
 	public void launchUrl(String p_url)
+	{
+		tryLaunchUrl(p_url);
+	}
+
+	// OXT-Beyond: false if no app opens it
+	public boolean tryLaunchUrl(String p_url)
 	{
 		String t_type = null;
         Uri t_uri;
 		if (p_url.startsWith("file:") || p_url.startsWith("binfile:"))
 		{
-			try
+			try (InputStream t_file = new URL(p_url).openStream())
 			{
-				t_type = URLConnection.guessContentTypeFromStream(new URL(p_url).openStream());
+				t_type = URLConnection.guessContentTypeFromStream(t_file);
 			}
 			catch (IOException e)
 			{
@@ -2051,6 +2072,9 @@ public class Engine extends View implements EngineApi
             // for sharing files with other apps. They need to be replaced with "content://" URI and
             // use a FileProvider instead
             t_uri = FileProvider.getProvider(getContext()).addPath(t_path, t_path, t_type, false, ParcelFileDescriptor.MODE_READ_ONLY);
+            // OXT-Beyond: (a file that there is not has no address)
+            if (t_uri == null)
+                return false;
 		}
         else
         {
@@ -2065,7 +2089,17 @@ public class Engine extends View implements EngineApi
 			t_view_intent.setData(t_uri);
         
         t_view_intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-		((LiveCodeActivity)getContext()).startActivityForResult(t_view_intent, LAUNCHURL_RESULT);
+		try
+		{
+			((LiveCodeActivity)getContext()).startActivityForResult(t_view_intent, LAUNCHURL_RESULT);
+		}
+		// (Or there is one, which this app may not start)
+		catch (RuntimeException e)
+		{
+			Log.w(TAG, "no app opens " + p_url, e);
+			return false;
+		}
+		return true;
 	}
 
 	public void onLaunchUrlResult(int resultCode, Intent data)
@@ -2523,23 +2557,49 @@ public class Engine extends View implements EngineApi
         // OXT-Beyond: to read the file too, which Android has allowed the camera by
         // itself so far, and stops to after Android 17
 		t_image_capture.setFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-		t_activity.startActivityForResult(t_image_capture, IMAGE_RESULT);
+		startPhotoActivity(t_image_capture);
 	}
 
 	public void showLibrary()
 	{
 		Intent t_get_content = new Intent(Intent.ACTION_GET_CONTENT);
 		t_get_content.setType("image/*");
-		((LiveCodeActivity)getContext()).startActivityForResult(t_get_content, IMAGE_RESULT);
+		startPhotoActivity(t_get_content);
+	}
+
+	// OXT-Beyond: Android throws where no app takes or has photos, and the engine forgets what was
+	// thrown: mobilePickPhoto waited for ever. It says now what it says of a source that there is not
+	private void startPhotoActivity(Intent p_intent)
+	{
+		try
+		{
+			((LiveCodeActivity)getContext()).startActivityForResult(p_intent, IMAGE_RESULT);
+		}
+		catch (RuntimeException e)
+		{
+			Log.e("revandroid", "no app for " + p_intent, e);
+			forgetCameraFile();
+			doPhotoPickerError("source not available");
+		}
+	}
+
+	// OXT-Beyond: the file for the camera's picture is there for that one picture. It stayed when the
+	// user canceled, and the next picture from the library was read from that file, which is empty
+	private void forgetCameraFile()
+	{
+		if (m_temp_image_file == null)
+			return;
+		FileProvider.getProvider(getContext()).removePath(m_temp_image_file.getPath());
+		m_temp_image_file = null;
 	}
 
 	private void onImageResult(int resultCode, Intent data)
 	{
-		if (resultCode == Activity.RESULT_CANCELED)
+		if (resultCode != Activity.RESULT_OK)
 		{
 			doPhotoPickerCanceled();
 		}
-		else if (resultCode == Activity.RESULT_OK)
+		else
 		{
 			try
 			{
@@ -2648,16 +2708,13 @@ public class Engine extends View implements EngineApi
 				t_in.close();
 				t_out.close();
 			}
-			catch (Exception e)
+			// OXT-Beyond: also when it is too large for the memory, which ended the app
+			catch (Exception | OutOfMemoryError e)
 			{
 				doPhotoPickerError("error: could not get image data");
 			}
-			if (m_temp_image_file != null)
-			{
-				FileProvider.getProvider(getContext()).removePath(m_temp_image_file.getPath());
-				m_temp_image_file = null;
-			}
 		}
+		forgetCameraFile();
 		if (m_wake_on_event)
 			doProcess(false);
 	}
@@ -2702,12 +2759,14 @@ public class Engine extends View implements EngineApi
 
 	public void sendEmail()
 	{
-		((LiveCodeActivity)getContext()).startActivityForResult(m_email.createIntent(), EMAIL_RESULT);
+		startActivityOrCancel(m_email.createIntent(), EMAIL_RESULT);
 	}
 
 	private void onEmailResult(int resultCode, Intent data)
 	{
-		m_email.cleanupAttachments(getContext());
+		// OXT-Beyond: (there is none when Android has started the app anew since)
+		if (m_email != null)
+			m_email.cleanupAttachments(getContext());
 
 		if (resultCode == Activity.RESULT_CANCELED)
 		{
@@ -2801,7 +2860,8 @@ public class Engine extends View implements EngineApi
             case GOOGLE_BILLING_RESULT:
             case SAMSUNG_BILLING_RESULT:
             case SAMSUNG_ACCOUNT_CERTIFICATION_RESULT:
-                mBillingProvider.onActivityResult(requestCode, resultCode, data);
+                if (mBillingProvider != null)
+                    mBillingProvider.onActivityResult(requestCode, resultCode, data);
                 break;
 			default:
 				break;
@@ -3134,7 +3194,7 @@ public class Engine extends View implements EngineApi
     public void composeTextMessage(String p_recipients, String p_body)
 	{
         Intent t_intent = m_text_messaging_module.composeTextMessage(p_recipients, p_body);
-        ((LiveCodeActivity)getContext()).startActivityForResult(t_intent, TEXT_RESULT);
+        startActivityOrCancel(t_intent, TEXT_RESULT);
     }
 
     private void onTextResult(int resultCode, Intent data)
@@ -3231,129 +3291,92 @@ public class Engine extends View implements EngineApi
         m_contact_module.findContact (p_contact_name);
     }   
     
+    // OXT-Beyond: what is in a column of what another app has given back, or null. An app may say that
+    // all went well and name nothing, or what this app may not read, or what is gone: each of that
+    // ended this app
+    private String readResult(Intent p_data, String p_column)
+    {
+        Uri t_uri = p_data == null ? null : p_data.getData();
+        if (t_uri == null)
+            return null;
+        try (Cursor t_cursor = getContext().getContentResolver().query(t_uri, null, null, null, null))
+        {
+            if (t_cursor != null && t_cursor.moveToFirst())
+            {
+                int t_column = t_cursor.getColumnIndex(p_column);
+                if (t_column >= 0)
+                    return t_cursor.getString(t_column);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            Log.w("revandroid", "can't read " + t_uri, e);
+        }
+        return null;
+    }
+
+    // The id of the calendar event that another app has given back, or empty. (The address of what may
+    // not be read ends with it)
+    private String eventOfResult(Intent p_data)
+    {
+        String t_id = readResult(p_data, BaseColumns._ID);
+        if (t_id == null && p_data != null && p_data.getData() != null)
+            t_id = p_data.getData().getLastPathSegment();
+        return t_id != null && TextUtils.isDigitsOnly(t_id) ? t_id : "";
+    }
+
+    // ...and of the contact, or 0
+    private int contactOfResult(Intent p_data)
+    {
+        try
+        {
+            return Integer.parseInt(eventOfResult(p_data));
+        }
+        catch (NumberFormatException e)
+        {
+            return 0;
+        }
+    }
+
     private void onPickContactResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onPickContact Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "pickContact Okay");
-            Uri t_data = data.getData();
-            int t_selected_contact = 0;
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_contact = t_database_cursor.getInt(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "pickContact Okay1 : " + t_selected_contact);                
-            }
-			doPickContactDone(t_selected_contact);
-		}
-		else
-        {
-            Log.i("revandroid", "pickContact Canceled");
-			doPickContactCanceled(0);
-		}
-		if (m_wake_on_event)
-        {
+            doPickContactDone(contactOfResult(data));
+        else
+            doPickContactCanceled(0);
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
-       
+    }
+
     private void onUpdateContactResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onUpdateContact Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "updateContact Okay");
-            Uri t_data = data.getData();
-            int t_selected_contact = 0;
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_contact = t_database_cursor.getInt(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "updateContact Okay1 : " + t_selected_contact);                
-            }
-			doUpdateContactDone(t_selected_contact);
-		}
-		else
-        {
-            Log.i("revandroid", "updateContact Canceled");
-			doUpdateContactCanceled(0);
-		}
-		if (m_wake_on_event)
-        {
+            doUpdateContactDone(contactOfResult(data));
+        else
+            doUpdateContactCanceled(0);
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
+    }
 
     private void onCreateContactResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onCreateContact Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "createContact Okay");
-            Uri t_data = data.getData();
-            int t_selected_contact = 0;
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_contact = t_database_cursor.getInt(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "createContact Okay1 : " + t_selected_contact);                
-            }
-			doCreateContactDone(t_selected_contact);
-        }
-		else
-        {
-            Log.i("revandroid", "createContact Canceled");
-			doCreateContactCanceled(0);
-		}
-		if (m_wake_on_event)
-        {
+            doCreateContactDone(contactOfResult(data));
+        else
+            doCreateContactCanceled(0);
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
+    }
 
     private void onShowContactResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onShowContact Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "showContact Okay");
-            Uri t_data = data.getData();
-            int t_selected_contact = 0;
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_contact = t_database_cursor.getInt(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "showContact Okay1 : " + t_selected_contact);                
-            }
-			doShowContactDone(t_selected_contact);
-        }
-		else
-        {
-            Log.i("revandroid", "showContact Canceled");
-			doShowContactCanceled(0);
-		}
-		if (m_wake_on_event)
-        {
+            doShowContactDone(contactOfResult(data));
+        else
+            doShowContactCanceled(0);
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
+    }
 
     ////////////////////////////////////////////////////////////////////////////////
     
@@ -3371,97 +3394,34 @@ public class Engine extends View implements EngineApi
     }
     
     private void onCreateCalendarEventResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onCreateCalendarEvent Called with resultCode: " + resultCode);
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "createCalendarEvent Okay");
-            Uri t_data = data.getData();
-            String t_selected_calendar_event = "";
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_calendar_event = t_database_cursor.getString(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "createCalendarEvent Okay1 : " + t_selected_calendar_event);                
-            }
-			doCreateCalendarEventDone(t_selected_calendar_event);
-        }
-		else
-        {
-            Log.i("revandroid", "createCalendarEvent Canceled");
-			doCreateCalendarEventCanceled("");
-		}
-		if (m_wake_on_event)
-        {
+            doCreateCalendarEventDone(eventOfResult(data));
+        else
+            doCreateCalendarEventCanceled("");
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
+    }
 
     private void onUpdateCalendarEventResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onUpdateCalendaaEvent Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "updateCalendarEvent Okay");
-            Uri t_data = data.getData();
-            String t_selected_calendar_event = "";
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_calendar_event = t_database_cursor.getString(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "updateCalendarEvent Okay1 : " + t_selected_calendar_event);                
-            }
-			doUpdateCalendarEventDone(t_selected_calendar_event);
-		}
-		else
-        {
-            Log.i("revandroid", "updateCalendarEvent Canceled");
-			doUpdateCalendarEventCanceled("");
-		}
-		if (m_wake_on_event)
-        {
+            doUpdateCalendarEventDone(eventOfResult(data));
+        else
+            doUpdateCalendarEventCanceled("");
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
-    
+    }
+
     private void onShowCalendarEventResult(int resultCode, Intent data)
-	{
-        Log.i("revandroid", "onShowCalendarEvent Called");
+    {
         if (resultCode == Activity.RESULT_OK)
-		{
-            Log.i("revandroid", "showCalendarEvent Okay");
-            Uri t_data = data.getData();
-            String t_selected_calendar_event = "";
-            if (t_data != null)
-            {
-                Cursor t_database_cursor = ((LiveCodeActivity)getContext()).getContentResolver().query(t_data, null, null, null, null);
-                if (t_database_cursor != null)
-                {
-                    t_database_cursor.moveToFirst();
-                    t_selected_calendar_event = t_database_cursor.getString(t_database_cursor.getColumnIndex(ContactsContract.Contacts._ID)); 
-                }
-                Log.i("revandroid", "showCalendarEvent Okay1 : " + t_selected_calendar_event);                
-            }
-			doShowCalendarEventDone(t_selected_calendar_event);
-        }
-		else
-        {
-            Log.i("revandroid", "showCalendarEvent Canceled");
-			doShowCalendarEventCanceled("");
-		}
-		if (m_wake_on_event)
-        {
+            doShowCalendarEventDone(eventOfResult(data));
+        else
+            doShowCalendarEventCanceled("");
+        if (m_wake_on_event)
             doProcess(false);
-        }
-	}
+    }
     // <- TO BE EXTENDED FOR IPA LEVEL 14
     
     ////////////////////////////////////////////////////////////////////////////////
@@ -3689,11 +3649,20 @@ public class Engine extends View implements EngineApi
 			}
 			
 			// IM-2015-08-04: [[ Bug 15684 ]] Retrieve Intent extra data.
-			Bundle t_extras;
-			t_extras = t_intent.getExtras();
+			// OXT-Beyond: another app can put in what is not known here, and can't be read. Then there
+			// are no extras, where there was nothing at all
+			try
+			{
+				Bundle t_extras;
+				t_extras = t_intent.getExtras();
 			
-			if (t_extras != null && !t_extras.isEmpty())
-				t_data.put("extras", bundleToMap(t_extras));
+				if (t_extras != null && !t_extras.isEmpty())
+					t_data.put("extras", bundleToMap(t_extras));
+			}
+			catch (RuntimeException e)
+			{
+				Log.w(TAG, "can't read the extras", e);
+			}
 		}
 		
 		return t_data;
@@ -3817,6 +3786,9 @@ public class Engine extends View implements EngineApi
 
 	public void onDestroy()
 	{
+		// OXT-Beyond: no answer comes for runActivity any more, and doDestroy returns when the
+		// engine has finished: it is as if the user had canceled
+		m_pending_activity_running = false;
 		doDestroy();
         // PM-2014-04-03: [[Bug 12116]] Avoid a NullPointerException is in-app purchasing is not used
         if (mBillingProvider != null)
@@ -4036,36 +4008,16 @@ public class Engine extends View implements EngineApi
         Log.i("revandroid", "MIME type: " + p_media_types);
         t_media_pick_intent.setType (p_media_types);
         Intent t_chooser = Intent.createChooser (t_media_pick_intent, "");
-        ((LiveCodeActivity)getContext()).startActivityForResult (t_chooser,MEDIA_RESULT);
+        startActivityOrCancel(t_chooser, MEDIA_RESULT);
     }
 
     private void onMediaResult(int resultCode, Intent data)
 	{
         if (resultCode == Activity.RESULT_OK)
 		{
-            Uri t_data = data.getData();
-            String t_path = "";
-            if (t_data != null)
-            {
-                Cursor t_cursor = null;
-                try
-                {
-                    t_cursor = ((LiveCodeActivity) getContext())
-                        .getContentResolver()
-                        .query(t_data, null, null, null, null);
-                }
-                catch (SecurityException e) {}
-
-                if (t_cursor != null)
-                {
-                    t_cursor.moveToFirst();
-                    int t_index = t_cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATA);
-                    if (t_index > 0)
-                        t_path = t_cursor.getString(t_index);
-                }
-                Log.i("revandroid", "onMediaResult picked path: " + t_path);
-            }
-			doMediaDone(t_path);
+            String t_path = readResult(data, MediaStore.Images.ImageColumns.DATA);
+            Log.i("revandroid", "onMediaResult picked path: " + t_path);
+            doMediaDone(t_path != null ? t_path : "");
 		}
 		else
         {
@@ -4166,13 +4118,16 @@ public class Engine extends View implements EngineApi
         if (p_host_name == null || p_host_name . isEmpty() || p_cert_host_name == null || p_cert_host_name . isEmpty())
             return false;
 
-        p_host_name = p_host_name . toLowerCase();
-        p_cert_host_name = p_cert_host_name . toLowerCase();
+        // OXT-Beyond: (the same letters whatever the phone's language: the small
+        // letter of "I" is another one in Turkish)
+        p_host_name = p_host_name . toLowerCase(Locale.ROOT);
+        p_cert_host_name = p_cert_host_name . toLowerCase(Locale.ROOT);
         
         if (!p_cert_host_name . contains("*"))
             return p_host_name . equals(p_cert_host_name);
 
-        if (p_cert_host_name . startsWith("*.") && p_host_name . regionMatches(0, p_cert_host_name, 2, p_cert_host_name . length() - 2))
+        // OXT-Beyond: (a name for all of a domain's hosts is for the domain as well)
+        if (p_cert_host_name . startsWith("*.") && p_host_name . equals(p_cert_host_name . substring(2)))
             return true;
         
         String t_cert_host_name_prefix;
@@ -4312,7 +4267,16 @@ public class Engine extends View implements EngineApi
 		m_pending_activity_running = true;
 		
 		// Run the activity.
-		((LiveCodeActivity)getContext()) . startActivityForResult(p_intent, RUN_ACTIVITY_RESULT);
+		// OXT-Beyond: when it can't be, none is running, and the next call can run another
+		try
+		{
+			((LiveCodeActivity)getContext()) . startActivityForResult(p_intent, RUN_ACTIVITY_RESULT);
+		}
+		catch (RuntimeException e)
+		{
+			m_pending_activity_running = false;
+			throw e;
+		}
 		
 		// Wait until the activity returns.
 		while(m_pending_activity_running)
@@ -4346,6 +4310,28 @@ public class Engine extends View implements EngineApi
 			doProcess(false);
 	}
 
+	// OXT-Beyond: starts another app for what a script asks of the user, and waits for
+	// (onActivityResult). Android throws where no app does it, or this one may not start it, and the
+	// engine forgets what was thrown: the script waited for ever. It is now as if the user had
+	// canceled
+	void startActivityOrCancel(Intent p_intent, final int p_request)
+	{
+		try
+		{
+			((LiveCodeActivity)getContext()).startActivityForResult(p_intent, p_request);
+		}
+		catch (RuntimeException e)
+		{
+			Log.e("revandroid", "no app for " + p_intent, e);
+			post(new Runnable() {
+				public void run()
+				{
+					onActivityResult(p_request, Activity.RESULT_CANCELED, null);
+				}
+			});
+		}
+	}
+
     ////////////////////////////////////////////////////////////////////////////////
 
     public interface ServiceListener
@@ -4358,8 +4344,8 @@ public class Engine extends View implements EngineApi
     ArrayList<ServiceListener> m_running_services = null;
     ArrayList<ServiceListener> m_pending_services = null;
     
-    // OXT-Beyond: there is no list until a service was started, and none again once
-    // it has finished
+    // OXT-Beyond: there is no list until a service was started, and none of the running
+    // ones again once it has finished
     private boolean serviceListIsEmpty(ArrayList<ServiceListener> p_list)
     {
         return p_list == null || p_list.isEmpty();
@@ -4381,15 +4367,24 @@ public class Engine extends View implements EngineApi
     
     public void startService(ServiceListener p_listener)
     {
-        if (m_running_services == null)
-        {
+        // OXT-Beyond: one that waits already, for a service that has not started yet,
+        // goes on waiting. (Nobody waits when Android refuses the service, as it does
+        // on Android 8 and newer while the app is not on the screen)
+        if (m_pending_services == null)
             m_pending_services = new ArrayList<ServiceListener>();
-        }
         
         m_pending_services.add(p_listener);
         
         Intent t_service = new Intent(getContext(), getServiceClass());
-        getContext().startService(t_service);
+        try
+        {
+            getContext().startService(t_service);
+        }
+        catch (RuntimeException e)
+        {
+            m_pending_services.remove(m_pending_services.size() - 1);
+            throw e;
+        }
     }
     
     public void stopService(ServiceListener p_listener)
@@ -4447,8 +4442,9 @@ public class Engine extends View implements EngineApi
     
     public void handleFinishService(Context p_service_context)
     {
-        m_pending_services = null;
-        
+        // OXT-Beyond: Android ends a service only after the script that stopped it has
+        // gone on, which may have started it again since. Then another one starts after
+        // this has ended, and who waits for it stays in the list
         while(!serviceListIsEmpty(m_running_services))
         {
             m_running_services.get(0).onFinish(p_service_context);

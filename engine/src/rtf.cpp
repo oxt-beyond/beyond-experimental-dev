@@ -118,10 +118,13 @@ static char *CStringAppend(char *p_string, uint1 p_char)
 	t_new_length = p_string == NULL ? 1 : OXTCStringLength(p_string) + 1;
 	
 	char *t_new_string;
-	t_new_string = (char *)realloc(p_string, t_new_length + 1);
-	if (t_new_string == NULL)
+	if (!OXTMemoryReallocate(p_string, t_new_length + 1, t_new_string))
+	{
+		// (Nobody else has the one before any more)
+		free(p_string);
 		return NULL;
-		
+	}
+
 	t_new_string[t_new_length - 1] = p_char;
 	t_new_string[t_new_length] = '\0';
 	
@@ -196,7 +199,7 @@ RTFReader::RTFReader(void)
 	m_list_style = kOXTTextListStyleNone;
 	m_list_level = 0;
 
-	m_field_inst = nil;
+	m_line_metadata = nil;
 
 	m_attributes_changed = false;
 	m_attributes . foreground_color = 0xffffffff;
@@ -225,8 +228,7 @@ RTFReader::~RTFReader(void)
 
 	if (m_font_name != NULL)
 		free(m_font_name);
-	if (m_field_inst != NULL)
-		free(m_field_inst);
+	OXTValueRelease(m_line_metadata);
 }
 
 void RTFReader::SetConverter(OXTTextConvertCallback p_writer, void *p_context)
@@ -247,6 +249,13 @@ RTFStatus RTFReader::Process(const char *p_input, uint4 p_input_length)
 	t_status = Parse();
 	if (t_status == kRTFStatusSuccess)
 		t_status = Flush(true);
+
+	// OXT-Beyond: a last line that has metadata is there without any text too
+	if (t_status == kRTFStatusSuccess && m_needs_paragraph && m_line_metadata != nil)
+	{
+		m_needs_paragraph = false;
+		t_status = Paragraph();
+	}
 
 	return t_status;
 }
@@ -315,6 +324,9 @@ RTFStatus RTFReader::Parse(void)
 			bool t_was_field;
 			t_was_field = m_state . GetDestination() == kRTFDestinationFldInst;
 
+			bool t_was_line_metadata;
+			t_was_line_metadata = m_state . GetDestination() == kRTFDestinationLineMetadata;
+
 			// MW-2014-01-08: [[ Bug 11627 ]] If the paragraph attributes have changed then
 			//   force a flush so that a new paragraph with said attributes is created. [ This
 			//   isn't 100% correct from my reading of the RTF Spec - really paragraph attrs
@@ -322,9 +334,10 @@ RTFStatus RTFReader::Parse(void)
 			//   before the first text is emitted - however due to the way LiveCode and Word Processors
 			//   generate RTF, this at least makes things roundtrip ].
 			if (m_state . HasParagraphChanged())
-				Flush(true);
+				t_status = Flush(true);
 
-			t_status = m_state . Restore();
+			if (t_status == kRTFStatusSuccess)
+				t_status = m_state . Restore();
 
 			if (t_was_list)
 			{
@@ -340,7 +353,13 @@ RTFStatus RTFReader::Parse(void)
 			}
 			else if (t_was_field && m_state . GetDestination() != kRTFDestinationFldInst)
 			{
-				ProcessField();
+				if (t_status == kRTFStatusSuccess)
+					t_status = ProcessField();
+			}
+			else if (t_was_line_metadata && m_state . GetDestination() != kRTFDestinationLineMetadata)
+			{
+				if (t_status == kRTFStatusSuccess)
+					t_status = ProcessLineMetadata();
 			}
 
 			m_attributes_changed = true;
@@ -372,6 +391,8 @@ RTFStatus RTFReader::Parse(void)
 				m_state . SetDestination(kRTFDestinationListOverrideTable);
 			else if (t_token == kRTFTokenFldInst)
 				m_state . SetDestination(kRTFDestinationFldInst);
+			else if (t_token == kRTFTokenLineMetadata)
+				m_state . SetDestination(kRTFDestinationLineMetadata);
 		break;
 		
 		case kRTFDestinationNormal:
@@ -417,7 +438,11 @@ RTFStatus RTFReader::Parse(void)
 		break;
 
 		case kRTFDestinationFldInst:
-			t_status = ParseFldInst(t_token, t_value);
+			t_status = ParseFldInst(t_token, t_value, m_field_inst);
+		break;
+
+		case kRTFDestinationLineMetadata:
+			t_status = ParseFldInst(t_token, t_value, m_line_metadata_text);
 		break;
 		}
 	}
@@ -678,6 +703,217 @@ RTFStatus RTFReader::ParseToken(RTFToken& r_token, int4& r_parameter)
 	return t_status;
 }
 
+// OXT-Beyond: a line ends. What was read is written, and a paragraph ends if one waits to
+RTFStatus RTFReader::EndLine(void)
+{
+	RTFStatus t_status;
+	t_status = Flush(true);
+	if (t_status == kRTFStatusSuccess)
+	{
+		if (m_needs_paragraph)
+			t_status = Paragraph();
+		m_needs_paragraph = true;
+	}
+	return t_status;
+}
+
+// OXT-Beyond: when a cell of a table came before, a tab goes between it and what comes now
+RTFStatus RTFReader::EndCell(void)
+{
+	if (!m_table_cell)
+		return kRTFStatusSuccess;
+
+	m_table_cell = false;
+	return m_text . Output(9, kOXTTextEncodingUTF16);
+}
+
+RTFStatus RTFReader::WriteChar(int p_char, OXTTextEncoding p_encoding)
+{
+	RTFStatus t_status;
+	t_status = EndCell();
+	if (t_status == kRTFStatusSuccess && m_attributes_changed)
+		t_status = Flush();
+	if (t_status == kRTFStatusSuccess)
+		t_status = m_text . Output(p_char, p_encoding);
+	return t_status;
+}
+
+RTFStatus RTFReader::WriteUnicodeChar(int4 p_value)
+{
+	// MW-2014-03-14: [[ Bug 11771 ]] On Mac, HTML on the clipboard is translated
+	//   to RTF with LINE SEPARATOR instead of BR. So map both LINE SEPARATOR and
+	//   PARAGRAPH SEPARATOR to a new paragraph marker. (This is consistent with the
+	//   handling of newline and other related markers in the RTF and means
+	//   scripts won't get tripped up).
+	RTFStatus t_status;
+	if ((p_value & 0xFFFF) == 0x2028 || (p_value & 0xFFFF) == 0x2029)
+	{
+		t_status = EndCell();
+		if (t_status == kRTFStatusSuccess)
+			t_status = EndLine();
+	}
+	else
+		t_status = WriteChar(p_value & 0xFFFF, kOXTTextEncodingUTF16);
+
+	// OXT-Beyond: what stands for the character in a reader without
+	// Unicode follows a separator too. It was taken for text.
+	if (t_status == kRTFStatusSuccess)
+		m_input_skip_count = m_state . GetUnicodeSkip();
+	return t_status;
+}
+
+void RTFReader::ChangeFont(int4 p_value)
+{
+	static struct { int charset; OXTTextEncoding encoding; } s_charset_mapping[] =
+	{
+		{ ANSI_CHARSET, kOXTTextEncodingWindows1252 },
+		{ SYMBOL_CHARSET, kOXTTextEncodingSymbol },
+		{ MAC_CHARSET , kOXTTextEncodingMacRoman },
+		{ SHIFTJIS_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 932) },
+		{ HANGEUL_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 949) },
+		{ JOHAB_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1361) },
+		{ GB2312_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 936) },
+		{ CHINESEBIG5_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 950) },
+		{ GREEK_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1253) },
+		{ TURKISH_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1254) },
+		{ VIETNAMESE_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1258) },
+		{ HEBREW_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1255) },
+		{ ARABIC_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1256) },
+		{ BALTIC_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1257) },
+		{ RUSSIAN_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1251) },
+		{ THAI_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 874) },
+		{ EASTEUROPE_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1250) },
+		{ /* PC437_CHARSET */ 254, OXTTextEncoding(kOXTTextEncodingWindowsNative + 437) },
+		{ -1, kOXTTextEncodingUndefined }
+	};
+
+	const char *t_new_font;
+	t_new_font = m_fonts . GetName(p_value);
+
+	uint4 t_new_charset;
+	t_new_charset = m_fonts . GetCharset(p_value);
+
+	OXTTextEncoding t_new_encoding;
+	if (t_new_charset == DEFAULT_CHARSET)
+		t_new_encoding = m_default_text_encoding;
+	else
+	{
+		uint4 t_charset_index;
+		for(t_charset_index = 0; s_charset_mapping[t_charset_index] . charset != -1; ++t_charset_index)
+			if (s_charset_mapping[t_charset_index] . charset == (int)t_new_charset)
+				break;
+		t_new_encoding = s_charset_mapping[t_charset_index] . encoding;
+	}
+
+	m_state . SetTextEncoding(t_new_encoding);
+	m_state . SetFontName(t_new_font);
+	m_attributes_changed = true;
+}
+
+void RTFReader::ChangeFontStyle(RTFToken p_token, bool p_turn_off)
+{
+	bool t_turn_off;
+	t_turn_off = p_turn_off;
+
+	RTFFontStyle t_mask = 0;
+	if (p_token == kRTFTokenBold)
+		t_mask = kRTFFontStyleBold;
+	else if (p_token == kRTFTokenItalic)
+		t_mask = kRTFFontStyleItalic;
+	else if (p_token == kRTFTokenUnderline)
+		t_mask = kRTFFontStyleUnderline;
+	else if (p_token == kRTFTokenNoUnderline)
+	{
+		t_mask = kRTFFontStyleUnderline;
+		t_turn_off = true;
+	}
+	else if (p_token == kRTFTokenStrikethrough)
+		t_mask = kRTFFontStyleStrikethrough;
+	else if (p_token == kRTFTokenSuperscript)
+		t_mask = kRTFFontStyleSuperscript;
+	else if (p_token == kRTFTokenSubscript)
+		t_mask = kRTFFontStyleSubscript;
+	else if (p_token == kRTFTokenNoSuperSub)
+	{
+		t_mask = kRTFFontStyleSuperscript | kRTFFontStyleSubscript;
+		t_turn_off = true;
+	}
+
+	RTFFontStyle t_new_style;
+	t_new_style = m_state . GetFontStyle();
+
+	// OXT-Beyond: text is either above the line or below it: each of the
+	// two ends the other.
+	if (!t_turn_off && (p_token == kRTFTokenSuperscript || p_token == kRTFTokenSubscript))
+		t_new_style &= ~(kRTFFontStyleSuperscript | kRTFFontStyleSubscript);
+
+	if (t_turn_off)
+		t_new_style &= ~t_mask;
+	else
+		t_new_style |= t_mask;
+
+	m_state . SetFontStyle(t_new_style);
+	m_attributes_changed = true;
+}
+
+void RTFReader::ResetParagraphStyle(void)
+{
+	// MW-2012-03-14: [[ RtfParaStyles ]] Reset all the paragraph styles to defaults.
+	m_state . SetListStyle(kOXTTextListStyleNone);
+	m_state . SetListLevel(0);
+	m_state . SetListIndex(0);
+	m_state . SetBorderWidth(0);
+	m_state . SetPadding(0);
+	m_state . SetBorderSpace(0);
+	m_state . SetFirstIndent(0);
+	m_state . SetLeftIndent(0);
+	m_state . SetRightIndent(0);
+	m_state . SetSpaceAbove(0);
+	m_state . SetSpaceBelow(0);
+	m_state . SetParagraphBackgroundColor(0xffffffff);
+	m_state . SetBorderColor(0xffffffff);
+		
+	// MW-2014-01-08: [[ Bug 11627 ]] Make sure the text alignment attribute is reset.
+	m_state . SetTextAlign(kOXTTextTextAlignLeft);
+}
+
+void RTFReader::SetParagraphStyle(RTFToken p_token, int4 p_value)
+{
+	switch(p_token)
+	{
+	case kRTFTokenParagraphBackgroundColor:
+		m_state . SetParagraphBackgroundColor(m_colors . Get(p_value));
+		break;
+	case kRTFTokenParagraphBorderWidth:
+		m_state . SetBorderWidth(p_value);
+		break;
+	case kRTFTokenParagraphBorderColor:
+		m_state . SetBorderColor(m_colors . Get(p_value));
+		break;
+	case kRTFTokenParagraphPadding:
+		m_state . SetPadding(p_value);
+		break;
+	case kRTFTokenParagraphBorderSpace:
+		m_state . SetBorderSpace(p_value);
+		break;
+	case kRTFTokenLeftIndent:
+		m_state . SetLeftIndent(p_value);
+		break;
+	case kRTFTokenRightIndent:
+		m_state . SetRightIndent(p_value);
+		break;
+	case kRTFTokenFirstIndent:
+		m_state . SetFirstIndent(p_value);
+		break;
+	case kRTFTokenSpaceAbove:
+		m_state . SetSpaceAbove(p_value);
+		break;
+	case kRTFTokenSpaceBelow:
+		m_state . SetSpaceBelow(p_value);
+		break;
+	}
+}
+
 RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 {
 	RTFStatus t_status;
@@ -761,52 +997,29 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 
 	case kRTFTokenNewLine:
 	case kRTFTokenParagraph:
-		t_status = Flush(true);
-		if (t_status == kRTFStatusSuccess)
+		t_status = EndLine();
+
+		// OXT-Beyond: the metadata was that of this line. (What \line parts is one
+		// paragraph, and both lines that come of it have its settings.)
+		if (t_token == kRTFTokenParagraph)
 		{
-			if (m_needs_paragraph)
-				Paragraph();
-			m_needs_paragraph = true;
+			OXTValueRelease(m_line_metadata);
+			m_line_metadata = nil;
 		}
 	break;
 
 	case kRTFTokenResetParagraphStyle:
-		// MW-2012-03-14: [[ RtfParaStyles ]] Reset all the paragraph styles to defaults.
-		m_state . SetListStyle(kOXTTextListStyleNone);
-		m_state . SetListLevel(0);
-		m_state . SetListIndex(0);
-		m_state . SetBorderWidth(0);
-		m_state . SetPadding(0);
-		m_state . SetFirstIndent(0);
-		m_state . SetLeftIndent(0);
-		m_state . SetRightIndent(0);
-		m_state . SetSpaceAbove(0);
-		m_state . SetSpaceBelow(0);
-		m_state . SetParagraphBackgroundColor(0xffffffff);
-		m_state . SetBorderColor(0xffffffff);
-			
-		// MW-2014-01-08: [[ Bug 11627 ]] Make sure the text alignment attribute is reset.
-		m_state . SetTextAlign(kOXTTextTextAlignLeft);
+		ResetParagraphStyle();
 		break;
 
 	case kRTFTokenRow:
 		m_table_cell = false;
 
-		t_status = Flush(true);
-		if (t_status == kRTFStatusSuccess)
-		{
-			if (m_needs_paragraph)
-				Paragraph();
-			m_needs_paragraph = true;
-		}
+		t_status = EndLine();
 	break;
 
 	case kRTFTokenCell:
-		if (m_table_cell)
-		{
-			m_table_cell = false;
-			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
-		}
+		t_status = EndCell();
 		if (t_status == kRTFStatusSuccess && m_attributes_changed)
 			t_status = Flush();
 		if (t_status == kRTFStatusSuccess)
@@ -838,52 +1051,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 
 	case kRTFTokenFont:
 		if (t_has_parameter)
-		{
-			static struct { int charset; OXTTextEncoding encoding; } s_charset_mapping[] =
-			{
-				{ ANSI_CHARSET, kOXTTextEncodingWindows1252 },
-				{ SYMBOL_CHARSET, kOXTTextEncodingSymbol },
-				{ MAC_CHARSET , kOXTTextEncodingMacRoman },
-				{ SHIFTJIS_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 932) },
-				{ HANGEUL_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 949) },
-				{ JOHAB_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1361) },
-				{ GB2312_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 936) },
-				{ CHINESEBIG5_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 950) },
-				{ GREEK_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1253) },
-				{ TURKISH_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1254) },
-				{ VIETNAMESE_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1258) },
-				{ HEBREW_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1255) },
-				{ ARABIC_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1256) },
-				{ BALTIC_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1257) },
-				{ RUSSIAN_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1251) },
-				{ THAI_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 874) },
-				{ EASTEUROPE_CHARSET, OXTTextEncoding(kOXTTextEncodingWindowsNative + 1250) },
-				{ /* PC437_CHARSET */ 254, OXTTextEncoding(kOXTTextEncodingWindowsNative + 437) },
-				{ -1, kOXTTextEncodingUndefined }
-			};
-
-			const char *t_new_font;
-			t_new_font = m_fonts . GetName(p_value);
-
-			uint4 t_new_charset;
-			t_new_charset = m_fonts . GetCharset(p_value);
-
-			OXTTextEncoding t_new_encoding;
-			if (t_new_charset == DEFAULT_CHARSET)
-				t_new_encoding = m_default_text_encoding;
-			else
-			{
-				uint4 t_charset_index;
-				for(t_charset_index = 0; s_charset_mapping[t_charset_index] . charset != -1; ++t_charset_index)
-					if (s_charset_mapping[t_charset_index] . charset == (int)t_new_charset)
-						break;
-				t_new_encoding = s_charset_mapping[t_charset_index] . encoding;
-			}
-
-			m_state . SetTextEncoding(t_new_encoding);
-			m_state . SetFontName(t_new_font);
-			m_attributes_changed = true;
-		}
+			ChangeFont(p_value);
 	break;
 
 	case kRTFTokenFontSize:
@@ -902,103 +1070,16 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 	case kRTFTokenSuperscript:
 	case kRTFTokenSubscript:
 	case kRTFTokenNoSuperSub:
-	{
-		bool t_turn_off;
-		t_turn_off = t_has_parameter && p_value == 0;
-
-		RTFFontStyle t_mask = 0;
-		if (t_token == kRTFTokenBold)
-			t_mask = kRTFFontStyleBold;
-		else if (t_token == kRTFTokenItalic)
-			t_mask = kRTFFontStyleItalic;
-		else if (t_token == kRTFTokenUnderline)
-			t_mask = kRTFFontStyleUnderline;
-		else if (t_token == kRTFTokenNoUnderline)
-		{
-			t_mask = kRTFFontStyleUnderline;
-			t_turn_off = true;
-		}
-		else if (t_token == kRTFTokenStrikethrough)
-			t_mask = kRTFFontStyleStrikethrough;
-		else if (t_token == kRTFTokenSuperscript)
-			t_mask = kRTFFontStyleSuperscript;
-		else if (t_token == kRTFTokenSubscript)
-			t_mask = kRTFFontStyleSubscript;
-		else if (t_token == kRTFTokenNoSuperSub)
-		{
-			t_mask = kRTFFontStyleSuperscript | kRTFFontStyleSubscript;
-			t_turn_off = true;
-		}
-
-		RTFFontStyle t_new_style;
-		t_new_style = m_state . GetFontStyle();
-
-		// OXT-Beyond: text is either above the line or below it: each of the
-		// two ends the other.
-		if (!t_turn_off && (t_token == kRTFTokenSuperscript || t_token == kRTFTokenSubscript))
-			t_new_style &= ~(kRTFFontStyleSuperscript | kRTFFontStyleSubscript);
-
-		if (t_turn_off)
-			t_new_style &= ~t_mask;
-		else
-			t_new_style |= t_mask;
-
-		m_state . SetFontStyle(t_new_style);
-		m_attributes_changed = true;
-	}
+		ChangeFontStyle(t_token, t_has_parameter && p_value == 0);
 	break;
 
 	case kRTFTokenTab:
-		if (t_status == kRTFStatusSuccess && m_table_cell)
-		{
-			m_table_cell = false;
-			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
-		}
-		if (m_attributes_changed)
-			t_status = Flush();
-		if (t_status == kRTFStatusSuccess)
-			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
+		t_status = WriteChar(9, kOXTTextEncodingUTF16);
 	break;
 
 	case kRTFTokenUnicode:
-	{
 		if (t_has_parameter)
-		{
-			if (t_status == kRTFStatusSuccess && m_table_cell)
-			{
-				m_table_cell = false;
-				t_status = m_text . Output(9, kOXTTextEncodingUTF16);
-			}
-			
-			// MW-2014-03-14: [[ Bug 11771 ]] On Mac, HTML on the clipboard is translated
-			//   to RTF with LINE SEPARATOR instead of BR. So map both LINE SEPARATOR and
-			//   PARAGRAPH SEPARATOR to a new paragraph marker. (This is consistent with the
-			//   handling of newline and other related markers in the RTF and means
-			//   scripts won't get tripped up).
-			if ((p_value & 0xFFFF) == 0x2028 || (p_value & 0xFFFF) == 0x2029)
-			{	
-				t_status = Flush(true);
-				if (t_status == kRTFStatusSuccess)
-				{
-					if (m_needs_paragraph)
-						Paragraph();
-					m_needs_paragraph = true;
-				}
-			}
-			else
-			{
-				if (m_attributes_changed)
-					t_status = Flush();
-				if (t_status == kRTFStatusSuccess)
-					t_status = m_text . Output(p_value & 0xFFFF, kOXTTextEncodingUTF16);
-			}
-
-			// OXT-Beyond: what stands for the character in a reader without
-			// Unicode follows a separator too. It was taken for text.
-			if (t_status == kRTFStatusSuccess)
-				m_input_skip_count = m_state . GetUnicodeSkip();
-		}
-	}
+			t_status = WriteUnicodeChar(p_value);
 	break;
 
 	case kRTFTokenCharacter:
@@ -1007,15 +1088,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 		t_encoding = m_state . GetTextEncoding();
 		if (t_encoding == kOXTTextEncodingUndefined)
 			t_encoding = m_default_text_encoding;
-		if (t_status == kRTFStatusSuccess && m_table_cell)
-		{
-			m_table_cell = false;
-			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
-		}
-		if (m_attributes_changed)
-			t_status = Flush();
-		if (t_status == kRTFStatusSuccess)
-			t_status = m_text . Output(p_value, t_encoding);
+		t_status = WriteChar(p_value, t_encoding);
 	}
 	break;
 
@@ -1050,40 +1123,17 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 
 	// MW-2012-03-14: [[ RtfParaStyles ]] Handle all the paragraph style tags.
 	case kRTFTokenParagraphBackgroundColor:
-		if (t_has_parameter)
-			m_state . SetParagraphBackgroundColor(m_colors . Get(p_value));
-		break;
 	case kRTFTokenParagraphBorderWidth:
-		if (t_has_parameter)
-			m_state . SetBorderWidth(p_value);
-		break;
 	case kRTFTokenParagraphBorderColor:
-		if (t_has_parameter)
-			m_state . SetBorderColor(m_colors . Get(p_value));
-		break;
 	case kRTFTokenParagraphPadding:
-		if (t_has_parameter)
-			m_state . SetPadding(p_value);
-		break;
+	case kRTFTokenParagraphBorderSpace:
 	case kRTFTokenLeftIndent:
-		if (t_has_parameter)
-			m_state . SetLeftIndent(p_value);
-		break;
 	case kRTFTokenRightIndent:
-		if (t_has_parameter)
-			m_state . SetRightIndent(p_value);
-		break;
 	case kRTFTokenFirstIndent:
-		if (t_has_parameter)
-			m_state . SetFirstIndent(p_value);
-		break;
 	case kRTFTokenSpaceAbove:
-		if (t_has_parameter)
-			m_state . SetSpaceAbove(p_value);
-		break;
 	case kRTFTokenSpaceBelow:
 		if (t_has_parameter)
-			m_state . SetSpaceBelow(p_value);
+			SetParagraphStyle(t_token, p_value);
 		break;
 	case kRTFTokenLeftJustify:
 		m_state . SetTextAlign(kOXTTextTextAlignLeft);
@@ -1154,7 +1204,9 @@ RTFStatus RTFReader::ParseFontTable(RTFToken p_token, int4 p_value)
 	return t_status;
 }
 
-RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value)
+// OXT-Beyond: the letters of a field's instruction were kept as the system's own bytes, which are
+// not always those of the document, and a letter that RTF writes as a number (\u) was left out.
+RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value, RTFText& x_text)
 {
 	RTFStatus t_status;
 	t_status = kRTFStatusSuccess;
@@ -1165,81 +1217,165 @@ RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value)
 			m_state . SetDestination(kRTFDestinationSkip);
 			break;
 
-		case kRTFTokenCharacter:
-			m_field_inst = CStringAppend(m_field_inst, p_value & 0xff);
-			if (m_field_inst == nil)
-				t_status = kRTFStatusNoMemory;
+		// These two say how the letters after them are written.
+		case kRTFTokenFont:
+		case kRTFTokenUnicodeSkip:
+			t_status = ParseDocument(p_token, p_value);
 			break;
+
+		case kRTFTokenUnicode:
+			if ((p_token & kRTFTokenHasParameter) != 0)
+			{
+				t_status = x_text . Output(p_value & 0xFFFF, kOXTTextEncodingUTF16);
+				if (t_status == kRTFStatusSuccess)
+					m_input_skip_count = m_state . GetUnicodeSkip();
+			}
+			break;
+
+		case kRTFTokenCharacter:
+		{
+			// (An instruction is not written in the letters of a font of symbols.)
+			OXTTextEncoding t_encoding;
+			t_encoding = m_state . GetTextEncoding();
+			if (t_encoding == kOXTTextEncodingUndefined || t_encoding == kOXTTextEncodingSymbol)
+				t_encoding = m_default_text_encoding;
+			t_status = x_text . Output(p_value, t_encoding);
+		}
+		break;
 	}
 
 	return t_status;
 }
 
-void RTFReader::ProcessField(void)
+// OXT-Beyond: find what stands in quotes at p_start of a field's instruction. Between them, a
+// backslash goes before a quote and before another backslash. Not every program knows that, and
+// if no quote is the last one then, the first one is. r_argument is nil if there is none; false is
+// for no memory only.
+static bool field_argument(OXTStringRef p_instruction, uindex_t p_start, OXTStringRef& r_argument)
 {
-	if (m_field_inst == nil)
-		return;
+	r_argument = nil;
 
-	char *t_type, *t_data;
-	t_type = m_field_inst;
-	while(isspace(*t_type))
-		t_type++;
-	t_data = strchr(t_type, ' ');
-	if (t_data != nil)
+	uindex_t t_length;
+	t_length = OXTStringGetLength(p_instruction);
+	if (p_start >= t_length || OXTStringGetCharAtIndex(p_instruction, p_start) != '"')
+		return true;
+	p_start += 1;
+
+	OXTAutoStringRef t_argument;
+	if (!OXTStringCreateMutable(0, &t_argument))
+		return false;
+
+	for(uindex_t i = p_start; i < t_length; i++)
 	{
-		char *t_type_end;
-		t_type_end = t_data;
+		unichar_t t_char;
+		t_char = OXTStringGetCharAtIndex(p_instruction, i);
+		if (t_char == '"')
+			return OXTStringCopy(*t_argument, r_argument);
 
-		while(isspace(*t_data))
-			t_data++;
-	
-		*t_type_end = '\0';
-
-		if (*t_data == '"')
+		if (t_char == '\\' && i + 1 < t_length)
 		{
-			char *t_data_end;
-			t_data += 1;
-			t_data_end = t_data;
-			while(*t_data_end != '\0' && *t_data_end != '\"')
-				t_data_end++;
-			if (*t_data_end == '\"')
-				*t_data_end = '\0';
-			else
-				t_data = nil;
+			unichar_t t_next;
+			t_next = OXTStringGetCharAtIndex(p_instruction, i + 1);
+			if (t_next == '"' || t_next == '\\')
+			{
+				t_char = t_next;
+				i += 1;
+			}
 		}
-		else
-			t_data = nil;		
+
+		if (!OXTStringAppendChar(*t_argument, t_char))
+			return false;
 	}
 
-	if (t_type != nil && t_data != nil)
+	uindex_t t_end;
+	if (!OXTStringFirstIndexOfChar(p_instruction, '"', p_start, kOXTStringOptionCompareExact, t_end))
+		return true;
+
+	return OXTStringCopySubstring(p_instruction, OXTRangeMakeMinMax(p_start, t_end), r_argument);
+}
+
+static bool field_char_is_space(OXTStringRef p_instruction, uindex_t p_index)
+{
+	unichar_t t_char;
+	t_char = OXTStringGetCharAtIndex(p_instruction, p_index);
+	return t_char == ' ' || (t_char >= 9 && t_char <= 13);
+}
+
+// Make a string of what was collected, and begin anew
+static bool take_text(RTFText& x_text, OXTStringRef& r_string)
+{
+	const uint2 *t_chars;
+	uint4 t_length;
+	if (x_text . Borrow(t_chars, t_length) != kRTFStatusSuccess ||
+		!OXTStringCreateWithChars((const unichar_t *)t_chars, t_length / 2, r_string))
+		return false;
+
+	x_text . Clear();
+	return true;
+}
+
+RTFStatus RTFReader::ProcessField(void)
+{
+	OXTAutoStringRef t_instruction;
+	if (!take_text(m_field_inst, &t_instruction))
+		return kRTFStatusNoMemory;
+
+	uindex_t t_length;
+	t_length = OXTStringGetLength(*t_instruction);
+
+	uindex_t t_start;
+	t_start = 0;
+	while(t_start < t_length && field_char_is_space(*t_instruction, t_start))
+		t_start += 1;
+
+	uindex_t t_end;
+	if (!OXTStringFirstIndexOfChar(*t_instruction, ' ', t_start, kOXTStringOptionCompareExact, t_end))
+		return kRTFStatusSuccess;
+
+	OXTAutoStringRef t_type;
+	if (!OXTStringCopySubstring(*t_instruction, OXTRangeMakeMinMax(t_start, t_end), &t_type))
+		return kRTFStatusNoMemory;
+
+	while(t_end < t_length && field_char_is_space(*t_instruction, t_end))
+		t_end += 1;
+
+	OXTAutoStringRef t_data;
+	if (!field_argument(*t_instruction, t_end, &t_data))
+		return kRTFStatusNoMemory;
+	if (!t_data . IsSet())
+		return kRTFStatusSuccess;
+
+	bool t_is_hyperlink;
+	t_is_hyperlink = OXTStringIsEqualToCString(*t_type, "HYPERLINK", kOXTStringOptionCompareCaseless);
+	if (t_is_hyperlink || OXTStringIsEqualToCString(*t_type, "LCANCHOR", kOXTStringOptionCompareCaseless))
 	{
-		OXTNameRef t_name;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t *)t_data, OXTCStringLength(t_data), t_name);
-        
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_data, &t_string);
-		if (OXTU_strcasecmp(t_type, "HYPERLINK") == 0)
-		{
-            m_state . SetHyperlink(t_name);
+		OXTNewAutoNameRef t_name;
+		if (!OXTNameCreate(*t_data, &t_name))
+			return kRTFStatusNoMemory;
+		m_state . SetHyperlink(*t_name);
+		if (t_is_hyperlink)
 			m_state . SetFontStyle(m_state . GetFontStyle() | kRTFFontStyleLink);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCANCHOR") == 0)
-		{
-			m_state . SetHyperlink(t_name);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCMETADATA") == 0)
-        {
-            m_state . SetMetadata(*t_string);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCLINEMETADATA") == 0)
-        {
-            m_state . SetParagraphMetadata(*t_string);
-		}
-		OXTValueRelease(t_name);
 	}
+	else if (OXTStringIsEqualToCString(*t_type, "LCMETADATA", kOXTStringOptionCompareCaseless))
+		m_state . SetMetadata(*t_data);
+	else if (OXTStringIsEqualToCString(*t_type, "LCLINEMETADATA", kOXTStringOptionCompareCaseless))
+		m_state . SetParagraphMetadata(*t_data);
 
-	free(m_field_inst);
-	m_field_inst = nil;
+	return kRTFStatusSuccess;
+}
+
+// OXT-Beyond: the line's metadata stands in the line, in a group that programs which do not know
+// it pass over: {\*\oxtlinemetadata ...}
+RTFStatus RTFReader::ProcessLineMetadata(void)
+{
+	OXTAutoStringRef t_metadata;
+	if (!take_text(m_line_metadata_text, &t_metadata))
+		return kRTFStatusNoMemory;
+
+	OXTValueRelease(m_line_metadata);
+	m_line_metadata = OXTStringIsEmpty(*t_metadata) ? nil : t_metadata . Take();
+
+	return kRTFStatusSuccess;
 }
 
 RTFStatus RTFReader::ParseColorTable(RTFToken p_token, int4 p_value)
@@ -1571,7 +1707,9 @@ RTFStatus RTFReader::Flush(bool p_force)
 	OXTTextBlock t_block;
 	bool t_changed;
 	t_changed = false;
-	if (m_attributes_changed)
+	// (Whether t_block is filled in)
+	const bool t_has_block = m_attributes_changed;
+	if (t_has_block)
 	{
 		t_block . foreground_color = m_state . GetForegroundColor();
 		t_block . background_color = m_state . GetBackgroundColor();
@@ -1605,10 +1743,7 @@ RTFStatus RTFReader::Flush(bool p_force)
 		else
 			t_block . text_link = nil;
 
-        if (m_state . GetMetadata() != kOXTEmptyString)
-            /* UNCHECKED */ OXTStringCopy(m_state . GetMetadata(), t_block . text_metadata);
-		else
-			t_block . text_metadata = OXTValueRetain(kOXTEmptyString);
+		t_block . text_metadata = OXTValueRetain(m_state . GetMetadata());
 
 		t_block . string_native = false;
 		t_block . string_buffer = NULL;
@@ -1638,13 +1773,14 @@ RTFStatus RTFReader::Flush(bool p_force)
 
 			// MW-2012-03-14: [[ RtfParaStyles ]] Use the 'Paragraph()' method to ensure
 			//   paragraph styles get applied.
-			Paragraph();
+			t_status = Paragraph();
 		}
 
 		m_attributes . string_native = false;
 		m_attributes . string_buffer = t_string_buffer;
 		m_attributes . string_length = t_string_length / 2;
-		m_converter(m_converter_context, NULL, &m_attributes);
+		if (!m_converter(m_converter_context, NULL, &m_attributes))
+			t_status = kRTFStatusNoMemory;
 		m_text . Clear();
 	}
 
@@ -1654,6 +1790,12 @@ RTFStatus RTFReader::Flush(bool p_force)
         OXTValueRelease(m_attributes . text_link);
 		memcpy(&m_attributes, &t_block, sizeof(OXTTextBlock));
 		m_attributes_changed = false;
+	}
+	else if (t_has_block)
+	{
+		// (They are what they were.)
+		OXTValueRelease(t_block . text_metadata);
+		OXTValueRelease(t_block . text_link);
 	}
 
 	return t_status;
@@ -1668,6 +1810,11 @@ RTFStatus RTFReader::Paragraph(void)
 	t_para . text_align = m_state . GetTextAlign();
 	t_para . border_width = twips_to_pixels(m_state . GetBorderWidth());
 	t_para . padding = twips_to_pixels(m_state . GetPadding());
+	// OXT-Beyond: the space that "brsp" gives is the one between a border and the
+	// text. Where the border is less than a pixel wide, as Word's thin lines are,
+	// the paragraph has none, and then it has no such space either.
+	if (t_para . border_width != 0 && m_state . GetBorderSpace() != 0)
+		t_para . padding = twips_to_pixels(m_state . GetBorderSpace());
 	t_para . first_indent = twips_to_pixels(m_state . GetFirstIndent());
 	t_para . left_indent = twips_to_pixels(m_state . GetLeftIndent());
 	t_para . right_indent = twips_to_pixels(m_state . GetRightIndent());
@@ -1675,7 +1822,7 @@ RTFStatus RTFReader::Paragraph(void)
 	t_para . space_below = twips_to_pixels(m_state . GetSpaceBelow());
 	t_para . background_color = m_state . GetParagraphBackgroundColor();
 	t_para . border_color = m_state . GetBorderColor();
-	t_para . metadata = m_state . GetParagraphMetadata();
+	t_para . metadata = m_line_metadata != nil ? m_line_metadata : m_state . GetParagraphMetadata();
 
 	if (m_lists . Count() == 0 || m_state . GetListStyle() == kOXTTextListStyleSkip)
 	{
@@ -1699,7 +1846,8 @@ RTFStatus RTFReader::Paragraph(void)
 		}
 	}
 
-	m_converter(m_converter_context, &t_para, NULL);
+	if (!m_converter(m_converter_context, &t_para, NULL))
+		return kRTFStatusNoMemory;
 	
 	return kRTFStatusSuccess;
 }
@@ -1807,7 +1955,7 @@ RTFStatus RTFReader::LookupKeyword(const char *p_keyword, int4 p_keyword_length,
 		{ "brdrcf", kRTFTokenParagraphBorderColor },
 		// OXT-Beyond: the word of RTF is "brsp". Engines before this one wrote,
 		// and knew, only "brdsp".
-		{ "brsp", kRTFTokenParagraphPadding },
+		{ "brsp", kRTFTokenParagraphBorderSpace },
 		{ "brdsp", kRTFTokenParagraphPadding },
 		{ "fi", kRTFTokenFirstIndent },
 		{ "li", kRTFTokenLeftIndent },
@@ -1821,6 +1969,9 @@ RTFStatus RTFReader::LookupKeyword(const char *p_keyword, int4 p_keyword_length,
 
 		// MW-2012-11-20: Add support for HYPERLINK and LCMETADATA fields.
 		{ "fldinst", kRTFTokenFldInst },
+
+		// OXT-Beyond: a word of our own, which other programs pass over
+		{ "oxtlinemetadata", kRTFTokenLineMetadata },
 		{ "field", kRTFTokenField },
 	};
 	
@@ -1850,9 +2001,14 @@ RTFStatus RTFReader::LookupNibble(int4 p_char, int4& r_nibble)
 	return kRTFStatusSuccess;
 }
 
+// False only if there is no memory: RTF that is wrong somewhere is read up to there.
 bool RTFRead(const char *p_rtf, uint4 p_rtf_length, OXTTextConvertCallback p_writer, void *p_writer_context)
 {
+	// (What had to be left out has said so itself: a letter's code page, or the metadata of a line)
+	uint32_t t_left_out;
+	t_left_out = OXTNoMemoryGetCount();
+
 	RTFReader t_reader;
 	t_reader . SetConverter(p_writer, p_writer_context);
-	return t_reader . Process(p_rtf, p_rtf_length) == kRTFStatusSuccess;
+	return t_reader . Process(p_rtf, p_rtf_length) != kRTFStatusNoMemory && OXTNoMemoryGetCount() == t_left_out;
 }

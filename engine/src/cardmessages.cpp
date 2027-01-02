@@ -44,7 +44,9 @@ namespace
 
 typedef std::vector<OXTGroupHandle> Groups;
 
-// The groups that are on a card, the lowest layer first
+// The groups that are on a card, the lowest layer first. (A card of a damaged
+// stack file can have the same group twice. It is told once: the second time
+// was always the one after the first, and its turn came again and again.)
 void GetGroups(OXTCard *p_card, Groups& r_groups)
 {
 	OXTObjptr *t_control = p_card->getfirstref();
@@ -53,7 +55,8 @@ void GetGroups(OXTCard *p_card, Groups& r_groups)
 	do
 	{
 		OXTGroup *t_group = t_control->getrefasgroup();
-		if (t_group != nullptr)
+		if (t_group != nullptr &&
+			std::find(r_groups.begin(), r_groups.end(), t_group->GetHandle()) == r_groups.end())
 			r_groups.push_back(t_group->GetHandle());
 		t_control = t_control->next();
 	}
@@ -73,6 +76,20 @@ void GetGroups(OXTGroup *p_group, Groups& r_groups)
 		t_control = t_control->next();
 	}
 	while (t_control != p_group->getfirstcontrol());
+}
+
+// Where to go on after a group of a list once a handler has run: behind it in the
+// list as it is now. If it is gone, it is the first of those that came after it
+// and are still there.
+size_t GetIndexOfNext(const Groups& p_groups, size_t p_index, const Groups& p_groups_now)
+{
+	for (size_t i = p_index; i < p_groups.size(); i++)
+	{
+		Groups::const_iterator t_found = std::find(p_groups_now.begin(), p_groups_now.end(), p_groups[i]);
+		if (t_found != p_groups_now.end())
+			return t_found - p_groups_now.begin() + (i == p_index ? 1 : 0);
+	}
+	return p_groups_now.size();
 }
 
 enum Order
@@ -111,23 +128,12 @@ Exec_stat ForEachGroup(Owner *p_owner, Order p_order, Tell p_tell)
 		if (p_owner->isdeleted())
 			return ES_NORMAL;
 
-		// The next is the one that comes after this one now. If this one is gone,
-		// it is the first of those that came after it and are still there.
 		Groups t_groups_now;
 		GetGroups(p_owner, t_groups_now);
 		if (p_order == kFromTheHighest)
 			std::reverse(t_groups_now.begin(), t_groups_now.end());
-		size_t t_index_now = t_groups_now.size();
-		for (size_t i = t_index; i < t_groups.size(); i++)
-		{
-			Groups::iterator t_found = std::find(t_groups_now.begin(), t_groups_now.end(), t_groups[i]);
-			if (t_found == t_groups_now.end())
-				continue;
-			t_index_now = t_found - t_groups_now.begin() + (i == t_index ? 1 : 0);
-			break;
-		}
+		t_index = GetIndexOfNext(t_groups, t_index, t_groups_now);
 		t_groups.swap(t_groups_now);
-		t_index = t_index_now;
 	}
 	return ES_NORMAL;
 }
@@ -204,6 +210,57 @@ Exec_stat OXTCard::closebackgrounds(OXTCard *p_other)
 			return ES_NORMAL;
 		return message_with_args(OXTM_close_background, p_group->getid());
 	});
+}
+
+// A message that the card has not handled, or passed, goes on to its backgrounds,
+// from the highest to the lowest, until one of them handles it. p_without is the
+// one that it has come from, and those that p_other has too do not get it.
+Exec_stat OXTCard::handleinbackgrounds(Handler_type p_type, OXTNameRef p_message, OXTParameter *p_params, OXTObject *p_without, OXTCard *p_other, Exec_stat p_stat)
+{
+	auto t_get_backgrounds = [&](Groups& r_backgrounds) {
+		OXTObjptr *t_control = objptrs;
+		if (t_control == nullptr)
+			return;
+		do
+		{
+			t_control = t_control->prev();
+			OXTGroup *t_group = t_control->getrefasgroup();
+			if (t_group != nullptr && t_group != p_without && t_group->isbackground() &&
+				(p_other == nullptr || p_other->getobjptrforcontrol(t_group) == nullptr))
+				r_backgrounds.push_back(t_group->GetHandle());
+		}
+		while (t_control != objptrs);
+	};
+	Groups t_backgrounds;
+	t_get_backgrounds(t_backgrounds);
+
+	OXTObjectKeeper t_keeper(this);
+	t_keeper.keep(p_other);
+	Exec_stat t_stat = p_stat;
+	bool t_has_passed = false;
+	// (One that is moved in front of those that are told does not get it again)
+	Groups t_told;
+	size_t t_index = 0;
+	while (t_index < t_backgrounds.size() && (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED))
+	{
+		if (std::find(t_told.begin(), t_told.end(), t_backgrounds[t_index]) != t_told.end())
+		{
+			t_index++;
+			continue;
+		}
+		t_told.push_back(t_backgrounds[t_index]);
+		t_stat = t_backgrounds[t_index]->handle(p_type, p_message, p_params, nil);
+		if (t_stat == ES_PASS)
+			t_has_passed = true;
+		if (isdeleted())
+			break;
+
+		Groups t_backgrounds_now;
+		t_get_backgrounds(t_backgrounds_now);
+		t_index = GetIndexOfNext(t_backgrounds, t_index, t_backgrounds_now);
+		t_backgrounds.swap(t_backgrounds_now);
+	}
+	return t_has_passed ? ES_PASS : t_stat;
 }
 
 Exec_stat OXTCard::opencontrols(bool p_is_preopen)

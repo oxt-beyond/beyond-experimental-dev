@@ -77,6 +77,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "widget-events.h"
 #include "parentscript.h"
+#include "nomemory.h"
 
 #include "exec.h"
 #include "files-settings.h"
@@ -117,8 +118,6 @@ OXTDispatch::OXTDispatch()
 	setname_cstring("dispatch");
 	handling = False;
 	panels = NULL;
-	startdir = NULL;
-	enginedir = NULL;
 	flags = 0;
 
 	m_drag_end_sent = false;
@@ -134,7 +133,7 @@ OXTDispatch::OXTDispatch()
     // AL-2015-02-10: [[ Standalone Inclusions ]] Add resource mapping array to OXTDispatch. This stores
     //  any universal name / relative path pairs included in a standalone executable for locating included
     //  resources.
-    /* UNCHECKED */ OXTArrayCreateMutable(m_library_mapping);
+    OXTMust(OXTArrayCreateMutable(m_library_mapping));
 }
 
 OXTDispatch::~OXTDispatch()
@@ -159,10 +158,8 @@ void OXTDispatch::deletecontents(void)
 	delete fonts;
 	fonts = nil;
 	
-	OXTMemoryDeleteArray(startdir); /* Allocated by OXTStringConvertToCString() */
-	startdir = nil;
-	OXTMemoryDeleteArray(enginedir); /* Allocated by OXTStringConvertToCString() */
-	enginedir = nil;
+	startdir . Reset();
+	enginedir . Reset();
 	
 	delete m_externals;
 	m_externals = nil;
@@ -277,6 +274,7 @@ void OXTDispatch::destroystack(OXTStack *sptr, Boolean needremove)
              * only called when it is known that no script is running from the
              * stack. */
             t_substacks -> dodel();
+            OXTAssert(sptr -> getsubstacks() != t_substacks);
             delete t_substacks;
             
             /* Refetch the substacks list - the substack we just processed will
@@ -316,10 +314,8 @@ void OXTDispatch::clearstacks(void)
 	}
 
 	// Reset startdir/enginedir as startup() will re-set them
-	OXTMemoryDeleteArray(startdir);
-	startdir = nil;
-	OXTMemoryDeleteArray(enginedir);
-	enginedir = nil;
+	startdir . Reset();
+	enginedir . Reset();
 }
 
 #ifdef FEATURE_RELAUNCH_SUPPORT
@@ -964,6 +960,7 @@ void OXTDispatch::dodrop(bool p_source)
 	if (t_auto_source)
 		t_source.GetAs<OXTField>()->selectedmark(False, t_src_start, t_src_end, False);
 
+	uint32_t t_left_out = OXTNoMemoryGetCount();
 	bool t_auto_drop = t_destination.IsValid();
     if (t_auto_drop)
     {
@@ -1015,7 +1012,9 @@ void OXTDispatch::dodrop(bool p_source)
 	else
 		t_auto_end = false;
 
-	if (t_auto_source && t_auto_end && t_source && OXTDragDropGetAction() == DRAG_ACTION_MOVE)
+	// (What the other field had no memory for stays where it was)
+	if (t_auto_source && t_auto_end && t_source && OXTDragDropGetAction() == DRAG_ACTION_MOVE
+		&& OXTNoMemoryGetCount() == t_left_out)
 	{
 		// MW-2012-02-16: [[ Bug ]] Bracket any actions that result in
 		//   textChanged message by a lock screen pair.

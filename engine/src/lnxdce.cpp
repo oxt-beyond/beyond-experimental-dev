@@ -217,6 +217,10 @@ Boolean OXTScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
             if (HasRunloopActions())
                 t_sleep = OXTMin(t_sleep, 0.01);
             
+            // OXT-Beyond: (with nothing left to do, the place where one writes stays as it is)
+            if (!donepending && !t_dispatched && !t_signalled && !IME_IsAwaited(t_sleep))
+                IME_TellPlace();
+            
             sync(DNULL);
             done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : t_sleep, x11::XConnectionNumber(x11::gdk_x11_display_get_xdisplay(dpy)));
         }

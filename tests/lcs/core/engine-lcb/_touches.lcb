@@ -1,0 +1,35 @@
+/* Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- Puts fingers on the screen of an Android phone (touches.livecodescript)
+library com.livecode.lcs_tests.core.engine_lcb.touches
+
+use com.livecode.foreign
+use com.livecode.java
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Touches"
+
+-- (This is how the Java part of the engine tells it about them: Engine.onTouchEvent)
+__safe foreign handler _EngineDoTouch(in pAction as JInt, in pFinger as JInt, in pTime as JInt, in pX as JInt, in pY as JInt) returns nothing \
+		binds to "java:com.runrev.android.Engine>doTouch(IIIII)V!static"
+
+public handler TestTouchesTell(in pAction as Integer, in pFinger as Integer, in pX as Integer, in pY as Integer) returns nothing
+	_EngineDoTouch(pAction, pFinger, 0, pX, pY)
+end handler
+
+end library

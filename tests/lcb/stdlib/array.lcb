@@ -15,7 +15,13 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.array.tests
+
+use com.livecode.__INTERNAL._testlib
 
 public handler TestSubscriptPrecedence()
 	variable tArray as Array
@@ -38,6 +44,78 @@ public handler TestIsAmongTheElementsOf()
 	test "array element is among the elements of" when { "e": [2] } is among the elements of tArray
 	test "array element is among the elements of (non-const)" when { "e": [1 + 1] } is among the elements of tArray
 	test "array element is not among the elements of" when not { "e": [1] } is among the elements of tArray
+end handler
+
+-- (The answer of "is not among the elements of" is the one of "is among the
+-- elements of", and was so in every version. That of the keys is right.)
+public handler TestIsNotAmong()
+	variable tArray as Array
+	put {"a": "x", "b": 1} into tArray
+	test "element is not among (it is)" when "x" is not among the elements of tArray
+	test "element is not among (it is not)" when not ("y" is not among the elements of tArray)
+	test "key is among" when "a" is among the keys of tArray
+	test "key is among (missing)" when not ("x" is among the keys of tArray)
+	test "key is not among" when "x" is not among the keys of tArray
+	test "key is not among (it is)" when not ("a" is not among the keys of tArray)
+end handler
+
+public handler TestElements()
+	variable tArray as Array
+	variable tElements as List
+	put {"a": "x", "b": "y", "c": "x"} into tArray
+	put the elements of tArray into tElements
+	sort tElements
+	test "elements" when tElements is ["x", "x", "y"]
+	test "elements (none)" when the elements of the empty array is []
+	test "number of elements" when the number of elements in tArray is 3
+end handler
+
+public handler TestRepeatForEach()
+	variable tArray as Array
+	variable tElement
+	variable tKey as String
+	variable tSum as Number
+	variable tKeys as List
+	put {"a": 1, "b": 20, "c": 300} into tArray
+	put 0 into tSum
+	repeat for each element tElement in tArray
+		add tElement to tSum
+	end repeat
+	test "each element" when tSum is 321
+	put [] into tKeys
+	repeat for each key tKey in tArray
+		push tKey onto tKeys
+	end repeat
+	sort tKeys
+	test "each key" when tKeys is ["a", "b", "c"]
+	put 0 into tSum
+	repeat for each element tElement in the empty array
+		add 1 to tSum
+	end repeat
+	test "each element (none)" when tSum is 0
+end handler
+
+public handler TestDelete()
+	variable tArray as Array
+	variable tCopy as Array
+	put {"a": 1, "b": 2} into tArray
+	put tArray into tCopy
+	delete tArray["a"]
+	test "delete an element" when the keys of tArray is ["b"]
+	test "the copy is as it was" when the number of elements in tCopy is 2
+	delete tArray["z"]
+	test "delete one that is not there" when the keys of tArray is ["b"]
+	delete tArray["B"]
+	test "delete in another case" when tArray is empty
+end handler
+
+handler TestFetch_Missing()
+	variable tArray as Array
+	put {"a": 1} into tArray
+	get tArray["b"]
+end handler
+public handler TestFetchThrows()
+	MCUnitTestHandlerThrows(TestFetch_Missing, "an element that is not there")
 end handler
 
 end module

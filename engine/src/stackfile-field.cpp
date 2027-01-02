@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "oxtio.h"
 
+#include "stack.h"
 #include "cdata.h"
 #include "field.h"
 #include "scrolbar.h"
@@ -41,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objectstream.h"
 #include "exec-interface.h"
 #include "stackfileformat.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -337,18 +339,18 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	while (True)
 	{
+		if (!OXTMemoryHasRoom())
+			return checkloadstat(IO_ERROR);
+
 		uint1 type;
 		if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 		if (type == OT_FDATA)
 		{
-			OXTCdata *newfdata = new (nothrow) OXTCdata;
+			OXTAutoPointer<OXTCdata> newfdata = new (nothrow) OXTCdata;
 			if ((stat = newfdata->load(stream, this, version)) != IO_NORMAL)
-			{
-				delete newfdata;
 				return checkloadstat(stat);
-			}
-			newfdata->appendto(fdata);
+			newfdata.Release()->appendto(fdata);
 		}
 		else
 			if (type == OT_SCROLLBAR)
@@ -389,10 +391,52 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 				break;
 			}
 	}
+
+	// OXT-Beyond: In a damaged file a scroll bar can be missing that the flags
+	//   say the field has. Opening the field went to it, and the engine ended.
+	if (vscrollbar == NULL)
+		flags &= ~F_VSCROLLBAR;
+	if (hscrollbar == NULL)
+		flags &= ~F_HSCROLLBAR;
 	return IO_NORMAL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+// Reads the paragraphs that come next in the file. Those that could be read are in x_paragraphs,
+// whatever the result is.
+static IO_stat load_paragraphs(IO_handle stream, OXTField *p_field, uint32_t version, OXTParagraph*& x_paragraphs)
+{
+	while (true)
+	{
+		// (The file says how many there are)
+		if (!OXTMemoryHasRoom())
+			return IO_ERROR;
+
+		IO_stat stat;
+		uint1 type;
+		if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
+			return stat;
+
+		// MW-2012-03-04: [[ StackFile5500 ]] Handle either the paragraph or extended
+		//   paragraph tag.
+		if (type != OT_PARAGRAPH && type != OT_PARAGRAPH_EXT)
+		{
+			OXTS_seek_cur(stream, -1);
+			return IO_NORMAL;
+		}
+
+		OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
+		if (p_field != nullptr)
+			newpar->setparent(p_field);
+
+		// MW-2012-03-04: [[ StackFile5500 ]] If the paragraph tab was the extended
+		//   variant, then pass the correct is_ext parameter.
+		if ((stat = newpar->load(stream, version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
+			return stat;
+		newpar.Release()->appendto(x_paragraphs);
+	}
+}
 
 IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 {
@@ -400,6 +444,7 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 
 	if ((stat = IO_read_uint4(&id, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
+	compact = false;
 	if (parent->gettype() == CT_BUTTON)
 	{
 		uint1 set;
@@ -409,7 +454,9 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 	}
 	else
 	{
-		if (id & COMPACT_PARAGRAPHS)
+		compact = (id & COMPACT_PARAGRAPHS) != 0;
+		id &= ~COMPACT_PARAGRAPHS;
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy.
@@ -421,37 +468,9 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 		else
 		{
 			OXTParagraph *paragraphs = NULL;
-			while (True)
-			{
-				uint1 type;
-				if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
-					return checkloadstat(stat);
-				switch (type)
-				{
-				// MW-2012-03-04: [[ StackFile5500 ]] Handle either the paragraph or extended
-				//   paragraph tag.
-				case OT_PARAGRAPH:
-				case OT_PARAGRAPH_EXT:
-					{
-						OXTParagraph *newpar = new (nothrow) OXTParagraph;
-						newpar->setparent((OXTField *)parent);
-						
-						// MW-2012-03-04: [[ StackFile5500 ]] If the paragraph tab was the extended
-						//   variant, then pass the correct is_ext parameter.
-						if ((stat = newpar->load(stream, version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-						{
-							delete newpar;
-							return checkloadstat(stat);
-						}
-						newpar->appendto(paragraphs);
-					}
-					break;
-				default:
-					data = paragraphs;
-					OXTS_seek_cur(stream, -1);
-					return IO_NORMAL;
-				}
-			}
+			stat = load_paragraphs(stream, static_cast<OXTField *>(parent), version, paragraphs);
+			data = paragraphs;
+			return checkloadstat(stat);
 		}
 	}
 	return IO_NORMAL;
@@ -466,9 +485,20 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 	if (p_part != 0 && id != p_part)
 		return IO_NORMAL;
 
+	uint4 t_id = p_part != 0 ? 0 : id;
+	if (type == OT_FDATA)
+	{
+		// A field's text has only 31 bits for the id of its card. Where another card has an id that is the same in those,
+		// its text must not become that of this one: it stays away, as what such an id had ever did.
+		if ((t_id & COMPACT_PARAGRAPHS) != 0 && p_parent != nil
+			&& p_parent->getstack()->findcardbyid(t_id & ~COMPACT_PARAGRAPHS) != nil)
+			return IO_NORMAL;
+		t_id = (t_id & ~COMPACT_PARAGRAPHS) | (compact ? COMPACT_PARAGRAPHS : 0);
+	}
+
 	if ((stat = IO_write_uint1(type, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write_uint4(p_part != 0 ? 0 : id, stream)) != IO_NORMAL)
+	if ((stat = IO_write_uint4(t_id, stream)) != IO_NORMAL)
 		return stat;
 	if (type == OT_BDATA)
 	{
@@ -476,7 +506,7 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 		return IO_write_uint1(set, stream);
 	}
 	else
-		if (id & COMPACT_PARAGRAPHS)
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy. (Indeed, this codepath should never be hit!).
@@ -527,42 +557,10 @@ IO_stat OXTStyledText::save(IO_handle p_stream, uint4 p_part, bool p_force_ext, 
 
 IO_stat OXTStyledText::load(IO_handle p_stream, uint32_t p_version)
 {
-	IO_stat stat;
 	OXTParagraph *paragraphs = NULL;
-	while (True)
-	{
-		uint1 type;
-		if ((stat = IO_read_uint1(&type, p_stream)) != IO_NORMAL)
-			return checkloadstat(stat);
-		switch (type)
-		{
-		// MW-2012-03-04: [[ StackFile5500 ]] Handle both the paragraph and extended
-		//   paragraph record.
-		case OT_PARAGRAPH:
-		case OT_PARAGRAPH_EXT:
-			{
-				OXTParagraph *newpar = new (nothrow) OXTParagraph;
-                if (parent)
-                    newpar->setparent(parent.GetAs<OXTField>());
-				
-				// MW-2012-03-04: [[ StackFile5500 ]] If the record is extended then
-				//   pass in 'true' for 'is_ext'.
-				if ((stat = newpar->load(p_stream, p_version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-				{
-					delete newpar;
-					return checkloadstat(stat);
-				}
-
-				newpar->appendto(paragraphs);
-			}
-			break;
-		default:
-			m_paragraphs = paragraphs;
-			OXTS_seek_cur(p_stream, -1);
-			return IO_NORMAL;
-		}
-	}
-	return IO_NORMAL;
+	IO_stat stat = load_paragraphs(p_stream, parent ? parent.GetAs<OXTField>() : nullptr, p_version, paragraphs);
+	m_paragraphs = paragraphs;
+	return checkloadstat(stat);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -594,15 +592,13 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
         // MW-2012-03-04: [[ StackFile5500 ]] If this is an extended paragraph then
         //   load in the attribute extension record.
         if (is_ext)
-            if ((stat = loadattrs(stream, version)) != IO_NORMAL)
+            if (loadattrs(stream, version) != IO_NORMAL)
                 return checkloadstat(IO_ERROR);
 		
-		// If the whole text isn't covered by the saved blocks, the index of the
-		// portion not covered needs to be retained so that it can be added to
-		// the paragraph text at the end of loading.
-		uindex_t t_last_added = 0;
 		while (True)
 		{
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 			switch (type)
@@ -612,13 +608,12 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 				case OT_BLOCK:
 				case OT_BLOCK_EXT:
 				{
-					/* UNCHECKED */ OXTAutoPointer<OXTBlock> newblock =
-						new (nothrow) OXTBlock;
+					OXTAutoPointer<OXTBlock> newblock = new (nothrow) OXTBlock;
 					newblock->setparent(this);
 					
 					// MW-2012-03-04: [[ StackFile5500 ]] If the tag was actually an
 					//   extended block, then pass in 'true' for is_ext.
-					if ((stat = newblock->load(stream, version, type == OT_BLOCK_EXT)) != IO_NORMAL)
+					if (newblock->load(stream, version, type == OT_BLOCK_EXT) != IO_NORMAL)
 					{
 						return checkloadstat(IO_ERROR);
 					}
@@ -630,7 +625,6 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					// using the correct encoding and get fixed up below.
 					findex_t index, len;
 					newblock->GetRange(index, len);
-                    t_last_added = index+len;
 
                     // SN-2014-10-31: [[ Bug 13881 ]] Ensure that the block hasn't been corrupted.
                     //  (leads to a potential crash, in case the corrupted stack ends up to be valid).
@@ -725,16 +719,16 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					
 					// If we have no blocks, add all the text to the paragraph. Because
 					// there were no blocks to say it was unicode, it must be native.
-					if (t_last_added == 0)
+					//
+					// OXT-Beyond: with blocks it is theirs alone. When the last one
+					//   had no text, all of the text was added here, with no block
+					//   for it, which no field showed: a paragraph of more than one
+					//   block was then laid out for ever.
+					if (blocks == NULL)
 					{
                         if (!OXTStringAppendNativeChars(*m_text, (const char_t*)*t_text_data, t_length))
 							return checkloadstat(IO_ERROR);
-						t_last_added = t_length;
 					}
-					
-					// Ensure that all the text was covered
-					//if (t_last_added != t_length)
-					//	return IO_ERROR;
 					
                     OXTS_seek_cur(stream, -1);
 					return IO_NORMAL;
@@ -750,7 +744,9 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 			return checkloadstat(stat);
         
         // The paragraph text *must* be mutable
-        /* UNCHECKED */ OXTStringMutableCopyAndRelease(t_read_text.Take(), &m_text);
+        if (!t_read_text.MakeMutable())
+            return checkloadstat(IO_ERROR);
+        m_text.Give(t_read_text.Take());
 
         // MW-2012-03-04: [[ StackFile5500 ]] If this is an extended paragraph then
         //   load in the attribute extension record.
@@ -758,8 +754,13 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
             if ((stat = loadattrs(stream, version)) != IO_NORMAL)
                 return checkloadstat(stat);
 		
+		// OXT-Beyond: How much of the text in the file, before the next block,
+		//   no block has (see below)
+		findex_t t_left_out = 0;
 		while (True)
 		{
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 			switch (type)
@@ -769,47 +770,61 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 				case OT_BLOCK:
 				case OT_BLOCK_EXT:
 				{
-					OXTBlock *newblock = new (nothrow) OXTBlock;
+					OXTAutoPointer<OXTBlock> newblock = new (nothrow) OXTBlock;
 					newblock->setparent(this);
 					
 					// MW-2012-03-04: [[ StackFile5500 ]] If the tag was actually an
 					//   extended block, then pass in 'true' for is_ext.
 					if ((stat = newblock->load(stream, version, type == OT_BLOCK_EXT)) != IO_NORMAL)
-					{
-						delete newblock;
 						return checkloadstat(stat);
-					}
 					
                     // De-(plitter about with) the block indices (the saving code doubles them because
                     // the 7.0 blocks are always Unicode).
                     newblock->SetRange(newblock->GetOffset()/2, newblock->GetLength()/2);
 
-                    // OXT-Beyond: Keep each block inside the paragraph's text and
-                    //   after the block before it, as the engine writes them (the
+                    // OXT-Beyond: Each block starts where the one before it ends,
+                    //   inside the paragraph's text, as the engine writes them (the
                     //   loader of the format before 7.0 above makes sure of it its
                     //   own way, Bug 13552). A damaged file's block could run past
                     //   the text (from 8.1 its offset or length could even be
                     //   negative), and what read the text through it, such as the
-                    //   htmlText, read past the end of the string. A block the
-                    //   engine wrote is left as it is.
+                    //   htmlText, read past the end of the string. Or it began later
+                    //   on, and the text that no block had ended the engine when the
+                    //   field was shown: that text is left out, as it is from a file
+                    //   of the format before 7.0. A block the engine wrote is left
+                    //   as it is.
                     findex_t t_text_length, t_start, t_offset, t_length;
                     t_text_length = findex_t(OXTMin(OXTStringGetLength(*m_text), uindex_t(INT32_MAX)));
                     t_start = 0;
                     if (blocks != nil)
                         t_start = blocks->prev()->GetOffset() + blocks->prev()->GetLength();
                     newblock->GetRange(t_offset, t_length);
-                    if (t_offset < t_start || t_length < 0 || t_offset > t_text_length ||
-                        t_length > t_text_length - t_offset)
+                    t_offset = OXTMin(OXTMax(t_offset, t_start + t_left_out) - t_left_out, t_text_length);
+                    t_length = OXTMin(OXTMax(t_length, findex_t(0)), t_text_length - t_offset);
+                    if (t_offset > t_start)
                     {
-                        t_offset = OXTMin(OXTMax(t_offset, t_start), t_text_length);
-                        t_length = OXTMin(OXTMax(t_length, findex_t(0)), t_text_length - t_offset);
-                        newblock->SetRange(t_offset, t_length);
+                        if (!OXTStringRemove(*m_text, OXTRangeMake(uindex_t(t_start), uindex_t(t_offset - t_start))))
+                            return checkloadstat(IO_ERROR);
+                        t_left_out += t_offset - t_start;
+                        t_offset = t_start;
                     }
+                    newblock->SetRange(t_offset, t_length);
                     
-					newblock->appendto(blocks);
+					newblock.Release()->appendto(blocks);
 				}
 				break;
 				default:
+					// OXT-Beyond: and the text after the last block. No field showed
+					//   it, and a paragraph of more than one block was laid out for
+					//   ever.
+					if (blocks != nil)
+					{
+						uindex_t t_end = uindex_t(blocks->prev()->GetOffset() + blocks->prev()->GetLength());
+						uindex_t t_text_length = OXTStringGetLength(*m_text);
+						if (t_end < t_text_length &&
+						    !OXTStringRemove(*m_text, OXTRangeMake(t_end, t_text_length - t_end)))
+							return checkloadstat(IO_ERROR);
+					}
 					OXTS_seek_cur(stream, -1);
 					return IO_NORMAL;
 			}
@@ -820,6 +835,66 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 	assert(false);
 	
 	return IO_NORMAL;
+}
+
+// OXT-Beyond: The most bytes that the text of a paragraph can have in a stack
+//   file before 7.0. Two bytes say how many there are, with the nul after them.
+enum { kOXTLegacyTextMaximumSize = UINT16_MAX - 1 };
+
+// Whether a stack file of a version has the text of a paragraph as unicode: it
+// always has since 7.0, and before that when it is kept as unicode.
+// OXT-Beyond: unless there is no room for it, and none of its characters needs
+//   that. A text that a script put into a field is kept as unicode too, and a
+//   native one has room for twice as many.
+static bool saves_as_unicode(OXTParagraph *p_paragraph, uint32_t p_version)
+{
+	if (p_version >= kOXTStackFileFormatVersion_7_0)
+		return true;
+
+	OXTStringRef t_text;
+	t_text = p_paragraph -> GetInternalStringRef();
+	if (OXTStringIsNative(t_text))
+		return false;
+	return OXTStringGetLength(t_text) <= kOXTLegacyTextMaximumSize / sizeof(unichar_t) ||
+		!OXTStringCanBeNative(t_text);
+}
+
+// OXT-Beyond: The blocks that are written are not always the ones that are
+//   here. While the field is shown each of its lines is broken between two
+//   blocks, and save() first joins the ones that look the same. So a line of
+//   32,775 characters was in blocks that the two bytes of the 7.0 format can
+//   say, was saved in that format as one block that they can't, and was cut to
+//   its first 7 characters. The blocks are looked at here as save() joins them.
+uint32_t OXTParagraph::getminimumstackfileversion(void)
+{
+	if (blocks == nil)
+		return kOXTStackFileFormatMinimumExportVersion;
+
+	OXTBlock *t_block;
+	t_block = blocks;
+	do
+	{
+		findex_t t_size;
+		t_size = t_block -> GetLength();
+
+		OXTBlock *t_next;
+		t_next = t_block -> next();
+		while (t_next != blocks && t_block -> sameatts(t_next, false))
+		{
+			t_size += t_next -> GetLength();
+			t_next = t_next -> next();
+		}
+
+		// The text is always unicode when saved as version 7.0 or later, and
+		// where a block starts is asked of each of them (stackfile-object.cpp).
+		if (uint32_t(t_size) * sizeof(unichar_t) > UINT16_MAX)
+			return kOXTStackFileFormatVersion_8_1;
+
+		t_block = t_next;
+	}
+	while (t_block != blocks);
+
+	return kOXTStackFileFormatMinimumExportVersion;
 }
 
 // **** require blocks
@@ -839,50 +914,71 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	if ((stat = IO_write_uint1(t_is_ext ? OT_PARAGRAPH_EXT : OT_PARAGRAPH, stream)) != IO_NORMAL)
 		return stat;
 	
+	// OXT-Beyond: How much of the text is written. That is all of it, but for a
+	//   line that a version before 7.0 has no room for (see below).
+	uindex_t t_length;
+	t_length = OXTStringGetLength(*m_text);
+
 	if (p_version < kOXTStackFileFormatVersion_7_0)
 	{
+		bool t_is_unicode;
+		t_is_unicode = saves_as_unicode(this, p_version);
+
+		// OXT-Beyond: Two bytes say how long the text is, and where its blocks
+		//   are. A longer text was written with four bytes for its length (AL-
+		//   2014-07-15, [[ Bug 12672 ]]), which no version reads: the file
+		//   could not be opened, or had lost the card from here on. Now it is
+		//   cut where the room ends, as every other text of these versions is,
+		//   and not between the two halves of a character.
+		uindex_t t_char_size;
+		t_char_size = t_is_unicode ? sizeof(unichar_t) : sizeof(char_t);
+		if (t_length > kOXTLegacyTextMaximumSize / t_char_size)
+		{
+			t_length = kOXTLegacyTextMaximumSize / t_char_size;
+			if (t_is_unicode && OXTUnicodeCodepointIsHighSurrogate(OXTStringGetCharAtIndex(*m_text, t_length - 1)))
+				t_length -= 1;
+		}
+
 		// The string data that will get written out. It can't be just done as a
 		// StringRef without breaking file format compatibility.
-		uindex_t t_data_len;
+		OXTAutoArray<unichar_t> t_swapped_data;
+		OXTAutoArray<char_t> t_native_data;
 		const char *t_data;
-		if (OXTStringIsNative(*m_text))
-		{
-			t_data_len = OXTStringGetLength(*m_text);
-			t_data = (const char *)OXTStringGetNativeCharPtr(*m_text);
-		}
-		else
+		if (t_is_unicode)
 		{
 			// The paragraph is not native. If it does not contain any blocks,
 			// one will have to be created to ensure Unicodeness is preserved.
 			if (blocks == nil)
 				inittext();
 			
-			t_data_len = OXTStringGetLength(*m_text) * sizeof(unichar_t);
-			t_data = (const char *)OXTStringGetCharPtr(*m_text);
-		}
-		
-		if (!OXTStringIsNative(*m_text))
-		{
 			// For file format compatibility, swap_uint2 must be called on each 
 			// character in the UTF-16 string (Unicodeness is now a paragraph
 			// property, not a block property, so it is done for all the text)
-			unichar_t *t_swapped_data = new (nothrow) unichar_t[t_data_len/sizeof(unichar_t)];
-			memcpy(t_swapped_data, t_data, t_data_len);
-			for (uindex_t i = 0; i < OXTStringGetLength(*m_text); i++)
+			if (!t_swapped_data.New(t_length))
 			{
-				swap_uint2((uint2*)&t_swapped_data[i]);
+				OXTNoMemoryTellScript();
+				return IO_ERROR;
 			}
-			t_data = (char *)t_swapped_data;
+			OXTStringGetChars(*m_text, OXTRangeMake(0, t_length), t_swapped_data.Ptr());
+			for (uindex_t i = 0; i < t_length; i++)
+				swap_uint2((uint2 *)&t_swapped_data[i]);
+			t_data = (const char *)t_swapped_data.Ptr();
+		}
+		else if (OXTStringIsNative(*m_text))
+			t_data = (const char *)OXTStringGetNativeCharPtr(*m_text);
+		else
+		{
+			if (!t_native_data.New(t_length))
+			{
+				OXTNoMemoryTellScript();
+				return IO_ERROR;
+			}
+			OXTStringGetNativeChars(*m_text, OXTRangeMake(0, t_length), t_native_data.Ptr());
+			t_data = (const char *)t_native_data.Ptr();
 		}
 
-        // AL-2014-07-15: [[ Bug 12672 ]] If the data is larger than MAXUINT2,
-        //  make sure appropriate size is passed to IO_write_string_legacy_full
-		if ((stat = IO_write_string_legacy_full(OXTString(t_data, t_data_len), stream, t_data_len > MAXUINT2 ? 4 : 2, true)) != IO_NORMAL)
+		if ((stat = IO_write_string_legacy_full(OXTString(t_data, t_length * t_char_size), stream, 2, true)) != IO_NORMAL)
 			return stat;
-
-		// If the string had to be byte swapped, delete the allocated data
-		if (!OXTStringIsNative(*m_text))
-			delete[] t_data;
 	}
 	else
 	{
@@ -895,17 +991,58 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	// MW-2012-03-04: [[ StackFile5500 ]] If this is an extended paragraph then
 	//   write out the attribtues.
 	if (t_is_ext)
-		if ((stat = saveattrs(stream, p_version)) != IO_NORMAL)
+		if (saveattrs(stream, p_version) != IO_NORMAL)
 			return IO_ERROR;
  
 	// Write out the blocks
-	if (blocks != NULL)
+	// OXT-Beyond: Before 8.1 two bytes say where a block starts and how long it
+	//   is, and in 7.0 each character counts as two. The length of a longer one
+	//   lost what doesn't fit, and the line was cut to that when it was read: of
+	//   40,000 characters 7,232 were left, of 32,768 none. Such a block is now
+	//   written in pieces. Where they start is not needed to read them (load()
+	//   puts each block behind the one before it), but older versions go by it:
+	//   they have the first 65,534 characters right. A line that is one plain
+	//   block can do without, and is right in all of them.
+	uindex_t t_most;
+	t_most = UINDEX_MAX;
+	if (p_version >= kOXTStackFileFormatVersion_7_0 && p_version < kOXTStackFileFormatVersion_8_1)
+		t_most = UINT16_MAX / sizeof(unichar_t);
+
+	if (blocks != NULL &&
+	    (t_length <= t_most || blocks -> next() != blocks || blocks -> hasatts()))
 	{
 		OXTBlock *tptr = blocks;
 		do
 		{
-			if ((stat = tptr->save(stream, p_part, p_version)) != IO_NORMAL)
-				return stat;
+			findex_t t_block_index, t_block_length;
+			tptr -> GetRange(t_block_index, t_block_length);
+
+			// No block has text that isn't written
+			if (t_length < OXTStringGetLength(*m_text))
+			{
+				if (uindex_t(t_block_index) >= t_length)
+					break;
+				t_block_length = OXTMin(t_block_length, findex_t(t_length) - t_block_index);
+			}
+
+			do
+			{
+				findex_t t_piece;
+				t_piece = t_block_length;
+				if (uindex_t(t_piece) > t_most)
+				{
+					t_piece = findex_t(t_most);
+					if (OXTUnicodeCodepointIsHighSurrogate(OXTStringGetCharAtIndex(*m_text, uindex_t(t_block_index + t_piece - 1))))
+						t_piece -= 1;
+				}
+
+				if ((stat = tptr->save(stream, p_part, p_version, t_block_index, t_piece)) != IO_NORMAL)
+					return stat;
+
+				t_block_index += t_piece;
+				t_block_length -= t_piece;
+			}
+			while (t_block_length > 0);
 
 			tptr = tptr->next();
 		}
@@ -1071,7 +1208,8 @@ IO_stat OXTParagraph::saveattrs(IO_handle stream, uint32_t p_version)
 
 	// First we work out the size of the attrs.
 	uint32_t t_attr_size;
-	t_attr_size = measureattrs(p_version);
+	if (!measureattrs(p_version, t_attr_size))
+		return IO_ERROR;
 	
 	// Write out the size as either a 2 byte or 4 byte size.
 	if (t_stat == IO_NORMAL)
@@ -1142,11 +1280,14 @@ IO_stat OXTParagraph::saveattrs(IO_handle stream, uint32_t p_version)
 	return t_stat;
 }
 
-uint32_t OXTParagraph::measureattrs(uint32_t p_version)
+bool OXTParagraph::measureattrs(uint32_t p_version, uint32_t& r_size)
 {
 	// If there are no attrs, then the size is 0.
 	if (attrs == nil)
-		return 0;
+	{
+		r_size = 0;
+		return true;
+	}
 
 	uint32_t t_size;
 	
@@ -1192,9 +1333,10 @@ uint32_t OXTParagraph::measureattrs(uint32_t p_version)
 		t_size += 2;
 	
 	// MW-2012-11-13: [[ ParaMetadata ]] If the paragraph has metadata then add that on.
-	extern uint32_t measure_stringref(OXTStringRef string, uint32_t p_version);
-	if ((attrs -> flags & PA_HAS_METADATA) != 0)
-		t_size += measure_stringref(attrs -> metadata, p_version);
+	extern bool measure_stringref(OXTStringRef string, uint32_t p_version, uint32_t& x_size);
+	if ((attrs -> flags & PA_HAS_METADATA) != 0 &&
+	    !measure_stringref(attrs -> metadata, p_version, t_size))
+		return false;
 
 	// MW-2012-11-13: [[ ParaListIndex ]] If the paragraph has a list index, then add that on.
 	if ((attrs -> flags & PA_HAS_LIST_INDEX) != 0)
@@ -1205,7 +1347,8 @@ uint32_t OXTParagraph::measureattrs(uint32_t p_version)
     if ((attrs -> flags & PA_HAS_TAB_ALIGNMENTS) != 0)
         t_size += 2 + attrs->alignments_count;
 
-	return t_size;
+	r_size = t_size;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1335,7 +1478,8 @@ IO_stat OXTBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if ((stat = IO_read_stringref_new(atts->linktext, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
-		/* UNCHECKED */ OXTValueInterAndRelease(atts -> linktext, atts -> linktext);
+		if (!OXTValueInterAndRelease(atts -> linktext, atts -> linktext))
+			return checkloadstat(IO_ERROR);
 	}
 
 	if (flags & F_HAS_IMAGE)
@@ -1343,7 +1487,8 @@ IO_stat OXTBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if ((stat = IO_read_stringref_new(atts->imagesource, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
-		/* UNCHECKED */ OXTValueInterAndRelease(atts -> imagesource, atts -> imagesource);
+		if (!OXTValueInterAndRelease(atts -> imagesource, atts -> imagesource))
+			return checkloadstat(IO_ERROR);
 	}
 
 	// MW-2012-03-04: [[ StackFile5500 ]] If there is a metadata attr then read
@@ -1353,7 +1498,8 @@ IO_stat OXTBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if ((stat = IO_read_stringref_new(atts->metadata, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
-		/* UNCHECKED */ OXTValueInterAndRelease(atts -> metadata, atts -> metadata);
+		if (!OXTValueInterAndRelease(atts -> metadata, atts -> metadata))
+			return checkloadstat(IO_ERROR);
 	}
 
 	// MW-2012-03-04: [[ StackFile5500 ]] If this is an extended block, then skip
@@ -1422,15 +1568,9 @@ IO_stat OXTBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 	return IO_NORMAL;
 }
 
-// Whether a stack file of a version has the text of a paragraph as unicode: it
-// always has since 7.0, and before that when some of its characters are not
-// native.
-static bool saves_as_unicode(OXTParagraph *p_paragraph, uint32_t p_version)
-{
-	return p_version >= kOXTStackFileFormatVersion_7_0 || !OXTStringIsNative(p_paragraph -> GetInternalStringRef());
-}
-
-IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
+// OXT-Beyond: The paragraph says what part of its text the record is for: all
+//   that the block has, or a piece of it.
+IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version, findex_t p_index, findex_t p_length)
 {
 	IO_stat stat;
 
@@ -1450,8 +1590,13 @@ IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	// MW-2012-03-04: [[ StackFile5500 ]] If this is an extended block then write out
 	//   the length of the attrs.
 	if (t_is_ext)
-		if ((stat = IO_write_uint2or4(measureattrs(p_version), stream)) != IO_NORMAL)
+	{
+		uint32_t t_attr_size;
+		if (!measureattrs(p_version, t_attr_size))
+			return IO_ERROR;
+		if ((stat = IO_write_uint2or4(t_attr_size, stream)) != IO_NORMAL)
 			return stat;
+	}
 
 	uint4 oldflags = flags;
 
@@ -1564,19 +1709,19 @@ IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	//   16bit to 32bit in stack file format v8.1.
 	if (p_version >= kOXTStackFileFormatVersion_8_1)
 	{
-		stat = IO_write_uint4(m_index * t_index_size, stream);
+		stat = IO_write_uint4(p_index * t_index_size, stream);
 		if (stat != IO_NORMAL)
 			return checkloadstat(stat);
 		
-		stat = IO_write_uint4(m_size * t_index_size, stream);
+		stat = IO_write_uint4(p_length * t_index_size, stream);
 		if (stat != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	else
 	{
-		if ((stat = IO_write_uint2(m_index * t_index_size, stream)) != IO_NORMAL)
+		if ((stat = IO_write_uint2(p_index * t_index_size, stream)) != IO_NORMAL)
 			return stat;
-		if ((stat = IO_write_uint2(m_size * t_index_size, stream)) != IO_NORMAL)
+		if ((stat = IO_write_uint2(p_length * t_index_size, stream)) != IO_NORMAL)
 			return stat;
 	}
 
@@ -1584,7 +1729,9 @@ IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 }
 
 // SN-2014-10-31: [[ Bug 13879 ]] Update the way the string is measured.
-uint32_t measure_stringref(OXTStringRef p_string, uint32_t p_version)
+// Adds the bytes that the string takes up in the file to x_size. False, and the script is told,
+// if there is no memory to find that out
+bool measure_stringref(OXTStringRef p_string, uint32_t p_version, uint32_t& x_size)
 {
     OXTStringEncoding t_encoding;
     uint32_t t_additional_bytes = 0;
@@ -1597,7 +1744,12 @@ uint32_t measure_stringref(OXTStringRef p_string, uint32_t p_version)
    
     // Encode the string to get the right length
     OXTAutoDataRef t_data;
-    /* UNCHECKED */ OXTStringEncode(p_string, t_encoding, false, &t_data);
+    if (!OXTStringEncode(p_string, t_encoding, false, &t_data))
+    {
+        OXTNoMemoryTellScript();
+        return false;
+    }
+
     uint32_t t_length;
     t_length = OXTDataGetLength(*t_data);
     
@@ -1621,16 +1773,20 @@ uint32_t measure_stringref(OXTStringRef p_string, uint32_t p_version)
             t_additional_bytes = 4;
     }
     
-    return t_length + t_additional_bytes;
+    x_size += t_length + t_additional_bytes;
+    return true;
 }
 
 // MW-2012-03-04: [[ StackFile5500 ]] Compute the number of bytes the attributes will
 //   take up when serialized.
-uint32_t OXTBlock::measureattrs(uint32_t p_version)
+bool OXTBlock::measureattrs(uint32_t p_version, uint32_t& r_size)
 {
 	// If there are no attrs, then the size is 0.
 	if (!hasatts())
-		return 0;
+	{
+		r_size = 0;
+		return true;
+	}
 
 	uint32_t t_size;
 	
@@ -1652,12 +1808,16 @@ uint32_t OXTBlock::measureattrs(uint32_t p_version)
 
 	// MW-2012-05-04: [[ Values ]] linkText / imageSource / metaData are now uniqued
 	//   strings.
-	if ((flags & F_HAS_LINK) != 0)
-		t_size += measure_stringref(atts -> linktext, p_version);
-	if ((flags & F_HAS_IMAGE) != 0)
-		t_size += measure_stringref(atts -> imagesource, p_version);
-	if ((flags & F_HAS_METADATA) != 0)
-		t_size += measure_stringref((OXTStringRef)atts -> metadata, p_version);
+	if ((flags & F_HAS_LINK) != 0 &&
+	    !measure_stringref(atts -> linktext, p_version, t_size))
+		return false;
+	if ((flags & F_HAS_IMAGE) != 0 &&
+	    !measure_stringref(atts -> imagesource, p_version, t_size))
+		return false;
+	if ((flags & F_HAS_METADATA) != 0 &&
+	    !measure_stringref((OXTStringRef)atts -> metadata, p_version, t_size))
+		return false;
 
-	return t_size;
+	r_size = t_size;
+	return true;
 }

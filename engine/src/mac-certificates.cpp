@@ -49,21 +49,13 @@ bool export_system_root_cert_stack(STACK_OF(X509) *&r_x509_stack)
 		UInt32 t_anchor_count = CFArrayGetCount(t_anchors);
 		for (UInt32 i = 0; t_success && i < t_anchor_count; i++)
 		{
-			X509 *t_x509 = NULL;
-			const unsigned char* t_data_ptr = NULL;
-			UInt32 t_data_len = 0;
-			
-			CSSM_DATA t_cert_data;
-			t_success = noErr == SecCertificateGetData((SecCertificateRef)CFArrayGetValueAtIndex(t_anchors, i), &t_cert_data);
-			
-			if (t_success)
+			CFDataRef t_cert_data;
+			t_cert_data = SecCertificateCopyData((SecCertificateRef)CFArrayGetValueAtIndex(t_anchors, i));
+			if (t_cert_data != NULL)
 			{
-				t_data_ptr = t_cert_data.Data;
-				t_data_len = t_cert_data.Length;
-				t_success = NULL != (t_x509 = d2i_X509(NULL, &t_data_ptr, t_data_len));
+				t_success = add_system_certificate(t_stack, CFDataGetBytePtr(t_cert_data), CFDataGetLength(t_cert_data));
+				CFRelease(t_cert_data);
 			}
-			if (t_success)
-				t_success = 0 != sk_X509_push(t_stack, t_x509);
 		}
 	}
 	

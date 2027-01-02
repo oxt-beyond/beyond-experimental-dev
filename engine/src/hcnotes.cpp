@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <math.h>
 #include <string.h>
+#include <memory>
 #include <new>
 
 // MSVC's math.h defines M_PI only under _USE_MATH_DEFINES
@@ -94,7 +95,7 @@ int16_t *to_samples(const double *p_values, uint32_t p_count, double p_peak)
 void synth_harpsichord(double *p_out, uint32_t p_count)
 {
 	const uint32_t t_period = (uint32_t)lrint(kSynthRate / kMiddleC);
-	double t_line[128];
+	double t_line[128] = {};
 	Noise t_noise(0x48435044);
 	for (uint32_t i = 0; i < t_period; i++)
 		t_line[i] = t_noise.next();
@@ -277,17 +278,16 @@ bool OXTHcSynthInstrument(int p_index, int16_t *&r_samples, uint32_t &r_count, u
 	if (p_index < 0 || p_index >= kHCInstrumentCount)
 		return false;
 	uint32_t t_count = (uint32_t)(kSeconds[p_index] * kSynthRate);
-	double *t_values = new (std::nothrow) double[t_count];
+	std::unique_ptr<double[]> t_values(new (std::nothrow) double[t_count]);
 	if (t_values == NULL)
 		return false;
 	switch (p_index)
 	{
-	case kHCInstrumentBoing: synth_boing(t_values, t_count); break;
-	case kHCInstrumentHarpsichord: synth_harpsichord(t_values, t_count); break;
-	default: synth_flute(t_values, t_count); break;
+	case kHCInstrumentBoing: synth_boing(t_values.get(), t_count); break;
+	case kHCInstrumentHarpsichord: synth_harpsichord(t_values.get(), t_count); break;
+	default: synth_flute(t_values.get(), t_count); break;
 	}
-	r_samples = to_samples(t_values, t_count, 0.8);
-	delete[] t_values;
+	r_samples = to_samples(t_values.get(), t_count, 0.8);
 	if (r_samples == NULL)
 		return false;
 	r_count = t_count;
@@ -299,6 +299,7 @@ bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate
                      const char *p_notes, double p_tempo,
                      int16_t *&r_samples, uint32_t &r_count)
 {
+	r_count = 0;
 	if (p_notes == NULL || p_rate == 0)
 		return false;
 	if (!(p_tempo > 0.0))
@@ -310,7 +311,7 @@ bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate
 	// Parse once to measure, again to render
 	size_t t_note_count = 0;
 	double t_total = 0.0;
-	Note *t_notes = NULL;
+	std::unique_ptr<Note[]> t_notes;
 	for (int t_pass = 0; t_pass < 2; t_pass++)
 	{
 		int t_octave = 4;
@@ -339,7 +340,8 @@ bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate
 		{
 			if (t_note_count == 0 || t_total > kMaxSeconds * p_rate)
 				return false;
-			t_notes = new (std::nothrow) Note[t_note_count];
+			r_count = t_total > 0 ? (uint32_t)t_total : 1;
+			t_notes.reset(new (std::nothrow) Note[t_note_count]);
 			if (t_notes == NULL)
 				return false;
 		}
@@ -348,10 +350,7 @@ bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate
 	uint32_t t_length = (uint32_t)t_total;
 	int16_t *t_out = new (std::nothrow) int16_t[t_length > 0 ? t_length : 1];
 	if (t_out == NULL)
-	{
-		delete[] t_notes;
 		return false;
-	}
 	memset(t_out, 0, sizeof(int16_t) * (t_length > 0 ? t_length : 1));
 
 	uint32_t t_pos = 0;
@@ -387,7 +386,6 @@ bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate
 		}
 		t_pos += t_samples;
 	}
-	delete[] t_notes;
 	r_samples = t_out;
 	r_count = t_length;
 	return true;

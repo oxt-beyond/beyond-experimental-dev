@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "lnxdc.h"
 #include "lnx-portal.h"
 #include "graphics_util.h"
+#include "nomemory.h"
 
 #include <gdk/gdkkeysyms.h>
 
@@ -52,7 +53,7 @@ static bool OXTX11HasPictureOfScreen(x11::Display *p_display, x11::Window p_root
     gdk_error_trap_push();
     x11::XImage *t_pixel;
     t_pixel = x11::XGetImage(p_display, p_root, 0, 0, 1, 1, AllPlanes, ZPixmap);
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
     if (t_pixel == NULL)
         return false;
 
@@ -529,7 +530,7 @@ static void OXTX11GetWindowsOnScreen(GdkDisplay *p_display, x11::Window p_root, 
     {
         OXTX11WindowOnScreen t_window;
         if (OXTX11GetWindowOnScreen(p_display, t_windows[i], t_window))
-            /* UNCHECKED */ r_windows.Push(t_window);
+            OXTOrTellScript(r_windows.Push(t_window));
     }
     x11::XFree(t_windows);
 }
@@ -606,7 +607,7 @@ static x11::Window OXTX11FindWindowAt(GdkDisplay *p_display, x11::Window p_root,
     OXTAutoArray<OXTX11WindowOnScreen> t_windows;
     gdk_error_trap_push();
     OXTX11GetWindowsOnScreen(p_display, p_root, t_windows);
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
 
     for (uindex_t i = t_windows.Size(); i > 0; i--)
     {
@@ -642,13 +643,13 @@ static OXTImageBitmap *OXTX11GetImageOfWindows(GdkDisplay *p_display, x11::Windo
     {
         t_window.area = p_window_area;
         t_window.client_area = p_window_area;
-        /* UNCHECKED */ t_windows.Push(t_window);
+        OXTOrTellScript(t_windows.Push(t_window));
     }
 
     for (uindex_t i = 0; i < t_windows.Size(); i++)
         OXTX11DrawWindow(x11::gdk_x11_display_get_xdisplay(p_display), t_windows[i], p_area, t_image);
 
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
 
     // (the alpha has done what it was for)
     r_is_ours = true;
@@ -691,7 +692,8 @@ static OXTImageBitmap *OXTLinuxGetImageOfScreen(GdkWindow *p_root, const OXTRect
 
     OXTImageBitmap *t_image;
     t_image = nil;
-    /* UNCHECKED */ OXTImageBitmapCreateWithGdkPixbuf(t_picture, t_image);
+    if (!OXTImageBitmapCreateWithGdkPixbuf(t_picture, t_image))
+        t_image = nil;
     g_object_unref(t_picture);
     return t_image;
 }
@@ -754,7 +756,8 @@ OXTImageBitmap *OXTScreenDC::Snapshot(OXTRectangle& x_area, uint32_t p_window, O
     if (p_display_name != nil)
     {
         OXTAutoStringRefAsSysString t_displayname;
-        t_displayname.Lock(p_display_name);
+        if (!t_displayname.Lock(p_display_name))
+            return nil;
         t_display = OXTLinuxOpenDisplay(*t_displayname);
         if (t_display == NULL)
             return nil;
@@ -773,7 +776,8 @@ OXTImageBitmap *OXTScreenDC::Snapshot(OXTRectangle& x_area, uint32_t p_window, O
     {
         OXTImageBitmap *t_scaled;
         t_scaled = nil;
-        /* UNCHECKED */ OXTImageScaleBitmap(t_image, p_size->x, p_size->y, INTERPOLATION_BILINEAR, t_scaled);
+        if (!OXTImageScaleBitmap(t_image, p_size->x, p_size->y, INTERPOLATION_BILINEAR, t_scaled))
+            t_scaled = nil;
         OXTImageFreeBitmap(t_image);
         t_image = t_scaled;
     }

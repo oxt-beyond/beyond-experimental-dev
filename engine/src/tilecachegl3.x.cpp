@@ -278,7 +278,7 @@ bool OXTTileCacheOpenGLCompositor_BeginTiling(void *p_context)
 	}
 	
 	// Clear any error flags from OpenGL so we can detect failure.
-	/* UNCHECKED */ OXTGLCheckError(nil);
+	(void)OXTGLCheckError(nil);
 	
 	return true;
 }
@@ -301,12 +301,15 @@ bool OXTTileCacheOpenGLCompositor_AllocateTile(void *p_context, int32_t p_size, 
 	self = (OXTTileCacheOpenGLCompositorContext *)p_context;
 
 	// If the stride is exactly one tile wide, we don't need a copy.
+	OXTAutoMallocPointer<void> t_copy;
 	void *t_data;
 	t_data = nil;
 	if (p_stride == p_size * sizeof(uint32_t))
 		t_data = (void *)p_bits;
-	else if (OXTMemoryAllocate(p_size * p_size * sizeof(uint32_t), t_data))
+	else if (OXTMemoryAllocate(p_size * p_size * sizeof(uint32_t), &t_copy))
 	{
+		t_data = *t_copy;
+
 		// Copy across each scanline of the tile into the buffer.
 		for(int32_t y = 0; y < p_size; y++)
 			memcpy((uint8_t *)t_data + y * p_size * sizeof(uint32_t), (uint8_t *)p_bits + p_stride * y, p_size * sizeof(uint32_t));
@@ -349,9 +352,6 @@ bool OXTTileCacheOpenGLCompositor_AllocateTile(void *p_context, int32_t p_size, 
 		// Set the tile id.
 		t_tile = (void *)(uintptr_t)t_tile_id;
 	}
-	
-	if (t_data != p_bits)
-		OXTMemoryDeallocate(t_data);
 	
 	if (t_tile == nil)
 		return false;

@@ -26,6 +26,9 @@ answer to stdout, a line each. The second argument says how it asks:
   sendLater  the engine sends the message to a button, as its time has come
   sendNow    a handler sends it to the button that the engine has called
   askLater   the external asks later, when none of its handlers runs
+
+With "arrays" it asks what the external finds in an array, and with "messages" the external
+sends the button messages.
 */
 
 local sHow, sAsked
@@ -38,6 +41,8 @@ private function _Questions
          "/columnDelimiter/rowDelimiter/number/it/setIt changed/it/value 2 * 3" & \
          "/value the short name of me/value 2 */value 2 * 3/do put 5 into tSet/do get 1 div 0" & \
          "/value tSet" into tQuestions
+   -- (Without a handler that calls, the result is that of any handler before)
+   if sHow is "call" then replace "/it/" with "/result/it/" in tQuestions
    replace "/" with return in tQuestions
    replace "'" with quote in tQuestions
    return tQuestions
@@ -62,6 +67,14 @@ on startUp
    set the defaultStack to "Asks"
    set the name of this card to "First"
    create button "Addressee"
+   if sHow is "arrays" then
+      _AskArrays
+      quit 0
+   end if
+   if sHow is "messages" then
+      _AskMessages
+      exit startUp
+   end if
 
    put 0 into sAsked
    send "askNext" to me in 0 milliseconds
@@ -100,6 +113,74 @@ on askNext
    send "askNext" to me in 5 milliseconds
 end askNext
 
+private command _AskArrays
+   local tArray, tAccent, tQuestions, tQuestion, tAnswer
+   put numToCodepoint(233) into tAccent
+   put 1 into tArray["a"]["b"]["c"]
+   put 2 into tArray["a"]["b"]["d"]
+   put empty into tArray["a"]["e"]
+   put 5 into tArray["n"]
+   put "accent" into tArray[tAccent]
+   put "count/count a/count A,B/count a,e/count z/count a,b,c/keys/keys a,b/keys a,e/keys n" & \
+         "/has  n/has a b/has a,b d/has a,b z/has  (e)/get  n/get a,b d/get a,b z/get a b/get  (e)" & \
+         "/getArray a b/getArray a z/getArray  n" into tQuestions
+   replace "/" with return in tQuestions
+   repeat for each line tQuestion in tQuestions
+      set the itemDelimiter to space
+      put xtArray(tArray, item 1 of tQuestion, item 2 of tQuestion, \
+            replaceText(item 3 of tQuestion, "^\(e\)$", tAccent)) into tAnswer
+      if tAnswer is an array then
+         put _Shown(tAnswer) into tAnswer
+      else if item 1 of tQuestion is "getArray" then
+         put xtFound() into tAnswer
+      else if item 1 of tQuestion is "keys" then
+         replace tAccent with "(e)" in tAnswer
+         set the itemDelimiter to comma
+         sort items of tAnswer
+      end if
+      _say tQuestion & ":" && tAnswer
+   end repeat
+   _say "then:" && _Shown(tArray)
+end _AskArrays
+
+private function _Shown pValue
+   local tShown, tKey, tKeys
+   if pValue is not an array then return pValue
+   put the keys of pValue into tKeys
+   sort lines of tKeys
+   repeat for each line tKey in tKeys
+      put tKey & "=" & _Shown(pValue[tKey]) & space after tShown
+   end repeat
+   replace numToCodepoint(233) with "(e)" in tShown
+   return "{" & word 1 to -1 of tShown & "}"
+end _Shown
+
+private command _AskMessages
+   set the script of button "Addressee" of stack "Asks" to "on hello" & return & \
+         "local tAll, tIndex" & return & \
+         "repeat with tIndex = 1 to the paramCount" & return & \
+         "put param(tIndex) & slash after tAll" & return & \
+         "end repeat" & return & \
+         "replace numToCodepoint(8364) with " & quote & "(euro)" & quote & " in tAll" & return & \
+         "write " & quote & "hello: " & quote & " & tAll & return to stdout" & return & \
+         "end hello"
+   xtSend the long id of button "Addressee" of stack "Asks", "send"
+   _say "sent:" && xtFound()
+   xtSend the long id of button "Addressee" of stack "Asks", "post"
+   _say "posted:" && xtFound()
+   xtSend "button" && quote & "Nobody" & quote, "send"
+   _say "to nobody:" && xtFound()
+   send "quitNow" to me in 200 milliseconds
+end _AskMessages
+
+on quitNow
+   quit 0
+end quitNow
+
+private command _GiveResult
+   return "a result"
+end _GiveResult
+
 -- (Variables that stay: a question may be about what the one before has changed)
 local tSet, sIt
 private command _Call pWhat, pText
@@ -112,6 +193,7 @@ private command _Call pWhat, pText
    set the rowDelimiter to "-"
    set the numberFormat to "0.00"
    if sIt is empty then put "before" into sIt
+   _GiveResult
    get sIt
    xtAsk pWhat, pText
    put it into sIt

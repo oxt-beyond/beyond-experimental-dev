@@ -74,7 +74,7 @@ void OXTObject::setfontattrs(uint32_t p_which, OXTNameRef p_textfont, uint2 p_te
 	}
 
 	if (m_font_attrs == nil)
-		/* UNCHECKED */ OXTMemoryNew(m_font_attrs);
+		OXTMust(OXTMemoryNew(m_font_attrs));
 
 	if ((p_which & FF_HAS_TEXTFONT) != 0)
 	{
@@ -125,7 +125,7 @@ void OXTObject::setfontattrs(uint32_t p_which, OXTNameRef p_textfont, uint2 p_te
 void OXTObject::setfontattrs(OXTStringRef p_textfont, uint2 p_textsize, uint2 p_textstyle)
 {
 	OXTNewAutoNameRef t_textfont_name;
-    /* UNCHECKED */ OXTNameCreate(p_textfont, &t_textfont_name);
+    OXTMust(OXTNameCreate(p_textfont, &t_textfont_name));
 	setfontattrs(FF_HAS_ALL_FATTR, *t_textfont_name, p_textsize, p_textstyle);
 }
 
@@ -156,7 +156,7 @@ void OXTObject::copyfontattrs(const OXTObject& p_other)
 		return;
 	}
 
-	/* UNCHECKED */ OXTMemoryNew(m_font_attrs);
+	OXTMust(OXTMemoryNew(m_font_attrs));
 	if ((m_font_flags & FF_HAS_TEXTFONT) != 0)
         m_font_attrs -> name = OXTValueRetain(p_other . m_font_attrs -> name);
 	if ((m_font_flags & FF_HAS_TEXTSIZE) != 0)
@@ -204,7 +204,6 @@ uint32_t OXTObject::getfontattsnew(OXTNameRef& fname, uint2 &size, uint2 &style)
             t_fname = OXTNAME(DEFAULT_TEXT_FONT);
             t_size = DEFAULT_TEXT_SIZE;
             t_style = 0;
-            t_printer = false;
         }
         
         if ((t_explicit_flags & FF_HAS_TEXTFONT) == 0)
@@ -313,8 +312,8 @@ bool OXTObject::mapfont(bool recursive)
         
         // MW-2012-02-19: [[ SplitTextAttrs ]] Compute the attrs to write out. If we don't
 		//   have all of the attrs, fetch the inherited ones.
-		OXTNameRef t_textfont;
-		uint2 t_textstyle, t_textsize;
+		OXTNameRef t_textfont = nil;
+		uint2 t_textstyle = 0, t_textsize = 0;
 		getfontattsnew(t_textfont, t_textsize, t_textstyle);
 
 		// Map the font style from a text style.
@@ -344,7 +343,7 @@ bool OXTObject::mapfont(bool recursive)
         else
         {
             // Explicit non-default font
-            /* UNCHECKED */ OXTFontCreate(t_textfont, t_font_style, t_textsize, m_font);
+            OXTMust(OXTFontCreate(t_textfont, t_font_style, t_textsize, m_font));
         }
 	}
 	else if (parent && t_explicit_font)
@@ -505,7 +504,7 @@ bool OXTStack::recomputefonts(OXTFontRef p_parent_font, bool p_force)
 		t_fontstyle = OXTFontStyleFromTextStyle(t_textstyle) | kOXTFontStylePrinterMetrics;
 
 		OXTFontRef t_printer_parent_font;
-		/* UNCHECKED */ OXTFontCreate(t_textfont, t_fontstyle, t_textsize, t_printer_parent_font);
+		OXTMust(OXTFontCreate(t_textfont, t_fontstyle, t_textsize, t_printer_parent_font));
 
 		OXTObject::recomputefonts(t_printer_parent_font, p_force);
 

@@ -377,16 +377,13 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 	do
 	{
 		findex_t t_line_break_index;
-		if (t_block -> GetFirstLineBreak(t_line_break_index))
+		if (t_block -> GetFirstLineBreak(t_break_index, t_line_break_index))
 		{
 			// If the explicit line break is the same as the break, then make sure we
 			// mark it as explicit so that line breaks at ends of lines work.
-			if (t_line_break_index <= t_break_index)
-			{
-				t_is_explicit_line_break = true;
-				t_break_index = t_line_break_index;
-				t_break_block = t_block;
-			}
+			t_is_explicit_line_break = true;
+			t_break_index = t_line_break_index;
+			t_break_block = t_block;
 			break;
 		}
 		t_block = t_block -> next();
@@ -486,7 +483,7 @@ void OXTSegment::ResolveDisplayOrder()
     
     // Create an array to store the blocks in visual order
     OXTAutoArray<OXTBlock *> t_visual_order;
-    /* UNCHECKED */ t_visual_order.New(t_block_count);
+    OXTMust(t_visual_order.New(t_block_count));
     
     // Initialise the visual order to be the logical order. Also take this
     // opportunity to find the highest and lowest direction level in the line.

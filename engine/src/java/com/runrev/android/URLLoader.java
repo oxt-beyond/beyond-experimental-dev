@@ -40,6 +40,11 @@ abstract class URLLoader implements Runnable
 
 	private byte[] m_upload_data;
 	
+	// OXT-Beyond: a put is over for the engine when it hears of the last byte (putIsOver)
+	private boolean m_is_put;
+	private boolean m_waits_for_answer;
+	private boolean m_put_is_over;
+	
 	private byte[] m_bytes;
 	private int m_byte_count;
 	
@@ -74,7 +79,7 @@ abstract class URLLoader implements Runnable
 		{
 			String t_user_info = m_url.getUserInfo();
 			if (t_user_info != null)
-				m_connection.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(t_user_info.getBytes(), Base64.DEFAULT));
+				m_connection.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(t_user_info.getBytes(), Base64.NO_WRAP));
 		}		
 	}
 	
@@ -139,7 +144,9 @@ abstract class URLLoader implements Runnable
 		}
         else if (p_method.equals("PUT"))
         {
-            m_connection.setDoInput(false);
+            // OXT-Beyond: what the server answers is asked for, which takes a connection with input by Java's rules
+            m_is_put = true;
+            m_connection.setDoInput(m_is_http);
             m_connection.setDoOutput(true);
         }
 		if (m_is_http)
@@ -173,6 +180,19 @@ abstract class URLLoader implements Runnable
 				}
 			}
 		}
+	}
+	
+	// OXT-Beyond: a put is over when the server has answered, and not when all of it is sent
+	public void waitForAnswer()
+	{
+		m_waits_for_answer = true;
+	}
+	
+	// OXT-Beyond: with this the put is over for the engine, and it hears of nothing that comes after it
+	private void putIsOver()
+	{
+		m_put_is_over = true;
+		onURLUploadData(m_upload_data == null ? 0 : m_upload_data.length);
 	}
 	
 	public void setUploadData(byte[] p_upload_data)
@@ -211,9 +231,16 @@ abstract class URLLoader implements Runnable
                     int t_to_write = Math.min(128 * 1024, m_upload_data.length - t_uploaded_bytes);
                     t_url_output.write(m_upload_data, t_uploaded_bytes, t_to_write);
                     t_uploaded_bytes += t_to_write;
-                    onURLUploadData(t_uploaded_bytes);
+                    if (!m_is_put || t_uploaded_bytes < m_upload_data.length)
+                        onURLUploadData(t_uploaded_bytes);
+                    else if (!m_waits_for_answer)
+                        putIsOver();
                 }
+				t_url_output.close();
 			}
+			// OXT-Beyond: a put of nothing makes an empty file
+			else if (m_is_put)
+				m_connection.getOutputStream().close();
 
             boolean t_http_status_error = false;
             int t_http_status_code = 0;
@@ -229,7 +256,7 @@ abstract class URLLoader implements Runnable
 				}
 			}
             
-            if (m_connection.getDoInput())
+            if (!m_is_put)
             {
                 m_content_length = m_connection.getContentLength();
 
@@ -241,6 +268,9 @@ abstract class URLLoader implements Runnable
                     t_url_input = ((HttpURLConnection)m_connection).getErrorStream();
                 else
                     t_url_input = m_connection.getInputStream();
+                // OXT-Beyond: (an error can come without a page)
+                if (t_url_input == null)
+                    t_url_input = new ByteArrayInputStream(new byte[0]);
                 
                 // This is the next point in the buffer to read data into. It starts at
                 // zero.
@@ -293,21 +323,37 @@ abstract class URLLoader implements Runnable
                 else
                     onURLComplete();
             }
+            // OXT-Beyond: nobody has heard yet that an empty put is there (the script waited for it for
+            // ever), or one that waits for the answer
+            else if (!m_put_is_over)
+            {
+                if (t_http_status_error)
+                    onURLError();
+                else
+                    putIsOver();
+            }
 		}
 		catch (SocketTimeoutException e)
 		{
 			m_err_string = "timeout";
-			onURLError();
+			if (!m_put_is_over)
+				onURLError();
             LocalNetwork.explain(m_url.getHost());
 		}
-		catch (IOException e)
-		{
-			m_err_string = e.toString();
-			onURLError();
-		}
+		// OXT-Beyond: and not only an IOException. In an app without the permission INTERNET it is a
+		// SecurityException, which nobody heard of, and the script waited for ever
 		catch (Exception e)
 		{
-			// This is IllegalMonitorException and InterruptedException...
+			m_err_string = e.toString();
+			if (!m_put_is_over)
+				onURLError();
+		}
+		finally
+		{
+			// OXT-Beyond: gives back what the connection holds, when nothing more is read from it.
+			// (One that was read to its end is kept by Android for the next request to the server)
+			if (m_is_http && (m_err_string != null || m_is_put))
+				((HttpURLConnection)m_connection).disconnect();
 		}
 	}
 	

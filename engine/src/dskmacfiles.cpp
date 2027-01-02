@@ -481,7 +481,7 @@ bool OXTMacCreateAlias(const char *p_target, const char *p_alias)
 	return t_success;
 }
 
-bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX])
+bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX], bool p_silently)
 {
 	// What an alias is for can be an alias. (Not without end: two can be for
 	// each other.)
@@ -509,7 +509,7 @@ bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX])
 			t_data = CFURLCreateBookmarkDataFromFile(kCFAllocatorDefault, t_alias, NULL);
 			if (t_data != NULL)
 			{
-				t_target = CFURLCreateByResolvingBookmarkData(kCFAllocatorDefault, t_data, 0, NULL, NULL, NULL, NULL);
+				t_target = CFURLCreateByResolvingBookmarkData(kCFAllocatorDefault, t_data, p_silently ? kCFURLBookmarkResolutionWithoutUIMask | kCFURLBookmarkResolutionWithoutMountingMask : 0, NULL, NULL, NULL, NULL);
 				CFRelease(t_data);
 			}
 			CFRelease(t_alias);

@@ -21,6 +21,7 @@
 #include "graphics.h"
 #include "graphics-internal.h"
 
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <string>
@@ -30,6 +31,7 @@
 #include <dwrite.h>
 
 #include <SkFont.h>
+#include <SkGraphics.h>
 #include <SkTypeface.h>
 #include <SkTypeface_win.h>
 #include <SkTypeface_win_dw.h>
@@ -425,34 +427,45 @@ void OXTGPlatformInitialize(void)
 		s_FontFiles = OXTValueRetain(kOXTEmptyProperList);
 }
 
+static void OXTGDWTypefacesForget(void);
+
 void OXTGPlatformFinalize(void)
 {
+	// The faces that are kept for text to come are of the factory and of the collections
+	OXTGDWTypefacesForget();
+
 	// Release the custom font list
 	if (s_FontFiles)
 		OXTValueRelease(s_FontFiles);
+	s_FontFiles = nil;
 
 	// Release the custom font collection
 	if (s_DWFontCollection)
 		s_DWFontCollection->Release();
+	s_DWFontCollection = nil;
 
 	// Release the custom font loader
 	if (s_DWFontCollectionLoader)
 	{
 		s_DWFactory->UnregisterFontCollectionLoader(s_DWFontCollectionLoader);
 		s_DWFontCollectionLoader->Release();
+		s_DWFontCollectionLoader = nil;
 	}
 
 	// Release the text analyser
 	if (s_DWTextAnalyzer)
 		s_DWTextAnalyzer->Release();
+	s_DWTextAnalyzer = nil;
 	
 	// Release the GDI interop object
 	if (s_GdiInterop)
 		s_GdiInterop->Release();
+	s_GdiInterop = nil;
 
 	// Release the DirectWrite factory object
 	if (s_DWFactory)
 		s_DWFactory->Release();
+	s_DWFactory = nil;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -480,8 +493,11 @@ bool OXTGDWSetFontFiles(OXTProperListRef p_files)
 
 	s_DWFontCollection = t_new_collection;
 
-	// The faces by name (below) are of the collections before
+	// The faces by name (below) are of the collections before, and so are the typefaces.
+	// What is kept of a font file holds the file, which whoever takes it out of use may
+	// want to write anew or delete
 	OXTGDWFacesForget();
+	OXTGDWTypefacesForget();
 
 	return true;
 }
@@ -1172,9 +1188,39 @@ static IDWriteTextFormat* OXTGDWTextFormatFromHFONT(HFONT p_hfont, OXTGFloat p_s
 	return t_format;
 }
 
-// Creates an SkPaint from a DirectWrite font face
-static inline void OXTGSkPaintFromDWFontFace(IDWriteFontFace* p_face, FLOAT p_emsize, const OXTGAffineTransform& p_transform, SkPaint& x_paint)
+// OXT-Beyond: the typefaces of the font faces that text was drawn with last, the newest
+// first. Each run of text had a new one. But what Skia has made of a letter it keeps for its
+// typeface, so that no text found a letter of the one before: each was made anew each time,
+// and what was kept of 2,048 runs, about 7 MB, was kept for nothing.
+static std::vector<sk_sp<DWriteFontTypeface>> *s_DWTypefaces = nil;
+static const size_t kOXTGDWTypefacesKept = 64;
+
+static void OXTGDWTypefacesForget(void)
 {
+	if (s_DWTypefaces == nil)
+		return;
+
+	delete s_DWTypefaces;
+	s_DWTypefaces = nil;
+	SkGraphics::PurgeFontCache();
+}
+
+// The typeface of a font face, or nothing when none can be made of it. (DirectWrite gives
+// the same object each time for a face that is in use, and one that is kept here is)
+static sk_sp<DWriteFontTypeface> OXTGDWTypefaceOfFontFace(IDWriteFontFace *p_face)
+{
+	if (s_DWTypefaces == nil)
+		s_DWTypefaces = new std::vector<sk_sp<DWriteFontTypeface>>;
+
+	std::vector<sk_sp<DWriteFontTypeface>> &t_kept = *s_DWTypefaces;
+	for (size_t i = 0; i < t_kept.size(); i++)
+	{
+		if (t_kept[i]->fDWriteFontFace.get() != p_face)
+			continue;
+		std::rotate(t_kept.begin(), t_kept.begin() + i, t_kept.begin() + i + 1);
+		return t_kept.front();
+	}
+
 	// Map from font face to font (requires the font collection containing the font)
 	// Search the custom collection for the font
 	IDWriteFont* t_font = nil;
@@ -1186,21 +1232,46 @@ static inline void OXTGSkPaintFromDWFontFace(IDWriteFontFace* p_face, FLOAT p_em
 		// Fallback to checking system font collection
 		IDWriteFontCollection *t_sys_collection = nil;
 		s_DWFactory->GetSystemFontCollection(&t_sys_collection);
-		t_sys_collection->GetFontFromFontFace(p_face, &t_font);
-		t_sys_collection->Release();
+		if (t_sys_collection != nil)
+		{
+			t_sys_collection->GetFontFromFontFace(p_face, &t_font);
+			t_sys_collection->Release();
+		}
 	}
+
 	// Get the family from the font
-	IDWriteFontFamily* t_family;
-	t_font->GetFontFamily(&t_family);
-	
+	IDWriteFontFamily* t_family = nil;
+	if (t_font != nil)
+		t_font->GetFontFamily(&t_family);
+
 	// Create a Skia typeface from the DirectWrite font face
-	sk_sp<DWriteFontTypeface> t_typeface(DWriteFontTypeface::Create(s_DWFactory, p_face, t_font, t_family));
+	sk_sp<DWriteFontTypeface> t_typeface;
+	if (t_family != nil)
+		t_typeface.reset(DWriteFontTypeface::Create(s_DWFactory, p_face, t_font, t_family));
 
 	// Clean up the DirectWrite resources
-	t_family->Release();
-	t_font->Release();
+	if (t_family != nil)
+		t_family->Release();
+	if (t_font != nil)
+		t_font->Release();
 
-	// Configurethe paint for text rendering.
+	if (t_typeface != nullptr)
+	{
+		if (t_kept.size() == kOXTGDWTypefacesKept)
+			t_kept.pop_back();
+		t_kept.insert(t_kept.begin(), t_typeface);
+	}
+	return t_typeface;
+}
+
+// Creates an SkPaint from a DirectWrite font face
+static inline bool OXTGSkPaintFromDWFontFace(IDWriteFontFace* p_face, FLOAT p_emsize, const OXTGAffineTransform& p_transform, SkPaint& x_paint)
+{
+	sk_sp<DWriteFontTypeface> t_typeface = OXTGDWTypefaceOfFontFace(p_face);
+	if (t_typeface == nullptr)
+		return false;
+
+	// Configure the paint for text rendering.
 	// Both LCD font smoothing and embedded bitmap rendering are enable
 	x_paint.setTypeface(t_typeface);
 	x_paint.setLCDRenderText(true);
@@ -1213,6 +1284,7 @@ static inline void OXTGSkPaintFromDWFontFace(IDWriteFontFace* p_face, FLOAT p_em
 	SkMatrix t_matrix;
 	OXTGAffineTransformToSkMatrix(p_transform, t_matrix);
 	x_paint.setTextMatrix(&t_matrix);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1284,6 +1356,10 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	if (!OXTGContextIsValid(self))
 		return;
 
+	// (What is painted with nothing isn't seen)
+	if (self -> state -> fill_paint == nullptr)
+		return;
+
 	// The transform that drawing will be using
 	OXTGAffineTransform t_transform = OXTGContextGetDeviceTransform(self);
 
@@ -1331,8 +1407,9 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
             // Drawing callback
             auto t_callback = [=, &t_advance, &t_paint](FLOAT p_x, FLOAT p_y, DWRITE_MEASURING_MODE p_mode, const DWRITE_GLYPH_RUN* p_run, const DWRITE_GLYPH_RUN_DESCRIPTION* p_description)
             {
-                // Apply the font face to the Skia paint object
-                OXTGSkPaintFromDWFontFace(p_run->fontFace, p_run->fontEmSize, t_transform, t_paint);
+                // Apply the font face to the Skia paint object. (Without a typeface the
+                // letters are left out, and have their room)
+                bool t_has_typeface = OXTGSkPaintFromDWFontFace(p_run->fontFace, p_run->fontEmSize, t_transform, t_paint);
 
                 // disable LCD rendering when backing layer may be transparent
                 if (!OXTGContextIsLayerOpaque(self))
@@ -1402,7 +1479,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 
                     // Render this glyph to the canvas
                     // Relies on DirectWrite and Skia both using 16-bit integers for glyph indices
-                    self->layer->canvas->drawText(&p_run->glyphIndices[i], sizeof(SkGlyphID), t_x, t_y, t_paint);
+                    if (t_has_typeface)
+                        self->layer->canvas->drawText(&p_run->glyphIndices[i], sizeof(SkGlyphID), t_x, t_y, t_paint);
                 }
             };
             

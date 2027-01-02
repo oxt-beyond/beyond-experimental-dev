@@ -18,11 +18,14 @@
 			'include',
 			'src',
 			'../libscript/include',
+			'../libbrowser/include',
 		],
 		'module_test_defines': [ 'MODE_STANDALONE', ],
 		'module_test_sources':
 		[
 			'<@(engine_test_source_files)',
+			# The browser's library is the same in every kind of the engine
+			'test/test_browser_values.cpp',
 		],
 	},
 

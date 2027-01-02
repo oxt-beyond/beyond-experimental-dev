@@ -118,14 +118,11 @@ message for the socket follows it. On Windows only a <socketError>
 message is sent for one.
 
 <UDP>/<datagram> sockets are not supported by SSL.  When connecting to a
-remote peer, the client verifies the servers certificate during the
-handshake process and verifies it against a list of certificates. You
-can specify a list of root CA to verify against using the
-sslcertificates property (see sslurlloader sample). The sslcertficates
-property takes a return delimited list of files or folders. In addition
-you can place system wide certfificates in System/Library/OpenSSL/certs.
+remote peer, the client verifies the server's certificate during the
+handshake process. It has to come from an authority that is trusted: one
+whose certificate is in the files and folders of the <sslCertificates>,
+or, while that property is empty, one that the system trusts.
 
-The most common CAs such as verisign can be found in the file root.pem.
 If a verificationhostname is specified, the socket will be verified
 against that verificationhostname rather than the host. An example of
 this is when you want to create a secure connection with a host while
@@ -141,6 +138,10 @@ in "*.example.com"), an IP address, or its common name. If none is, a
 <socketError> message is sent with the error "application verification
 failure". A certificate that names no host at all is accepted only if it
 is itself one of the <sslCertificates>.
+
+>*Note:* On Android it is the system that checks the certificate. It goes
+> by the authorities that it trusts itself, whatever the
+> <sslCertificates> are, and only the DNS names in the certificate count.
 
 >*Note:*  When the accept command creates a socket, it assigns a number
 > as the connection name. If you are using both the open socket command

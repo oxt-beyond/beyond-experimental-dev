@@ -22,7 +22,8 @@ baseline of known ones.
   python tools/ci/run_engine_tests.py --bin DIR [--repo DIR]
       [--suite lcs|ext|lcb|compiler|parser|ide]... [--filter REGEX]
       [--baseline FILE] [--arch ARCH] [--update-baseline] [--timeout SECONDS]
-      [--symbols DIR]... [--log FILE] [--xvfb] [--with-windows REGEX]
+      [--symbols DIR]... [--log FILE] [--xvfb] [--on-screen]
+      [--with-windows REGEX]
 
 --bin is a build output folder (win-x86_64-bin, linux-<arch>-bin, or on
 macOS the Release folder of _build/mac): the standalone engine
@@ -116,12 +117,18 @@ again by an engine with windows, on a screen of its own: an X server (Xvfb)
 that starts for this one test, so that no other test, and nobody at this
 computer, shares its mouse and its clipboard. That is then the test's
 result. The tests of the clipboard run so without --desktop-tests too.
+With --on-screen, on Windows and macOS, each of these is run again in the
+same way, but on this computer's own screen and so one after the other,
+however many files --jobs has side by side: leave the mouse and the
+keyboard alone while they run. The mouse is in the middle of the screen
+when one begins, as on a screen that has just started.
 
 A socket works in another way in a Windows engine with windows: a message to
 one of them tells of what can be done with it. --with-windows REGEX runs the
 tests whose "<suite>: <test>" matches a second time, by an engine with
 windows on this computer's own screen. That is a result of its own, and so
-is its entry in a baseline: the name ends with " (with windows)".
+is its entry in a baseline: the name ends with " (with windows)". One that
+--on-screen ran there is not run a third time.
 
 Some tests reach the internet: they look up livecode.com and google.com and
 connect to them, or ask web servers for files. They skip themselves when
@@ -153,6 +160,8 @@ annotations and the job summary. Exit status: 0 when no test failed that is not 
 import argparse
 import atexit
 import concurrent.futures
+import contextlib
+import ctypes
 import functools
 import os
 import platform
@@ -448,6 +457,39 @@ NEEDS_WINDOWS = re.compile(r'(?m)^ok\b.*# SKIP test requires ui\s*$')
 # What the name of a test ends with that an engine with windows ran a second
 # time (--with-windows)
 WITH_WINDOWS = ' (with windows)'
+
+# This computer's own screen, with its mouse and its clipboard (--on-screen): one test at a
+# time has it
+THIS_SCREEN = threading.Lock()
+
+
+def mouse_to_the_middle():
+    """Moves the mouse of this computer to the middle of its screen (Windows and macOS)."""
+    if sys.platform == 'win32':
+        user = ctypes.windll.user32
+        user.SetCursorPos(user.GetSystemMetrics(0) // 2, user.GetSystemMetrics(1) // 2)
+    elif sys.platform == 'darwin':
+        class Point(ctypes.Structure):
+            _fields_ = [('x', ctypes.c_double), ('y', ctypes.c_double)]
+
+        graphics = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+        graphics.CGMainDisplayID.restype = ctypes.c_uint32
+        for size in (graphics.CGDisplayPixelsWide, graphics.CGDisplayPixelsHigh):
+            size.argtypes, size.restype = [ctypes.c_uint32], ctypes.c_size_t
+        graphics.CGWarpMouseCursorPosition.argtypes = [Point]
+        display = graphics.CGMainDisplayID()
+        graphics.CGWarpMouseCursorPosition(Point(graphics.CGDisplayPixelsWide(display) // 2,
+                                                 graphics.CGDisplayPixelsHigh(display) // 2))
+
+
+@contextlib.contextmanager
+def this_screen():
+    """This computer's own screen for one test (--on-screen). The mouse begins in its middle, as
+    on a screen that Xvfb has just made: a test leaves it where it needed it, and the windows of
+    the next one can be there."""
+    with THIS_SCREEN:
+        mouse_to_the_middle()
+        yield
 
 
 # How long a program that was asked to end may take, in seconds
@@ -849,13 +891,13 @@ def run_test_process(cmd, tests_dir, env, timeout):
     return status, text, details, took
 
 
-def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=None):
+def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=None, where=''):
     """Run one test (a process that prints TAP) and return its Result. A
     failure that is not known, unless the test ran out of time, is run
     again (--retries): one that passes then is reported as flaky, with the
     first run's output, and does not fail the check. A crash that stays is
     run under a debugger. The result line goes to out (a list) when given,
-    else to the console."""
+    else to the console, with where it ran."""
     status, text, details, took = run_test_process(cmd, cwd, env, args.timeout)
     counts, failures = analyse_tap(text)
     outcome = outcome_of(counts, text)
@@ -886,7 +928,7 @@ def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=
     tally = sum(counts.values())
     line = '%-5s %s%s [%d/%d]%s%s%s' % (outcome.upper(), '' if suite == 'lcs' else suite + ': ', ident,
                                         counts['pass'] + counts['xfail'] + counts['skip'], tally,
-                                        ' (on a screen)' if 'DISPLAY' in env else '',
+                                        where,
                                         '' if took < 30 else ' (%.0f s)' % took,
                                         ' (flaky: failed the first time)' if flaky is not None else '')
     if out is None:
@@ -912,6 +954,8 @@ def run_lcs(tools, repo, family, args, symbol_dirs, known, suite='lcs'):
         tests = lcs_tests(os.path.join(tests_dir, 'lcs'), args.filter)
         log('LiveCode Script tests: %d in %s' % (len(tests), lc_path(os.path.join(tests_dir, 'lcs'))))
     env = child_env()
+    # (Notepad comes in front of the window of another test)
+    need_this_screen = INTRUSIVE + CLIPBOARD if args.on_screen else ()
     intrusive = INTRUSIVE if args.xvfb else INTRUSIVE + CLIPBOARD
     if args.desktop_tests or os.environ.get('CI', '').lower() == 'true':
         intrusive = ()
@@ -932,18 +976,24 @@ def run_lcs(tools, repo, family, args, symbol_dirs, known, suite='lcs'):
                 continue
             invoke = [runner, 'invoke', lc_path(path), name]
             lines = []
-            result = run_test(suite, ident, [tools['engine'], '-ui'] + invoke, tests_dir, env, args, known,
-                              family, symbol_dirs, lines)
-            if args.xvfb and NEEDS_WINDOWS.search(result.output):
+            alone = any(re.search(x, suite + ': ' + ident) for x in need_this_screen)
+            with THIS_SCREEN if alone else contextlib.nullcontext():
+                result = run_test(suite, ident, [tools['engine'], '-ui'] + invoke, tests_dir, env, args, known,
+                                  family, symbol_dirs, lines)
+            on_a_screen = (args.xvfb or args.on_screen) and NEEDS_WINDOWS.search(result.output)
+            if on_a_screen:
                 lines = []
-                with Screen() as display:
+                with Screen() if args.xvfb else this_screen() as display:
                     result = run_test(suite, ident, [tools['engine']] + invoke, tests_dir,
-                                      dict(env, DISPLAY=display), args, known, family, symbol_dirs, lines)
+                                      dict(env, DISPLAY=display) if args.xvfb else env, args, known, family,
+                                      symbol_dirs, lines, ' (on a screen)')
                 result.on_a_screen = True
             file_results.append(result)
-            if args.with_windows and re.search(args.with_windows, suite + ': ' + ident):
-                file_results.append(run_test(suite, ident + WITH_WINDOWS, [tools['engine']] + invoke, tests_dir, env,
-                                             args, known, family, symbol_dirs, lines))
+            if args.with_windows and not on_a_screen and re.search(args.with_windows, suite + ': ' + ident):
+                # (its windows do not come in front of those of another)
+                with this_screen() if args.on_screen else contextlib.nullcontext():
+                    file_results.append(run_test(suite, ident + WITH_WINDOWS, [tools['engine']] + invoke, tests_dir,
+                                                 env, args, known, family, symbol_dirs, lines))
             for line in lines:
                 if out is None:
                     log(line)
@@ -1226,6 +1276,9 @@ def main(argv=None):
     ap.add_argument('--xvfb', action='store_true',
                     help='on Linux: also run the tests that need windows, a mouse or the clipboard, each on a '
                          'screen of its own (needs Xvfb and the libraries that the engine draws with)')
+    ap.add_argument('--on-screen', action='store_true',
+                    help='on Windows and macOS: also run the tests that need windows, a mouse or a keyboard, one '
+                         'after the other on this computer\'s own screen')
     ap.add_argument('--with-windows', metavar='REGEX',
                     help='run the LiveCode Script tests whose "<suite>: <test>" matches a second time, by an engine '
                          'with windows on this computer\'s screen')
@@ -1255,8 +1308,9 @@ def main(argv=None):
         tools = tools_in(os.path.abspath(args.bin_dir), family)
         if args.xvfb and (family != 'linux' or shutil.which('Xvfb') is None):
             raise SuiteError('--xvfb is for Linux, with Xvfb installed')
-        if args.with_windows and family == 'linux':
-            raise SuiteError('--with-windows is not for Linux, which has --xvfb')
+        for option, given in (('--with-windows', args.with_windows), ('--on-screen', args.on_screen)):
+            if given and family == 'linux':
+                raise SuiteError('%s is not for Linux, which has --xvfb' % option)
         log('Engine   : %s' % tools['engine'])
         log('Checkout : %s' % repo)
         log('Platform : %s %s' % (family, args.arch))
@@ -1327,7 +1381,7 @@ def main(argv=None):
     elapsed = time.monotonic() - started
     tally = '%d tests in %.0f s: %s' % (len(results), elapsed,
                                         ', '.join('%d %s' % (totals[k], k) for k in RESULT_ORDER))
-    if args.xvfb:
+    if args.xvfb or args.on_screen:
         tally += '; %d of them on a screen' % sum(1 for r in results if getattr(r, 'on_a_screen', False))
     log('')
     log(tally)

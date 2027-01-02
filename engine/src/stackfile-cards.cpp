@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objectstream.h"
 #include "globals.h"
 #include "stackfileformat.h"
+#include "stackfile-objects.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -85,12 +86,13 @@ IO_stat OXTCard::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_PTR)
 		{
-			OXTObjptr *newptr = new (nothrow) OXTObjptr;
-			if ((stat = newptr->load(stream)) != IO_NORMAL)
-			{
-				delete newptr;
+			// (The file says how many there are)
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
+			OXTAutoPointer<OXTObjptr> t_new_ptr = new (nothrow) OXTObjptr;
+			if ((stat = t_new_ptr->load(stream)) != IO_NORMAL)
 				return checkloadstat(stat);
-			}
+			OXTObjptr *newptr = t_new_ptr . Release();
 			newptr->setparent(this);
 			newptr->appendto(objptrs);
 		}
@@ -116,8 +118,10 @@ IO_stat OXTCard::loadobjects(IO_handle stream, uint32_t version)
 			uint1 t_object_type;
 			if ((stat = IO_read_uint1(&t_object_type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 
-			OXTControl *t_control;
+			OXTAutoPointer<OXTControl> t_control;
 			switch(t_object_type)
 			{
 			case OT_GROUP:
@@ -159,12 +163,9 @@ IO_stat OXTCard::loadobjects(IO_handle stream, uint32_t version)
 			}
 
 			if ((stat = t_control -> load(stream, version)) != IO_NORMAL)
-			{
-				delete t_control;
 				return checkloadstat(stat);
-			}
 
-			t_objptr -> setref(t_control);
+			t_objptr -> setref(t_control . Release());
 
 			t_objptr = t_objptr -> next();
 		}
@@ -209,8 +210,11 @@ IO_stat OXTCard::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t
 		OXTObjptr *tptr = objptrs;
 		do
 		{
-			if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
-				return stat;
+			// (A card has a place for a group that was ungrouped on another card. What is
+			// on a card that is copied comes after it, so that goes without this place)
+			if (p_part == 0 || tptr->getref() != NULL)
+				if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
+					return stat;
 			tptr = tptr->next();
 		}
 		while (tptr != objptrs);
@@ -228,7 +232,10 @@ IO_stat OXTCard::saveobjects(IO_handle p_stream, uint4 p_part, uint32_t p_versio
 		t_objptr = objptrs;
 		do
 		{
-			if ((t_stat = t_objptr -> getref() -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
+			OXTControl *t_control;
+			t_control = t_objptr -> getref();
+			if (t_control != NULL &&
+			    (t_stat = t_control -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
 				return t_stat;
 			t_objptr = t_objptr -> next();
 		}
@@ -405,6 +412,16 @@ IO_stat OXTGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	return IO_NORMAL;
 }
 
+// OXT-Beyond: In a damaged file a scroll bar can be missing that the flags say
+//   the group has. Opening the group went to it, and the engine ended.
+void OXTGroup::leaveoutmissingscrollbars(void)
+{
+	if (vscrollbar == NULL)
+		flags &= ~F_VSCROLLBAR;
+	if (hscrollbar == NULL)
+		flags &= ~F_HSCROLLBAR;
+}
+
 IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -474,13 +491,9 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 		{
 		case OT_GROUP:
 			{
-				OXTGroup *newgroup = new (nothrow) OXTGroup;
-				newgroup->setparent(this);
-				if ((stat = newgroup->load(stream, version)) != IO_NORMAL)
-				{
-					delete newgroup;
+				OXTGroup *newgroup;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTGroup, this, stream, version, newgroup)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *newcontrol = newgroup;
 				
 				// MW-2011-08-09: [[ Groups ]] Nested groups are not allowed to be shared.
@@ -493,51 +506,35 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 			break;
 		case OT_BUTTON:
 			{
-				OXTButton *newbutton = new (nothrow) OXTButton;
-				newbutton->setparent(this);
-				if ((stat = newbutton->load(stream, version)) != IO_NORMAL)
-				{
-					delete newbutton;
+				OXTButton *newbutton;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTButton, this, stream, version, newbutton)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *cptr = (OXTControl *)newbutton;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_FIELD:
 			{
-				OXTField *newfield = new (nothrow) OXTField;
-				newfield->setparent(this);
-				if ((stat = newfield->load(stream, version)) != IO_NORMAL)
-				{
-					delete newfield;
+				OXTField *newfield;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTField, this, stream, version, newfield)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newfield->appendto(controls);
 			}
 			break;
 		case OT_IMAGE:
 			{
-				OXTImage *newimage = new (nothrow) OXTImage;
-				newimage->setparent(this);
-				if ((stat = newimage->load(stream, version)) != IO_NORMAL)
-				{
-					delete newimage;
+				OXTImage *newimage;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTImage, this, stream, version, newimage)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *cptr = (OXTControl *)newimage;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_SCROLLBAR:
 			{
-				OXTScrollbar *newscrollbar = new (nothrow) OXTScrollbar;
-				newscrollbar->setparent(this);
-				if ((stat = newscrollbar->load(stream, version)) != IO_NORMAL)
-				{
-					delete newscrollbar;
+				OXTScrollbar *newscrollbar;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTScrollbar, this, stream, version, newscrollbar)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				if (flags & F_VSCROLLBAR && vscrollbar == NULL)
 				{
 					vscrollbar = newscrollbar;
@@ -562,77 +559,54 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 			break;
 		case OT_GRAPHIC:
 			{
-				OXTGraphic *newgraphic = new (nothrow) OXTGraphic;
-				newgraphic->setparent(this);
-				if ((stat = newgraphic->load(stream, version)) != IO_NORMAL)
-				{
-					delete newgraphic;
+				OXTGraphic *newgraphic;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTGraphic, this, stream, version, newgraphic)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newgraphic->appendto(controls);
 			}
 			break;
 		case OT_OXTEPS:
 			{
-				OXTEPS *neweps = new (nothrow) OXTEPS;
-				neweps->setparent(this);
-				if ((stat = neweps->load(stream, version)) != IO_NORMAL)
-				{
-					delete neweps;
+				OXTEPS *neweps;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTEPS, this, stream, version, neweps)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				neweps->appendto(controls);
 			}
         break;
         case OT_WIDGET:
         {
-            OXTControl *neweps = static_cast<OXTControl *>(OXTObjectGetHost()->CreateObject(OT_WIDGET));
-            neweps->setparent(this);
-            if ((stat = neweps->load(stream, version)) != IO_NORMAL)
-            {
-                delete neweps;
+            OXTControl *neweps;
+            if ((stat = OXTStackFileLoadObject(static_cast<OXTControl *>(OXTObjectGetHost()->CreateObject(OT_WIDGET)), this, stream, version, neweps)) != IO_NORMAL)
                 return checkloadstat(stat);
-            }
             neweps->appendto(controls);
         }
         break;
 		case OT_MAGNIFY:
 			{
-				OXTMagnify *newmag = new (nothrow) OXTMagnify;
-				newmag->setparent(this);
-				if ((stat = newmag->load(stream, version)) != IO_NORMAL)
-				{
-					delete newmag;
+				OXTMagnify *newmag;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTMagnify, this, stream, version, newmag)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newmag->appendto(controls);
 			}
 			break;
 		case OT_COLORS:
 			{
-				OXTColors *newcolors = new (nothrow) OXTColors;
-				newcolors->setparent(this);
-				if ((stat = newcolors->load(stream, version)) != IO_NORMAL)
-				{
-					delete newcolors;
+				OXTColors *newcolors;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTColors, this, stream, version, newcolors)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newcolors->appendto(controls);
 			}
 			break;
 		case OT_PLAYER:
 			{
-				OXTPlayer *newplayer = new (nothrow) OXTPlayer;
-				newplayer->setparent(this);
-				if ((stat = newplayer->load(stream, version)) != IO_NORMAL)
-				{
-					delete newplayer;
+				OXTPlayer *newplayer;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTPlayer, this, stream, version, newplayer)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newplayer->appendto(controls);
 			}
 			break;
 		case OT_GROUPEND:
+			leaveoutmissingscrollbars();
 			if (version == kOXTStackFileFormatVersion_1_0)
 			{
 				computecrect();
@@ -643,6 +617,7 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 			return IO_NORMAL;
 		default:
 			OXTS_seek_cur(stream, -1);
+			leaveoutmissingscrollbars();
 			return IO_NORMAL;
 		}
 	}

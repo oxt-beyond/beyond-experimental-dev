@@ -205,3 +205,68 @@ on TestEffectiveBackgroundsThatDiffer
    end repeat
    TestAssertIs "effective", tAll, replaceText(format("%50s", empty), space, "mixed")
 end TestEffectiveBackgroundsThatDiffer
+
+-- (A line and an item that are not there are added. What is counted from the end of them is not there
+-- then, and is at the start of the text, as in "put x into item -1 of line 9")
+on TestPartsOfWhatIsNotThere
+   local tPart, tText, tMore, tProperty
+   __Make
+   put the text of field "field" into tText
+   repeat for each item tPart in "item -1 of line 9,item 2 to -1 of line 9,sentence -1 of line 9,trueword -1 of item 3 of line 1,trueword 1 to -1 of line 9,token -1 of line 9,codepoint -1 of item 9,codeunit -2 to -1 of line 9,paragraph -1 of line 9,trueword -1 of item 2 of line 5"
+      put tText into tMore
+      if tPart contains "line 9" then put "//////" after tMore
+      if tPart contains "item 3 of line 1" then put ",," after line 1 of tMore
+      if tPart contains "item 9" then put ",,,,,,,," after tMore
+      if tPart contains "item 2 of line 5" then put "//," after tMore
+      replace "/" with return in tMore
+      repeat for each item tProperty in "textStyle,metadata"
+         set the text of field "field" to tText
+         do "set the" && tProperty && "of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "bold" & quote
+         TestAssertIs tProperty && "of" && tPart & ": what is added", the text of field "field", tMore
+         TestAssert tProperty && "of" && tPart & ": nothing else changes", \
+               "bold" is not in the htmlText of field "field" and "<b>" is not in the htmlText of field "field"
+      end repeat
+   end repeat
+   put "x" after field "field"
+   TestAssertIs "the field goes on", the text of field "field", tMore & "x"
+end TestPartsOfWhatIsNotThere
+
+-- (The emoji is one byte and two code units, so that the bytes end before the place where the line
+-- is added. The last byte was looked for far behind the end of the text, and the engine ended)
+on TestBytesOfALineThatIsNotThere
+   local tText
+   __Make
+   put "a" & numToCodepoint(128512) & "b" & return & "end" into tText
+   set the text of field "field" to tText
+   set the textStyle of byte -1 of line 9 of field "field" to "bold"
+   TestAssertIs "the lines are added", the text of field "field", tText & format("\n\n\n\n\n\n\n")
+   TestAssertIs "nothing of it is bold", the textStyle of line 1 to 2 of field "field", empty
+   put "x" after line 2 of field "field"
+   TestAssertIs "the field goes on", line 1 to 2 of field "field", tText & "x"
+
+   set the text of field "field" to tText
+   set the textStyle of byte 1 of item 3 of line 1 of field "field" to "bold"
+   TestAssertIs "the items are added where they belong", the text of field "field", replaceText(tText, return, ",," & return)
+end TestBytesOfALineThatIsNotThere
+
+-- (Bytes go on behind the part that they are counted in. Behind the last line the first one came again,
+-- so that it got what was set for them, and a large number went round and round)
+on TestBytesBehindTheEndOfTheText
+   local tBytes, tBold, tText, tChar
+   __Make
+   put "one" & return & "two" & return & "end" into tText
+   set the itemDelimiter to ":"
+   repeat for each item tBytes in "4:9:3 to 4:3 to 9:-2 to 9:2 to 3000000:3000000 to 4000000"
+      set the text of field "field" to tText
+      do "set the textStyle of byte" && tBytes && "of line 3 of field" && quote & "field" & quote && "to" && quote & "bold" & quote
+      put empty into tBold
+      repeat with tChar = 1 to the number of chars of tText
+         if the textStyle of char tChar of field "field" is "bold" then put char tChar of tText after tBold
+      end repeat
+      TestAssertIs "bold of byte" && tBytes, tBold, char (word 1 of tBytes) to (word -1 of tBytes) of "end"
+
+      do "set the hidden of byte" && tBytes && "of line 3 of field" && quote & "field" & quote && "to true"
+      TestAssertIs "hidden of byte" && tBytes, (the hidden of line 1 of field "field") & (the hidden of line 2 of field "field") & (the hidden of line 3 of field "field"), "falsefalsetrue"
+      TestAssertIs "the text with byte" && tBytes, the text of field "field", tText
+   end repeat
+end TestBytesBehindTheEndOfTheText

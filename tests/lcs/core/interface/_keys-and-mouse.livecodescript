@@ -25,12 +25,15 @@ A test starts using this stack and calls KeysAndMouseStart, and KeysAndMouseStop
 
 local sProgram, sLog, sUnread
 
--- Returns why there is none
-function KeysAndMouseStart
+-- Returns why there is none. (Of another screen than the one of this program, if one is given)
+function KeysAndMouseStart pDisplay
    put the filename of me into sProgram
    set the itemDelimiter to slash
    put "_keys-and-mouse.py" into item -1 of sProgram
    put "python3" && quote & sProgram & quote into sProgram
+   if pDisplay is not empty then
+      put "env DISPLAY=" & pDisplay & space before sProgram
+   end if
    put empty into sLog
    put 0 into sUnread
    open process sProgram for text update
@@ -69,6 +72,12 @@ command KeysAndMouse pWhat
    return line 1 of tAnswer
 end KeysAndMouse
 
+-- what it says when it was asked for something
+function KeysAndMouseAsked pWhat
+   KeysAndMouse pWhat
+   return word 2 to -1 of the result
+end KeysAndMouseAsked
+
 -- what happens while the script waits for something else, such as a menu that it opens
 command KeysAndMouseMeanwhile pWhat
    write pWhat & return to process sProgram
@@ -79,6 +88,51 @@ end KeysAndMouseMeanwhile
 function PlaceOnTheScreen pLoc
    return replaceText(globalLoc(pLoc), comma, space)
 end PlaceOnTheScreen
+
+-- What the window of the defaultStack shows that is not what it shows when all of it is drawn again: empty, or how many pixels
+-- there are and where. (Set the blinkRate to 60000 before: the caret of a field is not to blink in between)
+function WhatIsNotDrawn
+   local tShown, tColor, tAnew, tWidth, tPixel, tNumber, tX, tY, tLeft, tTop, tRight, tBottom
+   put PictureOnTheScreen() into tShown
+   put the backgroundColor of this card into tColor
+   lock screen
+   set the backgroundColor of this card to "1,2,3"
+   set the backgroundColor of this card to tColor
+   unlock screen
+   put PictureOnTheScreen() into tAnew
+   if tShown is tAnew then
+      return empty
+   end if
+   put the width of this stack into tWidth
+   put 0 into tNumber
+   repeat with tPixel = 0 to length(tAnew) div 4 - 1
+      if byte tPixel * 4 + 1 to tPixel * 4 + 4 of tShown is byte tPixel * 4 + 1 to tPixel * 4 + 4 of tAnew then
+         next repeat
+      end if
+      add 1 to tNumber
+      put tPixel mod tWidth into tX
+      put tPixel div tWidth into tY
+      if tNumber is 1 then
+         put tX into tLeft
+         put tX into tRight
+         put tY into tTop
+      end if
+      put min(tLeft, tX) into tLeft
+      put max(tRight, tX) into tRight
+      put tY into tBottom
+   end repeat
+   return tNumber && "pixels from" && tLeft & comma & tTop && "to" && tRight & comma & tBottom
+end WhatIsNotDrawn
+
+private function PictureOnTheScreen
+   local tPicture, tImage
+   wait 0 milliseconds with messages
+   import snapshot from rect (globalLoc("0,0"), globalLoc(the width of this stack & comma & the height of this stack))
+   put it into tImage
+   put the imageData of tImage into tPicture
+   delete tImage
+   return tPicture
+end PictureOnTheScreen
 
 -- What the objects have said, as a list with a comma between them, and empty from now on
 function WhatWasSaid

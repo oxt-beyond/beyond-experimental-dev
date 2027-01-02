@@ -125,6 +125,7 @@ public:
 	void drawticks(OXTDC *dc, OXTRectangle &thumb);
 	void drawverticalticks(OXTDC *dc, OXTRectangle &thumb);
 	uint2 countmarkparts(uint2 p_length) const;
+	void updateorientation(void);
 	void compute_barsize();
 	OXTRectangle compute_bar();
 	OXTRectangle compute_thumb(real8 pos);
@@ -134,6 +135,7 @@ public:
 	real8 getpresspage(void) const;
 	uint2 barthickness(const OXTRectangle& p_bar) const;
 	bool isgone(void) const;
+	bool ispressed(void) const;
 	void getthumb(real8 &pos);
 	void setthumb(real8 pos, real8 size, real8 linc, real8 ev);
 	void movethumb(real8 pos);

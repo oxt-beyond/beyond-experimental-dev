@@ -224,7 +224,7 @@ bool ntoa_message_callback(void *p_context, bool p_resolved, bool p_final, struc
         if (t_info -> target . IsValid())
         {
             OXTAutoStringRef t_string;
-            /* UNCHECKED */ OXTListCopyAsString(t_info->list, &t_string);
+            OXTMust(OXTListCopyAsString(t_info->list, &t_string));
             OXTsockets.GetScriptHost()->Send(t_info->target, t_info->message, t_info->name, *t_string);
         }
 		free_ntoa_message_callback_info(t_info);
@@ -250,7 +250,8 @@ bool OXTS_ntoa(OXTStringRef p_hostname, OXTObject *p_target, OXTNameRef p_messag
 
 	bool t_success = true;
     OXTAutoMallocPointer<char> t_host_cstring;
-    /* UNCHECKED */ OXTStringConvertToCString(*t_host, &t_host_cstring);
+    if (!OXTStringConvertToCString(*t_host, &t_host_cstring))
+        return false;
 
 	if (OXTNameIsEqualToCaseless(p_message, kOXTEmptyName))
 	{

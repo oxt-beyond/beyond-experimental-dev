@@ -44,8 +44,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "inputstate.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 
 #include "resolution.h"
+#include "scrollmessages.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -118,11 +120,10 @@ OXTImage::OXTImage()
 	m_flip_x = false;
 	m_flip_y = false;
 
-	m_locked_rep = nil;
-	m_locked_image = nil;
-	m_locked_bitmap = nil;
+	m_locked_bitmaps = nil;
 
 	m_needs = nil;
+	m_tells_needs = true;
 
 	filename = OXTValueRetain(kOXTEmptyString);
 
@@ -154,10 +155,9 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
 	m_flip_x = false;
 	m_flip_y = false;
 	
-	m_locked_rep = nil;
-	m_locked_image = nil;
-	m_locked_bitmap = nil;
+	m_locked_bitmaps = nil;
 	m_needs = nil;
+	m_tells_needs = true;
     
 	// OXT-Beyond: (before setbitmap looks at it: it asked for whatever frame the
 	//   memory had held before)
@@ -168,9 +168,10 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
     if (iref.isediting())
 	{
 		OXTImageBitmap *t_bitmap = nil;
-		/* UNCHECKED */static_cast<OXTMutableImageRep*>(iref.m_rep)->copy_selection(t_bitmap);
-		setbitmap(t_bitmap, 1.0);
-		if (static_cast<OXTMutableImageRep*>(iref.m_rep)->has_selection())
+		// (Without memory for it the copy has no picture)
+		bool t_is_copied = static_cast<OXTMutableImageRep*>(iref.m_rep)->copy_selection(t_bitmap) && setbitmap(t_bitmap, 1.0);
+		OXTOrTellIfNoMemory(t_is_copied);
+		if (t_bitmap != nil && static_cast<OXTMutableImageRep*>(iref.m_rep)->has_selection())
 		{
 			xhot = t_bitmap->width >> 1;
 			yhot = t_bitmap->height >> 1;
@@ -302,11 +303,57 @@ void OXTImage::close()
 	recompress();
 	// OXT-Beyond: and pixels held uncompressed are compressed, as the paint
 	//   tools' are, so an image off screen keeps only its compressed data.
+	//   (Or those pixels, until there is memory to compress them)
 	ensurecompressed();
 	
 	if (opened == 1 && m_image_opened)
 		closeimage();
 	OXTControl::close();
+
+	releasepictures();
+}
+
+// Once nothing shows the image, its pictures need not stay in memory if the
+// image cache has no room for them
+void OXTImage::releasepictures()
+{
+	if (opened || m_image_opened)
+		return;
+
+	if (m_rep != nil)
+		m_rep->WasClosed();
+	if (m_resampled_rep != nil)
+		m_resampled_rep->WasClosed();
+}
+
+void OXTImage::closeshown(bool p_opened_again)
+{
+	if (opened == 1 && !p_opened_again)
+	{
+		// (Nothing else shows it, so there is nobody to tell of what becomes of its picture:
+		// the field that closes it would lay its text out in the middle of that)
+		m_tells_needs = false;
+		close();
+		m_tells_needs = true;
+		return;
+	}
+
+	// (When it is opened again it takes the size of its picture, which can be a new one)
+	if (opened == 1 && m_image_opened)
+	{
+		OXTscreen->cancelmessageobject(this, OXTM_internal);
+		m_image_opened--;
+	}
+
+	OXTControl::close();
+}
+
+void OXTImage::closeicon()
+{
+	if (isediting() && static_cast<OXTMutableImageRep *>(m_rep)->isbusy())
+		closeshown(false);
+	else
+		close();
 }
 
 Boolean OXTImage::mfocus(int2 x, int2 y)
@@ -697,6 +744,11 @@ void OXTImage::applyrect(const OXTRectangle &nrect)
 
 void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha)
 {
+	// OXT-Beyond: there are no rows to share the data out to. (The image tool makes an image
+	//   without a size when it is dragged to the left or up. The engine stood still here)
+	if (p_bitmap->height == 0)
+		return;
+
 	uint32_t t_mask_stride = OXTMin(p_mask_size / p_bitmap->height, p_bitmap->width);
 	uint32_t t_width = t_mask_stride;
 
@@ -819,7 +871,7 @@ Boolean OXTImage::maskrect(const OXTRectangle &srect)
 
 		uint32_t t_pixel = 0;
 		if (t_x >= 0 && t_y >= 0 && (uint32_t)t_x < t_width && (uint32_t)t_y < t_height)
-			OXTGImageGetPixel(t_frame.image, t_x, t_y, t_pixel);
+			(void)OXTGImageGetPixel(t_frame.image, t_x, t_y, t_pixel);
 
 		m_rep->UnlockImageFrame(currentframe, t_frame);
 		return OXTGPixelGetNativeAlpha(t_pixel) != 0;
@@ -1047,7 +1099,7 @@ void OXTImage::apply_transform()
 {
 	uindex_t t_width = rect.width;
 	uindex_t t_height = rect.height;
-	/* UNCHECKED */ getsourcegeometry(t_width, t_height);
+	getsourcegeometry(t_width, t_height);
 
 	// MW-2013-10-25: [[ Bug 11300 ]] Make sure we apply a flip transform if
 	//   required and there are no other transforms to apply.
@@ -1133,7 +1185,7 @@ bool OXTImage::convert_to_mutable()
 	{
 		t_success = lockbitmap(t_bitmap, true);
 		if (t_success)
-			t_success = nil != (t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap));
+			t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		unlockbitmap(t_bitmap);
 	}
 	else
@@ -1142,18 +1194,27 @@ bool OXTImage::convert_to_mutable()
 		if (t_success)
 		{
 			OXTImageBitmapClear(t_bitmap);
-			t_success = nil != (t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap));
+			t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		}
 		OXTImageFreeBitmap(t_bitmap);
 	}
 
 	if (t_success)
 	{
-		setrep(t_rep);
-		// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
-		//   ditched the 'original' data now).
-		angle = 0;
+		{
+			OXTScrollMessagesWait t_wait;
+			setrep(t_rep);
+			// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
+			//   ditched the 'original' data now).
+			angle = 0;
+		}
+
+		// (A field that shows the image can have scrolled, and a handler of that have
+		// given the image something else, or deleted it)
+		t_success = isediting();
 	}
+	else
+		OXTOrTellIfNoMemory(false);
 
 	return t_success;
 }
@@ -1172,17 +1233,18 @@ bool OXTImage::reopenediting(const OXTImageBitmap *p_like)
 	OXTMutableImageRep *t_rep = nil;
 	OXTImageBitmap *t_bitmap = nil;
 	OXTImageRep *t_old_rep = m_rep;
+	bool t_success = false;
 	if (t_old_rep->LockBitmap(0, 1.0, t_bitmap))
 	{
-		t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap);
+		t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		t_old_rep->UnlockBitmap(0, t_bitmap);
 	}
-	if (t_rep == nil)
+	if (!t_success)
 		return false;
 
 	setrep(t_rep);
 
-	return true;
+	return isediting();
 }
 
 void OXTImage::startediting(uint16_t p_which)
@@ -1194,14 +1256,14 @@ void OXTImage::startediting(uint16_t p_which)
 		static_cast<OXTMutableImageRep*>(m_rep)->image_mfocus(mx, my);
 		static_cast<OXTMutableImageRep*>(m_rep)->image_mdown(p_which);
 	}
-
-	/* UNCHECKED */ OXTAssert(t_success);
 }
 
 void OXTImage::finishediting()
 {
 	if (!isediting())
 		return;
+
+	OXTScrollMessagesWait t_wait;
 
 	if (getedited() == this)
 		editedimage = nil;
@@ -1215,25 +1277,23 @@ void OXTImage::finishediting()
 		layer_redrawall();
 	static_cast<OXTMutableImageRep *>(m_rep)->putdownsel();
 
-	bool t_success = true;
-
 	OXTImageRep *t_rep = m_rep;
 	OXTImageBitmap *t_bitmap = nil;
 
 	// (An angle that was set since the editing began turns this picture, so it stays)
 	uint2 t_angle = angle;
 
-	t_success = t_rep->LockBitmap(0, 1.0, t_bitmap);
-	if (t_success)
-		// OXT-Beyond: a picture that a PNG or JPEG cannot hold (wider than
-		//   they may be, or with no pixels) was left as it was here, and the
-		//   image was saved without it.
-		t_success = setbitmap(t_bitmap, 1.0) || setrlebitmap(t_bitmap);
+	// OXT-Beyond: a picture that a PNG or JPEG cannot hold (wider than they may
+	//   be, or with no pixels) was left as it was here, and the image was saved
+	//   without it.
+	if (t_rep->LockBitmap(0, 1.0, t_bitmap) && !setbitmap(t_bitmap, 1.0))
+		setrlebitmap(t_bitmap);
 	t_rep->UnlockBitmap(0, t_bitmap);
 
 	angle = t_angle;
 
-	/* UNCHECKED */ OXTAssert(t_success);
+	// (Without memory for that the picture stays as it was painted. It is there, and is compressed
+	// another time: when the image is closed, or saved.)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1269,6 +1329,8 @@ void OXTImage::setrep(OXTImageRep *p_rep)
 
 bool OXTImage::setfilename(OXTStringRef p_filename)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	if (OXTStringIsEmpty(p_filename))
@@ -1336,6 +1398,8 @@ bool OXTImage::setdata(void *p_data, uindex_t p_size)
 
 bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_update_geometry)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	// OXT-Beyond: while the paintCompression is "none" the new pixels are
@@ -1367,9 +1431,11 @@ bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_upd
 			if (!(flags & F_LOCK_LOCATION))
 			{
 				uint32_t t_width, t_height;
-				/* UNCHECKED */ getsourcegeometry(t_width, t_height);
-				rect . width = t_width;
-				rect . height = t_height;
+				if (getsourcegeometry(t_width, t_height))
+				{
+					rect . width = t_width;
+					rect . height = t_height;
+				}
 			}
 		}
 	}
@@ -1379,6 +1445,8 @@ bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_upd
 
 bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageRep *t_rep = nil;
@@ -1426,6 +1494,8 @@ bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 //   anything saves them or reads their data.
 bool OXTImage::setuncompressedbitmap(OXTImageBitmap *p_bitmap)
 {
+	OXTScrollMessagesWait t_wait;
+
 	OXTImageRep *t_rep = nil;
 	if (!OXTImageRepCreateUncompressed(p_bitmap, t_rep))
 		return false;
@@ -1484,7 +1554,10 @@ bool OXTImage::setrlebitmap(OXTImageBitmap *p_bitmap)
 // IM-2024-09-02: [[ Bug 13295 ]] Replace scale param with optional target size.
 bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const OXTGIntegerSize *p_size, OXTImageBitmap *&r_bitmap)
 {
+	LockedBitmap *t_lock = nil;
+	
 	bool t_success;
+	t_success = OXTMemoryNew(t_lock);
 	
 	if (p_update_transform)
 		apply_transform();
@@ -1500,7 +1573,8 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 	uint32_t t_width, t_height;
 	OXTGFloat t_transform_scale;
 	
-	t_success = get_rep_and_transform(t_rep, t_has_transform, t_transform);
+	if (t_success)
+		t_success = get_rep_and_transform(t_rep, t_has_transform, t_transform);
 	
 	if (t_success)
 		t_success = t_rep != nil;
@@ -1558,6 +1632,9 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
             OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_width, t_height), t_current_color);
             
             OXTGPaintRelease(t_current_color);
+            
+            // (A picture that has less than there is to see is none)
+            t_success = !OXTNoMemoryIsWhy();
         }
         
         OXTGContextRelease(t_context);
@@ -1570,14 +1647,14 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
                 OXTImageBitmapUnpremultiply(t_bitmap);
             }
             
-            r_bitmap = t_bitmap;
+            t_lock->bitmap = t_bitmap;
         }
         else
         {
             OXTImageFreeBitmap(t_bitmap);
         }
         
-        return t_success;
+        return keeplock(t_success, t_lock, r_bitmap);
     }
 
 	if (t_success)
@@ -1616,8 +1693,9 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			
 			if (t_success)
 			{
-				m_locked_bitmap = t_bitmap;
-				m_locked_rep = t_rep;
+				t_lock->bitmap = t_bitmap;
+				t_lock->rep = t_rep;
+				t_lock->frame = currentframe;
 			}
 		}
 		else if (t_copy_pixels && p_premultiplied)
@@ -1626,12 +1704,12 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			t_success = OXTGImageGetRaster(t_frame.image, t_raster);
 
 			if (t_success)
-				t_success = OXTMemoryNew(m_locked_bitmap);
+				t_success = OXTMemoryNew(t_lock->bitmap);
 
 			if (t_success)
 			{
-				*m_locked_bitmap = OXTImageBitmapFromOXTGRaster(t_raster);
-				m_locked_image = OXTGImageRetain(t_frame.image);
+				*t_lock->bitmap = OXTImageBitmapFromOXTGRaster(t_raster);
+				t_lock->image = OXTGImageRetain(t_frame.image);
 			}
 		
 			t_rep->UnlockImageFrame(currentframe, t_frame);
@@ -1643,19 +1721,32 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			OXTGImageFilter t_filter;
 			t_filter = getimagefilter();
 			
-			t_success = OXTImageBitmapCreateWithTransformedOXTGImage(t_frame.image, t_transform, t_filter, &t_size, m_locked_bitmap);
+			t_success = OXTImageBitmapCreateWithTransformedOXTGImage(t_frame.image, t_transform, t_filter, &t_size, t_lock->bitmap);
 			
 			if (t_success && !p_premultiplied)
-				OXTImageBitmapUnpremultiply(m_locked_bitmap);
+				OXTImageBitmapUnpremultiply(t_lock->bitmap);
 			
 			t_rep->UnlockImageFrame(currentframe, t_frame);
 		}
 	}
 	
-	if (t_success)
-		r_bitmap = m_locked_bitmap;
+	return keeplock(t_success, t_lock, r_bitmap);
+}
 
-	return t_success;
+// The end of lockbitmap(): unlockbitmap() needs what it gave, if it did
+bool OXTImage::keeplock(bool p_is_locked, LockedBitmap *p_lock, OXTImageBitmap *&r_bitmap)
+{
+	if (!p_is_locked)
+	{
+		OXTMemoryDelete(p_lock);
+		return false;
+	}
+
+	p_lock->next = m_locked_bitmaps;
+	m_locked_bitmaps = p_lock;
+	r_bitmap = p_lock->bitmap;
+
+	return true;
 }
 
 // IM-2014-05-12: [[ ImageRepUpdate ]] Reimplement by locking the bitmap and taking
@@ -1674,10 +1765,13 @@ bool OXTImage::copybitmap(bool p_premultiplied, OXTImageBitmap *&r_bitmap)
 
 	if (t_success)
 	{
-		if (m_locked_rep == nil && m_locked_image == nil)
+		LockedBitmap *t_lock;
+		t_lock = m_locked_bitmaps;
+		if (t_lock->rep == nil && t_lock->image == nil)
 		{
 			r_bitmap = t_bitmap;
-			m_locked_bitmap = nil;
+			m_locked_bitmaps = t_lock->next;
+			OXTMemoryDelete(t_lock);
 		}
 		else
 		{
@@ -1696,24 +1790,28 @@ bool OXTImage::lockbitmap(OXTImageBitmap *&r_bitmap, bool p_premultiplied, bool 
 
 void OXTImage::unlockbitmap(OXTImageBitmap *p_bitmap)
 {
-	if (m_locked_rep != nil)
+	LockedBitmap **t_link;
+	t_link = &m_locked_bitmaps;
+	while (*t_link != nil && (*t_link)->bitmap != p_bitmap)
+		t_link = &(*t_link)->next;
+
+	LockedBitmap *t_lock;
+	t_lock = *t_link;
+	if (t_lock == nil)
+		return;
+	*t_link = t_lock->next;
+
+	if (t_lock->rep != nil)
+		t_lock->rep->UnlockBitmap(t_lock->frame, t_lock->bitmap);
+	else if (t_lock->image != nil)
 	{
-		m_locked_rep->UnlockBitmap(currentframe, m_locked_bitmap);
-		m_locked_rep = nil;
-		m_locked_bitmap = nil;
+		OXTGImageRelease(t_lock->image);
+		OXTMemoryDelete(t_lock->bitmap);
 	}
-	else if (m_locked_image != nil)
-	{
-		OXTGImageRelease(m_locked_image);
-		m_locked_image = nil;
-		OXTMemoryDelete(m_locked_bitmap);
-		m_locked_bitmap = nil;
-	}
-	else if (m_locked_bitmap != nil)
-	{
-		OXTImageFreeBitmap(m_locked_bitmap);
-		m_locked_bitmap = nil;
-	}
+	else
+		OXTImageFreeBitmap(t_lock->bitmap);
+
+	OXTMemoryDelete(t_lock);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1740,13 +1838,18 @@ void OXTImage::getrawdata(OXTDataRef& r_data)
  	if (m_rep == nil || m_rep->GetType() != kOXTImageRepResident)
     {
         r_data = OXTValueRetain(kOXTEmptyData);
+        return;
     }
 	
 	void *t_data;
 	uindex_t t_size;
 	static_cast<OXTResidentImageRep*>(m_rep)->GetData(t_data, t_size);
 	
-	/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t*)t_data, t_size, r_data);
+	if (!OXTDataCreateWithBytes((const byte_t*)t_data, t_size, r_data))
+	{
+		OXTNoMemoryTellScript();
+		r_data = OXTValueRetain(kOXTEmptyData);
+	}
 }
 
 bool OXTImage::getsourcegeometry(uint32_t &r_pixwidth, uint32_t &r_pixheight)
@@ -1768,6 +1871,7 @@ void OXTImage::getgeometry(uint32_t &r_pixwidth, uint32_t &r_pixheight)
 	if (getsourcegeometry(r_pixwidth, r_pixheight))
 		return;
 
+	OXTOrTellIfNoMemory(false);
 	r_pixwidth = rect.width;
 	r_pixheight = rect.height;
 }

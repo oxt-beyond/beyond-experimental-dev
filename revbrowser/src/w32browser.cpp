@@ -33,8 +33,11 @@ extern HINSTANCE theInstance;
 
 char *BStrToChar(const BSTR bstr)
 {
+	// OXT-Beyond: a page says how long it is, so there may be no memory for it
 	int len = SysStringLen(bstr);
 	char *str = (char *)malloc(len+1);
+	if (str == NULL)
+		return NULL;
 	str[len] = 0;
 	WideCharToMultiByte(CP_ACP, NULL, bstr,-1,str, len, NULL,NULL);
 	return str;
@@ -69,45 +72,50 @@ struct MYBITMAP
 	HBITMAP bm;
 };
 
+void destroymybitmap(MYBITMAP *image)
+{
+  if (image->bm != NULL)
+    DeleteObject(image->bm);
+  delete image;
+}
+
+// A picture that Windows can draw into, or NULL where there is no memory for one
 MYBITMAP *createmybitmap(uint2 depth, uint2 width, uint2 height)
 {
   MYBITMAP *image = new (nothrow) MYBITMAP;
+  if (image == NULL)
+    return NULL;
   image->width = width;
   image->height = height;
   image->depth = (uint1)depth;
   image->bytes_per_line = ((width * depth + 31) >> 3) & 0xFFFFFFFC;
   image->data = NULL;
   image->bm = NULL;
-  BITMAPINFO *bmi = NULL;
-  bmi = (BITMAPINFO *)new char[sizeof(BITMAPV4HEADER)];
-  memset(bmi, 0, sizeof(BITMAPV4HEADER));
+  BITMAPV4HEADER b4;
+  memset(&b4, 0, sizeof(BITMAPV4HEADER));
+  b4.bV4RedMask = 0xFF0000;
+  b4.bV4GreenMask = 0xFF00;
+  b4.bV4BlueMask = 0xFF;
+  b4.bV4AlphaMask = 0xFF000000;
+  BITMAPINFO *bmi = (BITMAPINFO *)&b4;
   bmi->bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
   bmi->bmiHeader.biCompression = BI_BITFIELDS;
-  BITMAPV4HEADER *b4 = (BITMAPV4HEADER *)bmi;
-  b4->bV4RedMask = 0xFF0000;
-  b4->bV4GreenMask = 0xFF00;
-  b4->bV4BlueMask = 0xFF;
-  b4->bV4AlphaMask = 0xFF000000;
   bmi->bmiHeader.biWidth = width;
   bmi->bmiHeader.biHeight = -height;
   bmi->bmiHeader.biPlanes = 1;
   bmi->bmiHeader.biBitCount = depth;
   bmi->bmiHeader.biSizeImage = image->bytes_per_line * image->height;
-  image->bm = CreateDIBSection(GetDC(NULL), bmi, DIB_RGB_COLORS,
+  HDC screen = GetDC(NULL);
+  image->bm = CreateDIBSection(screen, bmi, DIB_RGB_COLORS,
 	                       (void **)&image->data, NULL, 0);
-  if (image->data == NULL || image->bm == NULL)
-    image->data = (uint1 *)new char[image->bytes_per_line * image->height];
-  delete bmi;
+  ReleaseDC(NULL, screen);
+  // (One of no size is none to Windows, and has nothing in it)
+  if ((image->data == NULL || image->bm == NULL) && bmi->bmiHeader.biSizeImage != 0)
+  {
+    destroymybitmap(image);
+    return NULL;
+  }
   return image;
-}
-	
-void destroymybitmap(MYBITMAP *image)
-{
-  if (image->bm == NULL)
-    delete image->data;
-  else
-    DeleteObject(image->bm);   
-  delete image;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -141,6 +149,7 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 	zoom=3;
 	instID=0;
 	webui = NULL;
+	browserevents = NULL;
 	contextmenuenabled = FALSE;
 	scrollbarsenabled = TRUE;
 	scaleenabled = TRUE;
@@ -163,10 +172,7 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 	if (SUCCEEDED(hr)) 
 		iunknown->QueryInterface(IID_IWebBrowser2,(void**)&iwebbrowser2); 
 	if (!iwebbrowser2) return;
-	browserevents = new (nothrow) CWebEvents(this); 
-	browserevents->AddRef();
-	webui = new (nothrow) CWebUI(this);
-	webui->AddRef();
+	if (!CreateEventsAndUI()) return;
 	browserwindow.SetExternalUIHandler(webui);
 	AtlAdvise(iwebbrowser2, browserevents, DIID_DWebBrowserEvents2,
 		&browserevents2_cookie);
@@ -190,6 +196,20 @@ CWebBrowser::CWebBrowser(HWND hparent,  BOOL isvisible)
 
 	next = s_browsers;
 	s_browsers = this;
+}
+
+// Makes the two that hear what the control tells and asks. Without memory for them there is
+// no browser, as when the control can't be made
+bool CWebBrowser::CreateEventsAndUI(void)
+{
+	browserevents2_cookie = 0;
+	browserevents = new (nothrow) CWebEvents(this);
+	if (browserevents != NULL)
+		browserevents->AddRef();
+	webui = new (nothrow) CWebUI(this);
+	if (webui != NULL)
+		webui->AddRef();
+	return browserevents != NULL && webui != NULL;
 }
 
 CWebBrowser::~CWebBrowser()
@@ -718,7 +738,7 @@ char *CWebBrowser::ExecuteScript(const char *p_javascript_string)
 	{
 		if (t_return_value != NULL)
 		{
-			delete t_return_value;
+			free(t_return_value);
 			t_return_value = NULL;
 		}
 	}
@@ -1336,8 +1356,11 @@ bool CWebBrowser::GetImage(void*& r_data, int& r_length)
 			}
 			r_length = browserimage -> bytes_per_line * browserimage -> height;
 			r_data = malloc(r_length);
-			memcpy(r_data, browserimage -> data, r_length);
-			t_success = true;
+			if (r_data != NULL)
+			{
+				memcpy(r_data, browserimage -> data, r_length);
+				t_success = true;
+			}
 		}
 		destroymybitmap(browserimage);
 	}
@@ -1397,6 +1420,12 @@ void CWebBrowser::RemoveJavaScriptHandler(const char *p_handler)
 void CWebBrowser::BeforeNavigate2(const BSTR url, BOOL *cancel, IWebBrowser2 *whichbrowser)
 {	 
 	char *urlstring =  BStrToChar(url);
+	if (urlstring == NULL)
+	{
+		// The script can't be asked about it
+		*cancel = TRUE;
+		return;
+	}
 
 	bool t_cancel;
 
@@ -1415,6 +1444,11 @@ void CWebBrowser::FileDownload(const BSTR url, BOOL *cancel, IWebBrowser2 *which
 {
 	char *urlstring;
 	urlstring = BStrToChar(url);
+	if (urlstring == NULL)
+	{
+		*cancel = TRUE;
+		return;
+	}
 
 	bool cflag;
 	m_in_callback = true;
@@ -1432,6 +1466,8 @@ void CWebBrowser::FileDownload(const BSTR url, BOOL *cancel, IWebBrowser2 *which
 void CWebBrowser::NavigateComplete2(const BSTR url,IWebBrowser2 *whichbrowser)
 {
 	char *urlstring =  BStrToChar(url);
+	if (urlstring == NULL)
+		return;
 
 	m_in_callback = true;
 	if (whichbrowser == iwebbrowser2)
@@ -1464,12 +1500,15 @@ void CWebBrowser::DocumentComplete(const BSTR url,IWebBrowser2 *whichbrowser)
 
 	char *urlstring =  BStrToChar(url);
 
-	m_in_callback = true;
-	if (whichbrowser == iwebbrowser2)
-		CB_DocumentComplete(GetInst(), urlstring);
-	else
-		CB_DocumentFrameComplete(GetInst(), urlstring);
-	m_in_callback = false;
+	if (urlstring != NULL)
+	{
+		m_in_callback = true;
+		if (whichbrowser == iwebbrowser2)
+			CB_DocumentComplete(GetInst(), urlstring);
+		else
+			CB_DocumentFrameComplete(GetInst(), urlstring);
+		m_in_callback = false;
+	}
 
 	free(urlstring);
 
@@ -1557,10 +1596,8 @@ void CWebBrowser::swapBrowser()
 	if (SUCCEEDED(hr)) 
 		iunknown->QueryInterface(IID_IWebBrowser2,(void**)&iwebbrowser2); 
 	if (!iwebbrowser2) return;
-	browserevents = new (nothrow) CWebEvents(this); 
-	browserevents->AddRef();
+	if (!CreateEventsAndUI()) return;
 	iwebbrowser2->put_Silent(VARIANT_TRUE);
-	webui = new (nothrow) CWebUI(this); webui->AddRef();
 	browserwindow.SetExternalUIHandler(webui);
 	AtlAdvise(iwebbrowser2, browserevents, DIID_DWebBrowserEvents2,
 		&browserevents2_cookie);
@@ -1572,7 +1609,8 @@ void CWebBrowser::NewWindow2(const BSTR p_url, LPDISPATCH *ppDisp, BOOL *Cancel)
 	if (!GetNewWindow())
 	{
 		char *urlstring =  BStrToChar(p_url);
-		CB_NewWindow(GetInst(), urlstring);
+		if (urlstring != NULL)
+			CB_NewWindow(GetInst(), urlstring);
 		free(urlstring);
 		*Cancel = TRUE;
 	}
@@ -1658,7 +1696,9 @@ CDummyBrowser::CDummyBrowser(CWebBrowser *trealbrowser)
 void CDummyBrowser::BeforeNavigate2(const BSTR url, BOOL *cancel,IWebBrowser2 *whichbrowser)
 {
 	char *urlstring =  BStrToChar(url);
-	if (realbrowser->GetNewWindow())
+	if (urlstring == NULL)
+		*cancel = TRUE;
+	else if (realbrowser->GetNewWindow())
 		realbrowser->GoURL(urlstring, NULL);
 	else
 	{
@@ -1797,7 +1837,8 @@ HRESULT STDMETHODCALLTYPE CWebEvents::Invoke(DISPID dispIdMember, REFIID riid, L
 				{
 					char *t_element;
 					t_element = BStrToChar(sText);
-					CB_ElementLeave(webbrowser -> GetInst(), t_element);
+					if (t_element != NULL)
+						CB_ElementLeave(webbrowser -> GetInst(), t_element);
 					free(t_element);
 				}
 			}
@@ -1828,7 +1869,8 @@ HRESULT STDMETHODCALLTYPE CWebEvents::Invoke(DISPID dispIdMember, REFIID riid, L
 				{
 					char *t_element;
 					t_element = BStrToChar(sText);
-					CB_ElementEnter(webbrowser -> GetInst(), t_element);
+					if (t_element != NULL)
+						CB_ElementEnter(webbrowser -> GetInst(), t_element);
 					free(t_element);
 				}
 			}
@@ -1860,7 +1902,8 @@ HRESULT STDMETHODCALLTYPE CWebEvents::Invoke(DISPID dispIdMember, REFIID riid, L
 				{
 					char *t_element;
 					t_element = BStrToChar(sText);
-					CB_ElementClick(webbrowser -> GetInst(), t_element);
+					if (t_element != NULL)
+						CB_ElementClick(webbrowser -> GetInst(), t_element);
 					free(t_element);
 				}
 			}
@@ -2007,7 +2050,7 @@ void CWebEvents::DocumentComplete(IDispatch *p_browser_dispatch, const BSTR p_ur
 CWebBrowserBase *InstantiateBrowser(int p_window_id)
 {
 	AtlAxWinInit();
-	return new CWebBrowser((HWND)(intptr_t)p_window_id, FALSE);
+	return new (nothrow) CWebBrowser((HWND)(intptr_t)p_window_id, FALSE);
 }
 
 class CWebBrowserModule: public CAtlDllModuleT<CWebBrowserModule>

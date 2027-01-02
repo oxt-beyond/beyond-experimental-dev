@@ -86,6 +86,8 @@ private:
 		uint32_t object;
 	};
 
+	void AppendBytes(const void *p_bytes, size_t p_length);
+	void AppendByte(char p_byte);
 	void Append(const char *p_text);
 	void Append(const std::string &p_text);
 	void Appendf(const char *p_format, ...);
@@ -103,9 +105,14 @@ private:
 	std::string DestinationName(const char *p_name);
 	int32_t CountBookmarks(int32_t p_first);
 
+	size_t GetSize(void) const;
+
 	static bool AppendInfo(void *p_context, OXTArrayRef p_array, OXTNameRef p_key, OXTValueRef p_value);
 
-	std::string m_data;
+	/* The file, as far as it is written. A long document is a large one: where
+	 * there is no memory for the next piece of it, m_failed is set, and the
+	 * document is not written. (A std::string would end the engine.) */
+	OXTAutoDataRef m_data;
 	std::vector<size_t> m_offsets;
 	uint32_t m_catalog;
 	uint32_t m_page_tree;

@@ -52,9 +52,6 @@ void OXTStack::view_init(void)
 	m_view_tilecache = nil;
 	m_view_bg_layer_id = 0;
 	
-	// MW-2011-08-19: [[ Redraw ]] Initialize the view's update region
-	m_view_update_region = nil;
-	
 	m_view_transform = OXTGAffineTransformMakeIdentity();
 	
 	m_view_content_scale = 1.0;
@@ -81,9 +78,6 @@ void OXTStack::view_copy(const OXTStack &p_view)
 	m_view_tilecache = nil;
 	m_view_bg_layer_id = 0;
 
-	// MW-2011-08-19: [[ Redraw ]] Initialize the view's update region
-	m_view_update_region = nil;
-	
 	m_view_transform = p_view.m_view_transform;
 	
 	m_view_content_scale = p_view.m_view_content_scale;
@@ -102,8 +96,8 @@ void OXTStack::view_destroy(void)
 	OXTTileCacheDestroy(m_view_tilecache);
 	m_view_tilecache = nil;
 
-	// MW-2011-08-19: [[ Redraw ]] Destroy the view's update region.
-	OXTRegionDestroy(m_view_update_region);
+	// MW-2011-08-19: [[ Redraw ]] And the region that is to be drawn next.
+	m_view_update_region = nil;
 }
 
 void OXTStack::view_setfullscreen(bool p_fullscreen)
@@ -558,28 +552,24 @@ void OXTStack::view_render(OXTGContextRef p_target, OXTRectangle p_rect)
 // IM-2013-10-14: [[ FullscreenMode ]] Move update region tracking into view abstraction
 void OXTStack::view_updatewindow(void)
 {
-	if (m_view_update_region == nil)
+	if (*m_view_update_region == nil)
 		return;
 	
 	// IM-2014-01-24: [[ HiDPI ]] Change to use logical coordinates - device coordinate conversion no longer needed
 	/* CODE REMOVED */
 	
-	m_window->Draw(m_view_update_region);
+	m_window->Draw(*m_view_update_region);
 }
 
 void OXTStack::view_updatestack(OXTRegionRef p_region)
 {
 	// transform stack region to view region
-	OXTRegionRef t_view_region;
-	t_view_region = nil;
+	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> t_view_region;
 
 	// IM-2014-01-24: [[ HiDPI ]] Change to use logical coordinates - convert to view coordinates rather than device coords
 	
-	/* UNCHECKED */ OXTRegionTransform(p_region, getviewtransform(), t_view_region);
-	
-	m_window->Draw(t_view_region);
-
-	OXTRegionDestroy(t_view_region);
+	if (OXTRegionTransform(p_region, getviewtransform(), &t_view_region))
+		m_window->Draw(*t_view_region);
 }
 
 OXTPoint OXTStack::view_viewtostackloc(const OXTPoint &p_loc) const
@@ -891,7 +881,7 @@ void OXTStack::view_apply_updates()
 			view_updatewindow();
 			
 			// Clear the update region.
-			OXTRegionSetEmpty(m_view_update_region);
+			OXTRegionSetEmpty(*m_view_update_region);
 		}
 	}
 }

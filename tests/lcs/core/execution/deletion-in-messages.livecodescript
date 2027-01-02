@@ -23,6 +23,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 -- The stack "test" has the cards "one" to "four", the background "shared" on the
 -- first three, and on card "one" a group "own" and a button "b".
 
+global gPassedTo
+
 -- A setting that is not the stack's
 local sSelectGrouped
 
@@ -675,6 +677,37 @@ on TestDeleteWhatHasTheFocus
          "one+own+shared two+shared three+shared four at one"
 end TestDeleteWhatHasTheFocus
 
+-- A field whose group leaves the card is closed, and nothing in it is laid out. The engine
+-- went on to select in it, and ended (also 0.2.10)
+on TestAGroupLeavesTheCardWhenItsFieldGetsTheFocus
+   local tHow
+   repeat for each item tHow in "select text,press the mouse"
+      create stack "test"
+      set the defaultStack to "test"
+      create field "f"
+      put "one two" into field "f"
+      group field "f"
+      set the name of group 1 to "g"
+      set the script of group "g" to "on openField" & return & \
+            "remove group" && quote & "g" & quote && "from this card" & return & "end openField"
+      if tHow is "select text" then
+         select text of field "f"
+      else
+         drag from the loc of field "f" to the loc of field "f"
+      end if
+      TestAssertIs tHow & ": the card is without the group", the number of controls, 0
+      TestAssertIs "   and nothing is selected", the selectedChunk, empty
+
+      place background "g" onto this card
+      set the script of group "g" to empty
+      select after text of field "f"
+      type "x"
+      TestAssertIs "   and when it is back the field takes the focus and keys", \
+            the short name of the focusedObject && field "f", "f one twox"
+      delete stack "test"
+   end repeat
+end TestAGroupLeavesTheCardWhenItsFieldGetsTheFocus
+
 on TestDeleteMoreWhenTheFocusChanges
    local tAction, tState
    _Check "the next field", "stack 'test'", \
@@ -1176,3 +1209,65 @@ on TestDeleteTheCardOfAClonedGroup
             "one+shared+own two+shared three+shared four at one"
    end repeat
 end TestDeleteTheCardOfAClonedGroup
+
+-- A message that the card does not handle goes on to its backgrounds, from the highest to the
+-- lowest. The groups "low", "mid" and "high" each say that it came to them and pass it, and one
+-- of them does something before that
+private command _CheckBackgrounds pDescription, pGroup, pDoes, pTarget, pExpected, pLeft
+   local tWaits, tName, tDoes
+   repeat for each item tWaits in "false,true"
+      if tWaits then put " (with a wait)" after pDescription
+      _MakeStack
+      lock messages
+      repeat for each item tName in "low,mid,high"
+         create group tName in card "one" of stack "test"
+         create button ("in" && tName) in group tName of card "one" of stack "test"
+         set the backgroundBehavior of group tName of card "one" of stack "test" to true
+         put empty into tDoes
+         if tName is pGroup then put pDoes & "|WAIT|" into tDoes
+         set the script of group tName of card "one" of stack "test" to _Script("global gPassedTo|on whoIsThere|" & \
+               "put '" & tName & ",' after gPassedTo|" & tDoes & "pass whoIsThere|end whoIsThere", tWaits)
+      end repeat
+      unlock messages
+      set the script of stack "test" to _Script("global gPassedTo|on whoIsThere|put 'stack' after gPassedTo|end whoIsThere", false)
+      set the defaultStack to "test"
+      put empty into gPassedTo
+      do "send" && quote & "whoIsThere" & quote && "to" && _Script(pTarget, false)
+      TestAssertIs pDescription & ": it comes to", gPassedTo, pExpected
+      TestAssertIs pDescription & ": what is left", word 1 of _State(), pLeft
+      wait 0 with messages
+      _UseTheStack
+   end repeat
+end _CheckBackgrounds
+
+on TestABackgroundThatPassesAMessageGoes
+   local tCard
+   put "button 'b' of card 'one'" into tCard
+   _CheckBackgrounds "nothing", "high", "get 1", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+mid+high"
+   _CheckBackgrounds "takes itself off the card", "high", "remove group 'high' from card 'one'", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+mid"
+   _CheckBackgrounds "takes itself off in the middle", "mid", "remove group 'mid' from card 'one'", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+high"
+   _CheckBackgrounds "the lowest takes itself off", "low", "remove group 'low' from card 'one'", tCard, \
+         "high,mid,low,stack", "one+own+shared+mid+high"
+   _CheckBackgrounds "deletes the next one", "high", "delete group 'mid' of card 'one'", tCard, \
+         "high,low,stack", "one+own+shared+low+high"
+   _CheckBackgrounds "deletes the lowest one", "high", "delete group 'low' of card 'one'", tCard, \
+         "high,mid,stack", "one+own+shared+mid+high"
+   _CheckBackgrounds "deletes the one before it", "mid", "delete group 'high' of card 'one'", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+mid"
+   _CheckBackgrounds "changes the order", "high", "relayer group 'mid' of card 'one' before group 'low' of card 'one'", tCard, \
+         "high,low,mid,stack", "one+own+shared+mid+low+high"
+   _CheckBackgrounds "comes to the top", "mid", "relayer group 'mid' of card 'one' to front of card 'one'", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+high+mid"
+   _CheckBackgrounds "makes another one", "high", "create group 'new'|set the backgroundBehavior of group 'new' to true", tCard, \
+         "high,mid,low,stack", "one+own+shared+low+mid+high+new"
+   _CheckBackgrounds "deletes the card", "high", "delete card 'one'", tCard, \
+         "high,", "two+shared"
+   -- (A message from what is in a group goes to the group first, and then to where that is now)
+   _CheckBackgrounds "it comes from a button in the next one", "high", "remove group 'high' from card 'one'", \
+         "button 'in mid' of card 'one'", "mid,high,low,stack", "one+own+shared+low+mid"
+   _CheckBackgrounds "takes itself off with that button", "mid", "remove group 'mid' from card 'one'", \
+         "button 'in mid' of card 'one'", "mid,stack", "one+own+shared+low+high"
+end TestABackgroundThatPassesAMessageGoes

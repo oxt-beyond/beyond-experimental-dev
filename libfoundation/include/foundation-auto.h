@@ -112,14 +112,17 @@ public:
 		return m_value != nil;
 	}
 
+    // (The new value is kept before the old one is let go of, as it may be something that is
+    // in the old one and that nothing else holds.)
     void Reset(T value = nil)
     {
         if (value == m_value)
                 return;
         
-        if (m_value)
-            OXTValueRelease(m_value);
+        T t_old = m_value;
         m_value = (value) ? (T)OXTValueRetain(value) : NULL;
+        if (t_old)
+            OXTValueRelease(t_old);
     }
     
     // The give method places the given value into the container without
@@ -354,7 +357,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_value_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -600,7 +603,8 @@ public:
             return false;
         
         // Allocate a buffer, adding an extra char for the count byte
-        OXTMemoryNewArray(t_length + 1, m_pascal_string);
+        if (!OXTMemoryNewArray(t_length + 1, m_pascal_string))
+            return false;
         
         // Copy the string to the buffer, leaving a byte at the beginning for
         // the count.
@@ -821,11 +825,11 @@ public:
     }
 
     /* Test whether the OXTAutoPointer has been set. */
-    operator bool() { return m_ptr != nullptr; }
+    operator bool() const { return m_ptr != nullptr; }
 
     /* Return the pointer managed by the OXTAutoPointer, or nullptr if
      * there is no managed pointer. */
-    pointer Get() { return m_ptr; }
+    pointer Get() const { return m_ptr; }
 
     OXTAutoPointer& operator=(OXTAutoPointer&& other)
     {
@@ -993,11 +997,11 @@ public:
     }
 
     /* Test whether the OXTAutoPointer has been set. */
-    operator bool() { return m_ptr != nullptr; }
+    operator bool() const { return m_ptr != nullptr; }
 
     /* Return the pointer managed by the OXTAutoPointer, or nullptr if
      * there is no managed pointer. */
-    pointer Get() { return m_ptr; }
+    pointer Get() const { return m_ptr; }
 
     OXTAutoPointer& operator=(OXTAutoPointer&& other)
     {
@@ -1007,7 +1011,7 @@ public:
 
 	T*& operator & (void)
 	{
-		OXTAssert(m_ptr != nil);
+		OXTAssert(m_ptr == nil);
 		return m_ptr;
 	}
 
@@ -1017,7 +1021,7 @@ public:
 		return m_ptr;
 	}
 
-	T* operator * (void)
+	T* operator * (void) const
 	{
 		return m_ptr;
 	}
@@ -1028,6 +1032,11 @@ public:
 	}
     
     T& operator [] (size_t x)
+    {
+        return m_ptr[x];
+    }
+
+    const T& operator [] (size_t x) const
     {
         return m_ptr[x];
     }
@@ -1199,7 +1208,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1279,8 +1288,7 @@ public:
     
     ~OXTAutoArrayZeroedNonPod(void)
     {
-        for(uindex_t i = 0; i < m_size; i++)
-            m_ptr[i].~T();
+        DestroyFrom(0);
         OXTMemoryDeleteArray(m_ptr);
     }
     
@@ -1306,6 +1314,7 @@ public:
     
     void Delete(void)
     {
+        DestroyFrom(0);
         OXTMemoryDeleteArray(m_ptr);
         m_ptr = nil;
         m_size = 0;
@@ -1315,6 +1324,7 @@ public:
     
     bool Resize(uindex_t p_new_size)
     {
+        DestroyFrom(p_new_size);
         return OXTMemoryResizeArray(p_new_size, m_ptr, m_size);
     }
     
@@ -1378,6 +1388,12 @@ public:
     }
     
 private:
+    void DestroyFrom(uindex_t p_index)
+    {
+        for (uindex_t i = p_index; i < m_size; i++)
+            m_ptr[i].~T();
+    }
+    
     T *m_ptr = nullptr;
     uindex_t m_size = 0;
 };
@@ -1443,7 +1459,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////
@@ -1581,7 +1597,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_char_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1675,7 +1691,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_byte_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////

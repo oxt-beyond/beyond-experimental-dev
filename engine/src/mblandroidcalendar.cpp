@@ -64,15 +64,34 @@ static OXTStringRef s_calendar_event_selected;
 static OXTStringRef s_calendar_events_selected;
 static OXTCalendar s_calendar_event_data;
 
+// A text that Java gives. What there is no memory for is empty
+static void fetch_java_string(jstring p_string, OXTAutoStringRef& r_string)
+{
+    r_string . Reset();
+    if (!OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_string, &r_string))
+        r_string = kOXTEmptyString;
+}
+
+static void set_to_java_string(OXTStringRef& x_string, jstring p_string)
+{
+    OXTAutoStringRef t_string;
+    fetch_java_string(p_string, t_string);
+    OXTValueAssign(x_string, *t_string);
+}
+
+// The event that Java has named last, or none
+static OXTStringRef copy_selected_event(void)
+{
+    return OXTValueRetain(s_calendar_event_selected != nil ? s_calendar_event_selected : kOXTEmptyString);
+}
+
 bool OXTSystemShowEvent(OXTStringRef p_calendar_event_id, OXTStringRef& r_result)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemShowCalendarEvent");
+    // (Java shows nothing yet, and so it tells nothing that could be waited for)
     OXTAndroidEngineRemoteCall("showCalendarEvent", "vx", nil, p_calendar_event_id);
-    s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
-    while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
-        OXTscreen->wait(60.0, False, True);
-	r_result = OXTValueRetain(s_calendar_event_selected);
+	r_result = copy_selected_event();
     OXTLog("OXTSystemShowCalendarEvent - finished");
     return true;
 }
@@ -80,7 +99,7 @@ bool OXTSystemShowEvent(OXTStringRef p_calendar_event_id, OXTStringRef& r_result
 void OXTAndroidShowCalendarEventDone(OXTStringRef p_calendar_event_id)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidShowCalendarEventDone() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventDone;
 }
@@ -88,19 +107,25 @@ void OXTAndroidShowCalendarEventDone(OXTStringRef p_calendar_event_id)
 void OXTAndroidShowCalendarEventCanceled(OXTStringRef p_calendar_event_id)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidShowCalendarEventCanceled() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventCanceled;
 }
+
+void OXTAndroidCreateCalendarEventCanceled(OXTStringRef p_calendar_event_id);
 
 bool OXTSystemCreateEvent(OXTStringRef& r_result)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemCreateCalendarEvent");
-    OXTAndroidEngineRemoteCall("createCalendarEvent", "v", nil);
     s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
+    // (If nobody could be asked, or the app goes first, it is as if the user had canceled it)
+    if (!OXTAndroidEngineRemoteCall("createCalendarEvent", "v", nil))
+        OXTAndroidCreateCalendarEventCanceled(kOXTEmptyString);
     while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
-        OXTscreen->wait(60.0, False, True);
+        if (!OXTAndroidWaitForAnswer(false))
+            OXTAndroidCreateCalendarEventCanceled(kOXTEmptyString);
+    r_result = copy_selected_event();
     OXTLog("OXTSystemCreateCalendarEvent - finished");
     return true;
 }
@@ -108,7 +133,7 @@ bool OXTSystemCreateEvent(OXTStringRef& r_result)
 void OXTAndroidCreateCalendarEventDone(OXTStringRef p_calendar_event_id)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidCreateCalendarEventDone() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventDone;
 }
@@ -116,7 +141,7 @@ void OXTAndroidCreateCalendarEventDone(OXTStringRef p_calendar_event_id)
 void OXTAndroidCreateCalendarEventCanceled(OXTStringRef p_calendar_event_id)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidCreateCalendarEventCanceled() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventCanceled;
 }
@@ -125,12 +150,10 @@ bool OXTSystemUpdateEvent(OXTStringRef p_new_calendar_event_data, OXTStringRef& 
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemUpdateCalendarEvent");
+    // (Java updates nothing yet, and so it tells nothing that could be waited for)
     OXTAndroidEngineRemoteCall("updateCalendarEvent", "vx", nil, p_new_calendar_event_data);
-    s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
-    while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
-        OXTscreen->wait(60.0, False, True);
-    
-	r_result = OXTValueRetain(s_calendar_event_selected);
+
+	r_result = copy_selected_event();
     OXTLog("OXTSystemUpdateCalendarEvent - finished");
 
     return true;
@@ -139,7 +162,7 @@ bool OXTSystemUpdateEvent(OXTStringRef p_new_calendar_event_data, OXTStringRef& 
 void OXTAndroidUpdateCalendarEventDone(OXTStringRef p_calendar_event_id)
 {
 // STILL TO BE IMPLEMENTED IPA LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidUpdateCalendarEventDone() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventDone;
 }
@@ -147,7 +170,7 @@ void OXTAndroidUpdateCalendarEventDone(OXTStringRef p_calendar_event_id)
 void OXTAndroidUpdateCalendarEventCanceled(OXTStringRef p_calendar_event_id)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
-    s_calendar_event_selected = OXTValueRetain(p_calendar_event_id);
+    OXTValueAssign(s_calendar_event_selected, p_calendar_event_id);
     OXTLog("OXTAndroidUpdateCalendarEventCanceled() called %@", p_calendar_event_id);
 	s_calendar_event_status = kOXTAndroidCalendarEventCanceled;
 }
@@ -157,35 +180,34 @@ bool OXTSystemGetEventData(OXTExecContext &r_ctxt, OXTStringRef p_calendar_event
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemGetEventData: %@", p_calendar_event_id);
     OXTAndroidEngineRemoteCall("getCalendarEventData", "vx", nil, p_calendar_event_id);
-    OXTCalendarToArrayData (r_ctxt, s_calendar_event_data, r_calendar_event_data); 
-    return true;
+    return OXTCalendarToArrayData (r_ctxt, s_calendar_event_data, r_calendar_event_data);
 }
 
 bool OXTSystemRemoveEvent(OXTStringRef p_calendar_event_id, bool p_reoccurring, OXTStringRef& r_calendar_event_id_deleted)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemRemoveCalendarEvent: %@", p_calendar_event_id);
-    OXTAndroidEngineRemoteCall("removeCalendarEvent", "xx", r_calendar_event_id_deleted, p_calendar_event_id);
+    OXTAndroidEngineRemoteCall("removeCalendarEvent", "vx", nil, p_calendar_event_id);
     
-	r_calendar_event_id_deleted = OXTValueRetain(s_calendar_event_selected);
+	r_calendar_event_id_deleted = copy_selected_event();
     return true;
 }
 
-bool OXTSystemAddEvent(OXTCalendar p_new_calendar_event_data, OXTStringRef& r_result)
+bool OXTSystemAddEvent(const OXTCalendar& p_new_calendar_event_data, OXTStringRef& r_result)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemAddCalendarEvent");
-    OXTAndroidEngineRemoteCall("addCalendarEvent", "xxxxxbbbbiixiix", &r_result,
-                              p_new_calendar_event_data.mceventid, p_new_calendar_event_data.mctitle,
-                              p_new_calendar_event_data.mcnote, p_new_calendar_event_data.mclocation,
+    OXTAndroidEngineRemoteCall("addCalendarEvent", "vxxxxbbbbiixiix", nil,
+                              *p_new_calendar_event_data.mceventid, *p_new_calendar_event_data.mctitle,
+                              *p_new_calendar_event_data.mcnote, *p_new_calendar_event_data.mclocation,
                               p_new_calendar_event_data.mcalldayset, p_new_calendar_event_data.mcallday,
                               p_new_calendar_event_data.mcstartdateset,
                               p_new_calendar_event_data.mcenddateset,
                               p_new_calendar_event_data.mcalert1, p_new_calendar_event_data.mcalert2, 
-                              p_new_calendar_event_data.mcfrequency, p_new_calendar_event_data.mcfrequencycount,
-                              p_new_calendar_event_data.mcfrequencyinterval, p_new_calendar_event_data.mccalendar);  
+                              *p_new_calendar_event_data.mcfrequency, p_new_calendar_event_data.mcfrequencycount,
+                              p_new_calendar_event_data.mcfrequencyinterval, *p_new_calendar_event_data.mccalendar);  
 
-	r_result = OXTValueRetain(s_calendar_event_selected);
+	r_result = copy_selected_event();
     return true;
     
 }
@@ -227,84 +249,78 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doGetCalendarEventData(JNI
                                                                              jstring p_frequency, jint p_frequencycount,
                                                                              jint p_frequencyinterval, jstring p_calendar)
 {
-    OXTValueRelease(s_calendar_event_data.mceventid);
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_eventid, s_calendar_event_data.mceventid);
+    fetch_java_string(p_eventid, s_calendar_event_data.mceventid);
     
-    OXTValueRelease(s_calendar_event_data.mctitle);
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_title, s_calendar_event_data.mctitle);
+    fetch_java_string(p_title, s_calendar_event_data.mctitle);
     
-    OXTValueRelease(s_calendar_event_data.mcnote);
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_note, s_calendar_event_data.mcnote);
+    fetch_java_string(p_note, s_calendar_event_data.mcnote);
 	
-    OXTValueRelease(s_calendar_event_data.mclocation);
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_location, s_calendar_event_data.mclocation);
+    fetch_java_string(p_location, s_calendar_event_data.mclocation);
     
     s_calendar_event_data.mcalert1 = p_alert1;
     s_calendar_event_data.mcalert2 = p_alert2;
     
-    OXTValueRelease(s_calendar_event_data.mcfrequency);
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_frequency, s_calendar_event_data.mcfrequency);
+    fetch_java_string(p_frequency, s_calendar_event_data.mcfrequency);
       
     s_calendar_event_data.mcfrequencycount = p_frequencycount;
     s_calendar_event_data.mcfrequencyinterval = p_frequencyinterval;
     
-    OXTValueRelease(s_calendar_event_data.mccalendar);
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar, s_calendar_event_data.mccalendar);
+    fetch_java_string(p_calendar, s_calendar_event_data.mccalendar);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doUpdateCalendarEventDone(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidUpdateCalendarEventDone(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doUpdateCalendarEventCanceled(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidUpdateCalendarEventCanceled(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doCreateCalendarEventDone(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidCreateCalendarEventDone(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doCreateCalendarEventCanceled(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidCreateCalendarEventCanceled(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doShowCalendarEventDone(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidShowCalendarEventDone(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doShowCalendarEventCanceled(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
     OXTAutoStringRef t_mcstring;
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, &t_mcstring);
+    fetch_java_string(p_calendar_event_id, t_mcstring);
     OXTAndroidShowCalendarEventCanceled(*t_mcstring);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAddCalendarEvent(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, s_calendar_event_selected);
+    set_to_java_string(s_calendar_event_selected, p_calendar_event_id);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doFindCalendarEvent(JNIEnv *env, jobject object, jstring p_calendar_events_found)
 {
-	OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_events_found, s_calendar_events_selected);
+	set_to_java_string(s_calendar_events_selected, p_calendar_events_found);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doRemoveCalendarEvent(JNIEnv *env, jobject object, jstring p_calendar_event_id)
 {
-    OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_calendar_event_id, s_calendar_event_selected);
+    set_to_java_string(s_calendar_event_selected, p_calendar_event_id);
 }

@@ -49,6 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "lnx-appearance.h"
+#include "lnx-inputwait.h"
 #include "lnxdc.h"
 #include "diagnostics.h"
 #include "graphics_util.h"
@@ -60,6 +61,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <fcntl.h>
 #include <sys/shm.h>
+
+#include <algorithm>
+#include <memory>
+#include <string>
 
 #include <libgnomevfs/gnome-vfs.h>
 #include <libgnomevfs/gnome-vfs-utils.h>
@@ -100,6 +105,9 @@ extern "C" int initialise_required_weak_link_gdk();
 extern "C" int initialise_required_weak_link_gdk_pixbuf();
 extern "C" int initialise_required_weak_link_cairo();
 
+extern "C" int initialise_weak_link_gio(void);
+// (as GIO declares it: the GTK 2 engine is built without GIO's headers)
+extern "C" gchar *g_content_type_guess(const gchar *p_name, const guchar *p_data, gsize p_data_size, gboolean *r_uncertain);
 extern "C" int initialise_weak_link_gtk(void);
 extern "C" int initialise_weak_link_gtk_color_dialog(void);
 extern "C" int initialise_weak_link_gtk_file_dialog(void);
@@ -111,6 +119,7 @@ extern "C" int initialise_weak_link_libxv ( void ) ;
 
 ////////////////////////////////////////////////////////////////////////////////
 
+#ifndef _LINUX_GTK3
 static uint4 cmap_scale[17] =
     {
         65535, 65535, 21845, 9362,
@@ -118,22 +127,9 @@ static uint4 cmap_scale[17] =
         257,   128,    64,   32,
         16,     8,     4,    2,   1
     };
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
-
-void OXTScreenDC::setupcolors()
-{
-	ncolors = OXTU_min(gdk_visual_get_colormap_size(vis), MAX_CELLS);
-	colors = new (nothrow) OXTColor[ncolors];
-    colornames = new (nothrow) OXTStringRef[ncolors];
-	allocs = new (nothrow) int2[ncolors];
-	int2 i;
-	for (i = 0 ; i < ncolors ; i++)
-	{
-        colornames[i] = OXTValueRetain(kOXTEmptyString);
-		allocs[i] = 0;
-	}
-}
 
 GdkScreen* OXTScreenDC::getscreen()
 {
@@ -198,9 +194,9 @@ static void on_retrieve_surrounding(GtkIMContext *p_context, gpointer p_data)
     ((OXTScreenDC*)p_data)->IME_OnRetrieveSurrounding(p_context);
 }
 
-#ifdef _LINUX_GTK3
-// OXT-Beyond: A variable of the environment that GDK is not to see for as long
-// as one of these is there. The programs that the engine starts do see it.
+// OXT-Beyond: A variable of the environment that GDK and GLib are not to see
+// for as long as one of these is there. The programs that the engine starts do
+// see it.
 class OXTLinuxHideVariable
 {
 public:
@@ -210,22 +206,65 @@ public:
 		const char *t_value;
 		t_value = getenv(m_name);
 		m_value = t_value != NULL ? strdup(t_value) : NULL;
-		if (m_value != NULL)
+		if (m_value)
 			unsetenv(m_name);
 	}
 
 	~OXTLinuxHideVariable(void)
 	{
-		if (m_value != NULL)
-			setenv(m_name, m_value, 1);
-		free(m_value);
+		if (m_value)
+			setenv(m_name, *m_value, 1);
 	}
 
 private:
 	const char *m_name;
-	char *m_value;
+	OXTAutoMallocPointer<char> m_value;
 };
 
+static bool OXTLinuxIsFolderInList(const std::string& p_list, const char *p_folder)
+{
+	for (size_t t_start = 0; t_start <= p_list.size(); )
+	{
+		size_t t_end = std::min(p_list.find(':', t_start), p_list.size());
+		std::string t_entry = p_list.substr(t_start, t_end - t_start);
+		// (with a slash at its end it is the same one)
+		if (t_entry.substr(0, t_entry.find_last_not_of('/') + 1) == p_folder)
+			return true;
+		t_start = t_end + 1;
+	}
+	return false;
+}
+
+// OXT-Beyond: GTK finds its icons, the types of files and the settings of its
+// dialogs in the folders that XDG_DATA_DIRS names. Without the variable GLib
+// takes the system's two. A user who adds a folder to a variable that was not
+// set has that one alone (":/opt/share"): with GTK 3 answer file ended the
+// engine, and with GTK 2 its list had no icons. So GLib is shown the system's
+// two as well, after the user's own, when it reads the variable: once for the
+// folders, and once more for the types of files. The programs that the engine
+// starts see it as it was.
+static void OXTLinuxReadSharedFolders(void)
+{
+	const char *t_given;
+	t_given = getenv("XDG_DATA_DIRS");
+	if (t_given == NULL || *t_given == '\0')
+		return;
+
+	std::string t_list = t_given;
+	for (const char *t_folder : { "/usr/local/share", "/usr/share" })
+		if (!OXTLinuxIsFolderInList(t_list, t_folder))
+			t_list = t_list + ":" + t_folder;
+	if (t_list == t_given)
+		return;
+
+	OXTLinuxHideVariable t_hidden("XDG_DATA_DIRS");
+	setenv("XDG_DATA_DIRS", t_list.c_str(), 1);
+	g_get_system_data_dirs();
+	if (initialise_weak_link_gio())
+		g_free(g_content_type_guess("a.png", NULL, 0, NULL));
+}
+
+#ifdef _LINUX_GTK3
 // What GDK 3 reads while it opens a display, and the engine has its own way with:
 struct OXTLinuxHideFromGdk
 {
@@ -269,6 +308,8 @@ GdkDisplay *OXTLinuxOpenDisplay(const char *p_name)
 
 void OXTLinuxInitGDK(void)
 {
+	OXTLinuxReadSharedFolders();
+
 #ifdef _LINUX_GTK3
 	OXTLinuxHideFromGdk t_hidden;
     
@@ -317,6 +358,34 @@ GdkVisual *OXTLinuxGetScreenVisual(GdkDisplay *p_display)
     return gdk_screen_get_system_visual(t_screen);
 }
 
+// OXT-Beyond: The visual with alpha that the windows have where something
+// composites them: the display's first. GTK 3 takes another one here too, one
+// that suits OpenGL, while metacity gives its frames the first one. Where a
+// window and its frame have two visuals, the server keeps a picture of its own
+// for the window. With metacity a window that was maximized then was black where
+// it had grown, until something in it was drawn again.
+static GdkVisual *OXTLinuxGetAlphaVisual(GdkDisplay *p_display)
+{
+    GdkScreen *t_screen = gdk_display_get_default_screen(p_display);
+    GdkVisual *t_alpha = gdk_screen_get_rgba_visual(t_screen);
+#ifdef _LINUX_GTK3
+    x11::Display *t_xdisplay = x11::gdk_x11_display_get_xdisplay(p_display);
+    x11::XVisualInfo t_info;
+    if (t_alpha != nullptr && x11::XMatchVisualInfo(t_xdisplay, x11::XDefaultScreen(t_xdisplay), 32, TrueColor, &t_info) != 0)
+    {
+        // (with the colours where the engine's pictures have them)
+        guint32 t_red, t_green, t_blue;
+        gdk_visual_get_red_pixel_details(t_alpha, &t_red, NULL, NULL);
+        gdk_visual_get_green_pixel_details(t_alpha, &t_green, NULL, NULL);
+        gdk_visual_get_blue_pixel_details(t_alpha, &t_blue, NULL, NULL);
+        GdkVisual *t_first = x11::gdk_x11_screen_lookup_visual(t_screen, t_info.visualid);
+        if (t_first != nullptr && t_info.red_mask == t_red && t_info.green_mask == t_green && t_info.blue_mask == t_blue)
+            return t_first;
+    }
+#endif
+    return t_alpha;
+}
+
 Boolean OXTScreenDC::open()
 {
 	// We require GDK in order to do any windowing at all
@@ -346,18 +415,18 @@ Boolean OXTScreenDC::open()
     bool t_community;
     t_community = OXTlicenseparameters.license_class == kOXTLicenseClassCommunity;
     
-    /* UNCHECKED */ OXTStringCreateMutable(0, &t_class_name);
-    /* UNCHECKED */ OXTStringAppendFormat(*t_class_name, "%s%s_%s", OXTapplicationstring, t_community ? "community" : "", OXT_BUILD_ENGINE_SHORT_VERSION);
-    /* UNCHECKED */ OXTStringFindAndReplaceChar(*t_class_name, '.', '_', kOXTStringOptionCompareExact);
-    /* UNCHECKED */ OXTStringFindAndReplaceChar(*t_class_name, '-', '_', kOXTStringOptionCompareExact);
+    OXTMust(OXTStringCreateMutable(0, &t_class_name) &&
+        OXTStringAppendFormat(*t_class_name, "%s%s_%s", OXTapplicationstring, t_community ? "community" : "", OXT_BUILD_ENGINE_SHORT_VERSION) &&
+        OXTStringFindAndReplaceChar(*t_class_name, '.', '_', kOXTStringOptionCompareExact) &&
+        OXTStringFindAndReplaceChar(*t_class_name, '-', '_', kOXTStringOptionCompareExact));
     // OXT-Beyond: the IDE's class takes its launcher's suffix, as its
     // windows' does (OXTLinuxAppendWindowClassSuffix in lnxmisc.cpp)
     if (OXTModeGetEnvironmentType() == kOXTModeEnvironmentTypeEditor)
     {
         extern bool OXTLinuxAppendWindowClassSuffix(OXTStringRef x_class);
-        /* UNCHECKED */ OXTLinuxAppendWindowClassSuffix(*t_class_name);
+        OXTMust(OXTLinuxAppendWindowClassSuffix(*t_class_name));
     }
-    /* UNCHECKED */ t_class_name_utf8.Lock(*t_class_name);
+    OXTMust(t_class_name_utf8.Lock(*t_class_name));
     
     // Used to load the icon and other desktop properties
     gdk_set_program_class(*t_class_name_utf8);
@@ -420,7 +489,6 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
 #endif
-                    setupcolors();
                     break;
                 }
                     
@@ -448,7 +516,6 @@ Boolean OXTScreenDC::open()
                 case GDK_VISUAL_DIRECT_COLOR:
                 {
 #ifndef _LINUX_GTK3
-                    GdkColor defs[256];
                     cmap = gdk_colormap_new(vis, TRUE);
 #endif
                     guint32 t_redmask, t_greenmask, t_bluemask;
@@ -474,6 +541,10 @@ Boolean OXTScreenDC::open()
 					uint4 rmsk = (1 << redbits) - 1;
 					uint4 gmsk = (1 << greenbits) - 1;
 					uint4 bmsk = (1 << bluebits) - 1;
+					// (a visual of 30 bits has more than 256)
+					OXTAutoArray<GdkColor> defs;
+					if (!defs . New(gdk_visual_get_colormap_size(vis)))
+						return False;
 					for(int i = 0 ; i < gdk_visual_get_colormap_size(vis) ; i++)
 					{
 						defs[i].pixel = (i << redshift & t_redmask)
@@ -483,7 +554,7 @@ Boolean OXTScreenDC::open()
 						defs[i].green = (i & gmsk) * g_scale;
 						defs[i].blue  = (i & bmsk) * b_scale;
 					}
-                    gdk_colors_store(cmap, defs, gdk_visual_get_colormap_size(vis));
+                    gdk_colors_store(cmap, defs . Ptr(), gdk_visual_get_colormap_size(vis));
 #endif
                 }
                 [[fallthrough]];
@@ -494,22 +565,21 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, TRUE);
 #endif
-                    setupcolors();
 #ifndef _LINUX_GTK3
-                    GdkColor *t_colors;
-                    if (!OXTMemoryNewArray(ncolors, t_colors))
+                    int t_color_count;
+                    t_color_count = OXTU_min(gdk_visual_get_colormap_size(vis), MAX_CELLS);
+                    OXTAutoArray<GdkColor> t_colors;
+                    if (!t_colors . New(t_color_count))
                     {
                       return False;
                     }
                     
-                    for (int i = 0 ; i < ncolors ; i++)
+                    for (int i = 0 ; i < t_color_count ; i++)
                     {
-                        colors[i].red = colors[i].green = colors[i].blue = i * MAXUINT2 / ncolors;
-                        t_colors[i].red = t_colors[i].green = t_colors[i].blue = i * MAXUINT2 / ncolors;
+                        t_colors[i].red = t_colors[i].green = t_colors[i].blue = i * MAXUINT2 / t_color_count;
                         t_colors[i].pixel = i;
                     }
-                    gdk_colors_store(cmap, t_colors, ncolors);
-                    OXTMemoryDelete(t_colors);
+                    gdk_colors_store(cmap, t_colors . Ptr(), t_color_count);
 #endif
                     break;
                 }
@@ -520,7 +590,6 @@ Boolean OXTScreenDC::open()
 #ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
 #endif
-                    setupcolors();
                     OXTInterfaceChangePrivateColors(true);
                     break;
                 }
@@ -534,7 +603,7 @@ Boolean OXTScreenDC::open()
         if (gdk_screen_is_composited(t_screen))
         {
             // Get an RGBA visual to use
-            vis = gdk_screen_get_rgba_visual(t_screen);
+            vis = OXTLinuxGetAlphaVisual(dpy);
 #ifndef _LINUX_GTK3
             cmap = gdk_screen_get_rgba_colormap(t_screen);
 #endif
@@ -577,7 +646,6 @@ Boolean OXTScreenDC::open()
 		}
 		else
 		{
-			setupcolors();
 		}
 	}
 	
@@ -700,7 +768,10 @@ Boolean OXTScreenDC::close(Boolean force)
     while (pendingevents != NULL)
         delete (OXTEventnode *)pendingevents->remove(pendingevents);
 	
-    gdk_display_close(dpy);
+    {
+        OXTLinuxInputMethodWait t_wait(m_im_is_of_x11);
+        gdk_display_close(dpy);
+    }
 	
 	opened = False;
 	
@@ -863,13 +934,10 @@ Pixmap OXTScreenDC::createpixmap(uint2 width, uint2 height,
 	                                         gdk_visual_get_depth(vis) == 32 ? CAIRO_CONTENT_COLOR_ALPHA : CAIRO_CONTENT_COLOR,
 	                                         width, height);
 #else
+	// (A window takes a pixmap only when it has the same depth. One of 32 bits was made for a
+	// screen with 15, 16 or 30 too, which then had no pattern as its backdrop)
 	if (depth == 0 || depth == 32)
-	{
-		if (gdk_visual_get_depth(vis) == 24)
-			depth = 24;
-		else
-			depth = 32;
-	}
+		depth = gdk_visual_get_depth(vis);
 	
     GdkPixmap *pm = gdk_pixmap_new(getroot(), width, height, depth);
 	assert ( pm != DNULL ) ;
@@ -883,7 +951,7 @@ Pixmap OXTScreenDC::createpixmap(uint2 width, uint2 height,
 #endif
 }
 
-OXTBitmap *OXTScreenDC::createimage(uint16_t depth, uint16_t width, uint16_t height, bool set, uint8_t value)
+OXTBitmap *OXTScreenDC::createimage(uint16_t depth, int32_t width, int32_t height, bool set, uint8_t value)
 {
     // NOTE:
     //  The specified depth is completely ignored and a 32-bit RGBA image is
@@ -904,26 +972,69 @@ void OXTScreenDC::destroyimage(OXTBitmap *image)
     g_object_unref(image);
 }
 
-#ifndef _LINUX_GTK3
-void OXTScreenDC::putimage(Drawable d, OXTBitmap *source, int2 sx, int2 sy,
-                          int2 dx, int2 dy, uint2 w, uint2 h)
-{
-	if (d == nil)
-		return;
+////////////////////////////////////////////////////////////////////////////////
 
-    // If we use gdk_draw_pixbuf, the pixbuf gets blended with the existing
-    // contents of the window - something that we definitely do not want. We
-    // need to use Cairo directly to do the drawing to the window surface.
-    cairo_t *t_cr = gdk_cairo_create(d);
-    cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
-    cairo_rectangle(t_cr, dx, dy, w, h);
-    cairo_clip(t_cr);
-    gdk_cairo_set_source_pixbuf(t_cr, source, dx-sx, dy-sy);
-    cairo_paint(t_cr);
-    cairo_destroy(t_cr);
+// The pixel of a picture as cairo has it: its parts in another order, each multiplied with how
+// opaque it is. (Rounded as GDK does it)
+static inline uint32_t OXTLinuxGetCairoPixel(const guchar *p_pixel)
+{
+    const uint32_t t_alpha = p_pixel[3];
+    auto t_multiplied = [t_alpha](uint32_t p_part)
+    {
+        const uint32_t t_product = p_part * t_alpha + 128;
+        return (t_product + (t_product >> 8)) >> 8;
+    };
+    return t_alpha << 24 | t_multiplied(p_pixel[0]) << 16 | t_multiplied(p_pixel[1]) << 8 | t_multiplied(p_pixel[2]);
 }
 
-#endif
+bool OXTLinuxDrawPicture(cairo_t *p_context, GdkPixbuf *p_picture, int32_t p_x, int32_t p_y, size_t p_most_pixels)
+{
+    const int t_width = gdk_pixbuf_get_width(p_picture);
+    const int t_height = gdk_pixbuf_get_height(p_picture);
+
+    // As many rows at once as p_most_pixels are, and fewer where there is no memory for those
+    int t_rows = int(OXTClamp(p_most_pixels / t_width, size_t(1), size_t(t_height)));
+    std::unique_ptr<uint32_t[]> t_pixels;
+    for (;; t_rows /= 2)
+    {
+        t_pixels . reset(new (nothrow) uint32_t[size_t(t_width) * t_rows]);
+        if (t_pixels != nullptr)
+            break;
+        if (t_rows == 1)
+            return false;
+    }
+
+    const guchar *t_row = gdk_pixbuf_get_pixels(p_picture);
+    const int t_stride = gdk_pixbuf_get_rowstride(p_picture);
+    for (int t_top = 0; t_top < t_height; t_top += t_rows)
+    {
+        const int t_piece_height = OXTMin(t_rows, t_height - t_top);
+        uint32_t *t_to = t_pixels . get();
+        for (int y = 0; y < t_piece_height; y++, t_row += t_stride)
+            for (int x = 0; x < t_width; x++)
+                *t_to++ = OXTLinuxGetCairoPixel(t_row + size_t(x) * 4);
+
+        cairo_surface_t *t_piece = cairo_image_surface_create_for_data((unsigned char *)t_pixels . get(), CAIRO_FORMAT_ARGB32,
+                                                                       t_width, t_piece_height, t_width * 4);
+        const bool t_is_made = cairo_surface_status(t_piece) == CAIRO_STATUS_SUCCESS;
+        if (t_is_made)
+        {
+            const double t_y = p_y + double(t_top);
+            cairo_set_source_surface(p_context, t_piece, p_x, t_y);
+            cairo_rectangle(p_context, p_x, t_y, t_width, t_piece_height);
+            cairo_fill(p_context);
+
+            // (The next piece has its pixels in the same place)
+            cairo_surface_finish(t_piece);
+        }
+        cairo_surface_destroy(t_piece);
+        if (!t_is_made)
+            return false;
+    }
+    return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 void OXTScreenDC::getbeep(uint4 which, int4& r_value)
 {

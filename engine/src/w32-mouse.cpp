@@ -127,23 +127,89 @@ static OXTPoint mouse_loc(const MSG& p_message)
 	return OXTscreen->screentologicalpoint(OXTPointMake(LOWORD(p_message.lParam), HIWORD(p_message.lParam)));
 }
 
+// Takes one of the messages that were kept while the mouse rested (NULL: there is none)
+static MSG take_message(MSG& x_message)
+{
+	MSG t_message = x_message;
+	x_message.hwnd = NULL;
+	return t_message;
+}
+
+// OXT-Beyond: when a window opens or closes under the mouse, or takes it for itself as a menu does, Windows
+//   says where the mouse is, as it does when it has moved. While a script pressed a button somewhere, that
+//   moved it from there to where the mouse itself happened to rest: the menu that the script had clicked
+//   closed at once, or chose what was there, and what it dragged jumped (inherited from LiveCode).
+//
+// So that is kept until the script is through. Then it comes once more, as if Windows said it only now.
+void OXTScreenDC::setscriptpress(bool p_presses)
+{
+	if (p_presses)
+	{
+		if (m_mouse.presses++ == 0)
+			m_mouse.rests = GetCursorPos(&m_mouse.rest) != FALSE;
+	}
+	else if (--m_mouse.presses == 0)
+		for (MSG *t_kept : {&m_mouse.restcursor, &m_mouse.restmove})
+		{
+			MSG t_message = take_message(*t_kept);
+			if (t_message.hwnd != NULL)
+				PostMessageW(t_message.hwnd, t_message.message, t_message.wParam, t_message.lParam);
+		}
+}
+
+bool OXTScreenDC::restsduringpress(void)
+{
+	if (m_mouse.presses == 0 || !m_mouse.rests)
+		return false;
+	POINT t_mouse;
+	if (GetCursorPos(&t_mouse) && t_mouse.x == m_mouse.rest.x && t_mouse.y == m_mouse.rest.y)
+		return true;
+
+	// It has moved, and what Windows said before is over. (A handler that hears of the press can wait for
+	// somebody who uses the mouse, as in a dialog.)
+	m_mouse.rests = false;
+	take_message(m_mouse.restcursor);
+	take_message(m_mouse.restmove);
+	return false;
+}
+
+void OXTScreenDC::mouseisused(void)
+{
+	m_mouse.rests = false;
+	MSG t_cursor = take_message(m_mouse.restcursor);
+	MSG t_move = take_message(m_mouse.restmove);
+	if (t_cursor.hwnd != NULL)
+		HandleSetCursor(t_cursor);
+	if (t_move.hwnd != NULL)
+		HandleMouseMove(t_move);
+}
+
 // It is over a part of a window: which cursor is it to have?
 bool OXTScreenDC::HandleSetCursor(const MSG& p_message)
 {
 	if (m_event.live && !isgrabbed() && LOWORD(p_message.lParam) != HTCLIENT)
 		return false;
 
-	OXTStack *omousestack = OXTInputGetMouseStack();
 	OXTWindowsDrawable t_window(p_message.hwnd);
-	OXTInputSetMouseStack(OXTdispatcher->findstackd(&t_window));
-	if (OXTInputGetMouseStack())
+	OXTStack *t_stack = OXTdispatcher->findstackd(&t_window);
+	if (t_stack != nil)
 	{
-		OXTInputGetMouseStack()->resetcursor(True);
+		t_stack->resetcursor(True);
 		if (getmousetimer() == 0)
 			startleavecheck();
 	}
+	if (restsduringpress())
+	{
+		m_mouse.restcursor = p_message;
+		return true;
+	}
+
+	OXTStack *omousestack = OXTInputGetMouseStack();
+	OXTInputSetMouseStack(t_stack);
 	if (OXTInputGetMouseStack() != omousestack)
 	{
+		// (where in this one is news then, also if it is the place of its last move)
+		m_mouse.window = NULL;
 		if (omousestack != NULL && omousestack != OXTDebugger::GetTraceStack())
 			omousestack->munfocus();
 		if (OXTInputGetMouseStack() && OXTInputGetMouseStack() != OXTDebugger::GetTraceStack())
@@ -158,6 +224,7 @@ void OXTScreenDC::HandleCaptureChanged(const MSG& p_message)
 	if (!m_event.live || !isgrabbed())
 		return;
 
+	OXTInputPress t_press(kOXTInputPresserMouse);
 	OXTWindowsDrawable t_window(p_message.hwnd);
 	OXTStack *sptr = OXTdispatcher->findstackd(&t_window);
 	if (sptr != NULL)
@@ -199,6 +266,12 @@ bool OXTScreenDC::HandleMouseMove(const MSG& p_message)
 	bool t_in_title_bar;
 	t_in_title_bar = p_message.message == WM_NCMOUSEMOVE;
 
+	if (restsduringpress())
+	{
+		m_mouse.restmove = p_message;
+		return !t_in_title_bar;
+	}
+
 	OXTPoint t_mouseloc;
 	t_mouseloc = mouse_loc(p_message);
 
@@ -206,10 +279,17 @@ bool OXTScreenDC::HandleMouseMove(const MSG& p_message)
 	OXTStack *t_old_mousestack;
 	OXTPoint t_old_mouseloc;
 	OXTscreen->getmouseloc(t_old_mousestack, t_old_mouseloc);
-	if (t_old_mouseloc.x == t_mouseloc.x && t_old_mouseloc.y == t_mouseloc.y)
+	// OXT-Beyond: the same place in another window is another place. And one that has waited for its turn was
+	//   news when it came: the engine knows since then where the mouse is, but nothing that is there does.
+	//   (What was under the mouse did not know of it then until it moved by a pixel: inherited from LiveCode.)
+	//   While a button is down it stays as it was: where a script has looked at the mouse itself meanwhile, the
+	//   object that was pressed gets mouseUp wherever the button came up, and not mouseRelease.
+	if ((m_event.live || OXTInputGetButtons() != 0) && t_old_mouseloc.x == t_mouseloc.x && t_old_mouseloc.y == t_mouseloc.y
+	        && (t_in_title_bar || p_message.hwnd == m_mouse.window))
 		return !t_in_title_bar;
 
 	OXTscreen->setmouseloc(t_old_mousestack, t_mouseloc);
+	m_mouse.window = t_in_title_bar ? NULL : p_message.hwnd;
 	if (!m_event.dispatch)
 	{
 		queueevent(p_message);
@@ -250,7 +330,9 @@ bool OXTScreenDC::HandleMouseMove(const MSG& p_message)
 // Whether the mouse is still in the window that it was in (every half a second)
 void OXTScreenDC::HandleLeaveCheck(void)
 {
-	if (OXTInputGetMouseStack() && OXTdispatcher->getmenu() == NULL)
+	if (restsduringpress())
+		startleavecheck();
+	else if (OXTInputGetMouseStack() && OXTdispatcher->getmenu() == NULL)
 	{
 		// IM-2014-04-17: [[ Bug 12227 ]] Convert logical stack rect to screen coords when testing for mouse intersection
 		// IM-2014-08-01: [[ Bug 13058 ]] Use stack view rect to get logical window rect
@@ -274,7 +356,7 @@ void OXTScreenDC::HandleLeaveCheck(void)
 void OXTScreenDC::HandleTimer(void)
 {
 	m_event.handled = True;
-	if (OXTInputGetMouseStack() && OXTdispatcher->getmenu() == NULL)
+	if (OXTInputGetMouseStack() && OXTdispatcher->getmenu() == NULL && !restsduringpress())
 	{
 		int2 x, y;
 		querymouse(x, y);
@@ -358,6 +440,10 @@ void OXTScreenDC::HandleButton(const MSG& p_message)
 		return;
 	uint2 t_bit = 1 << (button - 1);
 
+	// (one that comes up can be down since before the script began to press)
+	if (down && m_mouse.presses != 0)
+		mouseisused();
+
 	// While a button is down, the window gets what the mouse does outside of it, too
 	if (m_event.live && !isgrabbed())
 	{
@@ -385,6 +471,7 @@ void OXTScreenDC::HandleButton(const MSG& p_message)
 		return;
 	}
 
+	OXTInputPress t_press(kOXTInputPresserMouse);
 	m_mouse.told++;
 	m_mouse.seenup &= ~t_bit;
 	bool t_was_twice = (m_mouse.doubledown & t_bit) != 0;
@@ -423,6 +510,9 @@ void OXTScreenDC::HandleButton(const MSG& p_message)
 
 void OXTScreenDC::HandleWheel(const MSG& p_message)
 {
+	if (m_mouse.presses != 0)
+		mouseisused();
+
 	if (OXTInputGetMouseStack() == nil)
 		return;
 

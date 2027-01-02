@@ -35,6 +35,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "srvoutput.h"
 #include "srvsession.h"
 
+#include <string.h>
+
 typedef struct
 {
     OXTStringRef				save_path;
@@ -134,6 +136,7 @@ void OXTSessionDisposeIndex(OXTSessionIndexRef p_index)
 		{
 			OXTSessionDisposeSession(p_index->session[i]);
 		}
+		OXTMemoryDeleteArray(p_index->session);
 	}
 	OXTMemoryDelete(p_index);
 }
@@ -168,12 +171,14 @@ bool OXTSessionCloseIndex(OXTSessionIndexRef p_index, bool p_update)
 
 bool OXTSessionIndexAddSession(OXTSessionIndexRef p_index, OXTSession *p_session)
 {
-	bool t_success = true;
-	t_success = OXTMemoryResizeArray(p_index->session_count + 1, p_index->session, p_index->session_count);
-	if (t_success)
-		t_success = OXTSessionCopySession(p_session, p_index->session[p_index->session_count - 1]);
-	
-	return t_success;
+	// (The copy comes first: an entry of the index is always a session)
+	OXTAutoCustomPointer<OXTSession, OXTSessionDisposeSession> t_copy;
+	if (!OXTSessionCopySession(p_session, &t_copy) ||
+		!OXTMemoryResizeArray(p_index->session_count + 1, p_index->session, p_index->session_count))
+		return false;
+
+	p_index->session[p_index->session_count - 1] = t_copy.Release();
+	return true;
 }
 
 bool OXTSessionIndexRemoveSession(OXTSessionIndexRef p_index, OXTSession *p_session)
@@ -222,65 +227,88 @@ bool write_binary(OXTSystemFileHandle *p_file, void *p_data, uint32_t p_length)
 	return p_file->Write(p_data, p_length);
 }
 
-bool read_uint32(OXTSystemFileHandle *p_file, uint32_t &r_val)
+// OXT-Beyond: The index and the files of the sessions are read with this. One of
+// them can end before all that it says it has: the disk was full when it was
+// written, or the request was ended meanwhile. So each length is compared with
+// what is left of the file before there is memory for it. (It was believed: an
+// index that says it has billions of sessions took all memory, and one with a
+// string of 4 GB ended the engine.)
+class OXTSessionFileReader
 {
-	uint32_t t_read;
-	return p_file->Read(&r_val, sizeof(r_val), t_read) && t_read == sizeof(r_val);
-}
-
-bool read_real64(OXTSystemFileHandle *p_file, real64_t &r_val)
-{
-	uint32_t t_read;
-	return p_file->Read(&r_val, sizeof(r_val), t_read) && t_read == sizeof(r_val);
-}
-
-bool read_cstring(OXTSystemFileHandle *p_file, char *&r_string)
-{
-	uint32_t t_strlen;
-	if (!read_uint32(p_file, t_strlen))
-		return false;
-	
-	uint32_t t_read;
-	char *t_str = NULL;
-	
-	if (!OXTMemoryAllocate(t_strlen + 1, t_str))
-		return false;
-	
-	if (p_file->Read(t_str, t_strlen, t_read) && t_read == t_strlen)
+public:
+	OXTSessionFileReader(OXTSystemFileHandle *p_file)
+		: m_file(p_file), m_left(p_file->GetFileSize()), m_is_cut_off(false)
 	{
-		t_str[t_strlen] = '\0';
-		r_string = t_str;
-		return true;
 	}
-	else
-	{
-		OXTMemoryDeallocate(t_str);
-		return false;
-	}
-}
 
-bool read_binary(OXTSystemFileHandle *p_file, void *&r_data, uint32_t &r_length)
-{
-	if (!read_uint32(p_file, r_length))
-		return false;
-	
-	uint32_t t_read;
-	void *t_data = NULL;
-	
-	if (!OXTMemoryAllocate(r_length, t_data))
-		return false;
-	
-	if (p_file->Read(t_data, r_length, t_read) && t_read == r_length)
+	// How much of the file is not read yet.
+	uint64_t GetLeft() const
 	{
+		return m_left;
+	}
+
+	// Whether something was not there any more that the file says it has. What
+	// reads the file goes on without it then. Every other failure is one of
+	// the disk or the memory.
+	bool IsCutOff() const
+	{
+		return m_is_cut_off;
+	}
+
+	template<typename T> bool ReadNumber(T &r_value)
+	{
+		return Has(sizeof(T)) && ReadBytes(&r_value, sizeof(T));
+	}
+
+	// The data and a zero after it
+	bool ReadData(char *&r_data, uint32_t &r_length)
+	{
+		uint32_t t_length;
+		if (!ReadNumber(t_length) || !Has(t_length))
+			return false;
+
+		char *t_data = nil;
+		if (t_length == UINT32_MAX || !OXTMemoryAllocate(t_length + 1, t_data))
+			return false;
+		if (!ReadBytes(t_data, t_length))
+		{
+			OXTMemoryDeallocate(t_data);
+			return false;
+		}
+
+		t_data[t_length] = '\0';
 		r_data = t_data;
+		r_length = t_length;
 		return true;
 	}
-	else
+
+	bool ReadCString(char *&r_string)
 	{
-		OXTMemoryDeallocate(t_data);
-		return false;
+		uint32_t t_length;
+		return ReadData(r_string, t_length);
 	}
-}
+
+private:
+	bool Has(uint32_t p_length)
+	{
+		if (p_length > m_left)
+			m_is_cut_off = true;
+		return p_length <= m_left;
+	}
+
+	bool ReadBytes(void *p_buffer, uint32_t p_length)
+	{
+		uint32_t t_read;
+		if (!m_file->Read(p_buffer, p_length, t_read) || t_read != p_length)
+			return false;
+		m_left -= p_length;
+		return true;
+	}
+
+	OXTSystemFileHandle *m_file;
+	uint64_t m_left;
+	bool m_is_cut_off;
+};
 
 // session index file format:
 // entry count (uint32_t)
@@ -304,25 +332,51 @@ bool OXTSessionWriteIndex(OXTSessionIndexRef p_index)
 	return t_success;
 }
 
+// The file of a session is named "<address>_<ID>" (OXTSessionCreateSession)
+static bool OXTSessionHasItsFileName(const OXTSession *p_session)
+{
+	size_t t_length = strlen(p_session->ip);
+	return strncmp(p_session->filename, p_session->ip, t_length) == 0 &&
+			p_session->filename[t_length] == '_' &&
+			strcmp(p_session->filename + t_length + 1, p_session->id) == 0;
+}
+
 bool OXTSessionReadIndex(OXTSessionIndexRef p_index)
 {
-	bool t_success = true;
-	
-	t_success = read_uint32(p_index->file, p_index->session_count);
-	if (t_success)
-		t_success = OXTMemoryNewArray(p_index->session_count, p_index->session);
+	OXTSessionFileReader t_reader(p_index->file);
 
-	for (uint32_t i = 0; t_success && i < p_index->session_count; i++)
+	// OXT-Beyond: of an index that is cut off, the sessions before that place
+	// stay, and it is written without the others. (No session could start any
+	// more, on any page, until somebody deleted the file.)
+	uint32_t t_count;
+	if (!t_reader.ReadNumber(t_count))
+		return t_reader.IsCutOff();
+
+	// (Each has the lengths of its three strings, and when it expires)
+	uint64_t t_most = t_reader.GetLeft() / (3 * sizeof(uint32_t) + sizeof(real64_t));
+	if (t_count > t_most)
+		t_count = uint32_t(t_most);
+	if (!OXTMemoryNewArray(t_count, p_index->session))
+		return false;
+
+	while (t_count-- > 0)
 	{
-		t_success = OXTMemoryNew(p_index->session[i]);
-		if (t_success)
-			t_success = read_cstring(p_index->file, p_index->session[i]->id) &&
-						read_cstring(p_index->file, p_index->session[i]->ip) &&
-						read_cstring(p_index->file, p_index->session[i]->filename) &&
-						read_real64(p_index->file, p_index->session[i]->expires);
+		OXTAutoCustomPointer<OXTSession, OXTSessionDisposeSession> t_session;
+		if (!OXTMemoryNew(&t_session))
+			return false;
+		if (!t_reader.ReadCString(t_session->id) ||
+			!t_reader.ReadCString(t_session->ip) ||
+			!t_reader.ReadCString(t_session->filename) ||
+			!t_reader.ReadNumber(t_session->expires))
+			return t_reader.IsCutOff();
+
+		// (One with a file of another name, which could be anywhere, is damaged
+		// too, or was not written by an engine)
+		if (OXTSessionHasItsFileName(*t_session))
+			p_index->session[p_index->session_count++] = t_session.Release();
 	}
 
-	return t_success;
+	return true;
 }
 
 // session file format:
@@ -341,11 +395,12 @@ bool OXTSessionWriteSession(OXTSession *p_session)
 
 bool OXTSessionReadSession(OXTSession *p_session)
 {
-	bool t_success = true;
-	
-	t_success = read_binary(p_session->filehandle, (void*&)p_session->data, p_session->data_length);
-	
-	return t_success;
+	// OXT-Beyond: what was in a file that is cut off is lost, and the session
+	// begins with nothing in it. (Each page of this visitor failed until the
+	// session expired.)
+	OXTSessionFileReader t_reader(p_session->filehandle);
+	return t_reader.ReadData(p_session->data, p_session->data_length) ||
+			t_reader.IsCutOff();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -571,7 +626,7 @@ bool OXTSessionCloseSession(OXTSession *p_session, bool p_update)
 		if (t_success)
 		{
 			OXTAutoStringRef t_session_id;
-			/* UNCHECKED */ OXTStringCreateWithCString(p_session->id, &t_session_id);
+			OXTMust(OXTStringCreateWithCString(p_session->id, &t_session_id));
 			if (!OXTSessionFindMatchingSession(t_index, *t_session_id, t_index_session))
 			{
 				t_success = OXTSessionIndexAddSession(t_index, p_session);
@@ -653,7 +708,7 @@ bool OXTSessionStart(OXTStringRef p_session_id, bool p_known_only, OXTSessionRef
 		if (t_success)
 		{
 			OXTAutoStringRef t_session_id_str;
-			/* UNCHECKED */ OXTStringCreateWithCString(t_session->id, &t_session_id_str);
+			OXTMust(OXTStringCreateWithCString(t_session->id, &t_session_id_str));
 			t_success = OXTServerSetSessionCookie(*t_session_name, *t_session_id_str, 0);
 		}
 		
@@ -739,7 +794,7 @@ bool OXTSessionExpireSession(OXTStringRef p_id)
 bool OXTSessionExpireCookie()
 {
 	OXTAutoStringRef t_session_name;
-	/* UNCHECKED */ OXTS_get_session_name(&t_session_name);
+	OXTMust(OXTS_get_session_name(&t_session_name));
 	
 	return OXTServerSetSessionCookie(*t_session_name, OXTSTR("EXPIRE"), OXTS_time() - 60 * 60 * 24);
 }
@@ -772,7 +827,9 @@ bool OXTSessionCleanup(void)
             // left alone
             if (!OXTSessionNameIsFileName(t_index->session[i]->filename))
                 t_deleted = true;
-            else if (OXTStringFormat(&t_full_path_string, "%@/%s", t_index->save_path, t_index->session[i]->filename)  && OXTS_exists(*t_full_path_string, True))
+            else if (!OXTStringFormat(&t_full_path_string, "%@/%s", t_index->save_path, t_index->session[i]->filename))
+                break;
+            else if (OXTS_exists(*t_full_path_string, True))
 			{
 				t_file = OXTsystem->OpenFile(*t_full_path_string, kOXTOpenFileModeRead, false);
 				if (t_file != NULL)
@@ -836,8 +893,10 @@ bool OXTSessionGenerateID(OXTStringRef &r_id)
 	time(&t_time);
 	
 	OXTAutoDataRef t_randombytes;
-    
-	/* UNCHECKED */ OXTSRandomData (64, &t_randombytes);
+
+	// (without them the id could be guessed: there is no session then)
+	if (!OXTSRandomData (64, &t_randombytes))
+		return false;
 	
 	md5_state_t t_state;
 	md5_byte_t t_digest[16];

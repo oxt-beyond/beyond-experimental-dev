@@ -33,15 +33,36 @@
 #include "mac-internal.h"
 
 #include "graphics_util.h"
+#include "nomemory.h"
+
+#include <atomic>
 
 ////////////////////////////////////////////////////////////////////////////////
 
-struct OXTAVPlayerPanningFilter
+// How loud each side of a player's sound is, and how much of it the other side has. The system reads
+// this from a thread of its own, for a moment after the player has gone too. So it belongs to the
+// player and to each tap of its sound, and goes with the last of them.
+class OXTAVPlayerPanningFilter
 {
-	float left_balance;
-	float right_balance;
-	float left_pan;
-	float right_pan;
+public:
+	void Retain(void)
+	{
+		m_references.fetch_add(1, std::memory_order_relaxed);
+	}
+
+	void Release(void)
+	{
+		if (m_references.fetch_sub(1, std::memory_order_acq_rel) == 1)
+			delete this;
+	}
+
+	std::atomic<float> left_balance{1.0f};
+	std::atomic<float> right_balance{1.0f};
+	std::atomic<float> left_pan{0.0f};
+	std::atomic<float> right_pan{0.0f};
+
+private:
+	std::atomic<uint32_t> m_references{1};
 };
 
 bool OXTAVPlayerSetupPanningFilter(AVPlayer *p_player, OXTAVPlayerPanningFilter *p_panning_filter);
@@ -62,8 +83,7 @@ class OXTAVFoundationPlayer;
 
 - (void)movieFinished: (id)object;
 
-// PM-2014-08-05: [[ Bug 13105 ]] Make sure a currenttimechanged message is sent when we click step forward/backward buttons
-- (void)timeJumped: (id)object;
+- (void)movieIsLoading: (NSValue *)time_range;
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context;
 
@@ -106,7 +126,6 @@ public:
 	virtual void GetTrackProperty(uindex_t index, OXTPlatformPlayerTrackProperty property, OXTPlatformPropertyType type, void *value);
     
     void MovieFinished(void);
-    void TimeJumped(void);
     void MovieIsLoading(CMTimeRange p_timerange);
     
     AVPlayer *getPlayer(void);
@@ -126,6 +145,8 @@ private:
     uint32_t CMTimeToLCTime(CMTime cm_time);
     
     void SeekToTimeAndWait(uint32_t p_lc_time);
+    AVAssetTrack *GetFileTrack(uindex_t index);
+    AVPlayerItemTrack *GetItemTrack(uindex_t index);
     
     void HandleCurrentTimeChanged(void);
 	
@@ -138,12 +159,25 @@ private:
                                     void *displayLinkContext);
     
 	static void DoSwitch(void *context);
+    void DoPendingSwitch(void);
     void Mirror(void);
     void Unmirror(void);
 	
+    void StartDisplayLink(void);
+    void StopDisplayLink(void);
+    void RemoveTimeObserver(id& x_token);
+    void SetHasVideo(bool has_video);
+	
     void UpdatePanningFilter(double p_left_balance, double p_right_balance, double p_pan);
     
+    // The display link tells its news from a thread of its own, MyDisplayLinkCallback, which takes no
+    // more of the player than these: what m_lock guards, the video output and the observer, both of
+    // which are there from before the display link runs until it has stopped. (So none of these shares
+    // its byte with others, as the bits below do)
     NSLock *m_lock;
+    CMTime m_next_frame_time;
+    bool m_frame_changed_pending;
+    bool m_has_video;
     
 	AVPlayer *m_player;
     AVPlayerItemVideoOutput *m_player_item_video_output;
@@ -159,7 +193,8 @@ private:
 	double m_right_balance;
 	double m_pan;
 	
-	OXTAVPlayerPanningFilter m_panning_filter;
+	// (None when there was no memory for it: the sound plays without the balance then)
+	OXTAVPlayerPanningFilter *m_panning_filter;
 	
     CMTimeScale m_time_scale;
     
@@ -168,7 +203,6 @@ private:
     
 	CVImageBufferRef m_current_frame;
     //CGImageRef m_current_frame;
-    CMTime m_next_frame_time;
     CMTime m_observed_time;
     
     OXTAVFoundationPlayerObserver *m_observer;
@@ -178,8 +212,7 @@ private:
     // MW-2014-10-22: [[ Bug 13267 ]] Use an end-time observer rather than the built in 'action at end' (10.8 bug).
     id m_endtime_observer_token;
     
-	OXTPlatformPlayerDuration *m_markers;
-    uindex_t m_marker_count;
+	OXTAutoArray<OXTPlatformPlayerDuration> m_markers;
     uint32_t m_last_marker;
     
 	OXTRectangle m_rect;
@@ -189,10 +222,10 @@ private:
 	bool m_switch_scheduled : 1;
     bool m_playing : 1;
     bool m_synchronizing : 1;
-    bool m_frame_changed_pending : 1;
     bool m_finished : 1;
     bool m_has_invalid_filename : 1;
     bool m_mirrored : 1;
+    bool m_has_waited_for_tracks : 1;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -214,19 +247,15 @@ private:
     m_av_player = nullptr;
 }
 
-// PM-2014-08-05: [[ Bug 13105 ]] Make sure a currenttimechanged message is sent when we click step forward/backward buttons
-- (void)timeJumped: (id)object
+// (The system may tell this, and how much of a movie it has loaded, from a thread of its own)
+- (void)movieFinished: (id)object
 {
-    if (m_av_player == nullptr)
+    if (![NSThread isMainThread])
     {
+        [self performSelectorOnMainThread: @selector(movieFinished:) withObject: object waitUntilDone: NO];
         return;
     }
     
-    m_av_player -> TimeJumped();
-}
-
-- (void)movieFinished: (id)object
-{
     if (m_av_player == nullptr)
     {
         return;
@@ -235,13 +264,24 @@ private:
     m_av_player -> MovieFinished();
 }
 
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+- (void)movieIsLoading: (NSValue *)time_range
 {
+    if (![NSThread isMainThread])
+    {
+        [self performSelectorOnMainThread: @selector(movieIsLoading:) withObject: time_range waitUntilDone: NO];
+        return;
+    }
+    
     if (m_av_player == nullptr)
     {
         return;
     }
     
+    m_av_player -> MovieIsLoading([time_range CMTimeRangeValue]);
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
     if ([keyPath isEqualToString: @"status"])
         OXTPlatformBreakWait();
     else if([keyPath isEqualToString: @"currentItem.loadedTimeRanges"])
@@ -252,10 +292,7 @@ private:
             NSArray *t_time_ranges = (NSArray *)[change objectForKey:NSKeyValueChangeNewKey];
             
             if (t_time_ranges && [t_time_ranges count])
-            {
-                CMTimeRange timerange = [[t_time_ranges objectAtIndex:0] CMTimeRangeValue];
-                m_av_player -> MovieIsLoading(timerange);
-            }
+                [self movieIsLoading: [t_time_ranges objectAtIndex:0]];
         }
     }
 }
@@ -325,12 +362,16 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
     m_lock = [[NSLock alloc] init];
     
     m_player_item_video_output = nil;
+    
+    // (There is none on a Mac without a screen)
+    m_display_link = nullptr;
     CVDisplayLinkCreateWithActiveCGDisplays(&m_display_link);
+    m_next_frame_time = kCMTimeZero;
+    m_observed_time = kCMTimeInvalid;
+    m_has_video = false;
     
 	m_current_frame = nil;
     
-    m_markers = nil;
-    m_marker_count = 0;
     
     m_play_selection_only = false;
     m_looping = false;
@@ -338,6 +379,7 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
 	m_left_balance = 1.0;
 	m_right_balance = 1.0;
 	m_pan = 0.0;
+	m_panning_filter = new (nothrow) OXTAVPlayerPanningFilter;
 	UpdatePanningFilter(m_left_balance, m_right_balance, m_pan);
 	
 	m_rect = OXTRectangleMake(0, 0, 0, 0);
@@ -357,7 +399,9 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
     
     m_selection_start = 0;
     m_selection_finish = 0;
+    m_selection_duration = 0;
     m_buffered_time = 0;
+    m_last_marker = UINT32_MAX;
 	
 	m_scale = 1.0;
     m_rate = 1.0;
@@ -365,7 +409,9 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
     m_time_observer_token = nil;
     m_endtime_observer_token = nil;
 
+    m_has_invalid_filename = false;
     m_mirrored = false;
+    m_has_waited_for_tracks = false;
 }
 
 OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
@@ -373,16 +419,18 @@ OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
     // Detach the player from the observer
     [m_observer detachPlayer];
 
+    // The display link's thread uses the player until it has stopped
+    StopDisplayLink();
+    CVDisplayLinkRelease(m_display_link);
+
 	if (m_current_frame != nil)
 		CFRelease(m_current_frame);
     
     // First detach the observer from everything we've attached it to.
-    if (m_time_observer_token != nil)
-        [m_player removeTimeObserver:m_time_observer_token];
+    RemoveTimeObserver(m_time_observer_token);
     
     // MW-2014-10-22: [[ Bug 13267 ]] Remove the end-time observer.
-    if (m_endtime_observer_token != nil)
-        [m_player removeTimeObserver:m_endtime_observer_token];
+    RemoveTimeObserver(m_endtime_observer_token);
 
     // Cancel any pending 'perform' requests on the observer.
     [NSObject cancelPreviousPerformRequestsWithTarget: m_observer];
@@ -390,8 +438,6 @@ OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
     [[NSNotificationCenter defaultCenter] removeObserver: m_observer];
     // Now we can release it.
     [m_observer release];
-    
-    CVDisplayLinkRelease(m_display_link);
     
     // Now detach the player from everything we've attached it to.
     [m_view setPlayer: nil];
@@ -405,9 +451,36 @@ OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
 	// Release the video output
 	[m_player_item_video_output release];
 	
-    OXTMemoryDeleteArray(m_markers);
+	// (The sound's thread can still have it)
+	if (m_panning_filter != nullptr)
+		m_panning_filter -> Release();
     
     [m_lock release];
+}
+
+void OXTAVFoundationPlayer::StartDisplayLink(void)
+{
+    if (m_display_link != nullptr && !CVDisplayLinkIsRunning(m_display_link))
+        CVDisplayLinkStart(m_display_link);
+}
+
+// (Its thread is out of MyDisplayLinkCallback when this is over, so m_lock must not be held here)
+void OXTAVFoundationPlayer::StopDisplayLink(void)
+{
+    if (m_display_link != nullptr && CVDisplayLinkIsRunning(m_display_link))
+        CVDisplayLinkStop(m_display_link);
+}
+
+// Takes an observer of the time from the player. It can be the one that runs now, so it goes only when
+// the system's event is over.
+void OXTAVFoundationPlayer::RemoveTimeObserver(id& x_token)
+{
+    if (x_token == nil)
+        return;
+    
+    [m_player removeTimeObserver: x_token];
+    [x_token autorelease];
+    x_token = nil;
 }
 
 bool OXTAVFoundationPlayer::GetNativeView(void *& r_view)
@@ -423,11 +496,6 @@ bool OXTAVFoundationPlayer::SetNativeParentView(void *p_view)
 {
 	// Not used
 	return true;
-}
-
-void OXTAVFoundationPlayer::TimeJumped(void)
-{
-    //OXTLog("Time Jumped!", nil);
 }
 
 void OXTAVFoundationPlayer::MovieIsLoading(CMTimeRange p_timerange)
@@ -451,7 +519,7 @@ void OXTAVFoundationPlayer::MovieFinished(void)
     m_finished = true;
     
     if (m_offscreen)
-        CVDisplayLinkStop(m_display_link);
+        StopDisplayLink();
     
     if (!m_looping)
     {
@@ -461,12 +529,8 @@ void OXTAVFoundationPlayer::MovieFinished(void)
     else
     {
         // PM-2104-12-119: [[ Bug 14253 ]] For some videos, when looping and playSelection are true, the controller thumb does not update after one or two loops. To prevent this, remove and re-add the periodicTimeObserver in each loop
-        if (m_time_observer_token != nil)
-        {
-            [m_player removeTimeObserver:m_time_observer_token];
-            m_time_observer_token = nil;
-        }
-        m_time_observer_token = [m_player addPeriodicTimeObserverForInterval:CMTimeMake(30, 1000) queue:nil usingBlock:^(CMTime time) {
+        RemoveTimeObserver(m_time_observer_token);
+        m_time_observer_token = [[m_player addPeriodicTimeObserverForInterval:CMTimeMake(30, 1000) queue:nil usingBlock:^(CMTime time) {
             
             /*
              When alwaysBuffer is true and movie finishes, the CVDisplayLink stops. After that, in case currenttime changes
@@ -474,8 +538,8 @@ void OXTAVFoundationPlayer::MovieFinished(void)
              the current movie frame
              */
             
-            if (m_offscreen && !CVDisplayLinkIsRunning(m_display_link))
-                CVDisplayLinkStart(m_display_link);
+            if (m_offscreen)
+                StartDisplayLink();
             
             if (CMTimeCompare(time, m_observed_time) == 0)
                 return;
@@ -490,18 +554,18 @@ void OXTAVFoundationPlayer::MovieFinished(void)
             else if ([m_player rate] == 0.0)
                 DoUpdateCurrentFrame(this);
             
-        }];
+        }] retain];
 
         // PM-2014-07-15: [[ Bug 12812 ]] Make sure we loop within start and finish time when playSelection is true 
         if (m_play_selection_only && m_selection_duration > 0)
             // Note: Calling breakSeekToTimeAndWait(m_selection_start) here causes loop property to break
-            [[m_player currentItem] seekToTime:CMTimeFromLCTime(m_selection_start) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+            [[m_player currentItem] seekToTime:CMTimeFromLCTime(m_selection_start) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero completionHandler:nil];
         else
             // Note: Calling SeekToTimeAndWait(0) here causes loop property to break
-            [[m_player currentItem] seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+            [[m_player currentItem] seekToTime:kCMTimeZero toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero completionHandler:nil];
         
         if (m_offscreen)
-            CVDisplayLinkStart(m_display_link);
+            StartDisplayLink();
         // remember existing playrate when looping
         [m_player setRate:m_rate];
         m_playing = true;
@@ -523,13 +587,13 @@ void OXTAVFoundationPlayer::HandleCurrentTimeChanged(void)
     if ((uint32_t)t_current_time > CMTimeToLCTime(m_player.currentItem.asset.duration) || t_current_time < 0)
         return;
     
-    if (m_marker_count > 0)
+    if (m_markers.Size() > 0)
     {
         // We search for the marker time immediately before the
         // current time and if last marker is not that time,
         // dispatch it.
         uindex_t t_index;
-        for(t_index = 0; t_index < m_marker_count; t_index++)
+        for(t_index = 0; t_index < m_markers.Size(); t_index++)
             if (m_markers[t_index] > (uint32_t)t_current_time)
                 break;
         
@@ -594,12 +658,13 @@ void OXTAVFoundationPlayer::SeekToTimeAndWait(uint32_t p_time)
     if (m_player == nil || m_player.currentItem == nil)
         return;
     
+    // (Which thread tells the end of it is the system's to choose)
     __block bool t_is_finished = false;
     [[m_player currentItem] seekToTime:CMTimeFromLCTime(p_time) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero completionHandler:^(BOOL finished) {
-        t_is_finished = true;
+        __atomic_store_n(&t_is_finished, true, __ATOMIC_RELEASE);
         OXTPlatformBreakWait();
     }];
-    while(!t_is_finished)
+    while(!__atomic_load_n(&t_is_finished, __ATOMIC_ACQUIRE))
         OXTPlatformPlayerWaitForEvent();
 }
 
@@ -614,7 +679,9 @@ CVReturn OXTAVFoundationPlayer::MyDisplayLinkCallback (CVDisplayLinkRef displayL
     
     // PM-2015-06-12: [[ Bug 15495 ]] If the file has no video component, then just update the currentTime (no need to updateCurrentFrame, since there are no frames)
     bool t_has_video;
-    t_has_video = ( [[[[t_self -> m_player currentItem] asset] tracksWithMediaType:AVMediaTypeVideo] count] != 0);
+    [t_self -> m_lock lock];
+    t_has_video = t_self -> m_has_video;
+    [t_self -> m_lock unlock];
     
     CMTime t_output_item_time = kCMTimeZero;
     
@@ -651,25 +718,22 @@ void OXTAVFoundationPlayer::DoUpdateCurrentFrame(void *ctxt)
     OXTAVFoundationPlayer *t_player;
 	t_player = (OXTAVFoundationPlayer *)ctxt;
     
-    if (!t_player -> m_frame_changed_pending)
-        return;
-    
-    bool t_has_video;
-    t_has_video = ( [[[[t_player -> m_player currentItem] asset] tracksWithMediaType:AVMediaTypeVideo] count] != 0);
-    
-    CVImageBufferRef t_image = nullptr;
-    
+    bool t_has_changed, t_has_video;
+    CMTime t_frame_time;
     [t_player -> m_lock lock];
-    if (t_has_video)
-    {
-        t_image = [t_player -> m_player_item_video_output copyPixelBufferForItemTime:t_player -> m_next_frame_time itemTimeForDisplay:nil];
-    }
-    
+    t_has_changed = t_player -> m_frame_changed_pending;
+    t_has_video = t_player -> m_has_video;
+    t_frame_time = t_player -> m_next_frame_time;
     t_player -> m_frame_changed_pending = false;
     [t_player -> m_lock unlock];
     
+    if (!t_has_changed)
+        return;
+    
     if (t_has_video)
     {
+        CVImageBufferRef t_image;
+        t_image = [t_player -> m_player_item_video_output copyPixelBufferForItemTime:t_frame_time itemTimeForDisplay:nil];
         if (t_image != nil)
         {
             if (t_player -> m_current_frame != nil)
@@ -690,51 +754,50 @@ void OXTAVFoundationPlayer::DoSwitch(void *ctxt)
 	OXTAVFoundationPlayer *t_player;
 	t_player = (OXTAVFoundationPlayer *)ctxt;
 	t_player -> m_switch_scheduled = false;
-    
-	if (t_player -> m_pending_offscreen == t_player -> m_offscreen)
+	t_player -> DoPendingSwitch();
+    t_player -> Release();
+}
+
+void OXTAVFoundationPlayer::DoPendingSwitch(void)
+{
+	if (m_pending_offscreen == m_offscreen)
 	{
 		// Do nothing if there is no state change.
 	}
-	else if (t_player -> m_pending_offscreen)
+	else if (m_pending_offscreen)
     {
         // PM-2014-07-08: [[ Bug 12722 ]] Player should stop playing when switching from run to edit mode
-        if (t_player -> IsPlaying())
-            t_player -> Stop();
+        if (IsPlaying())
+            Stop();
 
-        t_player -> CacheCurrentFrame();
+        CacheCurrentFrame();
         
-		if (t_player -> m_view != nil)
-			t_player -> Unrealize();
+		if (m_view != nil)
+			Unrealize();
         
         // PM_2014-12-17: [[ Bug 14233]] Now currentItem can be nil, if setting an empty or invalid filename
-        if (!CVDisplayLinkIsRunning(t_player -> m_display_link) && t_player -> m_player.currentItem != nil)
-        {
-            CVDisplayLinkStart(t_player -> m_display_link);
-        }
+        if (m_player.currentItem != nil)
+            StartDisplayLink();
         
 
-		t_player -> m_offscreen = t_player -> m_pending_offscreen;
+		m_offscreen = m_pending_offscreen;
 	}
 	else
 	{
-		if (t_player -> m_current_frame != nil)
+		if (m_current_frame != nil)
 		{
-			CFRelease(t_player -> m_current_frame);
-			t_player -> m_current_frame = nil;
+			CFRelease(m_current_frame);
+			m_current_frame = nil;
 		}
 		
-        if (CVDisplayLinkIsRunning(t_player -> m_display_link))
-        {
-            CVDisplayLinkStop(t_player -> m_display_link);
-        }
+        StopDisplayLink();
 
         
 		// Switching to non-offscreen
-		t_player -> m_offscreen = t_player -> m_pending_offscreen;
-		t_player -> Realize();
+		m_offscreen = m_pending_offscreen;
+		Realize();
     
 	}
-    t_player -> Release();
 }
 
 void OXTAVFoundationPlayer::Realize(void)
@@ -753,8 +816,9 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 	if (m_player == nil)
 	{
 		/* SETUP PLAYER */
-    	m_player = [[AVPlayer alloc] init];
-    	CVDisplayLinkSetOutputCallback(m_display_link, OXTAVFoundationPlayer::MyDisplayLinkCallback, this);
+		m_player = [[AVPlayer alloc] init];
+		if (m_display_link != nullptr)
+			CVDisplayLinkSetOutputCallback(m_display_link, OXTAVFoundationPlayer::MyDisplayLinkCallback, this);
 
 		NSDictionary* t_settings = @{ (id)kCVPixelBufferPixelFormatTypeKey : [NSNumber numberWithInt:kCVPixelFormatType_32ARGB] };
 		// AVPlayerItemVideoOutput is available in OSX version >= 10.8
@@ -821,24 +885,21 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 		return;
 	}
 
-	/* UNCHECKED */ OXTAVPlayerSetupPanningFilter(m_player, &m_panning_filter);
+	// (A movie that has no sound, or one of a kind that can't be filtered, plays without the
+	// balance)
+	if (m_panning_filter != nullptr)
+		(void)OXTAVPlayerSetupPanningFilter(m_player, m_panning_filter);
 
     m_has_invalid_filename = false;
+    m_has_waited_for_tracks = false;
 
     [[m_player currentItem] addOutput:m_player_item_video_output];
+    SetHasVideo([[[[m_player currentItem] asset] tracksWithMediaType:AVMediaTypeVideo] count] != 0);
 
-    if (m_time_observer_token != nil)
-    {
-        [m_player removeTimeObserver:m_time_observer_token];
-        m_time_observer_token = nil;
-    }
+    RemoveTimeObserver(m_time_observer_token);
     
     // MW-2014-10-22: [[ Bug 13267 ]] Remove the endtime observer.
-    if (m_endtime_observer_token != nil)
-    {
-        [m_player removeTimeObserver:m_endtime_observer_token];
-        m_endtime_observer_token = nil;
-    }
+    RemoveTimeObserver(m_endtime_observer_token);
     
     // PM-2014-08-25: [[ Bug 13268 ]] Make sure we release the frame of the old movie before loading a new one
     if (m_current_frame != nil)
@@ -858,9 +919,6 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 
     [[NSNotificationCenter defaultCenter] addObserver: m_observer selector:@selector(movieFinished:) name: AVPlayerItemDidPlayToEndTimeNotification object: [m_player currentItem]];
     
-    // PM-2014-08-05: [[ Bug 13105 ]] Make sure a currenttimechanged message is sent when we click step forward/backward buttons
-    [[NSNotificationCenter defaultCenter] addObserver: m_observer selector:@selector(timeJumped:) name: AVPlayerItemTimeJumpedNotification object: [m_player currentItem]];
-    
     m_time_scale = [m_player currentItem] . asset . duration . timescale;
     
     // Reset to default values when loading a new video
@@ -873,8 +931,16 @@ void OXTAVFoundationPlayer::Unload()
 {
 	if (m_player == nil)
 		return;
+	SetHasVideo(false);
 	OXTAVPlayerRemovePanningFilter(m_player);
 	[m_player replaceCurrentItemWithPlayerItem:nil];
+}
+
+void OXTAVFoundationPlayer::SetHasVideo(bool p_has_video)
+{
+	[m_lock lock];
+	m_has_video = p_has_video;
+	[m_lock unlock];
 }
 
 void OXTAVFoundationPlayer::Mirror(void)
@@ -916,26 +982,33 @@ void OXTAVFoundationPlayer::UpdatePanningFilter(double p_left_balance, double p_
 		t_right_pan = 0.0;
 	}
 	
-	m_panning_filter.left_balance = t_left_balance * (1.0 - t_left_pan);
-	m_panning_filter.right_balance = t_right_balance * (1.0 - t_right_pan);
-	m_panning_filter.left_pan = t_left_pan * t_left_balance;
-	m_panning_filter.right_pan = t_right_pan * t_right_balance;
+	if (m_panning_filter == nullptr)
+		return;
+	
+	m_panning_filter -> left_balance = t_left_balance * (1.0 - t_left_pan);
+	m_panning_filter -> right_balance = t_right_balance * (1.0 - t_right_pan);
+	m_panning_filter -> left_pan = t_left_pan * t_left_balance;
+	m_panning_filter -> right_pan = t_right_pan * t_right_balance;
 }
 
+// (The system calls the functions below from a thread of its own, where there is no script to
+// tell. A tap with no memory for its context or its buffer leaves the sound as it is)
 struct _audioprocessingcontext
 {
 	OXTAVPlayerPanningFilter *panning_filter;
-	void *buffer;
+	OXTAutoMallocPointer<void> buffer;
 	uinteger_t buffer_length;
 };
 
 void _audioprocessingtap_init(MTAudioProcessingTapRef tap, void *clientInfo, void **tapStorageOut)
 {
-	_audioprocessingcontext *t_context = nil;
-	OXTMemoryNew(t_context);
-	t_context->panning_filter = (OXTAVPlayerPanningFilter*)clientInfo;
-	t_context->buffer = nil;
-	t_context->buffer_length = 0;
+	_audioprocessingcontext *t_context = new (nothrow) _audioprocessingcontext;
+	if (t_context != nil)
+	{
+		t_context->panning_filter = (OXTAVPlayerPanningFilter*)clientInfo;
+		t_context->panning_filter->Retain();
+		t_context->buffer_length = 0;
+	}
 	*tapStorageOut = t_context;
 }
 
@@ -943,17 +1016,20 @@ void _audioprocessingtap_finalize(MTAudioProcessingTapRef tap)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	OXTMemoryDelete(t_context);
+	if (t_context == nil)
+		return;
+	t_context->panning_filter->Release();
+	delete t_context;
 }
 
 void _audioprocessingtap_prepare(MTAudioProcessingTapRef tap, CMItemCount maxFrames, const AudioStreamBasicDescription *processingFormat)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	if (processingFormat->mChannelsPerFrame == 2)
+	if (t_context != nil && processingFormat->mChannelsPerFrame == 2)
 	{
 		t_context->buffer_length = maxFrames * processingFormat->mBitsPerChannel / 8;
-		OXTMemoryAllocate(4 * t_context->buffer_length, t_context->buffer);
+		t_context->buffer = malloc(4 * t_context->buffer_length);
 	}
 }
 
@@ -961,32 +1037,40 @@ void _audioprocessingtap_unprepare(MTAudioProcessingTapRef tap)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	if (t_context->buffer != nil)
-		OXTMemoryDeallocate(t_context->buffer);
-	t_context->buffer = nil;
+	if (t_context != nil)
+		t_context->buffer = nullptr;
 }
 
 void _audioprocessingtap_process(MTAudioProcessingTapRef tap, CMItemCount numberFrames,
 	MTAudioProcessingTapFlags flags, AudioBufferList *bufferListInOut,
 	CMItemCount *numberFramesOut, MTAudioProcessingTapFlags *flagsOut)
 {
-	MTAudioProcessingTapGetSourceAudio(tap, numberFrames, bufferListInOut, flagsOut, nil, numberFramesOut);
+	if (MTAudioProcessingTapGetSourceAudio(tap, numberFrames, bufferListInOut, flagsOut, nil, numberFramesOut) != noErr)
+		return;
 	
 	if (bufferListInOut->mNumberBuffers == 2)
 	{
 		_audioprocessingcontext *t_context;
 		t_context = (_audioprocessingcontext*)MTAudioProcessingTapGetStorage(tap);
+		if (t_context == nil || !t_context->buffer)
+			return;
 		
-		void *t_ll = t_context->buffer;
-		void *t_lr = ((uint8_t*)t_context->buffer) + t_context->buffer_length;
-		void *t_rl = ((uint8_t*)t_context->buffer) + t_context->buffer_length * 2;
-		void *t_rr = ((uint8_t*)t_context->buffer) + t_context->buffer_length * 3;
+		uint8_t *t_buffer = (uint8_t*)*t_context->buffer;
+		void *t_ll = t_buffer;
+		void *t_lr = t_buffer + t_context->buffer_length;
+		void *t_rl = t_buffer + t_context->buffer_length * 2;
+		void *t_rr = t_buffer + t_context->buffer_length * 3;
 
-		vDSP_vsmul((float*)bufferListInOut->mBuffers[0].mData, 1, &t_context->panning_filter->left_balance, (float*)t_ll, 1, *numberFramesOut);
-		vDSP_vsmul((float*)bufferListInOut->mBuffers[1].mData, 1, &t_context->panning_filter->right_balance, (float*)t_rr, 1, *numberFramesOut);
+		float t_left_balance = t_context->panning_filter->left_balance;
+		float t_right_balance = t_context->panning_filter->right_balance;
+		float t_left_pan = t_context->panning_filter->left_pan;
+		float t_right_pan = t_context->panning_filter->right_pan;
 
-		vDSP_vsmul((float*)bufferListInOut->mBuffers[0].mData, 1, &t_context->panning_filter->left_pan, (float*)t_rl, 1, *numberFramesOut);
-		vDSP_vsmul((float*)bufferListInOut->mBuffers[1].mData, 1, &t_context->panning_filter->right_pan, (float*)t_lr, 1, *numberFramesOut);
+		vDSP_vsmul((float*)bufferListInOut->mBuffers[0].mData, 1, &t_left_balance, (float*)t_ll, 1, *numberFramesOut);
+		vDSP_vsmul((float*)bufferListInOut->mBuffers[1].mData, 1, &t_right_balance, (float*)t_rr, 1, *numberFramesOut);
+
+		vDSP_vsmul((float*)bufferListInOut->mBuffers[0].mData, 1, &t_left_pan, (float*)t_rl, 1, *numberFramesOut);
+		vDSP_vsmul((float*)bufferListInOut->mBuffers[1].mData, 1, &t_right_pan, (float*)t_lr, 1, *numberFramesOut);
 
 		vDSP_vadd((float*)t_ll, 1, (float*)t_lr, 1, (float*)bufferListInOut->mBuffers[0].mData, 1, *numberFramesOut);
 		vDSP_vadd((float*)t_rl, 1, (float*)t_rr, 1, (float*)bufferListInOut->mBuffers[1].mData, 1, *numberFramesOut);
@@ -1107,8 +1191,12 @@ bool OXTAVFoundationPlayer::IsPlaying(void)
 
 void OXTAVFoundationPlayer::Start(double rate)
 {
-    if (m_offscreen && !CVDisplayLinkIsRunning(m_display_link))
-        CVDisplayLinkStart(m_display_link);
+    // OXT-Beyond: what was asked for before the film starts is done before that. Left for later it
+    //   stopped the film: one in a new player with the alwaysBuffer, started at once, never played.
+    DoPendingSwitch();
+    
+    if (m_offscreen)
+        StartDisplayLink();
 
     // PM-2014-07-15 Various tweaks to handle all cases of playback
     if (!m_play_selection_only)
@@ -1140,18 +1228,10 @@ void OXTAVFoundationPlayer::Start(double rate)
     }
     
     // PM-2014-08-14: This fixes the issue of pause not being instant.
-    if (m_time_observer_token != nil)
-    {
-        [m_player removeTimeObserver:m_time_observer_token];
-        m_time_observer_token = nil;
-    }
+    RemoveTimeObserver(m_time_observer_token);
     
     // MW-2014-10-22: [[ Bug 13267 ]] Remove the endtime observer.
-    if (m_endtime_observer_token != nil)
-    {
-        [m_player removeTimeObserver: m_endtime_observer_token];
-        m_endtime_observer_token = nil;
-    }
+    RemoveTimeObserver(m_endtime_observer_token);
     
     
     // MW-2014-10-22: [[ Bug 13267 ]] If we are only playing a selection, then setup a boundary time observer which will
@@ -1168,7 +1248,7 @@ void OXTAVFoundationPlayer::Start(double rate)
             t_end_time = [m_player currentItem] . asset . duration;
         t_original_end_time = t_end_time;
         t_end_time . value -= 1;
-        m_endtime_observer_token = [m_player addBoundaryTimeObserverForTimes: [NSArray arrayWithObject: [NSValue valueWithCMTime: t_end_time]]
+        m_endtime_observer_token = [[m_player addBoundaryTimeObserverForTimes: [NSArray arrayWithObject: [NSValue valueWithCMTime: t_end_time]]
                                                                        queue: nil usingBlock: ^(void) {
                                                                            [m_player pause];
                                                                            [m_player seekToTime: t_original_end_time toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
@@ -1176,10 +1256,10 @@ void OXTAVFoundationPlayer::Start(double rate)
                                                                            MovieFinished();
                                                                            OXTPlatformBreakWait();
                                                                 
-                                                                       }];
+                                                                       }] retain];
     }
     
-    m_time_observer_token = [m_player addPeriodicTimeObserverForInterval:CMTimeMake(30, 1000) queue:nil usingBlock:^(CMTime time) {
+    m_time_observer_token = [[m_player addPeriodicTimeObserverForInterval:CMTimeMake(30, 1000) queue:nil usingBlock:^(CMTime time) {
 
         /*
         When alwaysBuffer is true and movie finishes, the CVDisplayLink stops. After that, in case currenttime changes
@@ -1187,8 +1267,8 @@ void OXTAVFoundationPlayer::Start(double rate)
         the current movie frame
         */
         
-        if (m_offscreen && !CVDisplayLinkIsRunning(m_display_link))
-            CVDisplayLinkStart(m_display_link);
+        if (m_offscreen)
+            StartDisplayLink();
 
         if (CMTimeCompare(time, m_observed_time) == 0)
             return;
@@ -1219,7 +1299,7 @@ void OXTAVFoundationPlayer::Start(double rate)
             MovieFinished();
             OXTPlatformBreakWait();
         }
-    }];
+    }] retain];
     
     m_playing = true;
     m_finished = false;
@@ -1455,11 +1535,12 @@ void OXTAVFoundationPlayer::SetProperty(OXTPlatformPlayerProperty p_property, OX
             t_markers = (OXTPlatformPlayerDurationArray*)p_value;
             
             m_last_marker = UINT32_MAX;
-            OXTMemoryDeleteArray(m_markers);
-            m_markers = nil;
-            
-            /* UNCHECKED */ OXTMemoryResizeArray(t_markers -> count, m_markers, m_marker_count);
-            OXTMemoryCopy(m_markers, t_markers -> ptr, m_marker_count * sizeof(OXTPlatformPlayerDuration));
+            m_markers.Delete();
+
+            if (m_markers.Resize(t_markers -> count))
+                OXTMemoryCopy(m_markers.Ptr(), t_markers -> ptr, m_markers.Size() * sizeof(OXTPlatformPlayerDuration));
+            else
+                OXTNoMemoryTellScript();
         }
         break;
 		
@@ -1624,16 +1705,58 @@ void OXTAVFoundationPlayer::CountTracks(uindex_t& r_count)
 
 bool OXTAVFoundationPlayer::FindTrackWithId(uint32_t p_id, uindex_t& r_index)
 {
+    AVAssetTrack *t_track;
+    for (uindex_t i = 0; (t_track = GetFileTrack(i)) != nil; i++)
+        if ((uint32_t)[t_track trackID] == p_id)
+        {
+            r_index = i;
+            return true;
+        }
+    return false;
+}
+
+// The track of the file that has this number, of those that CountTracks counts, or nil
+AVAssetTrack *OXTAVFoundationPlayer::GetFileTrack(uindex_t p_index)
+{
     NSArray *t_tracks;
     t_tracks = [[[m_player currentItem] asset] tracks];
+    return p_index < [t_tracks count] ? [t_tracks objectAtIndex: p_index] : nil;
+}
+
+// What the player makes of that track, or nil if there is none. It has none of them until it is ready
+// to play the file, which this waits for. (A script that asked right after it had set the filename got
+// the first of none, and that ended the engine)
+AVPlayerItemTrack *OXTAVFoundationPlayer::GetItemTrack(uindex_t p_index)
+{
+    AVAssetTrack *t_file_track;
+    t_file_track = GetFileTrack(p_index);
+    if (t_file_track == nil)
+        return nil;
     
-    AVAssetTrack *t_assetTrack;
-    t_assetTrack = [[[m_player currentItem] asset] trackWithTrackID: p_id];
-    if (t_assetTrack == nil)
-        return false;
-    r_index = [t_tracks indexOfObject:t_assetTrack];
-    return true;
+    AVPlayerItem *t_item;
+    t_item = [m_player currentItem];
+    if ([t_item status] == AVPlayerItemStatusUnknown && !m_has_waited_for_tracks &&
+        OXTMacPlatformIsEventCheckingEnabled())
+    {
+        // (Once for each file, and not without an end: a server can stop in the middle of one)
+        m_has_waited_for_tracks = true;
+        const double kLongestWait = 10.0;
+        CFAbsoluteTime t_end;
+        t_end = CFAbsoluteTimeGetCurrent() + kLongestWait;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kLongestWait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            OXTPlatformBreakWait();
+        });
+        
+        [t_item addObserver: m_observer forKeyPath: @"status" options: 0 context: nil];
+        while ([t_item status] == AVPlayerItemStatusUnknown && CFAbsoluteTimeGetCurrent() < t_end)
+            OXTPlatformPlayerWaitForEvent();
+        [t_item removeObserver: m_observer forKeyPath: @"status" context: nil];
+    }
     
+    for (AVPlayerItemTrack *t_track in [t_item tracks])
+        if ([[t_track assetTrack] trackID] == [t_file_track trackID])
+            return t_track;
+    return nil;
 }
 
 void OXTAVFoundationPlayer::SetTrackProperty(uindex_t p_index, OXTPlatformPlayerTrackProperty p_property, OXTPlatformPropertyType p_type, void *p_value)
@@ -1641,23 +1764,14 @@ void OXTAVFoundationPlayer::SetTrackProperty(uindex_t p_index, OXTPlatformPlayer
 	if (p_property != kOXTPlatformPlayerTrackPropertyEnabled)
 		return;
     
-    NSArray *t_tracks;
-    t_tracks = [[m_player currentItem] tracks];
-    
     // PM-2015-03-23: [[ Bug 15052 ]] Make sure we actually set the enabledTracks
-    AVPlayerItemTrack *t_playerItemTrack;
-    t_playerItemTrack = (AVPlayerItemTrack *)[t_tracks objectAtIndex:p_index];
-    [t_playerItemTrack setEnabled:*(bool *)p_value];
+    [GetItemTrack(p_index) setEnabled:*(bool *)p_value];
 }
 
 void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayerTrackProperty p_property, OXTPlatformPropertyType p_type, void *r_value)
 {
-    // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
-    NSArray *t_player_item_tracks;
-    t_player_item_tracks = [[m_player currentItem] tracks];
-    AVPlayerItemTrack *t_player_item_track = (AVPlayerItemTrack *)[t_player_item_tracks objectAtIndex:p_index];
-    // PM-2014-07-10: [[ Bug 12757 ]] Get the AVAssetTrack from t_player_item_track
-    AVAssetTrack *t_asset_track = t_player_item_track . assetTrack;
+    AVAssetTrack *t_asset_track;
+    t_asset_track = GetFileTrack(p_index);
     
 	switch(p_property)
 	{
@@ -1668,7 +1782,11 @@ void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayer
 		{
             NSString *t_mediaType;
             t_mediaType = [t_asset_track mediaType];
-            OXTStringCreateWithCFStringRef((CFStringRef)t_mediaType, *(OXTStringRef*)r_value);
+            // (A track that is gone has no media type)
+            if (t_mediaType == nil)
+                *(OXTStringRef*)r_value = OXTValueRetain(kOXTEmptyString);
+            else
+                OXTMust(OXTStringCreateWithCFStringRef((CFStringRef)t_mediaType, *(OXTStringRef*)r_value));
 		}
             break;
 		case kOXTPlatformPlayerTrackPropertyOffset:
@@ -1684,8 +1802,12 @@ void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayer
         }
 			break;
 		case kOXTPlatformPlayerTrackPropertyEnabled:
-        // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
-			*(bool *)r_value = [t_player_item_track isEnabled];
+        {
+            // PM-2015-03-23: [[ Bug 15052 ]] Get the value of the enabledTracks property from the AVPlayerItemTrack
+            AVPlayerItemTrack *t_item_track;
+            t_item_track = GetItemTrack(p_index);
+			*(bool *)r_value = t_item_track != nil ? [t_item_track isEnabled] : [t_asset_track isEnabled];
+        }
 			break;
 	}
 }

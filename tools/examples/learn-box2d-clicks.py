@@ -67,6 +67,7 @@ picture of each lesson after its clicks.
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -168,13 +169,8 @@ class Run:
         self.click(x, y, settle)
         return self.wait_for(test, seconds)
 
-    def key(self, name, hold=0.0, settle=0.4):
-        if hold:
-            self.xdo('keydown', name)
-            time.sleep(hold)
-            self.xdo('keyup', name)
-        else:
-            self.xdo('key', name)
+    def key(self, name, settle=0.4):
+        self.xdo('key', name)
         time.sleep(settle)
         return self.state()
 
@@ -323,14 +319,30 @@ def lesson(run, index, name):
         st = run.click_until(*middle(scripts[0]), lambda s: s.get('drawer') == 'false', settle=0.6)
         run.check(st.get('drawer') == 'false', '%s: Scripts shuts it' % name)
     if name == 'Wheels':
-        st = run.click(*middle(lab['LabReset']), settle=1.5)
-        st = run.key('Right', hold=1.5, settle=0.1)
-        speed = st.get('readout', '').split('speed', 1)[-1].split()[0] if 'speed' in st.get('readout', '') else ''
-        try:
-            run.check(float(speed) > 0.3, 'Wheels: the right arrow key drives the car', st.get('readout', ''))
-        except ValueError:
-            run.check(False, 'Wheels: the right arrow key drives the car', st.get('readout', ''))
+        run.click(*middle(lab['LabReset']), settle=1.5)
+        drive(run)
     run.shot('%02d-%s' % (index, name))
+
+
+def speed(st):
+    """What the Wheels lesson says the car's speed is, in metres a second"""
+    said = re.search(r'speed\s+(-?[0-9.]+)', st.get('readout', ''))
+    return float(said.group(1)) if said else 0.0
+
+
+def drive(run):
+    """The right arrow key drives the car, which rests before. The key
+    stays down until the car drives, or ANSWER seconds: the car brakes once
+    it is up. It was let go after a second and a half, whatever the car did
+    by then, and on a busy machine the engine had hardly begun (the Linux
+    package job, 1 January 2027: "speed 0.1 m/s")."""
+    run.wait_for(lambda s: 'speed' in s.get('readout', '') and abs(speed(s)) < 0.1, ANSWER)
+    run.xdo('keydown', 'Right')
+    try:
+        st = run.wait_for(lambda s: speed(s) > 0.3, ANSWER)
+    finally:
+        run.xdo('keyup', 'Right')
+    run.check(speed(st) > 0.3, 'Wheels: the right arrow key drives the car', st.get('readout', ''))
 
 
 def calls(run, name):

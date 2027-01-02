@@ -55,6 +55,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "callstack.h"
 #include "mode.h"
 #include "exec.h"
+#include "nomemory.h"
 #include "system.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -177,7 +178,11 @@ void EngineDebugger::SetMessageBox(OXTExecContext &ctxt, OXTStringRef p_string)
         if (!OXTStartupHasUI())
         {
             OXTAutoStringRefAsCString t_output;
-            /* UNCHECKED */ t_output . Lock(p_string);
+            if (!t_output . Lock(p_string))
+            {
+                OXTNoMemoryTellScript();
+                return;
+            }
             OXTS_write(*t_output, sizeof(char), OXTCStringLength(*t_output), IO_stdout);
             uint4 length = OXTStringGetLength(p_string);
             if (length && OXTStringGetCharAtIndex(p_string, length - 1) != '\n')
@@ -364,7 +369,9 @@ static void OXTB_setvalue(OXTExecContext &ctxt, const OXTExecValue& p_value, OXT
 	p1.setnext(&p2);
 	p2.setvalueref_argument(name);
 	p2.setnext(&p3);
-    OXTExecTypeCopy(p_value, t_copy);
+    // (Without memory for it, the debugger shows what the variable had)
+    if (!OXTExecTypeCopy(p_value, t_copy))
+        return;
 	p3.give_exec_argument(t_copy);
 	OXTB_message(ctxt, OXTM_update_var, &p1);
 }

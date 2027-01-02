@@ -51,6 +51,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "paragraf.h"
 
 #include "exec-interface.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -905,7 +906,7 @@ void OXTField::GetFormattedWidth(OXTExecContext& ctxt, integer_t& r_width)
 	if (opened)
 	{
 		uint2 fwidth = getfwidth();
-		r_width = textwidth + rect.width - fwidth + leftmargin + rightmargin
+		r_width = gettextwidth() + rect.width - fwidth + leftmargin + rightmargin
 		          + (flags & F_VSCROLLBAR ? (flags & F_DONT_WRAP ? 0 : -vscrollbar->getrect().width) : 0);
 	}
 	else
@@ -988,7 +989,8 @@ void OXTField::SetText(OXTExecContext& ctxt, uint32_t part, OXTStringRef p_text)
 {
     // SN-2014-07-24: [[ Bug 12948 ]]  Fix for the horrendous slow-down:
     //  P_TEXT property for a field should call settext, not setpartialtext (avoid text formatting)
-    settext(part, p_text, False);
+    if (settext(part, p_text, False) != ES_NORMAL)
+        ctxt . Throw();
 }
 
 void OXTField::GetUnicodeText(OXTExecContext& ctxt, uint32_t part, OXTDataRef& r_text)
@@ -1023,7 +1025,8 @@ void OXTField::GetHtmlText(OXTExecContext& ctxt, uint32_t part, OXTValueRef& r_t
 
 void OXTField::SetHtmlText(OXTExecContext& ctxt, uint32_t part, OXTValueRef p_text)
 {
-	sethtml(part, p_text);
+	if (sethtml(part, p_text) != ES_NORMAL)
+		ctxt . Throw();
 }
 
 void OXTField::GetEffectiveHtmlText(OXTExecContext& ctxt, uint32_t part, OXTValueRef& r_text)
@@ -1044,7 +1047,8 @@ void OXTField::GetRtfText(OXTExecContext& ctxt, uint32_t part, OXTStringRef& r_t
 
 void OXTField::SetRtfText(OXTExecContext& ctxt, uint32_t part, OXTStringRef p_text)
 {
-	setrtf(part, p_text);
+	if (setrtf(part, p_text) != ES_NORMAL)
+		ctxt . Throw();
 }
 
 // OXT-Beyond: the markdownText, from HyperXTalk (Emily-Elizabeth Howard,
@@ -1059,7 +1063,8 @@ void OXTField::GetMarkdownText(OXTExecContext& ctxt, uint32_t part, OXTStringRef
 
 void OXTField::SetMarkdownText(OXTExecContext& ctxt, uint32_t part, OXTStringRef p_text)
 {
-	setmarkdown(part, p_text);
+	if (setmarkdown(part, p_text) != ES_NORMAL)
+		ctxt . Throw();
 }
 
 void OXTField::GetStyledText(OXTExecContext& ctxt, uint32_t part, OXTArrayRef& r_array)
@@ -1072,7 +1077,8 @@ void OXTField::GetStyledText(OXTExecContext& ctxt, uint32_t part, OXTArrayRef& r
 
 void OXTField::SetStyledText(OXTExecContext& ctxt, uint32_t part, OXTArrayRef p_array)
 {
-	setstyledtext(part, p_array);
+	if (setstyledtext(part, p_array) != ES_NORMAL)
+		ctxt . Throw();
 }
 
 void OXTField::GetEffectiveStyledText(OXTExecContext& ctxt, uint32_t part, OXTArrayRef& r_array)
@@ -1132,7 +1138,8 @@ void OXTField::SetFormattedText(OXTExecContext& ctxt, uint32_t part, OXTStringRe
 {
     int4 t_oldx = textx;
     int4 t_oldy = texty;
-	settext(part, p_string, True);
+	if (settext(part, p_string, True) != ES_NORMAL)
+		ctxt . Throw();
 	Redraw(true, t_oldx, t_oldy);
 }
 
@@ -1284,7 +1291,7 @@ void OXTField::GetHilitedLines(OXTExecContext& ctxt, uindex_t& r_count, uinteger
 	{
 		line++;
 		if (pgptr->gethilite())
-            t_lines . Push(line);
+            OXTOrTellScript(t_lines . Push(line));
 		pgptr = pgptr->next();
 	}
 	while (pgptr != paragraphs);
@@ -1323,8 +1330,15 @@ void OXTField::SetFlaggedRanges(OXTExecContext& ctxt, uint32_t p_part, const OXT
     // First ensure the flagged property is false along the whole range.   
     SetFlaggedOfCharChunk(ctxt, p_part, si, ei, false);
     // All remaining ranges will have flagged set to true.    
-    for (uindex_t i = 0; i < p_ranges . count; i++)
+    for (uindex_t i = 0; i < p_ranges . count && !ctxt . HasError(); i++)
     {
+        // (Each range can need two runs of text of its own)
+        if (!OXTMemoryHasRoom())
+        {
+            ctxt . Throw();
+            return;
+        }
+
         // MW-2012-02-24: [[ FieldChars ]] Convert char indices to field indices.
         findex_t t_range_start, t_range_end;
         t_range_start = si;
@@ -1362,15 +1376,18 @@ void OXTInterfaceTabStopsParse(OXTExecContext& ctxt, bool p_is_relative, uintege
         //  then calculate as relative distance.
         if (p_is_relative || p_tabs[i] < t_previous_tab_stop)
         {
-            t_new_tabs . Push(p_tabs[i] + t_previous_tab_stop);
-            t_previous_tab_stop = t_new_tabs[i];
+            t_previous_tab_stop = uint2(p_tabs[i] + t_previous_tab_stop);
         }
         else
         {
-            t_new_tabs . Push(p_tabs[i]);
             // AL-2014-09-10: [[ Bug 13375 ]] Only reset the previous tab stop if this 
             //  non-relative tab stop was successfully placed at the specified location
             t_previous_tab_stop = p_tabs[i];
+        }
+        if (!t_new_tabs . Push(t_previous_tab_stop))
+        {
+            ctxt . Throw();
+            return;
         }
     }
     
@@ -1417,7 +1434,7 @@ void OXTField::GetTabStops(OXTExecContext& ctxt, uindex_t& r_count, uinteger_t*&
     OXTAutoArray<uinteger_t> t_tabs;
     
     for (uindex_t i = 0; i < ntabs; i++)
-        t_tabs . Push(tabs[i]);
+        OXTOrTellScript(t_tabs . Push(tabs[i]));
 
     t_tabs . Take(r_tabs, r_count);
 }
@@ -1435,7 +1452,7 @@ void OXTField::GetTabWidths(OXTExecContext& ctxt, uindex_t& r_count, uinteger_t*
     
     for (uindex_t i = 0; i < ntabs; i++)
     {
-        t_tabs . Push(tabs[i] - t_previous_tab);
+        OXTOrTellScript(t_tabs . Push(tabs[i] - t_previous_tab));
         t_previous_tab = tabs[i];
     }
     
@@ -1444,8 +1461,14 @@ void OXTField::GetTabWidths(OXTExecContext& ctxt, uindex_t& r_count, uinteger_t*
 
 void OXTField::SetTabAlignments(OXTExecContext& ctxt, const OXTInterfaceFieldTabAlignments& t_alignments)
 {
+    intenum_t *t_new_alignments = nullptr;
+    if (!OXTMemoryAllocateCopy(t_alignments.m_alignments, t_alignments.m_count * sizeof(intenum_t), t_new_alignments))
+    {
+        ctxt . Throw();
+        return;
+    }
     OXTMemoryDelete(alignments);
-    OXTMemoryAllocateCopy(t_alignments.m_alignments, t_alignments.m_count * sizeof(intenum_t), alignments);
+    alignments = t_new_alignments;
     nalignments = t_alignments.m_count;
     
     Redraw(true);
@@ -1453,7 +1476,11 @@ void OXTField::SetTabAlignments(OXTExecContext& ctxt, const OXTInterfaceFieldTab
 
 void OXTField::GetTabAlignments(OXTExecContext& ctxt, OXTInterfaceFieldTabAlignments& r_alignments)
 {
-    OXTMemoryAllocateCopy(alignments, nalignments * sizeof(intenum_t), r_alignments.m_alignments);
+    if (!OXTMemoryAllocateCopy(alignments, nalignments * sizeof(intenum_t), r_alignments.m_alignments))
+    {
+        ctxt . Throw();
+        return;
+    }
     r_alignments.m_count = nalignments;
 }
 
@@ -1470,16 +1497,28 @@ void OXTField::GetPageHeights(OXTExecContext& ctxt, uindex_t& r_count, uinteger_
         while (true)
         {
             OXTLine *oldlast = lastline;
+            bool t_page_is_new = theight == height;
             if (!pgptr->pageheight(fixedheight, theight, lastline))
             {
                 if (theight == height)
                 {
-                    t_heights . Push(pgptr->getheight(fixedheight));
+                    OXTOrTellScript(t_heights . Push(pgptr->getheight(fixedheight)));
+                    lastline = nil;
+                }
+                else if (t_page_is_new && lastline == (oldlast != nil ? oldlast : pgptr->getlines()))
+                {
+                    // OXT-Beyond: no page has room for the line and the space above its paragraph.
+                    //   It was tried on one new page after another, until there was no memory left.
+                    //   All that is left of the paragraph is on this one.
+                    uint4 t_rest, t_length;
+                    pgptr->pagerest(fixedheight, oldlast, t_rest, t_length);
+                    t_heights . Push(t_rest);
+                    theight = height;
                     lastline = nil;
                 }
                 else
                 {
-                    t_heights . Push(height - theight);
+                    OXTOrTellScript(t_heights . Push(height - theight));
                     theight = height;
                     if (oldlast == nil || lastline != nil)
                         continue;
@@ -1496,9 +1535,9 @@ void OXTField::GetPageHeights(OXTExecContext& ctxt, uindex_t& r_count, uinteger_
         {
             // SN-2014-09-17: [[ Bug 13462 ]] If no break has been found, we return the height of the field
             if (j)
-                t_heights . Push(height - theight);
+                OXTOrTellScript(t_heights . Push(height - theight));
             else
-                t_heights . Push(height);
+                OXTOrTellScript(t_heights . Push(height));
         }
     }
     
@@ -1521,11 +1560,22 @@ void OXTField::GetPageRanges(OXTExecContext& ctxt, OXTInterfaceFieldRanges& r_ra
         {
             OXTInterfaceFieldRange t_range;
             OXTLine *oldlast = lastline;
+            bool t_page_is_new = theight == height;
             if (!pgptr->pagerange(fixedheight, theight, tend, lastline))
             {
+                // OXT-Beyond: no page has room for the line and the space above its paragraph
+                //   (as in GetPageHeights). All that is left of the paragraph is on this one.
+                if (theight != height && t_page_is_new && lastline == (oldlast != nil ? oldlast : pgptr->getlines()))
+                {
+                    uint4 t_rest, t_length;
+                    pgptr->pagerest(fixedheight, oldlast, t_rest, t_length);
+                    tend += t_length + 1;
+                    theight = height;
+                }
+
                 t_range . start = tstart;
                 t_range . end = tend;
-                t_ranges . Push(t_range);
+                OXTOrTellScript(t_ranges . Push(t_range));
                 tstart = tend + 1;
                 if (theight == height)
                     lastline = NULL;
@@ -1547,7 +1597,7 @@ void OXTField::GetPageRanges(OXTExecContext& ctxt, OXTInterfaceFieldRanges& r_ra
             OXTInterfaceFieldRange t_range;
             t_range . start = tstart;
             t_range . end = tend;
-            t_ranges . Push(t_range);
+            OXTOrTellScript(t_ranges . Push(t_range));
         }
     }
     t_ranges . Take(r_ranges . ranges, r_ranges . count);

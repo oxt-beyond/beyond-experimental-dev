@@ -91,8 +91,14 @@ protected:
         // RAII class) as there shouldn't be another way to get a reference.
         OXTAssert(m_refcount > 0);
         
-        if (--m_refcount == 0)
+        --m_refcount;
+        
+#ifndef __clang_analyzer__
+        // (The static analyzer can't know who else has a share, and takes each
+        // release for the last. So it isn't shown this.)
+        if (m_refcount == 0)
             delete this;
+#endif
     }
     
     OXTObject* Get()

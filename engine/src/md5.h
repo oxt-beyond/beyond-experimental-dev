@@ -49,7 +49,8 @@ typedef struct md5_state_s
 md5_state_t;
 
 void md5_init(md5_state_t *pms);
-void md5_append(md5_state_t *pms, const md5_byte_t *data, int nbytes);
+// (In LiveCode the length was an int, and for more than 2 GB the digest was that of nothing.)
+void md5_append(md5_state_t *pms, const md5_byte_t *data, size_t nbytes);
 void md5_finish_copy(md5_state_t *pms, md5_byte_t digest[16]);
 void md5_finish(md5_state_t *pms, md5_byte_t digest[16]);
 void md5_compute(const char *p_data, unsigned int p_length, void *p_buffer);

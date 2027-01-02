@@ -491,11 +491,18 @@ mergeInto(LibraryManager.library, {
 		// keeps it.
 		passKeyboard: function(from, to) {
 			var target = LiveCodeEvents._inputtarget;
+			var canvas = to != 0 ? LiveCodeDC.getWindowCanvas(to) : null;
 			if (target == null)
+			{
+				// (the window that had it last has closed: a key that the
+				// page gives the stacks goes to the next one,
+				// _handlePageKey())
+				if (from != 0 && LiveCodeEvents._lastInputTarget === LiveCodeDC.getWindowCanvas(from))
+					LiveCodeEvents._lastInputTarget = canvas;
 				return;
+			}
 			if (from != 0 && target !== LiveCodeDC.getWindowCanvas(from))
 				return;
-			var canvas = to != 0 ? LiveCodeDC.getWindowCanvas(to) : null;
 			if (canvas !== target)
 				LiveCodeEvents._setInputFocus(canvas);
 		},
@@ -506,6 +513,9 @@ mergeInto(LibraryManager.library, {
 			// keyboard
 			if (owner && !LiveCodeEvents._stackEnabled(stack))
 				return;
+			// (a stack that is gone is told nothing)
+			if (!stack)
+				return;
 			Module.ccall('OXTEventQueuePostKeyFocus',
 						 'number', // bool
 						 ['number',  // OXTStack *stack
@@ -515,6 +525,16 @@ mergeInto(LibraryManager.library, {
 
 		// When a LC canvas acquires focus, mark it as the current key focus target, then pass focus to the hidden input field
 		_setInputFocus: function(pTarget) {
+			// OXT-Beyond: a window that is not on the screen does not take
+			// the keyboard: it stays where it is. A press comes to one that
+			// has just closed when the press itself closed it: one on a
+			// title bar first closes the menu that is open
+			// (_handlePressOutside()), and a stack that is the menu is told
+			// so and can close others, also the one that is pressed. The
+			// stacks' keys were lost then until the next click.
+			if (pTarget != null && !LiveCodeDC.getWindowVisible(LiveCodeDC.getWindowIDForCanvas(pTarget)))
+				pTarget = LiveCodeEvents._inputtarget;
+
 			if (pTarget != LiveCodeEvents._inputtarget)
 			{
 				if (LiveCodeEvents._inputtarget != null)

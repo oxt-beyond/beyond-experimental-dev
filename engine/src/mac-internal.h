@@ -670,6 +670,11 @@ void OXTMacPlatformHandleMouseMove(OXTPoint p_screen_location);
 void OXTMacPlatformHandleMouseScroll(CGFloat dx, CGFloat dy);
 void OXTMacPlatformHandleMouseSync(void);
 void OXTMacPlatformHandleDrawSync(NSWindow *window);
+
+// What the program's windows show stays as it is between the two
+void OXTMacDisableScreenUpdates(void);
+void OXTMacEnableScreenUpdates(void);
+
 void OXTMacPlatformHandleMouseAfterWindowHidden(void);
 
 void OXTMacPlatformHandleMouseForResizeStart(void);

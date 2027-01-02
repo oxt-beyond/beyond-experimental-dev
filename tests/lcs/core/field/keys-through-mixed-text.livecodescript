@@ -108,6 +108,19 @@ private function _Press pKey, pByWords
    return "it goes round:" && tPlaces
 end _Press
 
+-- No press leaves the insertion point where it was seen
+private command _TestEachIsSeen pName
+   local tBefore, tLine
+   repeat for each line tLine in sPlaces
+      if item 2 to 3 of tLine is tBefore then
+         TestDiagnostic sPlaces
+         TestAssert pName & ", each press is seen", false
+         exit repeat
+      end if
+      put item 2 to 3 of tLine into tBefore
+   end repeat
+end _TestEachIsSeen
+
 private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
    local tName, tLast, tLine
    put quote & pCase & quote && pDirection into tName
@@ -116,6 +129,7 @@ private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
    _SetText pCase, pDirection, "visual"
    get _Press("b", pByWords)
    TestAssertIs tName & ", to the right", _Press("f", pByWords), pRight
+   _TestEachIsSeen tName & ", to the right"
    if "/" is not in pCase and "^" is not in pCase then
       put 0 into tLast
       repeat for each line tLine in sPlaces
@@ -128,6 +142,7 @@ private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
       end repeat
    end if
    TestAssertIs tName & ", to the left", _Press("b", pByWords), pLeft
+   _TestEachIsSeen tName & ", to the left"
 end _TestCase
 
 on TestKeysInALineOfBothDirections
@@ -168,6 +183,40 @@ on TestKeysFromLineToLine
    _TestCase "ab/AB cd", "ltr", "1 2 5 4 3 6 7 8", "7 6 5 4 5 2 1 0"
    _TestCase "AB ab/CD", "auto", "7 6 5 4 5 2 1 0", "1 2 3 4 3 6 7 8"
 end TestKeysFromLineToLine
+
+-- Between letters of Hebrew the line break, which has no width, is seen in the midst of its line, or at the start of
+-- it. A press that went over nothing else did nothing that could be seen
+on TestKeysAtALineBreakInHebrew
+   _TestCase "ab AB/CD", "auto", "1 2 3 4 3 8 7 6", "7 8 3 4 5 2 1 0"
+   _TestCase "ab AB12/CD", "auto", "1 2 3 6 7 4 3 10 9 8", "9 10 3 4 5 6 5 2 1 0"
+   _TestCase "AB12/CD", "ltr", "3 4 1 0 7 6 5", "6 7 0 1 2 3 2"
+   _TestCase "a^AB12/CD", "ltr", "1 6 5 6 3 2 9 8 7", "8 9 2 3 4 5 4 1 0"
+   _TestCase "ab AB12/CD", "auto", "2 7 3 8", "10 5 5 0", true
+end TestKeysAtALineBreakInHebrew
+
+-- The same with the space that a line is broken at: it is seen in front of the number, where the line ends
+on TestKeysAtABrokenLineThatEndsInANumber
+   _SetText "AB12", "ltr", "visual"
+   set the width of field "Text" to the formattedWidth of field "Text" + 12
+   _SetText "a^AB12 CD", "ltr", "visual"
+   TestAssertIs "each word has a line", the number of lines of the formattedText of field "Text", 3
+   select after field "Text"
+   get _Press("f")
+   TestAssertIs "to the left", _Press("b"), "8 9 2 3 4 5 4 1 0"
+   _TestEachIsSeen "to the left"
+end TestKeysAtABrokenLineThatEndsInANumber
+
+-- After a line break the insertion point is seen at the start of the line, also where the text goes the other way from
+-- there. The keys went on from the far side of that text
+on TestKeysFromTheStartOfALine
+   local tCase
+   repeat for each item tCase in "a/ABc ltr f 3,a/ABc ltr b 1,A/abC rtl b 3,A/abC rtl f 1"
+      _SetText word 1 of tCase, word 2 of tCase, "visual"
+      select after char 2 of field "Text"
+      type word 3 of tCase with controlKey
+      TestAssertIs tCase, item 1 of _Place(), word 4 of tCase
+   end repeat
+end TestKeysFromTheStartOfALine
 
 -- Text of one direction has more than one piece as well when it has styles. The key to the
 -- right went from the last but one of them to the next cell or line, and the key to the
@@ -228,6 +277,47 @@ on TestKeysByWords
    _TestCase "ab|CD|ef", "auto", "2 3 8", "6 5 0", true
 end TestKeysByWords
 
+-- A word of one letter is a word too, and so is what is left of one before its last letter and behind its first. The
+-- keys went on over the word beside it, and the keys that delete took that too
+on TestKeysByShortWords
+   local tMovement
+   repeat for each item tMovement in "visual,logical"
+      _SetText "I am a b 2 cd", "auto", tMovement
+      TestAssertIs tMovement & ", to the right", _Press("f", true), "1 4 6 8 10 13"
+      TestAssertIs tMovement & ", to the left", _Press("b", true), "11 9 7 5 2 0"
+   end repeat
+   _TestCase "ab A B cd", "auto", "2 5 3 9", "7 4 6 0", true
+
+   _SetText "ab cd ef", "auto", "logical"
+   select after char 4 of field "Text"
+   type "f" with controlKey, optionKey
+   TestAssertIs "from before the last letter", _Place() contains "5,", true
+   select after char 4 of field "Text"
+   type "b" with controlKey, optionKey
+   TestAssertIs "from behind the first letter", _Place() contains "3,", true
+end TestKeysByShortWords
+
+-- (the keys are the one that deletes backwards, and the one that deletes forwards)
+on TestDeleteByShortWords
+   local tCase
+   repeat for each item tCase in "say a>say ,say a b>say a ,a>,say h>say "
+      set the itemDelimiter to ">"
+      _SetText item 1 of tCase, "auto", "logical"
+      select after field "Text"
+      type "h" with controlKey, optionKey
+      TestAssertIs quote & item 1 of tCase & quote && "backwards", the text of field "Text", item 2 of tCase
+      set the itemDelimiter to comma
+   end repeat
+   repeat for each item tCase in "a word> word,hi there>h there"
+      set the itemDelimiter to ">"
+      _SetText item 1 of tCase, "auto", "logical"
+      if tCase begins with "hi" then select after char 1 of field "Text"
+      type "d" with optionKey
+      TestAssertIs quote & item 1 of tCase & quote && "forwards", the text of field "Text", item 2 of tCase
+      set the itemDelimiter to comma
+   end repeat
+end TestDeleteByShortWords
+
 -- A line that is broken between words: the space there is behind the end of the line
 on TestKeysThroughBrokenLines
    local tWidth, tPlaces, tCase, i
@@ -253,6 +343,22 @@ on TestKeysThroughBrokenLines
       TestDiagnostic tPlaces
    end repeat
 end TestKeysThroughBrokenLines
+
+-- At the edge of a line that is broken between words the style changes, which is no place more: the key goes on to the
+-- paragraph above
+on TestKeysFromABrokenLineWithAStyle
+   local tPlaces
+   _SetText "AAA", "ltr", "visual"
+   set the width of field "Text" to the formattedWidth of field "Text" + 12
+   _SetText "a^AAA BBB", "ltr", "visual"
+   TestAssertIs "each word has a line", the number of lines of the formattedText of field "Text", 3
+   set the textStyle of char 3 to 5 of field "Text" to "bold"
+   select after field "Text"
+   get _Press("f")
+   put _Press("b") into tPlaces
+   TestAssertIs "to the left, to the start", word -3 to -1 of tPlaces, "5 1 0"
+   TestDiagnostic tPlaces
+end TestKeysFromABrokenLineWithAStyle
 
 -- In the order of the text, which is the cursorMovement of Windows
 on TestKeysInTheOrderOfTheText
@@ -315,4 +421,40 @@ on TestKeysToTheEndsOfSentences
    TestAssertIs "from the middle to the end", _Sentence("e"), 14
    select after char 13 of field "Text"
    TestAssertIs "from before the last letter", _Sentence("e"), 14
+
+   -- (a full stop in a number or in a name is none of a sentence)
+   _SetText "Pi is 3.14 here. See example.com now.", "auto", "visual"
+   TestAssertIs "over the one in a number", _Sentence("e"), 15
+   TestAssertIs "over the one in a name", _Sentence("e"), 36
+   TestAssertIs "back over the name", _Sentence("a"), 17
+   TestAssertIs "back over the number", _Sentence("a"), 0
 end TestKeysToTheEndsOfSentences
+
+-- From a selection the key to the right goes to the end of it that is seen on the right. It went to the one that is
+-- the last in the text, which is on the left in Hebrew
+private command _TestLeaving pCase, pDirection, pMovement, pFrom, pTo, pRight, pLeft
+   local tName
+   put quote & pCase & quote && pDirection && pMovement && "char" && pFrom && "to" && pTo into tName
+   _SetText pCase, pDirection, pMovement
+   select char pFrom to pTo of field "Text"
+   type "f" with controlKey
+   TestAssertIs tName & ", to the right", _Place() contains (pRight & comma), true
+   TestDiagnostic _Place()
+   select char pFrom to pTo of field "Text"
+   type "b" with controlKey
+   TestAssertIs tName & ", to the left", _Place() contains (pLeft & comma), true
+   TestDiagnostic _Place()
+end _TestLeaving
+
+on TestKeysOutOfASelection
+   _TestLeaving "abcd", "auto", "visual", 2, 3, 3, 1
+   _TestLeaving "ABCD", "auto", "visual", 2, 3, 1, 3
+   _TestLeaving "ABCD", "auto", "logical", 2, 3, 3, 1
+   _TestLeaving "ab ABCD cd", "auto", "visual", 5, 6, 4, 6
+   _TestLeaving "ab ABC cd", "auto", "visual", 2, 5, 5, 1
+   _TestLeaving "ab ABC cd", "auto", "visual", 4, 6, 6, 3
+   _TestLeaving "ABC ab DEF", "auto", "visual", 3, 8, 2, 8
+   _TestLeaving "AB^CD", "auto", "visual", 2, 4, 1, 4
+   _TestLeaving "ab^cd", "auto", "visual", 2, 4, 4, 1
+   _TestLeaving "ab|cd|ef", "rtl", "visual", 2, 4, 1, 4
+end TestKeysOutOfASelection

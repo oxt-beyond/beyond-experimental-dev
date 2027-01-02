@@ -654,6 +654,9 @@ to ask first. CI does most of it, and you can run the same on your machine:
 | Do old externals still load? | `tools/ci/old_externals_check.py` |
 | Is memory used after it was freed? | `tools/ci/memcheck_tests.py` |
 | Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py`, and `tools/ci/web_window_check.py` in a web page |
+| Does anything stay behind of windows that were closed? | `tools/ci/window_leak_check.py` |
+| Do the Mac's panels for files and colours give what they gave? | `tools/ci/mac_panels_check.py` |
+| Do the Mac's players say, show and tell what they did? | `tools/ci/mac_player_check.py` |
 | Which functions does no test run? | `tools/ci/engine_coverage.py` |
 | Do the layers hold? | `tools/ci/engine_links.py`, `tools/ci/tests/engine_map.py` |
 

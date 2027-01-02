@@ -780,6 +780,32 @@ TEST(text_reader, many_accents)
 			}
 }
 
+// What is read from a file that is no text can have thousands of NULs in a row. They
+// were put together as a letter is with its accents, 256 at a time, and from each
+// place that was looked at anew.
+TEST(text_reader, control_characters_are_on_their_own)
+{
+	for (unichar_t t_control : { 0x00, 0x01, 0x1F, 0x7F, 0x80, 0x9F })
+		for (OXTUnicodeCompareOption t_option : { kOXTUnicodeCompareOptionExact, kOXTUnicodeCompareOptionNormalised,
+		                                         kOXTUnicodeCompareOptionFolded, kOXTUnicodeCompareOptionCaseless })
+		{
+			SCOPED_TRACE(testing::Message() << t_control << ", option " << int(t_option));
+			Text t_text = Text(1, 0x20AC) + Text(1000, t_control) + Text(1, 'x') + Text(1, 0x301) + Text(1, t_control) + Text(1, 0x301);
+			OXTTextReader t_reader(t_text.data(), uindex_t(t_text.size()), false, t_option);
+			// All before the x can be skipped. (The x has an accent, and may become
+			// another letter with it)
+			bool t_composes = t_option == kOXTUnicodeCompareOptionNormalised || t_option == kOXTUnicodeCompareOptionCaseless;
+			t_reader.SkipTo('y');
+			EXPECT_EQ(t_composes ? 1001u : t_text.size(), t_reader.GetPosition());
+
+			// (An accent behind one is not its own)
+			OXTTextReader t_all(t_text.data(), uindex_t(t_text.size()), false, t_option);
+			Codepoints t_codepoints = ReadRest(t_all);
+			EXPECT_EQ(t_text.size(), t_codepoints.size());
+			EXPECT_EQ(codepoint_t(0x301), t_codepoints.back());
+		}
+}
+
 // NFC makes two codepoints of a Hebrew shin with its dot. What a script does with
 // such letters is what it did before there was a reader.
 class text_reader_apart : public testing::Test

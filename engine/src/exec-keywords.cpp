@@ -532,7 +532,7 @@ void OXTKeywordsExecRepeatFor(OXTExecContext& ctxt, OXTStatement *statements, OX
                 // SN-2014-04-14 [[ Bug 12184 ]] If we have no data at all, we don't want to start the loop
                 if (t_length)
                 {
-                    OXTDataCreateWithBytes(t_data_ptr++, 1, &t_byte);
+                    OXTMust(OXTDataCreateWithBytes(t_data_ptr++, 1, &t_byte));
                     
                     endnext = (--t_length) == 0;
                 }
@@ -740,7 +740,7 @@ struct OXTKeywordsTryPendingError
 	OXT_NOT_DURING_CALLS void Hold(void)
 	{
 		m_error.Reset();
-		/* UNCHECKED */ OXTeerror -> copyasstringref(&m_error);
+		OXTMust(OXTeerror -> copyasstringref(&m_error));
 		m_thrown = OXTeerror -> isthrown();
 		OXTeerror -> geterrorloc(m_line, m_pos);
 		m_owner = OXTScriptObjectGetHandle(OXTeerror -> geterrorowner());
@@ -894,6 +894,8 @@ void OXTKeywordsExecTry(OXTExecContext& ctxt, OXTStatement *trystatements, OXTSt
             case ES_PASS:
                 if (state == TS_CATCH)
                 {
+                    // (A catch has a variable, or the script doesn't compile)
+                    OXTAssert(errorvar != NULL);
                     OXTAutoValueRef t_value;
                     OXTAutoStringRef t_string;
                     if ((errorvar->eval(ctxt, &t_value), !ctxt.HasError()) &&

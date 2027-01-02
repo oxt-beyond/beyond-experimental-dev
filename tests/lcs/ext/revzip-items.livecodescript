@@ -176,3 +176,67 @@ on TestRefusals
    TestAssert "adding a file that is not there", the result begins with "ziperr,"
    revZipCloseArchive sArchive
 end TestRefusals
+
+-- The name of each item and the path of the archive, as the callback is told them
+local sTold, sOldDefaultStack
+
+on revZipItemsProgress pArchive, pItem, pWhat, pDone, pOf, pAllDone, pAllOf
+   -- (on Windows the path is told with that system's own sign between the folders)
+   if the platform is "Win32" then replace "\" with "/" in pArchive
+   -- (each item has a message as it begins)
+   if pDone is 0 and sTold[pItem] is empty then
+      put the paramCount && pWhat && pAllOf && pArchive into sTold[pItem]
+   end if
+end revZipItemsProgress
+
+on TestTheCallbackIsToldEachNameAsItIs
+   local tNames, tName, tText, tWrong, tMany, tNumber
+   put "plain" into tNames[1]
+   put "say" && quote & "hi" & quote into tNames[2]
+   put quote into tNames[3]
+   put "two" & return & "lines" into tNames[4]
+   put numToChar(13) & "a" & numToChar(13) & return & "b" into tNames[5]
+   put "caf" & numToCodepoint(233) && quote & numToCodepoint(0x4E2D) & quote into tNames[6]
+   -- (a name with very many of them comes another way, and is the same)
+   repeat 200 times
+      put numToCodepoint(233) & quote after tMany
+   end repeat
+   put tMany into tNames[7]
+   put tMany & "a" into tNames[8]
+   put tMany & "ab" into tNames[9]
+   put "the text" into tText
+
+   revZipOpenArchive sArchive, "write"
+   repeat with tNumber = 1 to 9
+      revZipAddItemWithData sArchive, tNames[tNumber], "tText"
+      if the result is not empty then
+         put "adding" && tNumber & ":" && the result & return after tWrong
+      end if
+   end repeat
+   revZipCloseArchive sArchive
+   if the result is not empty then
+      put "writing:" && the result & return after tWrong
+   end if
+
+   put the defaultStack into sOldDefaultStack
+   set the defaultStack to the short name of me
+   put empty into sTold
+   revZipOpenArchive sArchive, "read"
+   revZipSetProgressCallback "revZipItemsProgress"
+   repeat with tNumber = 1 to 9
+      put empty into tText
+      revZipExtractItemToVariable sArchive, tNames[tNumber], "tText"
+      if the result is not empty or tText is not "the text" then
+         put "reading" && tNumber & ":" && the result && tText & return after tWrong
+      end if
+      if word 1 to 2 of sTold[tNames[tNumber]] is not "7 unpacking" or word 4 to -1 of sTold[tNames[tNumber]] is not sArchive then
+         put "told" && tNumber & ":" && sTold[tNames[tNumber]] & return after tWrong
+      end if
+   end repeat
+   revZipSetProgressCallback empty
+   revZipCloseArchive sArchive
+   set the defaultStack to sOldDefaultStack
+   TestDiagnostic tWrong
+   TestAssert "each is added, read and told as it is", tWrong is empty
+   TestAssert "nothing else is told", the number of elements of sTold is 9
+end TestTheCallbackIsToldEachNameAsItIs

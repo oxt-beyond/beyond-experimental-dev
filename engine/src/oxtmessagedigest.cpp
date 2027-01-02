@@ -38,9 +38,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 static OXTAutoDataRef data_new_from_bytes(OXTSpan<byte_t> p_bytes)
 {
     OXTAutoDataRef t_data;
-    OXTDataCreateWithBytes(p_bytes.data(),
-                          p_bytes.sizeBytes(),
-                          &t_data);
+    OXTMust(OXTDataCreateWithBytes(p_bytes.data(),
+                                 p_bytes.sizeBytes(),
+                                 &t_data));
     return t_data;
 }
 
@@ -80,7 +80,7 @@ static OXTAutoDataRef do_digest(OXTDataRef p_data)
 
 static OXTAutoDataRef md5_digest(OXTDataRef p_data)
 {
-    return do_digest<md5_state_t, 16, byte_t, int,
+    return do_digest<md5_state_t, 16, byte_t, size_t,
                      md5_init, md5_append, md5_finish>(p_data);
 }
 

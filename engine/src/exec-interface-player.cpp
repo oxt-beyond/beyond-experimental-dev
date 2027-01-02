@@ -320,10 +320,10 @@ bool OXTPlayer::resolveplayerfilename(OXTStringRef p_filename, OXTStringRef &r_f
 
 void OXTPlayer::GetFileName(OXTExecContext& ctxt, OXTStringRef& r_name)
 {
-	if (filename == nil)
+	if (!filename . IsSet())
 		return;
 	
-	r_name = OXTValueRetain(filename);
+	r_name = OXTValueRetain(*filename);
 }
 
 void OXTPlayer::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
@@ -341,19 +341,17 @@ void OXTPlayer::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
 
     // handle the edge case mentioned below: If t_resolved_path then the movie path has to be updated
     // PM-2015-04-14: [[ Bug 15196 ]] Allow setting the player filename to empty more than once
-	if (filename == nil || OXTStringIsEmpty(p_name) ||
-        !OXTStringIsEqualTo(p_name, filename, kOXTCompareExact) || t_resolved_path)
+	if (!filename . IsSet() || OXTStringIsEmpty(p_name) ||
+        !OXTStringIsEqualTo(p_name, *filename, kOXTCompareExact) || t_resolved_path)
 	{
-		OXTValueRelease(filename);
-		filename = NULL;
+		filename . Reset();
 		playstop();
 		starttime = MAXUINT4; //clears the selection
 		endtime = MAXUINT4;
 
         // PM-2015-01-26: [[ Bug 14435 ]] Resolve the filename in OXTPlayer::prepare(),
         //  to avoid prepending the defaultFolder or the stack folder to the filename property
-		if (p_name != nil)
-            filename = OXTValueRetain(p_name);
+		filename . Reset(p_name);
 		prepare(kOXTEmptyString);
 
 #ifdef FEATURE_PLATFORM_PLAYER
@@ -364,7 +362,7 @@ void OXTPlayer::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
     }
 #ifdef FEATURE_PLATFORM_PLAYER
     // PM-2014-12-22: [[ Bug 14232 ]] Update the result in case a an invalid/corrupted filename is set more than once in a row
-    else if (OXTStringIsEqualTo(p_name, filename, kOXTStringOptionCompareCaseless) && (hasinvalidfilename() || !t_resolved_path))
+    else if (OXTStringIsEqualTo(p_name, *filename, kOXTStringOptionCompareCaseless) && (hasinvalidfilename() || !t_resolved_path))
         ctxt . SetTheResultToCString("could not create movie reference");
 #endif
 
@@ -570,7 +568,7 @@ void OXTPlayer::SetShowSelection(OXTExecContext& ctxt, bool setting)
 
 void OXTPlayer::GetCallbacks(OXTExecContext& ctxt, OXTStringRef& r_callbacks)
 {
-	r_callbacks = OXTValueRetain(userCallbackStr);
+	r_callbacks = OXTValueRetain(*userCallbackStr);
 }
 
 void OXTPlayer::SetCallbacks(OXTExecContext& ctxt, OXTStringRef p_callbacks)

@@ -213,7 +213,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetMyWidth(OXTNumberRef& r_width)
     if (!OXTWidgetEnsureCurrentWidget())
         return;
     
-    OXTNumberCreateWithReal(OXTWidgetGetFrame(OXTWidgetGetCurrent()) . size . width, r_width);
+    (void)OXTNumberCreateWithReal(OXTWidgetGetFrame(OXTWidgetGetCurrent()) . size . width, r_width);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetMyHeight(OXTNumberRef& r_height)
@@ -221,7 +221,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetMyHeight(OXTNumberRef& r_height)
     if (!OXTWidgetEnsureCurrentWidget())
         return;
     
-    OXTNumberCreateWithReal(OXTWidgetGetFrame(OXTWidgetGetCurrent()) . size . height, r_height);
+    (void)OXTNumberCreateWithReal(OXTWidgetGetFrame(OXTWidgetGetCurrent()) . size . height, r_height);
 }
 
 // AL-2015-08-27: [[ Bug 15773 ]] Reinstate OXTWidgetGetMyRectangle
@@ -447,7 +447,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetMousePosition(bool p_current, OXTC
     
     OXTGPoint t_gpoint;
     t_gpoint = OXTGPointMake(t_x, t_y);
-    /* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), t_gpoint), r_point);
+    OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), t_gpoint), r_point);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -467,7 +467,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetClickPosition(bool p_current, OXTC
     
     OXTGPoint t_gpoint;
     t_gpoint = OXTGPointMake(t_x, t_y);
-    /* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), t_gpoint), r_point);
+    OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), t_gpoint), r_point);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetClickButton(bool p_current, unsigned int& r_button)
@@ -508,7 +508,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetTouchId(OXTValueRef& r_id)
         return;
     }
     
-    OXTNumberCreateWithInteger(t_id, (OXTNumberRef&)r_id);
+    (void)OXTNumberCreateWithInteger(t_id, (OXTNumberRef&)r_id);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetTouchPosition(OXTValueRef& r_point)
@@ -525,7 +525,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetTouchPosition(OXTValueRef& r_point
         return;
     }
 
-    /* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), OXTPointToOXTGPoint(t_position)), (OXTCanvasPointRef&)r_point);
+    OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), OXTPointToOXTGPoint(t_position)), (OXTCanvasPointRef&)r_point);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetNumberOfTouches(uinteger_t& r_count)
@@ -548,7 +548,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetPositionOfTouch(integer_t p_id, OX
         return;
     }
     
-    /* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), OXTPointToOXTGPoint(t_position)), (OXTCanvasPointRef&)r_point);
+    OXTCanvasPointCreateWithOXTGPoint(OXTWidgetMapPointFromGlobal(OXTWidgetGetCurrent(), OXTPointToOXTGPoint(t_position)), (OXTCanvasPointRef&)r_point);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetTouchIDs(OXTValueRef& r_touch_ids)
@@ -841,8 +841,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetNativeLayerOfWidget(OXTWidgetRef p
 	if (!OXTWidgetEnsureCanManipulateWidget(p_widget))
 		return;
 	
-	/* UNCHECKED */
-	OXTWidgetGetHost(p_widget)->GetNativeView(r_native_layer);
+	(void)OXTWidgetGetHost(p_widget)->GetNativeView(r_native_layer);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetSetNativeLayerOfWidget(void *p_native_layer, OXTWidgetRef p_widget)
@@ -850,8 +849,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetSetNativeLayerOfWidget(void *p_native
 	if (!OXTWidgetEnsureCanManipulateWidget(p_widget))
 		return;
 	
-	/* UNCHECKED */
-	OXTWidgetGetHost(p_widget)->SetNativeView(p_native_layer);
+	(void)OXTWidgetGetHost(p_widget)->SetNativeView(p_native_layer);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetNativeLayerCanRenderToContext(OXTWidgetRef p_widget, bool &r_can_render)
@@ -887,7 +885,6 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetStackNativeViewOfWidget(OXTWidgetR
 	if (!OXTWidgetEnsureCanManipulateWidget(p_widget))
 		return;
 	
-	/* UNCHECKED */
 	r_native_view = OXTscreen->GetNativeWindowHandle(OXTWidgetGetHost(p_widget)->getw());
 }
 
@@ -896,7 +893,6 @@ extern "C" OXT_DLLEXPORT_DEF void OXTWidgetGetStackNativeDisplayOfWidget(OXTWidg
 	if (!OXTWidgetEnsureCanManipulateWidget(p_widget))
 		return;
 	
-	/* UNCHECKED */
 	if (!OXTscreen->platform_get_display_handle(r_display))
 	{
 		// TODO - throw error

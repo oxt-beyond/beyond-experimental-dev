@@ -168,20 +168,22 @@ public:
 
 		// (only what was drawn: the rest of the bitmap has nothing in it)
 		HRGN t_drawn = NULL;
-		/* UNCHECKED */ OXTWin32OXTGRegionToHRGN(m_drawn, t_drawn);
-		HRGN t_old_clip = CreateRectRgn(0, 0, 0, 0);
-		GetClipRgn(m_dc, t_old_clip);
-		SelectClipRgn(m_dc, t_drawn);
+		if (OXTWin32OXTGRegionToHRGN(m_drawn, t_drawn))
+		{
+			HRGN t_old_clip = CreateRectRgn(0, 0, 0, 0);
+			GetClipRgn(m_dc, t_old_clip);
+			SelectClipRgn(m_dc, t_drawn);
 
-		HDC t_src_dc = ((OXTScreenDC *)OXTscreen) -> getsrchdc();
-		HGDIOBJ t_old_object = SelectObject(t_src_dc, m_bitmap);
-		const OXTGIntegerRectangle& t_area = GetArea();
-		BitBlt(m_dc, t_area . origin . x, t_area . origin . y, t_area . size . width, t_area . size . height, t_src_dc, 0, 0, SRCCOPY);
-		SelectObject(t_src_dc, t_old_object);
+			HDC t_src_dc = ((OXTScreenDC *)OXTscreen) -> getsrchdc();
+			HGDIOBJ t_old_object = SelectObject(t_src_dc, m_bitmap);
+			const OXTGIntegerRectangle& t_area = GetArea();
+			BitBlt(m_dc, t_area . origin . x, t_area . origin . y, t_area . size . width, t_area . size . height, t_src_dc, 0, 0, SRCCOPY);
+			SelectObject(t_src_dc, t_old_object);
 
-		SelectClipRgn(m_dc, t_old_clip);
-		DeleteObject(t_old_clip);
-		DeleteObject(t_drawn);
+			SelectClipRgn(m_dc, t_old_clip);
+			DeleteObject(t_old_clip);
+			DeleteObject(t_drawn);
+		}
 
 		TakePixels();
 		OXTGRegionDestroy(m_drawn);
@@ -192,7 +194,7 @@ public:
 protected:
 	void WillBeDrawnOn(const OXTGIntegerRectangle& p_area) override
 	{
-		/* UNCHECKED */ OXTGRegionAddRect(m_drawn, p_area);
+		OXTGRegionAddRect(m_drawn, p_area);
 	}
 
 private:
@@ -241,21 +243,24 @@ void OXTWindowsStackWindow::Draw(OXTRegionRef p_region)
 	OXTGAffineTransform t_surface_transform;
 	t_surface_transform = OXTGAffineTransformMakeScale(t_surface_scale, t_surface_scale);
 
-	OXTGRegionRef t_surface_region, t_scaled_region;
-	t_surface_region = t_scaled_region = nil;
+	OXTAutoCustomPointer<__OXTGRegion, OXTGRegionDestroy> t_scaled_region;
+	OXTGRegionRef t_surface_region;
 
 	if (OXTGAffineTransformIsIdentity(t_surface_transform))
 		t_surface_region = (OXTGRegionRef)p_region;
 	else
 	{
-		/* UNCHECKED */ OXTGRegionCopyWithTransform((OXTGRegionRef)p_region, t_surface_transform, t_scaled_region);
-		t_surface_region = t_scaled_region;
+		if (!OXTGRegionCopyWithTransform((OXTGRegionRef)p_region, t_surface_transform, &t_scaled_region))
+			return;
+		t_surface_region = *t_scaled_region;
 	}
 
 	if (m_stack.isopaque() && (GetShape() == nil || HasSharpShape()))
 	{
-		HRGN t_hrgn;
-		/* UNCHECKED */ OXTWin32OXTGRegionToHRGN(t_surface_region, t_hrgn);
+		// (NULL is the whole window: more than has to be drawn, if it can't be said what has to)
+		HRGN t_hrgn = NULL;
+		if (!OXTWin32OXTGRegionToHRGN(t_surface_region, t_hrgn))
+			t_hrgn = NULL;
 
 		// TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords
 		InvalidateRgn((HWND)m_handle -> handle . window, t_hrgn, FALSE);
@@ -267,7 +272,9 @@ void OXTWindowsStackWindow::Draw(OXTRegionRef p_region)
 	{
 		OXTGIntegerRectangle t_region_bounds = OXTGRegionGetBounds(t_surface_region);
 
-		/* UNCHECKED */ ConfigureBuffer();
+		// (The buffer is as large as the window. The window shows what it did if there is none)
+		if (!ConfigureBuffer())
+			return;
 
 		HBITMAP t_bitmap;
 		t_bitmap = (HBITMAP)m_buffer;
@@ -286,9 +293,6 @@ void OXTWindowsStackWindow::Draw(OXTRegionRef p_region)
 			ShowBuffer();
 		}
 	}
-
-	// IM-2014-03-27: [[ Bug 12010 ]] Free the created surface region once the update is done.
-	OXTGRegionDestroy(t_scaled_region);
 }
 
 void OXTWindowsStackWindow::Paint(void)
@@ -297,25 +301,26 @@ void OXTWindowsStackWindow::Paint(void)
 	t_hrgn = CreateRectRgn(0, 0, 0, 0);
 	GetUpdateRgn((HWND)m_handle -> handle . window, t_hrgn, FALSE);
 
-	OXTGRegionRef t_update_region;
-	t_update_region = nil;
-
-	/* UNCHECKED */ OXTWin32HRGNToOXTGRegion(t_hrgn, t_update_region);
+	// (With nothing to say what to paint nothing is. Windows has to be told that it was nevertheless,
+	// or it asks again at once)
+	OXTAutoCustomPointer<__OXTGRegion, OXTGRegionDestroy> t_update_region;
+	bool t_is_known = OXTWin32HRGNToOXTGRegion(t_hrgn, &t_update_region);
 	DeleteObject(t_hrgn);
 
 	PAINTSTRUCT t_paint;
 	BeginPaint((HWND)m_handle -> handle . window, &t_paint);
 
-	OXTWindowsStackSurface t_surface(GetShape(), t_update_region, t_paint . hdc, m_stack.isopaque());
-	if (t_surface.Lock())
+	if (t_is_known)
 	{
-		m_stack.view_surface_paint(&t_surface, t_update_region);
-		t_surface.Unlock();
+		OXTWindowsStackSurface t_surface(GetShape(), *t_update_region, t_paint . hdc, m_stack.isopaque());
+		if (t_surface.Lock())
+		{
+			m_stack.view_surface_paint(&t_surface, *t_update_region);
+			t_surface.Unlock();
+		}
 	}
 
 	EndPaint((HWND)m_handle -> handle . window, &t_paint);
-
-	OXTGRegionDestroy(t_update_region);
 }
 
 void OXTWindowsStackWindow::ShowBuffer(void)
@@ -339,8 +344,9 @@ void OXTWindowsStackWindow::ShowBuffer(void)
 	// IM-2014-01-28: [[ HiDPI ]] Convert logical to screen coords
 	t_device_stack_rect = OXTscreen->logicaltoscreenrect(m_stack.getrect());
 
-	uint32_t t_width, t_height;
-	/* UNCHECKED */ OXTWin32GetBitmapSize(t_bitmap, t_width, t_height);
+	// (there is a bitmap: m_buffer is not nil)
+	uint32_t t_width = 0, t_height = 0;
+	OXTWin32GetBitmapSize(t_bitmap, t_width, t_height);
 
 	OXTRectangle t_device_shape_rect;
 	t_device_shape_rect = OXTRectangleMake(0, 0, t_width, t_height);

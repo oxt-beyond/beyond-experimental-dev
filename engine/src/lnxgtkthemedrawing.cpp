@@ -860,15 +860,6 @@ moz_gtk_entry_frame_paint(GdkDrawable * drawable, GdkRectangle * rect,
      * If the theme is able to cope with transparency, then we can skip pre-filling
      * and notify the theme it will paint directly on the canvas. */
 
-    /* Get the position of the inner window, see _gtk_entry_get_borders */
-    x = XTHICKNESS(style);
-    y = YTHICKNESS(style);
-
-    if (!interior_focus) {
-        x += focus_width;
-        y += focus_width;
-    }
-
     /* Now paint the shadow and focus border.
      * We do like in gtk_entry_draw_frame, we first draw the shadow, a tad
      * smaller when focused if the focus is not interior, then the focus. */
@@ -949,7 +940,6 @@ moz_gtk_dropdown_arrow_paint(GdkDrawable * drawable, GdkRectangle * rect,
 	                     GTK_RELIEF_NORMAL, gDropdownButtonWidget);
 
 	/* This mirrors gtkbutton's child positioning */
-	style = gDropdownButtonWidget->style;
 	arrow_rect.x = rect->x + 1 + XTHICKNESS(gDropdownButtonWidget->style);
 	arrow_rect.y = rect->y + 1 + YTHICKNESS(gDropdownButtonWidget->style);
 	arrow_rect.width = MAX(1, rect->width - (arrow_rect.x - rect->x) * 2);
@@ -1281,12 +1271,7 @@ moz_gtk_optionbutton_paint(GdkDrawable * drawable, GdkRectangle * area,
                            GdkRectangle * cliprect, GtkWidgetState *state)
 {
 	ensure_optionbutton_widget();
-	GtkStateType state_type;
-
-	if(state)
-		state_type = ConvertGtkState(state);
-	else
-		state_type = GTK_STATE_NORMAL;
+	GtkStateType state_type = ConvertGtkState(state);
 
 	GdkRectangle button_area;
 	GtkOptionMenuProps props;

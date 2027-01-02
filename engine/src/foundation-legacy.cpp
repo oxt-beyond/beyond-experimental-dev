@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "numbertext.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -87,7 +88,7 @@ bool OXTCStringFormat(char*& r_string, const char *p_format, ...)
 		return false;
 
 	va_start(t_args, p_format);
-	vsprintf(t_new_string, p_format, t_args);
+	vsnprintf(t_new_string, t_count + 1, p_format, t_args);
 	va_end(t_args);
 
 	r_string = t_new_string;
@@ -118,7 +119,7 @@ bool OXTCStringAppendFormat(char*& x_string, const char *p_format, ...)
 		return false;
 	
 	va_start(t_args, p_format);
-	vsprintf(x_string + t_old_length, p_format, t_args);
+	vsnprintf(x_string + t_old_length, t_count + 1, p_format, t_args);
 	va_end(t_args);
 	
 	return true;
@@ -212,6 +213,7 @@ bool OXTCStringSplit(const char *p_string, char p_split_char, char**& r_elements
 	}
 	else
 	{
+		OXTAssert(t_elements != nil || t_element_count == 0);
 		for(uint32_t i = 0; i < t_element_count; i++)
 			OXTCStringFree(t_elements[i]);
 		OXTMemoryDeleteArray(t_elements);
@@ -559,7 +561,9 @@ bool OXTValueConvertToStringForSave(OXTValueRef self, OXTStringRef& r_string)
 		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	default:
-		OXTAssert(false);
+		// OXT-Beyond: The formats this is for have nothing for the other kinds
+		//   of value (a list). It said that there was a string, and gave none.
+		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	}
 
@@ -626,7 +630,8 @@ bool OXTStringToDouble(OXTStringRef p_string, double& r_real)
 	t_end = nil;
 	
     OXTAutoStringRefAsCString t_string;
-    t_string . Lock(p_string);
+    if (!OXTOrTellScript(t_string . Lock(p_string)))
+        return false;
     
 	double t_value;
 	t_value = strtod(*t_string, &t_end);
@@ -699,6 +704,7 @@ bool OXTCStringTokenize(const char *p_string, char**& r_elements, uint32_t& r_el
 	}
 	else
 	{
+		OXTAssert(t_elements != nil || t_element_count == 0);
 		for(uint32_t i = 0; i < t_element_count; i++)
 			OXTCStringFree(t_elements[i]);
 		OXTMemoryDeleteArray(t_elements);
@@ -970,14 +976,14 @@ bool OXTListAppendCString(OXTListRef self, const char *p_cstring)
 bool OXTListAppendInteger(OXTListRef self, integer_t p_value)
 {
 	char_t t_buffer[16];
-	sprintf((char *)t_buffer, "%d", p_value);
+	snprintf((char *)t_buffer, sizeof(t_buffer), "%d", p_value);
 	return OXTListAppendNativeChars(self, t_buffer, OXTCStringLength((char *)t_buffer));
 }
 
 bool OXTListAppendUnsignedInteger(OXTListRef self, uinteger_t p_value)
 {
 	char_t t_buffer[16];
-	sprintf((char *)t_buffer, "%u", p_value);
+	snprintf((char *)t_buffer, sizeof(t_buffer), "%u", p_value);
 	return OXTListAppendNativeChars(self, t_buffer, OXTCStringLength((char *)t_buffer));
 }
 

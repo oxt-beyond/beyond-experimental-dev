@@ -39,6 +39,7 @@
 
 
 #include "image.h"
+#include "widget-events.h"
 
 #include "mblsyntax.h"
 #include "mbltouch.h"
@@ -245,6 +246,9 @@ void OXTMiscExecClearTouches(OXTExecContext& ctxt)
     OXTTouchForgetAll();
     OXTEventQueueClearTouches();
 
+    // OXT-Beyond: and a widget that has fingers or the mouse doesn't wait for the end of it
+    OXTWidgetGetEventManager() -> event_cancel_all();
+
     // PM-2015-03-16: [[ Bug 14333 ]] Make sure the object that triggered a mouse down msg is not focused, as this stops later mouse downs from working
     if (OXTMessagePathGetTarget())
         OXTMessagePathGetTarget() -> munfocus();
@@ -366,15 +370,15 @@ void OXTMiscExecExportImageToAlbum(OXTExecContext& ctxt, OXTStringRef p_data_or_
 		t_image -> ensurecompressed();
 		if (t_image -> getcompression() == F_PNG)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString(".png\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".png\n", &t_file_extension));
         }
         else if (t_image -> getcompression() == F_JPEG)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString(".jpg\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".jpg\n", &t_file_extension));
         }
         else if (t_image -> getcompression() == F_GIF)
 		{
-            /* UNCHECKED */ OXTStringCreateWithCString(".gif\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".gif\n", &t_file_extension));
         }
         else
         {

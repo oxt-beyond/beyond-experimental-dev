@@ -30,12 +30,25 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-property.h"
 #include "exec-interface.h"
 
+#include <vector>
+
 #define SCROLL_RATE 100
 #define MAX_PASTE_MESSAGES 32
 
 
 // Type used to index into fields, paragraphs, blocks, etc
 typedef int32_t findex_t;
+
+// OXT-Beyond: how far the places in the text of a field go, in pixels. A paragraph can be
+// higher, and a line wider, than the 16 bits go that a place on the card is kept in. What is
+// farther away than this counts as this far: so a few such numbers can be added up, and the
+// sum has room in 32 bits.
+enum { kOXTFieldFarthestPlace = 1 << 28 };
+
+inline int32_t OXTFieldPlaceFromReal(double p_pixels)
+{
+	return OXTRealToInteger<int32_t>(OXTClamp(p_pixels, -(double)kOXTFieldFarthestPlace, (double)kOXTFieldFarthestPlace));
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -184,6 +197,7 @@ struct OXTInterfaceFieldRanges;
 struct OXTInterfaceFieldRange;
 // SN-2014-11-04: [[ Bug 13934 ]] Add forward declaration for the friends function of OXTField
 struct OXTFieldLayoutSettings;
+struct OXTParagraphCursorRect;
 
 // Specifies how styling should be applied to replaced text.
 enum OXTFieldStylingMode
@@ -215,17 +229,25 @@ private:
     
 	friend class OXTHcfield;
 	OXTCdata *fdata;
-	OXTCdata *oldfdata;
 	OXTCdata *scrolls;
 	OXTParagraph *paragraphs;
-	OXTParagraph *oldparagraphs;
+	// The cards whose texts are open besides the one that is shown, by their ids: the one
+	// that the stack is just leaving, and more than one when a handler goes on to another
+	// card in the meantime
+	std::vector<uint4> m_other_texts;
+	// Whether it has come to the text that it shows from that of another card
+	bool m_has_left_text = false;
 	int4 textx;
 	int4 texty;
 	uint4 textheight;
-	uint2 textwidth;
+	// (Ask gettextwidth(): this is as wide or wider)
+	int32_t textwidth;
 	int2 indent;
-	uint2 fixeda;
-	uint2 fixedd;
+	// (With a fixedLineHeight, how far the text of each line goes up and down
+	// from its baseline. When the deepest goes further down than a line is high,
+	// the baselines are above their lines, and the first is less than nothing)
+	int32_t fixeda;
+	int32_t fixedd;
 	uint2 fixedheight;
 	findex_t foundlength;
 	uint2 scrollbarwidth;
@@ -252,6 +274,10 @@ private:
     // MM-2014-08-11: [[ Bug 13149 ]] Used to flag if a recompute is required during the next draw.
     bool m_recompute : 1;
 
+	// OXT-Beyond: the widest paragraph is narrower than it was, or gone. Which one is the widest now
+	// is looked for when the width is asked for (gettextwidth)
+	bool m_widest_gone : 1;
+
 	// OXT-Beyond: the colour of a paragraph's or a text run's own that the
 	// words being drawn or read are on (getwordsback), else nil
 	const OXTColor *m_words_back;
@@ -265,7 +291,7 @@ private:
 	
 	static int2 clickx;
 	static int2 clicky;
-	static int2 goalx;
+	static int4 goalx;
 
 	static OXTRectangle cursorrectp;
     static OXTRectangle cursorrects;
@@ -395,6 +421,8 @@ public:
 	virtual IO_stat extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 
 	virtual void dragentered(void);
 	virtual void dragleft(OXTStack *p_stack);
@@ -428,6 +456,9 @@ public:
 	void resetparagraphs();
 
 	OXTCdata *getcarddata(OXTCdata *&list, uint4 parid, Boolean create);
+	void closetextof(uint4 p_card);
+	void closeothertext(void);
+	void resetcardid(uint4 p_from, uint4 p_to);
 	OXTCdata* getcarddata(uint4 parid) {return getcarddata(fdata, parid, False);}
 	
 	void openparagraphs();
@@ -448,22 +479,25 @@ public:
 	int32_t getlayoutwidth(void) const;
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
+	int32_t gettextx(void) const;
 	int32_t gettexty(void) const;
-	int32_t getfirstindent(void) const;
+	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
     
     OXTTextDirection gettextdirection() const { return text_direction; }
 
 	void removecursor();
 	void drawcursor(OXTContext *context, const OXTRectangle &drect);
-	void positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, int4 y, bool primary);
+	void positioncursor(Boolean force, Boolean goal, OXTParagraphCursorRect &drect, int4 y, bool primary);
 	void replacecursor(Boolean force, Boolean goal);
 	void autotabcursorrects(OXTRectangle &x_primary, OXTRectangle &x_secondary);
 	void dragtext();
 	void computedrag();
 	void drawrect(OXTDC *dc, const OXTRectangle &dirty);
-	void draw3dhilite(OXTDC *dc, const OXTRectangle &trect);
-	void setfocus(int2 x, int2 y);
+	void draw3dhilite(OXTDC *dc, const OXTRectangle32 &trect);
+	// (These three take a place in card coords that a key goes to, too, and that can be far
+	// out of the field: where the caret is when the text was scrolled away from it)
+	void setfocus(int4 x, int4 y);
 	uint4 clearhilites();
 	void reverse();
 	enum LineExtend
@@ -473,8 +507,8 @@ public:
 		kLineExtendWithin,
 	};
 	void readylineextend(LineExtend p_how);
-	void startselection(int2 x, int2 y, Boolean words);
-	void extendselection(int2 x, int2 y);
+	void startselection(int4 x, int4 y, Boolean words);
+	void extendselection(int4 x, int4 y);
 	void endselection();
 	// (virtual: what selects an object needs the class of the field only)
 	virtual void unselect(Boolean clear, Boolean internal);
@@ -506,9 +540,13 @@ public:
 	virtual void startcomposition();
 	virtual void stopcomposition(Boolean del, Boolean force);
 	virtual void setcompositioncursoroffset(findex_t coffset);
-    bool getcompositionrange(findex_t& si, findex_t& ei);
+	virtual bool getcompositionrange(findex_t& si, findex_t& ei);
 	void deletecomposition();
 	Boolean getcompositionrect(OXTRectangle &r, findex_t offset);
+	// Where the insertion point is, in the card's coordinates, or false if the field has none. In
+	// what is being composed it is that many characters from the start, or where the input method
+	// has it (-1)
+	bool getcaretrect(OXTRectangle &r, findex_t offset = -1);
 	void syncfonttokeyboard();
 	void verifyindex(OXTParagraph *top, findex_t &si, bool p_is_end);
 	
@@ -516,7 +554,14 @@ public:
 	
 	// Put text in where the caret is, for what is selected. Returns where in the field that
 	// is, or -1 when the field was closed.
+	// (It is a copy of the text that goes in: see hasroomforcopyof.)
 	findex_t insertparagraph(OXTParagraph *newtext);
+	// Whether there is memory to put a copy of these paragraphs in the field that is open. If not, the
+	// script is told
+	bool hasroomforcopyof(OXTParagraph *p_paragraphs);
+	// Whether there is memory for a text in which each line becomes a paragraph, with the lines that it is
+	// shown in if p_is_shown. (Nobody is told if not)
+	bool hasroomfortext(OXTStringRef p_text, bool p_is_shown);
 	// Whether the field is still open after a message, so that its text can be edited
 	bool stillopen(void) const { return opened && focusedparagraph != NULL; }
 	// Put the caret there with nothing selected, whether the field has the focus or not
@@ -540,13 +585,19 @@ public:
 	//   the specified 'parid'.
 	OXTParagraph *resolveparagraphs(uint4 parid);
 
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
+	// Whether the text of this card is the one that is shown
+	bool isshown(uint4 parid);
+
+	// Both take the new paragraphs. If there is no memory to show them, they are freed, the text stays
+	// as it is, and the result is false
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
     // SN-2014-01-17: [[ Unicodification ]] Suppressed old string version of settext and settextindex
     Exec_stat settext(uint4 parid, OXTStringRef p_text, Boolean p_formatted);
 	
 	// If 'preserve_first_style' is true, then the style of s will be the same as the style
 	// immediately following si.
+	// (Without the memory for s the text stays as it is, and the result is ES_ERROR.)
 	Exec_stat settextindex(uint4 parid, findex_t si, findex_t ei, OXTStringRef s, Boolean undoing, OXTFieldStylingMode styling_mode = kOXTFieldStylingFromBefore);
 	
 	void getlinkdata(OXTRectangle &r, OXTBlock *&sb, OXTBlock *&eb);
@@ -604,6 +655,8 @@ public:
 	void linestoparagraphs(findex_t si, findex_t ei, OXTParagraph*& sp, OXTParagraph*& ep);
 
 	OXTParagraph *cloneselection();
+	// (False if there is no memory for a copy, where the other gives NULL for that too)
+	bool cloneselection(OXTParagraph *&r_paragraphs);
 	bool pickleselection(OXTDataRef& r_string);
 
 	void cuttext();
@@ -626,8 +679,10 @@ public:
 	Exec_stat setrtf(uint4 parid, OXTStringRef data);
 	// OXT-Beyond: the markdownText (from HyperXTalk, fieldmarkdown.cpp)
 	Exec_stat setmarkdown(uint4 parid, OXTStringRef data);
-	void setstyledtext(uint32_t part_id, OXTArrayRef p_text);
+	Exec_stat setstyledtext(uint32_t part_id, OXTArrayRef p_text);
 	Exec_stat setpartialtext(uint4 parid, OXTStringRef p_text);
+	Exec_stat setimportedparagraphs(OXTParagraph *p_paragraphs, uint4 parid, bool p_preserve_zero_length_styles);
+	void setimportedparagraphsofchunk(OXTExecContext& ctxt, OXTParagraph *p_paragraphs, uint32_t p_part_id, int32_t p_start, int32_t p_finish);
 #ifdef _MACOSX
 	Exec_stat getparagraphmacunicodestyles(OXTParagraph *p_start, OXTParagraph *p_finish, OXTDataRef& r_data);
 	OXTParagraph *macstyletexttoparagraphs(const OXTString &textdata, const OXTString &styledata, Boolean isunicode);
@@ -636,16 +691,17 @@ public:
 #endif
 
     OXTParagraph *rtftoparagraphs(OXTStringRef p_data);
-	OXTParagraph *styledtexttoparagraphs(OXTArrayRef p_array);
+	bool styledtexttoparagraphs(OXTArrayRef p_array, OXTParagraph*& r_paragraphs);
 	OXTParagraph *texttoparagraphs(OXTStringRef p_text);
 	
     OXTParagraph *parsestyledtextappendparagraph(OXTArrayRef p_style, OXTStringRef metadata, bool p_split, OXTParagraph*& x_paragraphs);
-	void parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata);
-	void parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
-	void parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
-	void parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
+	// These return false only if there is no memory for the text
+	bool parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata);
+	bool parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
+	bool parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
+	bool parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
 	
-	OXTCdata *getcdata(void) {return fdata;}
+	OXTCdata *&getcdata(void) {return fdata;}
 	
 	// MW-2012-01-27: [[ UnicodeChunks ]] Return the contents of the field in a native
 	//   compatible way.
@@ -709,7 +765,7 @@ public:
 	// MW-2012-02-11: [[ TabWidths ]] The 'which' parameter allows the parsing/formatting
 	//   routine to do both stops and widths.
 	static bool parsetabstops(Properties which, OXTStringRef data, uint16_t*& r_tabs, uint16_t& r_tab_count);
-	static void formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef& r_result);
+	static bool formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef& r_result);
 
 	// IM-2016-09-22: [[ Bug 14645 ]] Convert tab alignments array to / from string
 	static bool parsetabalignments(OXTStringRef p_data, intenum_t *&r_alignments, uindex_t &r_alignment_count);
@@ -1053,6 +1109,17 @@ public:
 
 	// OXT-Beyond: whether the text ends above the bottom of the field
 	bool textleavesroom(void) const;
+
+	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
+	int32_t gettextwidth(void);
+
+	// OXT-Beyond: finds out again how far down the cursor's paragraph and the first selected one are,
+	// after a paragraph above them has changed its height
+	void findfocusedy(void);
+
+	// OXT-Beyond: takes the size of a paragraph out of that of the text, before the paragraph is deleted
+	// or its lines are (when it has lines again, updateparagraph counts them)
+	void uncountparagraph(OXTParagraph *p_paragraph);
     
 protected:
     

@@ -56,6 +56,7 @@ public:
 	real8 timeout;
 	OXTObjectHandle optr;
 	OXTNameRef message;
+	// (until is its own from now on: it goes back with OXTMemoryDeleteArray)
 	OXTSocketread(uint4 s, char *u, OXTObject *o, OXTNameRef m);
 	~OXTSocketread();
 	OXTSocketread *next()
@@ -92,7 +93,8 @@ public:
     // MM-2014-02-12: [[ SecureSocket ]] We now store against each individual write if it should be encrypted (rather than checking against socket).
 	Boolean secure;
     
-	OXTSocketwrite(OXTStringRef d, OXTObject *o, OXTNameRef m, Boolean secure);
+	// (buffer is its own from now on: it goes back with OXTMemoryDeleteArray)
+	OXTSocketwrite(char *buffer, uint4 size, OXTObject *o, OXTNameRef m, Boolean secure);
 	~OXTSocketwrite();
 	OXTSocketwrite *next()
 	{
@@ -168,6 +170,10 @@ public:
 	uint32_t eventswanted() const;
 	bool awaitsanswer() const;
 	void handleevents(uint32_t p_events);
+
+	// (In socket_list.cpp.) It has ended and nothing is left to read of it, so it goes the
+	// next time that somebody looks (IO_cleansockets)
+	bool isover() const;
 
 	// Tells Windows what to send messages about
 	void setselect();

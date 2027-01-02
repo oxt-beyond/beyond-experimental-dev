@@ -250,6 +250,49 @@ on TestServerPageOfUpload
    CheckSaid "half a file is none", tAnswer, "file-name", empty
 end TestServerPageOfUpload
 
+-- the files of a form are kept in the folder that TMPDIR names
+on TestServerPageOfUploadIsKept
+   local tRequest, tAnswer, tFolder, tEnd
+   put numToByte(13) & numToByte(10) into tEnd
+   WritePage "kept.lc", "<?lc|" & \
+         "put header ~Content-Type: text/plain; charset=utf-8~|" & \
+         "set the outputTextEncoding to ~utf-8~|" & \
+         "put ~field=~ & $_POST[~field~] & ~;~ & return|" & \
+         "put ~name=~ & $_FILES[~file~][~name~] & ~;~ & return|" & \
+         "put ~size=~ & $_FILES[~file~][~size~] & ~;~ & return|" & \
+         "put ~error=~ & $_FILES[~file~][~error~] & ~;~ & return|" & \
+         "put ~path=~ & $_FILES[~file~][~filename~] & ~;~ & return|" & \
+         "put ~data=~ & url (~binfile:~ & $_FILES[~file~][~filename~]) & ~;~ & return|" & \
+         "?>"
+   put "POST" into tRequest["REQUEST_METHOD"]
+   put "multipart/form-data; boundary=ab" into tRequest["CONTENT_TYPE"]
+   put "--ab" & tEnd & "Content-Disposition: form-data; name=field" & tEnd & tEnd & "a note" & tEnd & \
+         "--ab" & tEnd & "Content-Disposition: form-data; name=file; filename=one.txt" & tEnd & \
+         "Content-Type: text/plain" & tEnd & tEnd & "uploaded" & tEnd & "--ab--" & tEnd into tRequest["body"]
+
+   -- the system has its names in UTF-8
+   put sFolder & "/for " & numToCodepoint(0xE4) & " and " & numToCodepoint(0x65E5) & numToCodepoint(0x672C) into tFolder
+   create folder tFolder
+   put tFolder into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "a folder with other letters", tAnswer, "error", empty
+   CheckSaid "the file is in it", tAnswer, "data", "uploaded"
+   TestAssert "its name says so", textDecode(Said(tAnswer, "path"), "UTF-8") begins with tFolder & slash
+
+   put sFolder & "/none" into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "no folder", tAnswer, "error", "no upload folder"
+   CheckSaid "no folder: what is not a file is there", tAnswer, "field", "a note"
+
+   -- nobody makes a file there, not even root
+   put "/dev/fd" into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "no file can be made", tAnswer, "error", "i/o error"
+   CheckSaid "no file can be made: its name", tAnswer, "name", "one.txt"
+   CheckSaid "no file can be made: it has no bytes", tAnswer, "size", "0"
+   CheckSaid "no file can be made: what is not a file is there", tAnswer, "field", "a note"
+end TestServerPageOfUploadIsKept
+
 on TestServerPageOfCookies
    local tPage, tRequest, tAnswer
    put "<?lc|" & \
@@ -271,7 +314,7 @@ on TestServerPageOfCookies
    TestAssert "a cookie of the page has its last value", "Set-Cookie: plain=again" & return is in tAnswer["headers"]
    TestAssert "a cookie with a path and a domain", "Set-Cookie: placed=1; Path=/shop; Domain=example.org" & return is in tAnswer["headers"]
    TestAssert "a cookie for a secure connection, until a day", \
-         "Set-Cookie: safe=1; Expires=Sun, 9 Sep 2001 01:46:40" is in tAnswer["headers"] and "; Secure" & return is in tAnswer["headers"]
+         "Set-Cookie: safe=1; Expires=Sun, 09 Sep 2001 01:46:40 GMT; Secure" & return is in tAnswer["headers"]
    TestAssert "a cookie that no script of the page sees", "Set-Cookie: hidden=1; HttpOnly" & return is in tAnswer["headers"]
    delete variable tRequest["HTTP_COOKIE"]
    put AnswerOf("cookies.lc", tRequest) into tAnswer
@@ -449,6 +492,80 @@ on TestServerPageOfSession
    TestAssertIs "an id that is no name of a file is not taken", length(Said(tAnswer, "id")), 32
 end TestServerPageOfSession
 
+-- What the page counts for the visitor pName, whose session has that id
+private function CountFor pName
+   local tRequest
+   put "LCSESSION=" & pName into tRequest["HTTP_COOKIE"]
+   return Said(AnswerOf("count.lc", tRequest), "count")
+end CountFor
+
+-- A number of a file of sessions, and a text with its length before it
+private function SessionNumber pNumber
+   return binaryEncode("I", pNumber)
+end SessionNumber
+
+private function SessionText pText
+   return SessionNumber(length(pText)) & pText
+end SessionText
+
+-- The visitor "one" has asked twice, and then the list of the sessions, which was pList, is damaged
+private command CheckDamagedList pKind, pList, pDamaged, pCount
+   local tFolder
+   put sFolder & "/sessions/" into tFolder
+   put pList into url ("binfile:" & tFolder & "lcsessions.idx")
+   delete file tFolder & "127.0.0.1_one"
+   get CountFor("one")
+   get CountFor("one")
+   put pDamaged into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a list" && pKind, CountFor("one"), pCount
+   TestAssertIs "and the page after that," && pKind, CountFor("one"), pCount + 1
+end CheckDamagedList
+
+on TestServerPageOfDamagedSessions
+   -- a disk that is full while a session is written leaves files that are cut off
+   local tFolder, tIndex, tFile
+   put sFolder & "/sessions/" into tFolder
+   WritePage "count.lc", "<?lc|" & \
+         "set the sessionSavePath to ~" & sFolder & "/sessions~|" & \
+         "start session|" & \
+         "add 1 to $_SESSION[~count~]|" & \
+         "put ~count=~ & $_SESSION[~count~] & ~;~ & return|" & \
+         "stop session|" & \
+         "?>"
+   TestAssertIs "a visitor", CountFor("one"), "1"
+   TestAssertIs "and another one", CountFor("two"), "1"
+   put url ("binfile:" & tFolder & "lcsessions.idx") into tIndex
+
+   put byte 1 to -2 of tIndex into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a list that is cut off keeps what is before that", CountFor("one"), "2"
+   TestAssertIs "and the rest begins anew", CountFor("two"), "1"
+   TestAssertIs "once", CountFor("two"), "2"
+
+   CheckDamagedList "cut off in its first number", tIndex, byte 1 to 3 of tIndex, 1
+   CheckDamagedList "with an address that is cut off", tIndex, \
+         SessionNumber(1) & SessionText("one") & SessionNumber(1000000) & "127", 1
+   CheckDamagedList "with a name of 4 billion letters", tIndex, \
+         SessionNumber(1) & SessionNumber(4294967295) & byte 9 to -1 of tIndex, 1
+   CheckDamagedList "that says it has more sessions than there are", tIndex, \
+         SessionNumber(100000000) & byte 5 to -1 of tIndex, 3
+
+   put url ("binfile:" & tFolder & "127.0.0.1_one") into tFile
+   put byte 1 to -2 of tFile into url ("binfile:" & tFolder & "127.0.0.1_one")
+   TestAssertIs "a session whose own file is cut off begins anew", CountFor("one"), "1"
+   TestAssertIs "and goes on", CountFor("one"), "2"
+   -- (after its length there is what kind of a value it is)
+   put numToByte(99) into byte 5 of tFile
+   put tFile into url ("binfile:" & tFolder & "127.0.0.1_one")
+   TestAssertIs "so does one whose file has something else in it", CountFor("one"), "1"
+   TestAssertIs "which goes on too", CountFor("one"), "2"
+
+   -- a list that no engine wrote
+   put SessionNumber(1) & SessionText("eve") & SessionText("127.0.0.1") & SessionText("../outside") & \
+         binaryEncode("d", the seconds + 1000) into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a session that has a file of another name begins anew", CountFor("eve"), "1"
+   TestAssert "and is not in that file", there is not a file (sFolder & "/outside")
+end TestServerPageOfDamagedSessions
+
 on TestServerPageOfSessionSettings
    local tAnswer, tRequest, tFiles, tDefault
    WritePage "settings.lc", "<?lc|" & \
@@ -561,6 +678,49 @@ on TestServerPageWithError
    put AnswerOf("catch.lc") into tAnswer
    TestAssert "a page can catch an error", tAnswer["body"] begins with "caught" and tAnswer["body"] ends with "finally;"
 end TestServerPageWithError
+
+-- An error is said to be where it is in the page, wherever in its line the script starts
+on TestServerPageOfErrorPlaces
+   local tPages, tPage, tLine, tRow, tNumber, tEnd, tAnswer, tPlace
+   put "<?lc put foo of bar of 3 ?>" & return & \
+         "<p><?lc put foo of bar of 3 ?>" & return & \
+         "one|<?lc put foo of bar of 3 ?>" & return & \
+         "one|two <b><?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?> and <?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?><?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1 ?>|<?lc put foo of bar of 3 ?>" & return & \
+         "<?lc put 1   ?>||<i><?livecode put foo of bar of 3 ?>" & return & \
+         "<b><?rev put foo of bar of 3 ?>" & return & \
+         "<!-- one|two --><?lc put foo of bar of 3 ?>" & return & \
+         "one <?lc|put foo of bar of 3 ?>" into tPages
+   set the itemDelimiter to "|"
+   repeat for each item tEnd in "lf|crlf|cr"
+      put 0 into tNumber
+      repeat for each line tPage in tPages
+         add 1 to tNumber
+         put 0 into tRow
+         repeat for each item tLine in tPage
+            add 1 to tRow
+            if "foo" is in tLine then exit repeat
+         end repeat
+         put "row" && tRow & ", col" && offset("foo", tLine) & ":" into tPlace
+         switch tEnd
+            case "crlf"
+               replace "|" with numToChar(13) & numToChar(10) in tPage
+               break
+            case "cr"
+               replace "|" with numToChar(13) in tPage
+               break
+         end switch
+         WritePage "places.lc", tPage
+         put AnswerOf("places.lc") into tAnswer
+         TestAssert "the place of the error in page" && tNumber && tEnd, tPlace is in tAnswer["body"]
+         if tPlace is not in tAnswer["body"] then
+            TestDiagnostic tPage & ":" && tPlace && "and not" && line 1 to 4 of tAnswer["body"]
+         end if
+      end repeat
+   end repeat
+end TestServerPageOfErrorPlaces
 
 on TestServerPageStatements
    local tAnswer

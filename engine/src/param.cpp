@@ -159,8 +159,7 @@ bool OXTParameter::eval_argument_ctxt(OXTExecContext &ctxt, OXTExecValue &r_valu
     if (container != nil)
         return container -> eval_ctxt(ctxt, r_value);
     
-    OXTExecTypeCopy(value, r_value);
-    return true;
+    return OXTExecTypeCopy(value, r_value);
 }
 
 OXTContainer *OXTParameter::eval_argument_container(void)
@@ -202,6 +201,19 @@ void OXTParameter::set_argument(OXTExecContext& ctxt, OXTValueRef p_value)
 void OXTParameter::set_argument_container(OXTContainer* p_container)
 {
 	container = p_container;
+}
+
+/////////
+
+void OXTEngineFreeScriptParameters(OXTParameter *p_params)
+{
+	while (p_params != nil)
+	{
+		OXTParameter *t_param;
+		t_param = p_params;
+		p_params = p_params -> getnext();
+		delete t_param;
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////

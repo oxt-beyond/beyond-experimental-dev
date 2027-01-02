@@ -118,6 +118,7 @@ extern OXTBrowserFactoryMap* s_factory_list;
 
 // OXT-Beyond: a JSON array as a list, with the values CEF gives a
 // javascriptHandler's parameters (libbrowser_json.cpp)
+// (Where it is no list that JSON has, or there is no memory for it: that is told)
 bool OXTBrowserListCreateFromJSON(const char *p_json, OXTBrowserListRef &r_list);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -126,6 +127,18 @@ bool OXTBrowserAddRunloopAction(OXTBrowserRunloopCallback p_callback, void *p_co
 void OXTBrowserRemoveRunloopAction(OXTBrowserRunloopCallback p_callback, void *p_context);
 bool OXTBrowserRunloopWait();
 void OXTBrowserRunloopBreakWait();
+
+// Something a browser has for a script is left out, because there is no memory for it: the script
+// gets an error once its statement is over (engine/src/nomemory.h). Any thread may call this.
+void OXTBrowserTellNoMemory(void);
+
+// For a step that can fail for no other reason
+inline bool OXTBrowserOrTellNoMemory(bool p_is_done)
+{
+	if (!p_is_done)
+		OXTBrowserTellNoMemory();
+	return p_is_done;
+}
 
 bool OXTBrowserMemoryAllocate(size_t p_size, void *&r_mem);
 bool OXTBrowserMemoryReallocate(void *p_mem, size_t p_new_size, void *& r_new_mem);
@@ -185,6 +198,58 @@ inline void OXTBrowserMemoryClear(T &p_struct)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// What has an owner goes with it
+
+inline void OXTBrowserGiveBack(char *p_string) { OXTCStringFree(p_string); }
+inline void OXTBrowserGiveBack(OXTBrowserListRef p_list) { OXTBrowserListRelease(p_list); }
+inline void OXTBrowserGiveBack(OXTBrowserDictionaryRef p_dict) { OXTBrowserDictionaryRelease(p_dict); }
+inline void OXTBrowserGiveBack(OXTBrowserRefCounted *p_object) { p_object->Release(); }
+
+// & is for a function that makes one, * is the one there is (nil if there is none), and Take
+// hands it on
+template <class T>
+class OXTBrowserAuto
+{
+public:
+	OXTBrowserAuto(void) : m_value(nil) {}
+	~OXTBrowserAuto(void) { Clear(); }
+
+	OXTBrowserAuto(const OXTBrowserAuto &) = delete;
+	OXTBrowserAuto &operator = (const OXTBrowserAuto &) = delete;
+
+	T &operator & (void)
+	{
+		Clear();
+		return m_value;
+	}
+
+	T operator * (void) const { return m_value; }
+	T operator -> (void) const { return m_value; }
+
+	T Take(void)
+	{
+		T t_value;
+		t_value = m_value;
+		m_value = nil;
+		return t_value;
+	}
+
+	void Clear(void)
+	{
+		if (m_value != nil)
+			OXTBrowserGiveBack(m_value);
+		m_value = nil;
+	}
+
+private:
+	T m_value;
+};
+
+typedef OXTBrowserAuto<char *> OXTBrowserAutoString;
+typedef OXTBrowserAuto<OXTBrowserListRef> OXTBrowserAutoList;
+typedef OXTBrowserAuto<OXTBrowserDictionaryRef> OXTBrowserAutoDictionary;
+
+////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -204,6 +269,16 @@ struct OXTBrowserValue
 
 void OXTBrowserValueClear(OXTBrowserValue &p_value);
 bool OXTBrowserValueCopy(const OXTBrowserValue &p_src, OXTBrowserValue &r_dst);
+
+// A value that goes with its owner
+struct OXTBrowserAutoValue : public OXTBrowserValue
+{
+	OXTBrowserAutoValue(void) { type = kOXTBrowserValueTypeNone; }
+	~OXTBrowserAutoValue(void) { OXTBrowserValueClear(*this); }
+
+	OXTBrowserAutoValue(const OXTBrowserAutoValue &) = delete;
+	OXTBrowserAutoValue &operator = (const OXTBrowserAutoValue &) = delete;
+};
 
 bool OXTBrowserValueSetBoolean(OXTBrowserValue &self, bool p_value);
 bool OXTBrowserValueGetBoolean(OXTBrowserValue &self, bool &r_value);

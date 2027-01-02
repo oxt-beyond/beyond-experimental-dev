@@ -1273,42 +1273,6 @@ Boolean OXTCard::del(bool p_check_flag)
     return OXTObject::del(p_check_flag);
 }
 
-struct UpdateDataIdsVisitor: public OXTObjectVisitor
-{
-	unsigned int card_id;
-
-	UpdateDataIdsVisitor(unsigned int p_card_id)
-		: card_id(p_card_id)
-	{
-	}
-
-	bool OnField(OXTField *p_field)
-	{
-		if (!p_field -> getflag(F_SHARED_TEXT))
-		{
-			OXTCdata *t_data;
-			t_data = p_field -> getcarddata(0);
-			if (t_data != NULL)
-				t_data -> setid(card_id);
-		}
-
-		return true;
-	}
-
-	bool OnButton(OXTButton *p_button)
-	{
-		if (!p_button -> getflag(F_SHARED_HILITE))
-		{
-			OXTCdata *t_data;
-			t_data = p_button -> getdata(0, False);
-			if (t_data != NULL)
-				t_data -> setid(card_id);
-		}
-
-		return true;
-	}
-};
-
 void OXTCard::paste(void)
 {
 	OXTStackHandle t_stack = OXTDefaultStackGet() -> GetHandle();
@@ -1325,8 +1289,7 @@ void OXTCard::paste(void)
 
 	// Now we have a new id, make sure we update the ids of all attached non-shared
 	// data.
-	UpdateDataIdsVisitor t_visitor(obj_id);
-	visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor);	
+	OXTCdataSetCardOfCopy(this, obj_id);
 
 	setparent(t_stack);
 	if (objptrs != NULL)
@@ -1364,30 +1327,10 @@ Exec_stat OXTCard::handle(Handler_type htype, OXTNameRef mess, OXTParameter *par
 	{
 		if (objptrs != NULL && (stat == ES_NOT_HANDLED || stat == ES_PASS))
 		{
-			bool t_has_passed;
-			t_has_passed = false;
-			
-			OXTObjptr *tptr = objptrs->prev();
-			do
-			{
-				// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-				OXTGroup *optr = tptr->getrefasgroup();
-				// MW-2011-08-08: [[ Groups ]] Use 'isbackground()' rather than !F_GROUP_ONLY.
-				if (optr != pass_from && optr != nil && optr -> isbackground())
-				{
-					stat = optr->handle(htype, mess, params, nil);
-					if (stat == ES_PASS)
-						t_has_passed = true;
-				}
-				tptr = tptr->prev();
-			}
-			while (tptr != objptrs->prev() && (stat == ES_PASS || stat == ES_NOT_HANDLED));
+			stat = handleinbackgrounds(htype, mess, params, pass_from, nullptr, stat);
 
 			if (!opened)
 				clear();
-				
-			if (t_has_passed)
-				stat = ES_PASS;
 		}
 
 		if (parent && (stat == ES_PASS || stat == ES_NOT_HANDLED))
@@ -1424,29 +1367,10 @@ Exec_stat OXTCard::handledynamic(Handler_type htype, OXTNameRef mess, OXTParamet
 	t_card_passed = stat == ES_PASS;
 	if (objptrs != NULL && (stat == ES_NOT_HANDLED || stat == ES_PASS))
 	{
-		bool t_has_passed;
-		t_has_passed = false;
-
-		OXTObjptr *tptr = objptrs->prev();
-		do
-		{
-			OXTGroup *optr = tptr->getrefasgroup();
-			if (optr != nil && optr -> isbackground() &&
-				(p_static_card == nil || p_static_card -> getobjptrforcontrol(optr) == nil))
-			{
-				stat = optr->handle(htype, mess, params, nil);
-				if (stat == ES_PASS)
-					t_has_passed = true;
-			}
-			tptr = tptr->prev();
-		}
-		while (tptr != objptrs->prev() && (stat == ES_PASS || stat == ES_NOT_HANDLED));
+		stat = handleinbackgrounds(htype, mess, params, nullptr, p_static_card, stat);
 
 		if (!opened)
 			clear();
-
-		if (t_has_passed)
-			stat = ES_PASS;
 	}
 
 	if (t_card_passed && stat == ES_NOT_HANDLED)
@@ -1601,6 +1525,14 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
     {
         p_parent = OXTDefaultStackGet();
     }
+	// OXT-Beyond: a new card comes among the cards of the stack, and not beside the one that is
+	// there while a group is edited. (Who wants the new card ends the editing with its messages;
+	// a handler of these may have begun another one)
+	if (attach && p_parent->isediting())
+	{
+		OXTMessagesLocked t_locked;
+		p_parent->leaveedit();
+	}
 	newcptr->parent = p_parent;
 	Boolean diffstack = getstack() != OXTDefaultStackGet();
 	if (controls)
@@ -1612,6 +1544,8 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 			OXTObjptr *optr = objptrs;
 			do
 			{
+				OXTAssert(newoptr != NULL);
+
 				// MW-2011-08-09: [[ Groups ]] If a group is shared then it needs
 				//   special handling.
 				if (optr->getref()->gettype() == CT_GROUP && static_cast<OXTGroup *>(optr -> getref()) -> isshared())
@@ -1687,6 +1621,50 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 	if (objptrs != NULL && !opened && !isdeleted())
 		clear();
 	return newcptr;
+}
+
+size_t OXTCard::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTObject::getsizeofcopy(x_largest);
+	if (objptrs != NULL)
+	{
+		// (A shared group is on the copy too, if that is in the same stack)
+		bool t_is_for_another_stack = getstack() != OXTDefaultStackGet();
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control == NULL)
+				t_size += sizeof(OXTObjptr) + 16;
+			else if (t_control->gettype() == CT_GROUP && static_cast<OXTGroup *>(t_control)->isshared() && !t_is_for_another_stack)
+				t_size += sizeof(OXTObjptr) + 16 + t_control->getsizeofcarddata(obj_id, x_largest);
+			else
+				t_size += t_control->getsizeofcopy(x_largest);
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
+}
+
+size_t OXTCard::getsizeofdata(size_t& r_places, size_t& x_largest)
+{
+	size_t t_size = 0;
+	r_places = 0;
+	if (objptrs != NULL)
+	{
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control != NULL)
+				t_size += t_control->getsizeofcarddata(obj_id, x_largest);
+			r_places += 1;
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
 }
 
 void OXTCard::clonedata(OXTCard *source)
@@ -2031,6 +2009,8 @@ static OXTGroup *findgroup(OXTControl *p_control, uint4 p_id)
 
 void OXTCard::restorecontrol(OXTControl *p_control, uint2 p_layer, uint4 p_group)
 {
+	OXTAssert(p_control != nullptr);
+
 	// The one that was before it, and what that is in
 	OXTControl *t_previous = nullptr;
 	OXTObjptr *t_previous_ptr = nullptr;
@@ -2202,7 +2182,7 @@ OXTImage *OXTCard::createimage()
 Boolean OXTCard::removecontrol(OXTControl *cptr, Boolean needredraw, Boolean cf)
 {
 	removedcontrol = NULL;
-	if (objptrs == NULL)
+	if (objptrs == NULL || cptr == NULL)
 		return False;
 
 	OXTStack *t_stack;
@@ -2264,6 +2244,13 @@ bool OXTCard::dropcontrol(OXTControl *p_control)
 	return true;
 }
 
+// The texts that fields have for each card, and the hilites that buttons have for it, are kept
+// by the card's id.
+void OXTCard::idchanges(uint4 p_new_id)
+{
+	OXTCdataSetCard(getstack(), obj_id, p_new_id);
+}
+
 void OXTCard::erasefocus(OXTObject *p_object)
 {
 	OXTObjptr *optr = objptrs;
@@ -2291,6 +2278,7 @@ void OXTCard::removeshared(OXTControl *p_control)
 OXTObjptr *OXTCard::newcontrol(OXTControl *cptr, Boolean needredraw)
 {
 	removeshared(cptr);
+	OXTObject *t_old_parent = cptr->getparent();
 	cptr->setparent(this);
 
 	OXTObjptr *newptr = new (nothrow) OXTObjptr;
@@ -2307,6 +2295,11 @@ OXTObjptr *OXTCard::newcontrol(OXTControl *cptr, Boolean needredraw)
 
 	if (opened)
 		cptr->open();
+	else if (cptr->getopened() && t_old_parent != nil && t_old_parent->gettype() == CT_CARD &&
+	         t_old_parent->getopened() && static_cast<OXTCard *>(t_old_parent)->checkid(cptr->getid()))
+		// OXT-Beyond: a group that the open card shows, too, stays that card's. What its controls
+		//   don't handle went to this one until the stack changed cards
+		cptr->setparent(t_old_parent);
 	
 	return newptr;
 }
@@ -2423,12 +2416,14 @@ OXTRectangle OXTCard::computecrect()
 		OXTObjptr *optr = objptrs;
 		do
 		{
-			if (optr->getref()->isvisible())
+			// (A card that is not open can have a place for a group that is not there any more)
+			OXTControl *t_control = optr->getref();
+			if (t_control != NULL && t_control->isvisible())
 			{
 				if (minrect.width == 0)
-					minrect = optr->getref()->getrect();
+					minrect = t_control->getrect();
 				else
-					minrect = OXTU_union_rect(optr->getref()->getrect(), minrect);
+					minrect = OXTU_union_rect(t_control->getrect(), minrect);
 			}
 			optr = optr->next();
 		}
@@ -2615,10 +2610,18 @@ void OXTCard::drawbackground(OXTContext *p_context, const OXTRectangle &p_dirty)
 	bool t_opaque;
 	t_opaque = getforecolor(DI_BACK, False, t_hilite, color, t_pattern, x, y, p_context -> gettype(), this) || OXTPatternIsOpaque(t_pattern);
 	
+	// OXT-Beyond: a pattern whose image is missing isn't drawn, and no color comes with it. So
+	// the background is the stack's then, and that of a stack is the color that it has without
+	// its pattern. (The color was one that nothing had set, and could be another one each time.)
+	bool t_missing;
+	t_missing = !t_opaque && t_pattern == nil;
+	
 	// If the card background is a pattern with transparency, then draw the stack background first
 	if (!t_opaque)
 	{
 		t_opaque = parent->getforecolor(DI_BACK, False, t_hilite, color, t_stack_pattern, t_stack_x, t_stack_y, p_context -> gettype(), parent) || OXTPatternIsOpaque(t_stack_pattern);
+		if (!t_opaque && t_stack_pattern == nil)
+			t_opaque = parent->getforecolor(DI_BACK, False, t_hilite, color, t_stack_pattern, t_stack_x, t_stack_y, p_context -> gettype(), parent, false, true) || OXTPatternIsOpaque(t_stack_pattern);
 		
 		// And if the stack background is a pattern with transparency, then fill with black first
 		if (!t_opaque)
@@ -2638,6 +2641,9 @@ void OXTCard::drawbackground(OXTContext *p_context, const OXTRectangle &p_dirty)
 		
 		p_context->fillrect(p_dirty);
 	}
+	
+	if (t_missing)
+		return;
 	
 	if (t_pattern != nil)
 		p_context->setfillstyle(FillTiled, t_pattern, x, y);

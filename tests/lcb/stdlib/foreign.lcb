@@ -55,6 +55,46 @@ public handler TestZStringUTF16()
 	MCUnitTestHandlerThrows(TestZStringUTF16_Null, "ZStringUTF16 (nulls)")
 end handler
 
+-- Two values of a C string type with the same text are equal, and have the same
+-- hash. (They are kept as Pointers here, as they would be made Strings of.)
+foreign handler OXTNativeCStringTypeInfo() returns Pointer binds to "<builtin>"
+foreign handler OXTWStringTypeInfo() returns Pointer binds to "<builtin>"
+foreign handler OXTUTF8StringTypeInfo() returns Pointer binds to "<builtin>"
+foreign handler OXTForeignValueExport(in pType as Pointer, in pText as String, out rValue as Pointer) returns CBool binds to "<builtin>"
+foreign handler OXTValueIsEqualTo(in pLeft as Pointer, in pRight as Pointer) returns CBool binds to "<builtin>"
+foreign handler OXTValueHash(in pValue as Pointer) returns UIntPtr binds to "<builtin>"
+foreign handler OXTValueRelease(in pValue as Pointer) returns nothing binds to "<builtin>"
+
+handler TestZStringsAreCompared_OfType(in pName as String, in pType as Pointer)
+	variable tValue as Pointer
+	variable tSame as Pointer
+	variable tOther as Pointer
+	variable tLonger as Pointer
+	unsafe
+		get OXTForeignValueExport(pType, "a text with many letters", tValue)
+		get OXTForeignValueExport(pType, "a text with many letters", tSame)
+		get OXTForeignValueExport(pType, "a text with more letters", tOther)
+		get OXTForeignValueExport(pType, "a text with many letters in it", tLonger)
+		test pName & " (equal)" when OXTValueIsEqualTo(tValue, tSame)
+		test pName & " (same hash)" when OXTValueHash(tValue) is OXTValueHash(tSame)
+		test pName & " (not equal)" when not OXTValueIsEqualTo(tValue, tOther)
+		test pName & " (longer)" when not OXTValueIsEqualTo(tValue, tLonger)
+		test pName & " (shorter)" when not OXTValueIsEqualTo(tLonger, tValue)
+		OXTValueRelease(tValue)
+		OXTValueRelease(tSame)
+		OXTValueRelease(tOther)
+		OXTValueRelease(tLonger)
+	end unsafe
+end handler
+
+public handler TestZStringsAreCompared()
+	unsafe
+		TestZStringsAreCompared_OfType("ZStringNative", OXTNativeCStringTypeInfo())
+		TestZStringsAreCompared_OfType("ZStringUTF16", OXTWStringTypeInfo())
+		TestZStringsAreCompared_OfType("ZStringUTF8", OXTUTF8StringTypeInfo())
+	end unsafe
+end handler
+
 ----------
 
 private foreign handler printf_int(in pFormat as ZStringNative, in pValue as LCInt) returns nothing binds to "printf"

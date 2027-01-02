@@ -36,6 +36,7 @@ struct OXTInputState
 	int2 click_x = 0;
 	int2 click_y = 0;
 	bool triple_click = false;
+	uint32_t script_click = 0;
 
 	uint2 buttons = 0;
 	uint2 modifiers = 0;
@@ -113,6 +114,23 @@ bool OXTInputIsTripleClick(void)
 void OXTInputSetTripleClick(bool p_triple)
 {
 	s_input . triple_click = p_triple;
+}
+
+uint32_t OXTInputGetScriptClick(void)
+{
+	return s_input . script_click;
+}
+
+OXTInputPress::OXTInputPress(OXTInputPresser p_presser)
+	: m_outer_click(s_input . script_click)
+{
+	static uint32_t s_script_clicks = 0;
+	s_input . script_click = p_presser == kOXTInputPresserScript ? ++s_script_clicks : 0;
+}
+
+OXTInputPress::~OXTInputPress(void)
+{
+	s_input . script_click = m_outer_click;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

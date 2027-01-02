@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objptr.h"
 #include "stack.h"
 #include "util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -130,8 +131,25 @@ void OXTCard::clean()
 	while (check || tptr != objptrs);
 }
 
+void OXTCard::ensureids()
+{
+	if (objptrs == NULL)
+		return;
+	OXTObjptr *t_objptr = objptrs;
+	do
+	{
+		OXTControl *t_control = t_objptr->getref();
+		if (t_control != NULL)
+			t_control->ensureids();
+		t_objptr = t_objptr->next();
+	}
+	while (t_objptr != objptrs);
+}
+
 void OXTCard::clear()
 {
+	if (objptrs == NULL)
+		return;
 	OXTObjptr *tptr = objptrs;
 	do
 	{
@@ -237,12 +255,13 @@ OXTControl *OXTCard::getnumberedchild(integer_t p_number, Chunk_term p_obj_type,
 	if (p_obj_type <= CT_CARD)
 		return NULL;
 	
+	// (This may let the first place go, so it is before a look at it)
+	if (!opened)
+		clean();
+	
 	OXTObjptr *t_optr = objptrs;
 	if (t_optr == NULL)
 		return NULL;
-	
-	if (!opened)
-		clean();
 	
 	if (p_obj_type != CT_LAYER && p_obj_type != CT_MENU && p_parent_type == CT_UNDEFINED
 	        && getstack()->hcaddress())
@@ -437,6 +456,9 @@ OXTControl *OXTCard::getchild(Chunk_term etype, OXTStringRef p_expression,
 		}
 		else
 		{
+			OXTNewAutoNameRef t_name;
+			if (!OXTOrTellScript(OXTNameCreate(p_expression, &t_name)))
+				return NULL;
 			do
 			{
 				OXTControl *foundobj = NULL;
@@ -449,8 +471,6 @@ OXTControl *OXTCard::getchild(Chunk_term etype, OXTStringRef p_expression,
 				{
 					if (!optr->getref()->getopened())
 						optr->getref()->setparent(this);
-					OXTNewAutoNameRef t_name;
-					/* UNCHECKED */ OXTNameCreate(p_expression, &t_name);
 					foundobj = optr->getref()->findname(otype, *t_name);
 				}
 				if (foundobj != NULL)

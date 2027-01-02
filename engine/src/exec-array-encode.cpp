@@ -44,7 +44,11 @@ void OXTInterfaceStackFileVersionParse(OXTExecContext& ctxt, OXTStringRef p_inpu
 	uint4 count;
 	// MW-2006-03-24: This should be snscanf - except it doesn't exist on BSD!!
 	char *t_version;
-	/* UNCHECKED */ OXTStringConvertToCString(p_input, t_version);
+	if (!OXTStringConvertToCString(p_input, t_version))
+	{
+		ctxt . Throw();
+		return;
+	}
     count = sscanf(t_version, "%d.%d.%d", &major, &minor, &revision);
     OXTMemoryDeleteArray(t_version);
 	

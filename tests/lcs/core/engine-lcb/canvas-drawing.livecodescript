@@ -571,15 +571,19 @@ end TestCanvasEffectsOnly
 on TestCanvasTextBounds
    -- (with -ui the engine has no fonts)
    TestSkipIfNot "ui"
-   local tBounds, tLayout, tImage
+   local tBounds, tLayout, tImage, tBeyond
    put CanvasTextBounds("Words", "Helvetica", 20) into tBounds
    put ItemsOf(tBounds[1]) into tLayout
    TestAssert "a text starts at 0 and goes up from its line", \
          item 1 of tLayout is 0 and item 2 of tLayout < -10 and item 3 of tLayout > 20 and item 4 of tLayout > 0
    TestAssertIs "a text has the same bounds on a canvas that has its font", ItemsOf(tBounds[2]), tLayout
    put ItemsOf(tBounds[3]) into tImage
-   TestAssert "what is drawn of a text is inside its bounds", \
-         item 2 of tImage >= item 2 of tLayout and item 4 of tImage <= item 4 of tLayout and item 3 of tImage > 20
+   TestDiagnostic "the bounds are" && tLayout & ", what is drawn is" && tImage
+   -- (Windows gives the places of whole pixels, which can begin or end a part of one beyond)
+   if the platform is "Win32" then put 1 into tBeyond
+   else put 0 into tBeyond
+   TestAssert "what is drawn of a text is inside its bounds:" && tImage && "in" && tLayout, \
+         item 2 of tImage >= item 2 of tLayout - tBeyond and item 4 of tImage <= item 4 of tLayout + tBeyond and item 3 of tImage > 20
    TestAssertIs "what is drawn is the same on a canvas that has the font", ItemsOf(tBounds[4]), tImage
    TestAssertIs "a text that is measured has its bounds", ItemsOf(tBounds[5]), tLayout
 end TestCanvasTextBounds
@@ -722,6 +726,48 @@ on TestCanvasLettersOfHugeSize
    put MostMemory() into tAfter
    TestAssert "no memory for what does not show:" && tBefore && tAfter, tAfter - tBefore < 100000
 end TestCanvasLettersOfHugeSize
+
+-- And letters that are pictures, as emoji are: the edges of a very wide one are where no integer
+-- reaches
+on TestCanvasPicturesOfHugeSize
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tFile, tScale
+   put TestGetEngineRepositoryPath() & "/tools/ci/tests/thirdparty/fonts/oxt-tiny-colour.ttf.fixture" into tFile
+   start using font file tFile
+   repeat for each item tScale in "1,1000,1e6"
+      -- (a square that is red where the line begins that letters stand on)
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, 1, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as wide is where it begins", PixelAt(52, 41), kRed
+      TestAssertIs "and not before that", PixelAt(48, 41), kNone
+   end repeat
+   repeat for each item tScale in "1000,1e6,1e9,1e12,1e20"
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, 1, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as wide", the number of bytes of sPixels, 100 * 80 * 4
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, tScale, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as large", the number of bytes of sPixels, 100 * 80 * 4
+   end repeat
+   stop using font file tFile
+end TestCanvasPicturesOfHugeSize
+
+-- And long lines of them, and lines that begin far away: the numbers for where a letter is, and
+-- where a gradient begins, have room for that
+on TestCanvasLongLinesOfHugeLetters
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tCount, tText
+   repeat for each item tCount in "80,130,190"
+      put empty into tText
+      repeat tCount times
+         put "L" after tText
+      end repeat
+      DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 60000), ListOf("text", tText, ListOf(0,0))
+      TestAssertIs "a line of" && tCount && "letters", the number of bytes of sPixels, 100 * 80 * 4
+   end repeat
+   DrawLarge ListOf("clip", ListOf(10,0,90,80)), ListOf("transform", ListOf(1e8, 0, 0, 1, -3e9, 40)), ListOf("gradient", "linear", ListOf(0,0), ListOf(20,0), ListOf(0,20), RedToBlue()), \
+         ListOf("font", "Helvetica", 24), ListOf("text", "LLLL", ListOf(0,0))
+   TestAssertIs "a line that begins far away", the number of bytes of sPixels, 100 * 80 * 4
+end TestCanvasLongLinesOfHugeLetters
 
 -- The most memory that the engine has had, in KB
 private function MostMemory

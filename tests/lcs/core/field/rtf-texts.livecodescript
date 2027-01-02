@@ -41,7 +41,6 @@ on TestRtfTexts
    put "{\rtf1\ansi{\fonttbl{\f0\fcharset0 Arial;}{\f1\fcharset0 Courier;}{\f2\fcharset161 Verdana;}{\f3\fcharset77 Georgia;}" & \
          "{\f4\fcharset204 Times New Roman;}{\f6\fcharset254 Courier New;}}{\colortbl;\red255\green0\blue0;\red0\green128\blue255;}" into tHead
    repeat for each line tLine in url ("file:" & tFile)
-      if tLine begins with "# Other code pages" and the platform is "android" then exit repeat
       if tLine is empty or tLine begins with "#" then next repeat
       put offset(" = ", tLine) into tAt
       put char 1 to tAt - 1 of tLine into tText

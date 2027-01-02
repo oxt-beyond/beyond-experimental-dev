@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 package com.runrev.android;
 
 import android.util.Log;
@@ -54,7 +58,7 @@ Log.i("revandroid", "CT showCalendarEvent: " + p_calendar_event_id);
 Log.i("revandroid", "CT createCalendarEvent");
         Intent t_create_intent = new Intent(Intent.ACTION_EDIT);  
         t_create_intent.setType("vnd.android.cursor.item/event");
-        m_activity.startActivityForResult(t_create_intent, CREATE_CALENDAR_RESULT);
+        m_engine.startActivityOrCancel(t_create_intent, CREATE_CALENDAR_RESULT);
     }
     
     public void updateCalendarEvent(String p_new_calendar_event_data)

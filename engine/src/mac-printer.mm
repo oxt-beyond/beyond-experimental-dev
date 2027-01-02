@@ -63,7 +63,7 @@ struct OXTMacPlatformPrintDialogNest
 	OXTMacPlatformPrintDialogNest *t_nest;
 	t_nest = (OXTMacPlatformPrintDialogNest *)contextInfo;
 	
-	if (returnCode == NSOKButton)
+	if (returnCode == NSModalResponseOK)
 		t_nest -> result = kOXTPlatformPrintDialogResultSuccess;
 	else
 		t_nest -> result = kOXTPlatformPrintDialogResultCancel;
@@ -144,7 +144,7 @@ static void OXTPlatformBeginPrintDialog(OXTPlatformWindowRef p_owner, void *p_se
 		s_print_dialog_delegate = [[OXTPrintDialogDelegate alloc] init];
 	
 	OXTMacPlatformPrintDialogNest *t_nest;
-	/* UNCHECKED */ OXTMemoryNew(t_nest);
+	OXTMust(OXTMemoryNew(t_nest));
     
     t_nest -> info = t_info;
     t_nest -> session = p_session;
@@ -159,7 +159,7 @@ static void OXTPlatformBeginPrintDialog(OXTPlatformWindowRef p_owner, void *p_se
 	{
 		t_nest -> owner = nil;
 		
-		if ([p_dialog runModalWithPrintInfo: t_info] == NSOKButton)
+		if ([p_dialog runModalWithPrintInfo: t_info] == NSModalResponseOK)
 			t_nest -> result = kOXTPlatformPrintDialogResultSuccess;
 		else
 			t_nest -> result = kOXTPlatformPrintDialogResultCancel;
