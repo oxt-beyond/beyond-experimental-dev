@@ -282,7 +282,9 @@ bool OXTScreenDC::HandleMouseMove(const MSG& p_message)
 	// OXT-Beyond: the same place in another window is another place. And one that has waited for its turn was
 	//   news when it came: the engine knows since then where the mouse is, but nothing that is there does.
 	//   (What was under the mouse did not know of it then until it moved by a pixel: inherited from LiveCode.)
-	if (m_event.live && t_old_mouseloc.x == t_mouseloc.x && t_old_mouseloc.y == t_mouseloc.y
+	//   While a button is down it stays as it was: where a script has looked at the mouse itself meanwhile, the
+	//   object that was pressed gets mouseUp wherever the button came up, and not mouseRelease.
+	if ((m_event.live || OXTInputGetButtons() != 0) && t_old_mouseloc.x == t_mouseloc.x && t_old_mouseloc.y == t_mouseloc.y
 	        && (t_in_title_bar || p_message.hwnd == m_mouse.window))
 		return !t_in_title_bar;
 

@@ -571,7 +571,7 @@ end TestCanvasEffectsOnly
 on TestCanvasTextBounds
    -- (with -ui the engine has no fonts)
    TestSkipIfNot "ui"
-   local tBounds, tLayout, tImage
+   local tBounds, tLayout, tImage, tBeyond
    put CanvasTextBounds("Words", "Helvetica", 20) into tBounds
    put ItemsOf(tBounds[1]) into tLayout
    TestAssert "a text starts at 0 and goes up from its line", \
@@ -579,8 +579,11 @@ on TestCanvasTextBounds
    TestAssertIs "a text has the same bounds on a canvas that has its font", ItemsOf(tBounds[2]), tLayout
    put ItemsOf(tBounds[3]) into tImage
    TestDiagnostic "the bounds are" && tLayout & ", what is drawn is" && tImage
-   TestAssert "what is drawn of a text is inside its bounds", \
-         item 2 of tImage >= item 2 of tLayout and item 4 of tImage <= item 4 of tLayout and item 3 of tImage > 20
+   -- (Windows gives the places of whole pixels, which can begin or end a part of one beyond)
+   if the platform is "Win32" then put 1 into tBeyond
+   else put 0 into tBeyond
+   TestAssert "what is drawn of a text is inside its bounds:" && tImage && "in" && tLayout, \
+         item 2 of tImage >= item 2 of tLayout - tBeyond and item 4 of tImage <= item 4 of tLayout + tBeyond and item 3 of tImage > 20
    TestAssertIs "what is drawn is the same on a canvas that has the font", ItemsOf(tBounds[4]), tImage
    TestAssertIs "a text that is measured has its bounds", ItemsOf(tBounds[5]), tLayout
 end TestCanvasTextBounds

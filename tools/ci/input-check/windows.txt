@@ -983,6 +983,7 @@ two windows
   focusOut() card
   mouseLeave() card at 480,50, clicked at 300,250
   mouseEnter() card id 1002 at 60,50, clicked at 300,250
+  mouseMove(60,50) card id 1002 at 60,50, clicked at 300,250
   mouseMove(60,50) card id 1002 at 60,50, down
   focusOut() card id 1002
   mouseDown(1) card id 1002 at 60,50, down
@@ -994,6 +995,7 @@ two windows
   keyUp(a) card id 1002
   mouseLeave() card id 1002 at -120,250, clicked at 60,50
   mouseEnter() card at 300,250, clicked at 60,50
+  mouseMove(300,250) card at 300,250, clicked at 60,50
   suspendStack() card id 1002
   focusOut() card id 1002
   resumeStack() card

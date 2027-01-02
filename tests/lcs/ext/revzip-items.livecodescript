@@ -181,6 +181,8 @@ end TestRefusals
 local sTold, sOldDefaultStack
 
 on revZipItemsProgress pArchive, pItem, pWhat, pDone, pOf, pAllDone, pAllOf
+   -- (on Windows the path is told with that system's own sign between the folders)
+   if the platform is "Win32" then replace "\" with "/" in pArchive
    -- (each item has a message as it begins)
    if pDone is 0 and sTold[pItem] is empty then
       put the paramCount && pWhat && pAllOf && pArchive into sTold[pItem]

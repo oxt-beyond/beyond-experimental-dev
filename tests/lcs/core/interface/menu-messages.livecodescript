@@ -214,8 +214,9 @@ private command _TestCases pMenus
          if tMenu begins with "popup" then set the screenMouseLoc to globalLoc("90,70")
          else set the screenMouseLoc to globalLoc("50,90")
          wait 50 milliseconds with messages
-         -- (Linux says at once which item is under it then, and the keys go there)
-         if the platform is "Linux" then replace "item1" with "item2" in tDone
+         -- (Linux says at once which item is under it then, and Windows when the click is
+         -- through: the keys go there)
+         if the platform is among the items of "Linux,Win32" then replace "item1" with "item2" in tDone
       end if
       put empty into gMenuMessages
       click at 60,40

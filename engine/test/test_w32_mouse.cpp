@@ -23,6 +23,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "engine_with_objects.h"
 
+#include "clipboard.h"
 #include "inputstate.h"
 
 #include "w32dc.h"
@@ -52,6 +53,8 @@ protected:
 	void SetUp() override
 	{
 		EngineWithObjects::SetUp();
+		// (a button that goes down empties what a drag would take along)
+		OXTClipboard::OpenSystemClipboards();
 		delete OXTscreen;
 		m_screen = new OXTScreenDC;
 		OXTScreenReplace(m_screen);
@@ -69,6 +72,7 @@ protected:
 		for (HWND t_window : m_windows)
 			DestroyWindow(t_window);
 		OXTInputInitialize();
+		OXTClipboard::CloseSystemClipboards();
 		EngineWithObjects::TearDown();
 	}
 
@@ -202,6 +206,18 @@ TEST_F(MouseOnWindows, MovesOnceWhileAScriptRuns)
 	EXPECT_FALSE(move(m_windows[0], 50, 60, true, false));
 	EXPECT_TRUE(move(m_windows[0], 50, 60, false, true));
 	EXPECT_FALSE(move(m_windows[0], 50, 60));
+}
+
+// One that has waited while a button was down tells nobody: what was pressed gets mouseUp then, wherever
+// the button comes up, as it always did
+TEST_F(MouseOnWindows, MovesNothingThatIsPressedOnceAScriptHasRun)
+{
+	EXPECT_TRUE(move(m_windows[0], 30, 40));
+	EXPECT_FALSE(move(m_windows[0], 50, 60, true, false));
+	OXTInputAddButtons(1);
+	EXPECT_FALSE(move(m_windows[0], 50, 60, false, true));
+	OXTInputRemoveButtons(1);
+	expect_mouse(50, 60);
 }
 
 #endif
