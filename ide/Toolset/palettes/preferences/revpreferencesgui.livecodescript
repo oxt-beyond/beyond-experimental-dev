@@ -41,6 +41,10 @@ alias "rev*" for "oxt*"
 
 on preOpenStack
    oxtIDEUseKit the long id of me, "revSettingsKit"
+   -- (the IDE starts without the grid, and takes the setting when a menu is
+   -- opened. This window did too before it was made anew: the switch says
+   -- what is so, and the first click on it changes something)
+   set the grid to oxtIDEGetPreference("cGrid") is true
    set the label of me to "Preferences"
    skTake pwAsk("psSettings"), oxtIDEGetPreference("cPreferencesSection")
    tkOpen oxtIDEGetPaletteRectPreference(the short name of me), kWidth, kHeight, kMinWidth, max(kMinHeight, skLeastHeight())

@@ -2,3 +2,4 @@
 - Standalone Settings has switches for what only a script could set before: an Android adaptive and themed icon, the kinds of documents an Android app opens, and addresses without https (oxt-beyond/beyond-experimental-dev#110)
 - The standalone builder's progress, its warnings and its question about an inclusion are new windows that follow the light and dark look (oxt-beyond/beyond-experimental-dev#110)
 - Standalone Settings no longer offers a password for a stack: the Community engine cannot encrypt stacks, and the box gave an error (oxt-beyond/beyond-experimental-dev#110)
+- Preferences: the Grid switch shows what is so when the window opens, also when the IDE has just started (oxt-beyond/beyond-experimental-dev#110)

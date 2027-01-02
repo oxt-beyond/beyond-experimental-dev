@@ -320,6 +320,22 @@ on TestThePagesByTheirClassicNames
    __AssertSame "one that there is not changes nothing", __Kit("skSection"), "trouble"
 end TestThePagesByTheirClassicNames
 
+-- The IDE starts without the grid, whatever the setting is. The switch showed
+-- the setting, and the first click on it did nothing
+on TestTheGridIsAsItsSwitchSays
+   local tOn
+   repeat for each item tOn in "true,false"
+      close stack kWindow
+      oxtIDESetPreference "cGrid", tOn
+      set the grid to not tOn
+      __Open
+      __Say "skGo", "appearance"
+      __Settle
+      TestAssert "the switch:" && tOn, the hilite of button "grid" of stack kWindow is tOn
+      TestAssert "and the grid:" && tOn, the grid is tOn
+   end repeat
+end TestTheGridIsAsItsSwitchSays
+
 -- The menu bar, a palette or a plugin can change a setting while this is open
 on TestASettingThatIsChangedElsewhere
    __Say "skGo", "files"
