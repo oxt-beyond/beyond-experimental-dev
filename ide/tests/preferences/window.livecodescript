@@ -39,6 +39,9 @@ on TestSetup
    keepPreferences
    oxtIDESetPreference "cPreferencesSection", "general"
    __AsItIsThen
+   -- (the window puts the grid right when it opens, which has its own test:
+   -- TestTheGridIsAsItsSwitchSays. What ran before this may have left it)
+   set the grid to oxtIDEGetPreference("cGrid") is true
    put __Kept() into sAtFirst
    __Open
 end TestSetup
