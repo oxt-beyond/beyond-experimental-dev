@@ -709,7 +709,7 @@ static bool OXTMiniZipReadCentralDir(OXTMiniZipRef self)
 		decode_struct(self -> data + t_header_offset, "ISSSSSSIIISSSSSII", &t_header);
 
 		// Check that there is room for filename, extra and comment fields
-		if (t_header_offset + t_header . filename_length + t_header . extra_length + t_header . comment_length > t_footer_offset)
+		if (t_header_offset + kZipFileHeaderSize + t_header . filename_length + t_header . extra_length + t_header . comment_length > t_footer_offset)
 			return OXTMiniZipThrow(kOXTMiniZipErrorIncompleteHeader);
 
 		// Check that offset makes sense

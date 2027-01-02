@@ -868,7 +868,9 @@ public:
 	void release(void)
 	{
 		if (m_element != nil)
+		{
 			EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(m_element));
+		}
 		m_element = nil;
 	}
 

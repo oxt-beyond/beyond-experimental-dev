@@ -226,7 +226,7 @@ TEST_F(LinuxEvents, WhatIsToBeDrawnOfAWindow)
 			return Rect({-1, -1, 0, 0});
 		OXTGIntegerRectangle t_rect = OXTGRegionGetBounds(reinterpret_cast<OXTGRegionRef>(t_region));
 		OXTRegionDestroy(t_region);
-		return Rect({t_rect.origin.x, t_rect.origin.y, t_rect.size.width, t_rect.size.height});
+		return Rect({t_rect.origin.x, t_rect.origin.y, (int)t_rect.size.width, (int)t_rect.size.height});
 	};
 
 	t_queue(GDK_EXPOSE, t_window, 100);
