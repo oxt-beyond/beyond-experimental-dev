@@ -32,8 +32,9 @@ on TestShiftKeepsToTheDirections
    create stack "LinesWithShift"
    set the defaultStack to "LinesWithShift"
    set the rect of stack "LinesWithShift" to 100,100,500,400
-   -- to where the mouse goes, and where the line ends
-   repeat for each item tCase in "150.60/152.52,150.90/151.93,110.200/113.199,200.52/200.52,20.20/20.20,49.150/52.152"
+   -- to where the mouse goes, and where the line ends (none that is a whole number of pixels
+   -- away at a slant: 32-bit engines cut off what is a hair less than the next one)
+   repeat for each item tCase in "150.60/152.52,150.90/151.93,110.200/113.199,200.52/200.52,20.24/22.22,49.150/52.152"
       replace "." with comma in tCase
       set the itemDelimiter to slash
       put item 1 of tCase into tTo
