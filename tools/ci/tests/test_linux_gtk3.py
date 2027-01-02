@@ -100,21 +100,33 @@ def headers(test, packages, required, what, *asked):
 def as_the_headers_say(test, symbols, includes, flags, compiler, *more):
     """Compares what the lines of a .stubs file ({symbol: signature}) say of
     each function with what the headers of this machine say of it, and looks
-    that the library has it. Gives what the compiler wrote."""
-    wanted = {}
+    that the library has it. Gives what the compiler wrote. One with a "?",
+    which the engine does without where the library is older, is left out where
+    the headers are older too."""
+    wanted, optional = {}, set()
     for symbol, signature in symbols.items():
         if symbol.startswith('@ '):
             symbol, signature = symbol[2:], None    # (takes any number of arguments)
         elif symbol.startswith('? '):
             symbol = symbol[2:]    # (an older library may not have it)
+            optional.add(symbol)
         wanted[symbol] = signature
-    source = SIGNATURES % ('\n'.join('#include <%s>' % name for name in includes),
-                           '\n'.join('\tshow("%s", &%s);' % (name, name) for name in sorted(wanted)))
     with tempfile.TemporaryDirectory() as work:
-        with open(os.path.join(work, 'signatures.cpp'), 'w') as f:
-            f.write(source)
-        made = subprocess.run([compiler, '-std=c++17'] + list(more) + ['-o', 'signatures', 'signatures.cpp'] + flags,
-                              cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        while True:
+            source = SIGNATURES % ('\n'.join('#include <%s>' % name for name in includes),
+                                   '\n'.join('\tshow("%s", &%s);' % (name, name) for name in sorted(wanted)))
+            with open(os.path.join(work, 'signatures.cpp'), 'w') as f:
+                f.write(source)
+            made = subprocess.run([compiler, '-std=c++17'] + list(more) + ['-o', 'signatures', 'signatures.cpp'] + flags,
+                                  cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
+                                  env=dict(os.environ, LC_ALL='C'))
+            unknown = set(re.findall(r"error: '(\w+)' was not declared|error: use of undeclared identifier '(\w+)'",
+                                     made.stdout))
+            unknown = {name for names in unknown for name in names if name} & optional & set(wanted)
+            if made.returncode == 0 or not unknown:
+                break
+            for name in unknown:
+                del wanted[name]
         test.assertEqual(made.returncode, 0, made.stdout[-6000:])
         said = subprocess.run([os.path.join(work, 'signatures')], stdout=subprocess.PIPE, check=True,
                               universal_newlines=True).stdout
@@ -296,6 +308,26 @@ class Gtk2Stubs(unittest.TestCase):
                 symbols.update(of_module)
         self.assertGreater(len(symbols), 500)
         as_the_headers_say(self, symbols, self.HEADERS, flags, compiler, '-w')
+
+
+@unittest.skipUnless(os.name != 'nt' and shutil.which('g++'), 'needs g++')
+class OlderHeaders(unittest.TestCase):
+    """A function that the headers of this machine are too old for"""
+
+    def asked(self, **symbols):
+        as_the_headers_say(self, {name.replace('q_', '? '): says for name, says in symbols.items()}, ('stdlib.h',), [],
+                           'g++', '-w')
+
+    def test_one_that_may_be_missing_is_left_out(self):
+        self.asked(atoi='(pointer) -> (integer)', q_newer_than_this='(pointer) -> (pointer)')
+
+    def test_one_that_may_be_missing_is_compared_where_it_is_there(self):
+        with self.assertRaisesRegex(AssertionError, 'atol: .*the header says'):
+            self.asked(q_atol='(pointer) -> (pointer)')
+
+    def test_one_that_must_be_there_is_an_error(self):
+        with self.assertRaisesRegex(AssertionError, 'newer_than_this'):
+            self.asked(newer_than_this='(pointer) -> (pointer)')
 
 
 # Casts that the engine has

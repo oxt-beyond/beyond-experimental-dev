@@ -21,6 +21,7 @@ the engine, and ends in the middle on purpose)."""
 import contextlib
 import io
 import os
+import posixpath
 import random
 import re
 import shutil
@@ -200,7 +201,7 @@ class Programs(unittest.TestCase):
             with self.subTest(name):
                 path = re.fullmatch(r'(ownFolder\(\) & )?"([^"]+)"', name)
                 self.assertFalse(path.group(2).startswith('/') and not path.group(1))
-                inside = os.path.normpath('/own/folder/' + path.group(2))
+                inside = posixpath.normpath('/own/folder/' + path.group(2))
                 self.assertTrue(inside.startswith('/own/folder/'), inside)
                 # (Nor does one that is moved: it is the same as seen from any other folder)
                 self.assertFalse(path.group(2).startswith('..'))
