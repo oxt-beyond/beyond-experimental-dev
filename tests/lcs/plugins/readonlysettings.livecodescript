@@ -18,7 +18,7 @@ constant kPlugin = "TestPluginSettingsPlugin"
 constant kStubs = "TestPluginSettingsStubs"
 constant kSet = "cOXTPluginSettings"
 constant kLib = "TestPluginSettingsLibrary"
-constant kHandlers = "oxtIDEPluginSettingsSaved,oxtIDEApplyPluginSettings,oxtIDESavePluginSettings,oxtIDEGetPreferenceOfSet,oxtIDESetPreferenceOfSet"
+constant kHandlers = "oxtIDELinkedFile,oxtIDEIsStackOfFile,oxtIDEPluginSettingsSaved,oxtIDEApplyPluginSettings,oxtIDESavePluginSettings,oxtIDEGetPreferenceOfSet,oxtIDESetPreferenceOfSet"
 
 local sFolder, sPath, sPrefsFound, sPrefsSet
 
