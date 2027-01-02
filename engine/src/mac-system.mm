@@ -40,6 +40,18 @@ bool OXTMacPlatformSystemStyleIsDark(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 
+OXTPlatformAutoreleasePool::OXTPlatformAutoreleasePool(void)
+	: m_pool([[NSAutoreleasePool alloc] init])
+{
+}
+
+OXTPlatformAutoreleasePool::~OXTPlatformAutoreleasePool(void)
+{
+	[(NSAutoreleasePool *)m_pool release];
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 void OXTPlatformGetSystemProperty(OXTPlatformSystemProperty p_property, OXTPlatformPropertyType p_type, void *r_value)
 {
 	// (a colour is asked for with each object that is drawn)
