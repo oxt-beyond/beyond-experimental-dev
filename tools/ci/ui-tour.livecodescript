@@ -10965,7 +10965,7 @@ end tourLookAccentPurple
 local sLookMenu
 
 on tour_look_menus
-   local tWas, tDefault, tName, tChoice, tButton, tAt, tRect, tFile, tBefore, tSeen, tFails
+   local tWas, tDefault, tName, tChoice, tButton, tAt, tRect, tFile, tBefore, tSeen, tError, tFails
    if the platform is "MacOS" then
       tourRecord "INFO look-menus: macOS's menus are the system's"
       exit tour_look_menus
@@ -11001,6 +11001,14 @@ on tour_look_menus
       oxtIDESetLookAccent tChoice
       go stack tName
       tourWait 800
+      -- (the error that tourErrorClosed tells of can come with this step's own
+      -- stack: its window was over the menu then)
+      put tourErrorClosed() into tError
+      if tError is not empty then
+         tourRecord "INFO look-menus: the error window was in front of it, and was closed:" && tError
+         if "org.openxtalk.tour.brokenlib" is not in tError then put "an error was shown:" && tError & return after tFails
+         tourWait 300
+      end if
       -- the item of a pop-up menu
       tourMoveMouse "620,440"
       tourWait 300

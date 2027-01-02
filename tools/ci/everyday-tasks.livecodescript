@@ -5102,11 +5102,13 @@ end edGuideGone
 
 constant kPrefsSwitch = "navigationArrows"
 constant kPrefsSwitchKeeps = "cNavigationArrows"
+constant kPrefsSwitchIn = "general"
 
--- (the window goes to the section that the switch is in)
+-- (the window opens at the section that was open last, in whatever run that
+-- was, so it goes to the one that the switch is in)
 function edPrefsSwitch pPrefs
    local tControl
-   dispatch "skReveal" to stack pPrefs with kPrefsSwitch
+   dispatch "skGo" to stack pPrefs with kPrefsSwitchIn, kPrefsSwitch
    edPause 150
    if there is not a button kPrefsSwitch of this card of stack pPrefs then return empty
    put the long id of button kPrefsSwitch of this card of stack pPrefs into tControl

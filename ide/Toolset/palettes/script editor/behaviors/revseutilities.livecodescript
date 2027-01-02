@@ -1651,6 +1651,9 @@ function seHandlerListHilite
 end seHandlerListHilite
 
 on pFixupMacElements
+   -- OXT-Beyond: this runs some milliseconds after the Script Editor was moved or
+   -- resized, and by then the window may be gone. That was a script error
+   if there is not a stack "revNewScriptEditor 1" then exit pFixupMacElements
    set the backgroundColor of btn "Compile" of stack "revNewScriptEditor 1" to "" -- default
    set the backgroundColor of btn "More" of stack "revNewScriptEditor 1" to "" -- default
    set the style of btn "Compile" of stack "revNewScriptEditor 1" to "Standard"

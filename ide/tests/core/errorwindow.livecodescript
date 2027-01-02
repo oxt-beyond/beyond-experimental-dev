@@ -117,3 +117,25 @@ on TestItsTitle
    TestAssert "the window has a title of its own", the title of stack "revErrorDisplay" is "Script Error"
    __CancelWaiting
 end TestItsTitle
+
+-- Where the window was is kept with the size the screen had then, and that
+-- is 0 by 0 when there was no display. The window divided by it, and opened
+-- with nothing in it
+on TestAfterAScreenWithoutASize
+   local tError
+   if there is a stack "revErrorDisplay" then
+      close stack "revErrorDisplay"
+      if there is a group "errorDisplay" of stack "revErrorDisplay" then delete group "errorDisplay" of stack "revErrorDisplay"
+   end if
+   revIDESetPreference "cErrorDisplayRect", "40,60,640,400"
+   revIDESetPreference "cErrorDisplayScreenRect", "0,0,0,0"
+   try
+      send "preOpenStack" to stack "revErrorDisplay"
+   catch tError
+   end try
+   unlock messages
+   TestDiagnostic "the error is" && quote & tError & quote
+   TestAssert "the window opens without an error", tError is empty
+   TestAssert "it has its field", there is a field "Error" of group "errorDisplay" of stack "revErrorDisplay"
+   TestAssert "it is where it was", the rect of stack "revErrorDisplay" is "40,60,640,400"
+end TestAfterAScreenWithoutASize
