@@ -88,9 +88,10 @@ class TheFile(unittest.TestCase):
         for name, right, _, _ in FAULTS:
             self.assertEqual(source.count(right), 1, name)
 
+    @unittest.skipIf(sys.platform == 'win32', "the runner's Clang is older than its C++ headers want")
     @unittest.skipUnless(shutil.which('g++') or shutil.which('clang++'), 'needs a C++ compiler')
     def test_what_the_check_has_of_the_engine_is_all_that_the_file_uses(self):
-        # (the file itself is built on a Mac only: this says on every system that a name is missing)
+        # (the file itself is built on a Mac only: this says on Linux too that a name is missing)
         names = set(re.findall(r'\bOXT(?!TextLayout)\w+', re.sub(r'//.*', '', read('engine', 'src', 'coretextlayout.mm'))))
         for name in names:
             self.assertRegex(prefix(), r'\b%s\b' % name)
@@ -110,7 +111,7 @@ int main()
 	return t_has[3] && !t_has[0] && t_glyphs[1].index == 7 ? 0 : 1;
 }
 ''')
-            program = os.path.join(work, 'check.exe')
+            program = os.path.join(work, 'check')
             built = subprocess.run([shutil.which('clang++') or shutil.which('g++'), '-std=c++17', '-o', program, file],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
             self.assertEqual(built.returncode, 0, built.stdout)
