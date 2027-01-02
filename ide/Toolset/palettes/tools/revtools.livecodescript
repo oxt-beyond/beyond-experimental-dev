@@ -205,6 +205,8 @@ on registerForMessages
    -- OXT-Beyond: either look chooses dark or light when it is drawn, so
    -- it is drawn again when the desktop switches
    oxtIDESubscribe "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and when another colour is chosen for the IDE
+   oxtIDESubscribe "ideLookColorChanged"
    -- OXT-Beyond: Preferences > Compatibility turns the Player tool on or off
    oxtIDESubscribe "idePreferenceChanged:cDisablePlayerTool"
    -- OXT-Beyond: a widget installed or uninstalled shows, or goes, at
@@ -271,6 +273,13 @@ on ideSystemAppearanceChanged
       put the result into sAppearanceMsg
    end if
 end ideSystemAppearanceChanged
+
+on ideLookColorChanged
+   lock screen
+   generatePalette
+   layoutPalette
+   unlock screen
+end ideLookColorChanged
 
 on tmRecheckAppearance
    local tDark
@@ -509,12 +518,12 @@ on generatePalette
    set the width of the templategraphic to BLOCK_SIZE
    set the height of the templategraphic to BLOCK_SIZE
    -- changes the hilited colour behind the paint and draw tools (tperry)
-   set the backgroundcolor of the templategraphic to (the cToolSelectorColor of stack "revPreferences") -- was: oxtIDEColor("edition_color")
+   set the backgroundcolor of the templategraphic to toolSelectorColor("markBack") -- was: oxtIDEColor("edition_color")
    
    # Create hilite and hover graphic for tools
    create graphic "tool_hover" in group "contents"
    -- this changes the colour behind the "pointer" and "browse" tool when chosen (tperry)
-   set the backgroundcolor of the templategraphic to (the cToolSelectorColor of stack "revPreferences") -- was "175,175,175" which was grey
+   set the backgroundcolor of the templategraphic to toolSelectorColor("markBack") -- was "175,175,175" which was grey
    create graphic "tool_hilite" in group "contents"
    
    set the visible of the templategraphic to true
@@ -1285,7 +1294,7 @@ on mouseEnter
    if word 1 of the target is "widget" then
       oxtIDESetCursor "com.livecode.cursor.grab"
       -- finally, found where the widgets get their hover colour from (tperry)
-      set the foregroundColor of the target to (the cToolSelectorColor of stack "revPreferences") -- was oxtIDEColor("edition_color")
+      set the foregroundColor of the target to toolSelectorColor("mark") -- was oxtIDEColor("edition_color")
    else if the cTool of the target is empty and the cStatus of the target is not "error" then 
       # We are hovering over a draggable item
       oxtIDESetCursor "com.livecode.cursor.grab"
@@ -1690,7 +1699,7 @@ on oxtToolsOptionClicked pButton, pTarget
          end switch
          # revBrushpopup presents the brush image options
          set the cBrushShape of stack "revBrushpopup" to tBrush
-         set the foregroundColor of graphic "marquee" of card 1 of stack "revBrushPopup" to the cToolSelectorColor of stack "revPreferences"
+         set the foregroundColor of graphic "marquee" of card 1 of stack "revBrushPopup" to toolSelectorColor("mark")
          modal stack "revBrushpopup" -- this doesn't work on linux
          put the cBrushShape of stack "revBrushpopup" into sBrushes[tTool]
          break
@@ -1855,6 +1864,8 @@ on oxtToolsPopupMenu pButtonName, pTool, pMenuText, pDefault
    --put "!c" & line tChosenPopupLine of tPopupItems into line tChosenPopupLine of tPopupItems
    --set the text of btn pButtonName to tPopupItems
    
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu tLongID
    popup tLongID
 end oxtToolsPopupMenu
 
@@ -2100,7 +2111,9 @@ function tPopulateWithScript tNewObject
    put toLower(tShortScriptFN) into tShortScriptFN -- make sure it's always lowercase, as MacOS and Linux are case sensitive File systems
    -- set the script
    -- changed this, so instead of loading from files, it loads from stored custom properties instead (tperry 17-4-24)
-   put the tShortScriptFN of btn "prePopulateScripts" of cd "Dictionary" of stack "revPreferencesGUI" into tScriptData
+   -- OXT-Beyond: and now from a stack of their own, not a button of Preferences
+   dispatch function "oxtToolsFirstScript" to stack "revToolsSnippets" with tShortScriptFN
+   put the result into tScriptData
    if tScriptData is not "" then
       set the script of  tNewObject to tScriptData
    else
@@ -2509,9 +2522,9 @@ private function tmColor pName
          case "bg"
             return "15,23,42"
          case "head"
-            return "2,6,23"
+            return tmLook("head", "2,6,23")
          case "seg"
-            return "30,41,59"
+            return tmLook("headTile", "30,41,59")
          case "headInk"
             return "203,213,225"
          case "panel"
@@ -2522,17 +2535,19 @@ private function tmColor pName
             return "226,232,240"
          case "muted"
             return "148,163,184"
+         case "caption"
+            return tmLook("mark", "148,163,184")
          case "hover"
-            return "30,41,59"
+            return tmLook("hover", "30,41,59")
          case "hilite"
-            return "46,16,101"
+            return tmLook("soft", "46,16,101")
          case "hiliteLine"
-            return "167,139,250"
+            return tmLook("softInk", "167,139,250")
          case "icon"
             -- OXT-Beyond: stronger edges for small and retina icons.
             return "255,255,255"
          case "accent"
-            return "124,58,237"
+            return tmLook("solid", "124,58,237")
       end switch
    else
       -- (the window a shade darker than the panels: the classic look's
@@ -2543,9 +2558,9 @@ private function tmColor pName
          case "bg"
             return "226,232,240"
          case "head"
-            return "15,23,42"
+            return tmLook("head", "15,23,42")
          case "seg"
-            return "30,41,59"
+            return tmLook("headTile", "30,41,59")
          case "headInk"
             return "203,213,225"
          case "panel"
@@ -2556,20 +2571,50 @@ private function tmColor pName
             return "15,23,42"
          case "muted"
             return "100,116,139"
+         case "caption"
+            return tmLook("mark", "100,116,139")
          case "hover"
-            return "203,213,225"
+            return tmLook("hover", "203,213,225")
          case "hilite"
-            return "237,233,254"
+            return tmLook("soft", "237,233,254")
          case "hiliteLine"
-            return "124,58,237"
+            return tmLook("softInk", "124,58,237")
          case "icon"
             return "15,23,42"
          case "accent"
-            return "124,58,237"
+            return tmLook("solid", "124,58,237")
       end switch
    end if
    return "15,23,42"
 end tmColor
+
+-- OXT-Beyond Experimental: the purple of the tool in use, the header, the
+-- captions and the tile under the pointer, or what they are with another
+-- colour chosen for the IDE (oxtIDEColors)
+private function tmLook pUse, pPurple
+   local tColor
+   try
+      put oxtIDELookColor(pUse, sTmDark is true, pPurple) into tColor
+   catch tColor
+      put empty into tColor
+   end try
+   if tColor is not a color then return pPurple
+   return tColor
+end tmLook
+
+-- OXT-Beyond Experimental: the classic look's colour behind the tool in
+-- use: the one chosen in Preferences > Appearance, or the IDE's when
+-- another than the default is chosen for it and none there
+private function toolSelectorColor pUse
+   local tColor
+   try
+      put oxtIDEToolSelectorColor(pUse, the cUsingTheme of stack "revTools" is "dark") into tColor
+   catch tColor
+      put empty into tColor
+   end try
+   if tColor is empty then return the cToolSelectorColor of stack "revPreferences"
+   return tColor
+end toolSelectorColor
 
 private function tmIconPaths pName
    switch pName
@@ -3167,13 +3212,13 @@ command tmGenerate
    put tmViewsData() into tData
 
    -- the sections' captions: a fold mark and a title
-   put tmIcon("tm.chevDown", "chevron-down", tmColor("muted"), 12) into tImageID
-   put tmIcon("tm.chevRight", "chevron-right", tmColor("muted"), 12) into tImageID
+   put tmIcon("tm.chevDown", "chevron-down", tmColor("caption"), 12) into tImageID
+   put tmIcon("tm.chevRight", "chevron-right", tmColor("caption"), 12) into tImageID
    put tmSections() into tSections
    repeat with tSection = 1 to the number of elements of tSections
       put tSections[tSection]["key"] into tName
       create group ("tmCap:" & tName) in group "contents" of me
-      get tmField("tmCapLabel:" & tName, toUpper(tSections[tSection]["title"]), 10, tmColor("muted"), "tmCap:" & tName)
+      get tmField("tmCapLabel:" & tName, toUpper(tSections[tSection]["title"]), 10, tmColor("caption"), "tmCap:" & tName)
       set the textStyle of it to "bold"
       set the cTmSection of it to tName
       get tmHitButton("tmCapHit:" & tName, "tmCap:" & tName)
@@ -4023,6 +4068,8 @@ private command tmPopupMenu
    put "-" & return after tText
    put "Classic Look" after tText
    set the text of button "tmMenu" of me to tText
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "tmMenu" of me
    popup button "tmMenu" of me
 end tmPopupMenu
 

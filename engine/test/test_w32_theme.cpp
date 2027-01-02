@@ -474,23 +474,36 @@ TEST_F(DrawnByTheEngine, ItemsOfMenus)
 	OXTButton *t_button = new OXTButton;
 	t_button -> setrect(t_item);
 	t_button -> setmenucontrol(MENUCONTROL_ITEM);
-	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button));
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, nil));
 	EXPECT_EQ(-1, grey_at(5, 11)) << "one that is not checked";
 
 	t_button -> setstate(True, CS_HILITED);
-	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button));
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, nil));
 	EXPECT_EQ(0xFF, grey_at(6, 13));
 	m_screen -> is_dark = false;
-	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button));
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, nil));
 	EXPECT_EQ(0, grey_at(6, 13));
 
 	// A line between two items
 	t_button -> setstate(False, CS_HILITED);
 	t_button -> setmenucontrol(MENUCONTROL_SEPARATOR);
-	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button));
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, nil));
 	EXPECT_EQ(0xC0, grey_at(30, 10));
 	EXPECT_EQ(-1, grey_at(30, 11));
 	EXPECT_EQ(-1, grey_at(1, 10));
+
+	// One with colours of its own, when the pointer is on it and when it is not
+	t_button -> setmenucontrol(MENUCONTROL_ITEM);
+	t_button -> setstate(True, CS_HILITED);
+	OXTThemeMenuHilite t_hilite;
+	t_hilite . back . red = t_hilite . back . green = t_hilite . back . blue = 0x5050;
+	t_hilite . words . red = t_hilite . words . green = t_hilite . words . blue = 0xD0D0;
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, &t_hilite));
+	EXPECT_EQ(0, grey_at(6, 13));
+	t_button -> setstate(True, CS_ARMED);
+	EXPECT_TRUE(t_theme . drawmenuitembackground(m_dc, t_item, t_button, &t_hilite));
+	EXPECT_EQ(0x50, grey_at(30, 5));
+	EXPECT_EQ(0xD0, grey_at(6, 13));
 	delete t_button;
 }
 

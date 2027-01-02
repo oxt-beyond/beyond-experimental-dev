@@ -324,6 +324,10 @@ protected:
 	// If this is true, then the object is currently suspended from deletion.
 	bool m_deletion_is_suspended : 1;
 	
+	// OXT-Beyond: the menuUsesHiliteColor of a button or a group
+	// (OXTButton::getmenuhilite)
+	bool m_menu_uses_hilite_color : 1;
+	
     // Whether to use legacy theming (or native-like theming)
     OXTInterfaceTheme m_theme;
     
@@ -1326,6 +1330,11 @@ public:
     void SetCustomKeys(OXTExecContext& ctxt, OXTStringRef p_string);
     void GetCustomProperties(OXTExecContext& ctxt, OXTValueRef &r_array);
     void SetCustomProperties(OXTExecContext& ctxt, OXTValueRef p_array);
+    
+    // OXT-Beyond: in the tables of the button and the group only
+    void GetMenuUsesHiliteColor(OXTExecContext& ctxt, bool& r_value);
+    void SetMenuUsesHiliteColor(OXTExecContext& ctxt, bool p_value);
+    bool menuuseshilitecolor(void) const { return m_menu_uses_hilite_color; }
     
     void GetTheme(OXTExecContext& ctxt, intenum_t& r_theme);
     virtual void SetTheme(OXTExecContext& ctxt, intenum_t  p_theme);

@@ -107,6 +107,11 @@ on ideSystemAppearanceChanged
    end if
 end ideSystemAppearanceChanged
 
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   mbRefreshLook
+end ideLookColorChanged
+
 on closeStackRequest
    oxtIDEQuit
 end closeStackRequest
@@ -129,6 +134,8 @@ on subscribeMessages
    oxtIDESubscribe "ideSystemAppearanceChanged"
    -- OXT-Beyond: View > Modern Toolbar
    oxtIDESubscribe "idePreferenceChanged:revMenubar_look"
+   -- OXT-Beyond Experimental: View > IDE Color
+   oxtIDESubscribe "ideLookColorChanged"
 end subscribeMessages
 
 local sTextMenuDisabledText, sTextMenuText, sPluginMenuText  --script locals
@@ -346,9 +353,26 @@ on ideSelectedObjectChanged
    updateButtonState
 end ideSelectedObjectChanged
 
+-- OXT-Beyond: once for all that happens in one go. The message comes for
+-- each object that is made, renamed or deleted, and the buttons took some
+-- milliseconds each time: with a thousand objects renamed by Find and
+-- Replace that was most of the time it took.
+local sButtonsDue  --when they were put off, in milliseconds
 on ideActiveStacksChanged
-   updateButtonState
+   local tSince
+   put the milliseconds - sButtonsDue into tSince
+   --(the message can have been canceled, as the Message Box can: then the next
+   --change puts them off anew)
+   if sButtonsDue is empty or tSince > 1000 or tSince < 0 then
+      put the milliseconds into sButtonsDue
+      send "mbButtonsDue" to me in 0 milliseconds
+   end if
 end ideActiveStacksChanged
+
+on mbButtonsDue
+   put empty into sButtonsDue
+   updateButtonState
+end mbButtonsDue
 
 on ideTutorialProgressChanged
    highlightObject empty
@@ -364,7 +388,7 @@ on idePreferenceChanged pPreference
          lock screen
          show me
          updateMenubarPreference
-         layoutMenu
+         mbArrangeToolbar
          ideSetWindowBoundingRect
          unlock screen
          break
@@ -766,6 +790,24 @@ on layoutMenu
    unlock screen
 end layoutMenu
 
+-- OXT-Beyond: the toolbar laid out anew as it is when the menu bar opens.
+-- layoutMenu gives a place to every button, also to those that are hidden
+-- (Tutorials, Resources and Test), and makes the window wide enough for
+-- what is after them. So when Preferences changed the toolbar's words or
+-- icons there were gaps in it, and a green button at its end
+command mbArrangeToolbar
+   lock screen
+   layoutMenu
+   -- (a lesson shows how far it is at the end of the toolbar, and the web IDE
+   -- has laid it out itself by now)
+   if not oxtEnvironmentIsWeb() and oxtIDETutorialInProgress() is empty then
+      set the topLeft of button "Dictionary" of group "toolbar" of me to \
+            the left of button "Errors" of group "toolbar" of me + 80, the top of button "Errors" of group "toolbar" of me
+      mbAdjustWindowSize
+   end if
+   unlock screen
+end mbArrangeToolbar
+
 function oxtMenubarItems
    return "Inspector,Code,Tools,Message Box,Divide,Group,Edit Group,Select Grouped,Divide,Messages,Errors,Divide,Sample Stacks,Tutorials,Resources,Dictionary,Divide,Test,Divide"
 end oxtMenubarItems
@@ -921,13 +963,13 @@ private function mbColor pName
          case "line"
             return "51,65,85"
          case "press"
-            return "30,41,59"
+            return mbLook("softPress", "30,41,59")
          case "hilite"
-            return "46,16,101"
+            return mbLook("soft", "46,16,101")
          case "hilitePress"
-            return "59,25,128"
+            return mbLook("softPress", "59,25,128")
          case "hiliteLine"
-            return "167,139,250"
+            return mbLook("softInk", "167,139,250")
       end switch
    else
       switch pName
@@ -940,17 +982,31 @@ private function mbColor pName
          case "line"
             return "203,213,225"
          case "press"
-            return "226,232,240"
+            return mbLook("softPress", "226,232,240")
          case "hilite"
-            return "237,233,254"
+            return mbLook("soft", "237,233,254")
          case "hilitePress"
-            return "221,214,254"
+            return mbLook("softPress", "221,214,254")
          case "hiliteLine"
-            return "124,58,237"
+            return mbLook("softInk", "124,58,237")
       end switch
    end if
    return "15,23,42"
 end mbColor
+
+-- OXT-Beyond Experimental: the purple of what is on and the grey behind
+-- what is pressed, or what they are with another colour chosen for the IDE
+-- (oxtIDEColors)
+private function mbLook pUse, pPurple
+   local tColor
+   try
+      put oxtIDELookColor(pUse, sMbDark is true, pPurple) into tColor
+   catch tColor
+      put empty into tColor
+   end try
+   if tColor is not a color then return pPurple
+   return tColor
+end mbLook
 
 private function mbHex pColor
    return "#" & format("%02x%02x%02x", item 1 of pColor, item 2 of pColor, item 3 of pColor)
@@ -1223,6 +1279,7 @@ command mbApplyColors
          set the textColor of group "toolbar" of me to empty
       end if
    end if
+   mbApplyMenuHilite
    if there is a button "Divider" of group "revMenuBar" of me then
       if tModern then
          set the threeD of button "Divider" of group "revMenuBar" of me to false
@@ -1240,6 +1297,22 @@ command mbApplyColors
    end if
    set the cantModify of me to tCantModify
 end mbApplyColors
+
+-- OXT-Beyond Experimental: the menu that is open, and the item chosen in
+-- it, in the colour chosen for the IDE (oxtIDEColors), in either look of the
+-- toolbar. By default it is the system's, as it was.
+private command mbApplyMenuHilite
+   local tError
+   if there is not a group "revMenuBar" of me then exit mbApplyMenuHilite
+   try
+      oxtIDELookMenu the long id of group "revMenuBar" of me
+      -- (and the line under the menus, which is lit while the window has
+      -- the focus)
+      set the focusColor of group "revMenuBar" of me to the hiliteColor of group "revMenuBar" of me
+   catch tError
+      -- (the system's colour)
+   end try
+end mbApplyMenuHilite
 
 -- The look again: when the preference changes, and when the desktop
 -- switches between light and dark
@@ -2479,6 +2552,8 @@ private function oxtMenubarViewMenu pContext
    put toggleMenuItem("Toolbar Text/^@T", the cToolbarText of stack "revPreferences") & return after tView  --tp 24-1, add shortcut
    -- OXT-Beyond: the toolbar in the look of the Tools palette (mbRefreshLook)
    if not oxtEnvironmentIsWeb() then put toggleMenuItem("Modern Toolbar", oxtMenubarIsModern()) & return after tView
+   -- OXT-Beyond Experimental: the colour the IDE's windows are drawn in
+   put oxtMenubarColorSubmenu() & return after tView
    put "-" & return after tView
    put toggleMenuItem("Palettes", gREVPalettes is empty) & return after tView
    put "-" & return after tView
@@ -2493,6 +2568,45 @@ private function oxtMenubarViewMenu pContext
    mbApplyGridSetting  --tp 24-1, ensure grid setting is correct in menu, a custom prop
    return modifyMenu("View", tView)
 end oxtMenubarViewMenu
+
+-- OXT-Beyond Experimental: View > IDE Color: the colours the IDE can be
+-- drawn in (oxtIDEColors), the one it has with a check mark, and a colour
+-- of the user's own. The menu stays without it when that library is not
+-- there.
+private function oxtMenubarColorSubmenu
+   local tMenu, tName, tChosen, tOwn, tError
+   try
+      put oxtIDELookAccent() into tChosen
+      put "IDE Color" into tMenu
+      repeat for each item tName in oxtIDELookAccents()
+         put return & tab & toggleMenuItem(oxtIDELookAccentLabel(tName), tName is tChosen) after tMenu
+      end repeat
+      put return & tab & "-" after tMenu
+      put oxtIDELookOwnColor() into tOwn
+      if tOwn is not empty then
+         put return & tab & toggleMenuItem(oxtIDELookAccentLabel("Own"), tChosen is "Own") after tMenu
+      end if
+      put return & tab & "Choose Your Own..." after tMenu
+   catch tError
+      return "(IDE Color"
+   end try
+   return tMenu
+end oxtMenubarColorSubmenu
+
+-- A pick of it, by the name that the menu shows
+private command oxtMenubarColorPick pWhich
+   local tName
+   if pWhich is "Choose Your Own..." then
+      oxtIDEChooseLookColor
+      exit oxtMenubarColorPick
+   end if
+   repeat for each item tName in (oxtIDELookAccents() & ",Own")
+      if oxtIDELookAccentLabel(tName) is pWhich then
+         oxtIDESetLookAccent tName
+         exit repeat
+      end if
+   end repeat
+end oxtMenubarColorPick
 
 ################################################################################
 
@@ -2881,6 +2995,8 @@ on oxtMenubarPopupContextualMenu pTargets
             break
       end switch
    end if
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "context" of me
    popup button "context" of me
 end oxtMenubarPopupContextualMenu
 
@@ -3347,10 +3463,9 @@ on oxtMenubarFileMenuPick pWhich
                end if
                break
             case "Browse Recent Files..."
+               -- OXT-Beyond: a window of its own now, not a part of Preferences
                choose browse tool
-               open stack "RecentStacksAsGallery" of stack "revPreferencesGUI"
-               set the backgroundColor of btn "test" of cd 1 of stack "RecentStacksAsGallery" to "green"
-               send "mouseDown" to button "test" of card 1 of stack "RecentStacksAsGallery"               
+               oxtIDEOpenPalette "recent stacks"
                break
             case "Import As Control"
                put item 2 of pWhich into tType
@@ -3837,6 +3952,11 @@ on oxtMenubarDevelopmentMenuPick pWhich
 end oxtMenubarDevelopmentMenuPick
 
 on oxtMenubarViewMenuPick pWhich
+   -- OXT-Beyond Experimental: a colour for the IDE
+   if pWhich begins with "IDE Color|" then
+      oxtMenubarColorPick char 11 to -1 of pWhich
+      exit oxtMenubarViewMenuPick
+   end if
    switch pWhich
       case "Show IDE Stacks In Lists"
       case "Show Invisible Objects"
@@ -3869,7 +3989,7 @@ on oxtMenubarViewMenuPick pWhich
          mbSetIconsAndText pWhich
          break
       case "Refresh Toolbar"
-         layoutMenu
+         mbArrangeToolbar
          break
       case "Modern Toolbar"
          -- the toolbar follows the preference (idePreferenceChanged); the
@@ -3966,7 +4086,7 @@ on oxtMenubarHelpMenuPick pWhich
          send "mbOpenAcademy" to this stack
          break
       case "Release Notes"
-         send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"
+         oxtIDEShowReleaseNotes
          break
       case "Check For Updates"
          mbCheckForUpdatesPreference
@@ -4039,6 +4159,9 @@ on mbFullyCloseStack pStackName, pDelay
    end if
 end mbFullyCloseStack
 
+-- OXT-Beyond: the dots of the handle, 13 points wide
+constant kDragDots = "iVBORw0KGgoAAAANSUhEUgAAAA0AAAAGCAYAAAAYLBS/AAAAH0lEQVR42mNgGDDQ0DZhX0PbhH24+AwMDAxMDIMaAACuJglTYN0aqwAAAABJRU5ErkJggg=="
+
 on mbMakeDragHandle  --tp 24-2, topleft draggable area of the revMenubar
    set the left of group "toolbar" of stack "revMenubar" to the left of stack "revMenubar" +12  --position 12 px left
    set the cantmodify of stack "revMenubar" to false
@@ -4055,7 +4178,12 @@ on mbMakeDragHandle  --tp 24-2, topleft draggable area of the revMenubar
       set the height of graphic "draghandle" of stack "revMenubar" to the height of stack "revMenubar"
       set the topleft of graphic "draghandle" of stack "revMenubar" to 0, the bottom of group "revMenuBar" of stack "revMenubar" stack "revMenubar" -1
    end if	
-   set the backgroundPattern of graphic "draghandle" of stack "revMenubar" to the id of image "dragbar" of cd "Appearance" of wd "revPreferencesGUI"
+   -- OXT-Beyond: its dots are an image here, not one of Preferences
+   if there is no image "dragbar" of card 1 of me then
+      create invisible image "dragbar" in card 1 of me
+      set the text of image "dragbar" of card 1 of me to base64Decode(kDragDots)
+   end if
+   set the backgroundPattern of graphic "draghandle" of stack "revMenubar" to the id of image "dragbar" of card 1 of me
    set the blendlevel of graphic "draghandle" of stack "revMenubar" to "0"
    set the ink of graphic "draghandle" of stack "revMenubar" to "srcCopy"
    -------------------------------------------------------------------
@@ -4542,10 +4670,9 @@ function oxtMenubarClearOfDock pLeft, pWidth, pWorkingRect
 end oxtMenubarClearOfDock
 
 on mbOpenThemePrefs  --tp 24-1, appearance theme preferences from view menu
-   open stack "revPreferencesGUI"
-   go card "Extras" of stack "revPreferencesGUI"
-   set the hilitedLine of fld "menu" of stack "revPreferencesGUI" to "4"
-   send "tchkblendlvl" to graphic "redborder" of card "Extras" of stack "revPreferencesGUI"
+   -- OXT-Beyond: in the window of Preferences that there is now
+   oxtIDEOpenPalette "preferences"
+   send "oxtPrefsGoSection appearance" to stack "revPreferencesGUI"
 end mbOpenThemePrefs
 
 on mbOpenReplicate  ----tp 24-1, open replicate palette
@@ -4556,17 +4683,15 @@ on mbOpenReplicate  ----tp 24-1, open replicate palette
 end mbOpenReplicate
 
 on mbShowOffsets  --tp 24-1, visually update offsets
-   if there is a stack "revPreferencesGUI" then
-      set the hilite of btn "cMenuBarOffset" of cd "compatibility" of stack "revPreferencesGUI" to true
-      put the top of this stack into fld "tweakR" of cd "compatibility" of stack "revPreferencesGUI"
-      put the left of this stack into fld "tweakL" of cd "compatibility" of stack "revPreferencesGUI"
-   end if
+   -- OXT-Beyond: nothing to do while it moves. Preferences, which showed
+   -- each step and was loaded for that, hears of the place when it is kept.
 end mbShowOffsets
 
 on mbSetOffsets  --tp 24-1, save offset just set
-   set the cTweakMenuBarOffset of stack "revPreferences" to true
-   set the cTweakMenuBarL of stack "revPreferences" to fld "tweakL" of cd "compatibility" of stack "revPreferencesGUI"
-   set the cTweakMenuBarT of stack "revPreferences" to fld "tweakR" of cd "compatibility"of stack "revPreferencesGUI"
+   -- OXT-Beyond: where it is now, not what Preferences shows
+   oxtIDESetPreference "cTweakMenuBarL", the left of me
+   oxtIDESetPreference "cTweakMenuBarT", the top of me
+   oxtIDESetPreference "cTweakMenuBarOffset", true
 end mbSetOffsets
 
 ################################################################################
@@ -4576,11 +4701,6 @@ on mbSetThemeDefault  --set theme to default
    set the cUseThemeDefault of stack "revPreferences" to true
    set the cUseThemeDark of stack "revPreferences" to false
    set the cUseThemelight of stack "revPreferences" to false
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to true
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to false
-   end if
    send "tApplyTheme_nullify" to stack "home"  --apply theme
 end mbSetThemeDefault
 
@@ -4588,11 +4708,6 @@ on mbSetThemeDark  --set theme to dark
    set the cUseThemeDefault of stack "revPreferences" to false
    set the cUseThemeDark of stack "revPreferences" to true
    set the cUseThemelight of stack "revPreferences" to false
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to true
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to false
-   end if
    send "IDEToDarkMode" to stack "home"  --apply theme
 end mbSetThemeDark
 
@@ -4600,11 +4715,6 @@ on mbSetThemeLight  --set theme to light
    set the cUseThemeDefault of stack "revPreferences" to false
    set the cUseThemeDark of stack "revPreferences" to false
    set the cUseThemelight of stack "revPreferences" to true
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to true
-   end if
    send "IDEToLightMode" to stack "home"  --apply theme
 end mbSetThemeLight
 
@@ -4631,7 +4741,8 @@ on mbIDEGetBuildVersion  --tp 23-11, dynamically change title & build version
    put tForkName & " " & tVersionNumber into tTitle
    set the title of me to tTitle  --OXT-Beyond x.y.z (product name from line 1 of about.dat)
    -----automatic updates, build number, write build number to file in case user resets preferences
-   put tTitle into fld "tPrefFootnote" of cd "Automatic Updates" of stack "revPreferencesGUI"  --display title in prefs
+   -- OXT-Beyond: Preferences reads the name and the build when it shows them;
+   -- here they were written into its window, which loaded it at every start
    put item 1 to -3 of the filename of stack "home" & "/.buildnumber" into tBuildNumberfile  --update build number from this file
    -- OXT-Beyond: read the file without opening it for writing ("open file"
    -- without a mode opens it for update), so .buildnumber can stay read-only
@@ -4642,9 +4753,8 @@ on mbIDEGetBuildVersion  --tp 23-11, dynamically change title & build version
    -----sanity check in case of permissions
    if tBuildNumber is "" then put "202311240000" into tBuildNumber  --if couldn't read file, assume lowest build number
    set the cBuildNumber of stack "revPreferences" to tBuildNumber  --store build number in prefs
-   put tBuildNumber into line 2 of fld "tPrefFootnote" of cd "Automatic Updates" of stack "revPreferencesGUI"  --display build number in prefs
    -- OXT-Beyond: the automatic update check now goes to the oxtBeyondUpdater
-   -- library (off unless enabled in Preferences > Automatic Updates).
+   -- library (off unless enabled in Preferences > Updates).
    if not (the pendingmessages contains "oxtMenubarAutoCheckForUpdates") then  --check for updates
       send "oxtMenubarAutoCheckForUpdates" to me in 10 seconds  --time to load everything else
    end if
@@ -4905,16 +5015,7 @@ on mbApplyCardScript
    "on mbRecordOffsets" & return &¬
    "   --this records the revmenubar stack offsets when it's being dragged" & return &¬
    "   if the pendingmessages contains " & QUOTE & "mbRecordOffsets" & QUOTE & " then exit mbRecordOffsets" & return &¬
-   "   set the cTweakMenuBarOffset of stack " & QUOTE & "revPreferences" & QUOTE & " to true" & return &¬
-   "   set the cTweakMenuBarL of stack " & QUOTE & "revPreferences" & QUOTE & " to the left of this stack" & return &¬
-   "   set the cTweakMenuBarT of stack " & QUOTE & "revPreferences" & QUOTE & " to the top of this stack" & return &¬
-   "if there is a stack " & QUOTE & "revPreferencesGUI" & QUOTE & " then" & return &¬
-   "   if there is a btn "& QUOTE & "cMenuBarOffset" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE &  " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & " then" & return &¬
-   "      set the hilite of btn " & QUOTE & "cMenuBarOffset" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & " to true" & return &¬
-   "      put the left of this stack into fld " & QUOTE & "tweakL" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & return &¬
-   "      put the top of this stack into fld "& QUOTE & "tweakR" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & return &¬
-   "      end if" & return &¬
-   "   end if" & return &¬
+   "   mbSetOffsets" & return &¬
    "end mbRecordOffsets" into tNewCardScript
    set the script of card 1 of stack "revMenubar" to tNewCardScript
 end mbApplyCardScript

@@ -290,6 +290,8 @@ on mouseDown pButton
             set the cSide of me to word 1 of tTarget
             set the cCurrentButton of me to the long id of the target
             oxtRefreshContentsOfMenu
+            -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+            oxtIDELookMenu the long id of button "Object name"
             popup btn "Object name" at the clickLoc   
             break
          default
@@ -298,6 +300,8 @@ on mouseDown pButton
    else if word 1 of the target is "graphic" then
       if pButton is 3 then
          set the cScaleName of me to the long id of the target
+         -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+         oxtIDELookMenu the long id of button "Squiggle type"
          popup btn "Squiggle type" at the clickLoc
       else
          local tSide

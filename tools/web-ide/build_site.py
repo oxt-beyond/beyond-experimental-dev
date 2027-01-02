@@ -243,6 +243,15 @@ def repo_scripts(repo, install):
             if os.path.isfile(path) and not path.endswith('.md'):
                 scripts['Toolset/palettes/academy/courses/%s/%s' % (folder, os.path.basename(path))] = path
     log('  %d script-only stacks from %s' % (len(scripts), repo))
+    # The Dictionary's pages, which the scripts of its window work with (they
+    # give a page its appearance and its colour); not resources/data, which a
+    # build makes
+    viewer = os.path.join(ide, 'Documentation', 'html_viewer')
+    for path in glob.glob(os.path.join(viewer, '**', '*'), recursive=True):
+        rel = os.path.relpath(path, ide).replace(os.sep, '/')
+        if os.path.isfile(path) and not leave_out(rel) and \
+                not rel.startswith('Documentation/html_viewer/resources/data/'):
+            scripts[rel] = path
     # The remastered examples, for Learn's examples gallery
     remastered = os.path.join(ide, 'Resources', 'Examples', 'Remastered')
     stacks = sorted(glob.glob(os.path.join(remastered, '*.oxtstack')))

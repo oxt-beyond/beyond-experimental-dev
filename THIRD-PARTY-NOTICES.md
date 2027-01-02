@@ -506,6 +506,12 @@ licence's full text. xTalk Chat
 ([`ide/Extensions/org.openxtalk.plugin.xtalkchat/`](ide/Extensions/org.openxtalk.plugin.xtalkchat/))
 draws its icons with the same kit.
 
+The IDE's tool windows, such as Find and Replace, Preferences and the
+Message Watcher, draw 28 more Lucide icons of the same version, under the
+same licence, from their paths in their kit
+([`ide/Toolset/palettes/toolkit/revtoolkit.livecodescript`](ide/Toolset/palettes/toolkit/revtoolkit.livecodescript)).
+The licence's full text is in `revlearnkit.livecodescript`.
+
 The Tools palette's modern look
 ([`ide/Toolset/palettes/tools/revtools.livecodescript`](ide/Toolset/palettes/tools/revtools.livecodescript))
 draws 17 Lucide icons of the same version, under the same licence,

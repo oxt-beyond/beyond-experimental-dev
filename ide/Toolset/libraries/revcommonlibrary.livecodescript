@@ -511,8 +511,9 @@ end oxtStackNameIsIDEStack
 -- Learn and Home read their pages from (Help's lessons and guides); and the
 -- script editor's list of completions, which the web IDE does not load with
 -- the other libraries: the editor loads it by its name once Autocomplete is
--- ticked, and the browsers then listed it among the user's stacks. Empty
--- for any other name
+-- ticked, and the browsers then listed it among the user's stacks; and the
+-- chooser of the IDE's colour, a behavior that the IDE loads as it starts.
+-- Empty for any other name
 private function oxtInternal__IDEToolsetStackFile pStackName
    switch pStackName
       case "Card Navigator"
@@ -523,6 +524,10 @@ private function oxtInternal__IDEToolsetStackFile pStackName
          return "/Toolset/palettes/userguides/allguides.oxtstack"
       case "ideAutoCompleteLibrary"
          return "/Toolset/libraries/ideautocompletelibrary.livecodescript"
+      -- (in small letters: the standalone builder gives each oxt that has a
+      -- capital after it here its old name back, rev: revsblibrary)
+      case "oxtidecolorchooser"
+         return "/Toolset/palettes/behaviors/oxtidecolorchooser.livecodescript"
    end switch
    return empty
 end oxtInternal__IDEToolsetStackFile

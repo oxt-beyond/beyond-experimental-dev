@@ -1813,6 +1813,10 @@ enum Properties : int {
     // the player's)
     P_FRAME_DURATIONS,
 
+    // OXT-Beyond: whether a menu bar or a pop-up menu is hilited in its own
+    // hiliteColor
+    P_MENU_USES_HILITE_COLOR,
+
     // OXT-Beyond: the handler-local sequencesAsLists, read only after "the"
     // and where what holds it did not compile without it (OXTProperty::parse,
     // OXTNewSyntax): no token of the factor table, so "sequencesAsLists"

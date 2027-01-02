@@ -369,8 +369,7 @@ on generateFrame
       else
          set the showNavIcons of widget "header_background" of group "background" of me to true
       end if
-      -- changing the hover and clicked colour of the buttons in the inspector palette (tperry)
-      set the hiliteColor of widget "header_background" of group "background" of me to (the cToolSelectorColor of stack "revPreferences") -- was: set the hiliteColor of widget "header_background" of group "background" of me to oxtIDEColor("edition_color")
+      -- (the hover and clicked colour of the buttons in the inspector palette (tperry): frameLookColors)
       set the borderColor of widget "header_background" of group "background" of me to "178,178,178"
    else
       if there is a widget "header_background" of group "background" of me then 
@@ -385,8 +384,7 @@ on generateFrame
       set the isHeader of widget "footer_background" of group "background" of me to false
       set the actionData of widget "footer_background" of group "background" of me to tFooterActionDataA
       set the navData of widget "footer_background" of group "background" of me to empty
-      -- changing footer bkgnd colours (tperry)
-      set the hiliteColor of widget "footer_background" of group "background" of me to "255,80,0" -- orange (19-4-24) -- was: oxtIDEColor("edition_color")
+      -- changing footer bkgnd colours (tperry), and that of its buttons in frameLookColors
       set the borderColor of widget "footer_background" of group "background" of me to "178,178,178"
    else
       if there is a widget "footer_background" of group "background" of me then 
@@ -394,11 +392,50 @@ on generateFrame
       end if
    end if
    
+   frameLookColors
    layoutFrame true
    
    unlock messages
    unlock screen
 end generateFrame
+
+-- OXT-Beyond Experimental: the colour of what the pointer is on, and of the
+-- section shown, in the palette's header and footer. The header's is the one
+-- chosen in Preferences > Appearance for the tools and palettes (orange), and
+-- the footer's an orange of its own; with another colour than the default
+-- chosen for the IDE (oxtIDEColors) they are that
+private command frameLookColors
+   local tHeader, tFooter, tError
+   put the cToolSelectorColor of stack "revPreferences" into tHeader
+   put "255,80,0" into tFooter
+   try
+      put oxtIDEToolSelectorColor("mark") into tHeader
+      put oxtIDELookColor("mark", empty, tFooter) into tFooter
+   catch tError
+      -- (the colours from before)
+   end try
+   if there is a widget "header_background" of group "background" of me then
+      set the hiliteColor of widget "header_background" of group "background" of me to tHeader
+   end if
+   if there is a widget "footer_background" of group "background" of me then
+      set the hiliteColor of widget "footer_background" of group "background" of me to tFooter
+   end if
+end frameLookColors
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE, or the
+-- desktop turned light or dark, which these colours follow when one is. (A
+-- palette that does more then does it after this)
+before ideLookColorChanged
+   if sHideFrame is not true and there is a group "background" of me then
+      frameLookColors
+   end if
+end ideLookColorChanged
+
+before ideSystemAppearanceChanged
+   if sHideFrame is not true and there is a group "background" of me then
+      frameLookColors
+   end if
+end ideSystemAppearanceChanged
 
 function barHeight pSize
    if sHideFrame is true then
@@ -591,6 +628,8 @@ after preOpenStack
       put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put oxtIDEColor("edition_color") into TAB_SELECTED_TEXT_COLOR
       put "255,80,0" into TAB_SELECTED_TEXT_COLOR -- was: put oxtIDEColor("edition_color") into TAB_HOVER_TEXT_COLOR
       oxtIDESubscribe "idePreferenceChanged:revPaletteFrameSize"
+      oxtIDESubscribe "ideLookColorChanged"
+      oxtIDESubscribe "ideSystemAppearanceChanged"
       generateFrame
       
       # set the default position of the stack. revIDEPaletteRect will return either a rect or a topLeft position for the stack
@@ -830,6 +869,8 @@ private on __listPopup pName
    
    unlock messages
    unlock screen
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "list_popup" of group "background" of me
    popup button "list_popup" of group "background" of me at the loc of the target
 end __listPopup
 

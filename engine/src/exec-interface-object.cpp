@@ -4593,6 +4593,22 @@ void OXTObject::GetCardNames(OXTExecContext& ctxt, OXTCard *p_cards, bool p_all,
     t_names . Take(r_names, r_count);
 }
 
+// OXT-Beyond: false for every object until a script sets it, so that a menu bar
+// or a pop-up menu that has had a hiliteColor all along is drawn as it was. It is
+// not saved with the stack
+void OXTObject::GetMenuUsesHiliteColor(OXTExecContext& ctxt, bool& r_value)
+{
+    r_value = m_menu_uses_hilite_color;
+}
+
+void OXTObject::SetMenuUsesHiliteColor(OXTExecContext& ctxt, bool p_value)
+{
+    if (m_menu_uses_hilite_color == p_value)
+        return;
+    m_menu_uses_hilite_color = p_value;
+    Redraw();
+}
+
 void OXTObject::GetTheme(OXTExecContext& ctxt, intenum_t& r_theme)
 {
     r_theme = m_theme;

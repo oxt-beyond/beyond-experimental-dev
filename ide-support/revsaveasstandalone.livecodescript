@@ -1756,6 +1756,7 @@ private command oxtCopyResources pStack, pStackFileList, pDirectory
    put "" into tCopyfiles
    -- error reporting
    if sStandaloneSettingsA["errorDialog"] then
+      dispatch "oxtBuildErrorReport" to stack "revErrorReport"
       set the cErrorsList of stack "revErrorReport" to the scriptExecutionErrors
       set the cScriptErrors of stack "revErrorReport" to the scriptParsingErrors
       set the htmltext of fld "info" of stack "revErrorReport" to sStandaloneSettingsA["errorDialog,htmltext"]
@@ -1782,7 +1783,7 @@ private command oxtCopyResources pStack, pStackFileList, pDirectory
       else
          hide btn "save" of stack "revErrorReport"
       end if
-      -- can leave it as copy of and it's neccesary since it's a substack revStandaloneSettings
+      -- (it keeps the name "copy of": its script, and older ones, know it by that)
       put "revErrorReport" & cr after tCopyFiles
    end if
    
@@ -2414,7 +2415,7 @@ private command oxtCopyReferencedFiles pStack, pFutureFilePath, pReferencedFiles
             put false into sIconA[tObject]
          end if
          if word 1 of tObject is "player" then
-            oxtCopyReferencedFile tObject, item 1 to -2 of the filename of stack pSTack, pFutureFilePath, pReferencedFilesDestination
+            oxtCopyReferencedFile tObject, item 1 to -2 of the filename of stack pStack, pFutureFilePath, pReferencedFilesDestination, pDirectory
          end if
          --end repeat
          set the itemDel to ","

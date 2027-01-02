@@ -280,7 +280,8 @@ EXTERNALS = ('revbrowser/src/revbrowser.cpp', 'revdb/src/revdb.cpp', 'revspeech/
 HANDLER = re.compile(r'^[ \t]*(private[ \t]+)?(?:on|command|function|getProp|setProp|before|after)[ \t]+(\w+)', re.I | re.M)
 
 COMMENT = re.compile(r'/\*.*?\*/', re.S)
-# What the plugin settings offer (ide/Toolset/palettes/revplugineditor.rev)
+# What a plugin can ask for in its cREVLoadInfo: Plugin Settings offers all of
+# them but three, which nothing in the IDE sends any more
 PLUGIN_MESSAGES = {name.lower() for name in (
     'revChangeWindowSize', 'revCloseStack', 'revEditScript', 'revIDChanged', 'revMouseMove', 'revMoveControl',
     'revNameChanged', 'revNewTool', 'revPreOpenCard', 'revPreOpenStack', 'revResizeControl', 'revResizeStack',

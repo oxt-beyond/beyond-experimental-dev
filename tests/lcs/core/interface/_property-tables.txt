@@ -278,6 +278,7 @@ menulines	button	button
 menumode	button	button
 menumousebutton	button	button
 menuname	button	button
+menuuseshilitecolor	group,button	group,button
 metadata	image,char,line	char,line
 metadata[]	image	
 metal	stack	stack

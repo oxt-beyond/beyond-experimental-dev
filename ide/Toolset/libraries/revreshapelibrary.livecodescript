@@ -20,6 +20,11 @@ on extensionFinalize
 end extensionFinalize
 
 on revNewTool
+   -- OXT-Beyond: one that is sent to a plugin, or to another library, goes on
+   -- to it. This library is sent its own.
+   if the long id of the target is not the long id of me then
+      pass revNewTool
+   end if
    if the long id of me is among the lines of the frontScripts then
       select empty
       oxtSetMarkers true

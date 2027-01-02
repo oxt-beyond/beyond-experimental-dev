@@ -59,6 +59,7 @@ OXTPropertyInfo OXTButton::kProperties[] =
 	DEFINE_RW_OBJ_ENUM_PROPERTY(P_STYLE, InterfaceButtonStyle, OXTButton, Style)
 	DEFINE_RW_OBJ_PROPERTY(P_AUTO_ARM, Bool, OXTButton, AutoArm)
 	DEFINE_RW_OBJ_PROPERTY(P_AUTO_HILITE, Bool, OXTButton, AutoHilite)
+	DEFINE_RW_OBJ_PROPERTY(P_MENU_USES_HILITE_COLOR, Bool, OXTObject, MenuUsesHiliteColor)
 	DEFINE_RW_OBJ_PROPERTY(P_ARM_BORDER, Bool, OXTButton, ArmBorder)
 	DEFINE_RW_OBJ_PROPERTY(P_ARM_FILL, Bool, OXTButton, ArmFill)
 	DEFINE_RW_OBJ_PROPERTY(P_HILITE_BORDER, Bool, OXTButton, HiliteBorder)

@@ -15,48 +15,38 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """The script editor's handler list sorts as Preferences says (bwmilby,
-openxtalk.org p=27737). Preferences' "Handler List" menu saves the label of
-the item chosen; the handler list compared it with "order-of-appearence",
-which no item was, so "Order-of-appearance" sorted by type. Each item of
-the menu, read from the stack, is matched here against the values the
-handler list's update handler tests, as the engine's "is" compares them
-(case aside), without an engine.
+openxtalk.org p=27737). Preferences > Script Editor > "Order of the handlers"
+saves a value for each of its items; the handler list compared it with
+"order-of-appearence", which none was, so "Order-of-appearance" sorted by
+type. Each value of the menu, read from the script that has the settings, is
+matched here against those that the handler list's update handler tests, as
+the engine's "is" compares them (case aside), without an engine.
 
   python3 -m unittest discover -s tools/ci/tests
 """
 
-import gzip
 import os
 import re
 import unittest
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
-PREFS = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'revpreferencesgui.rev')
+PREFS = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'preferences', 'revpreferencessettings.livecodescript')
 BEHAVIOR = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'script editor', 'behaviors',
                         'revsehandlerlistbehavior.livecodescript')
 PREF = 'editor,sortHandlerList'
 
 
-def stack_bytes():
-    with open(PREFS, 'rb') as f:
-        data = f.read()
-    return gzip.decompress(data) if data[:2] == b'\x1f\x8b' else data
-
-
 def menu_items():
-    """The items of the button whose cPref is the handler list's sort."""
-    data = stack_bytes()
-    at = data.find(PREF.lower().encode())
-    if at < 0:
-        raise AssertionError('no control of Preferences saves %s' % PREF)
-    # The button's text (its menu) is stored just before its properties
-    before = data[max(0, at - 400):at]
-    # (its text is "(Alphabetical", the item the window opens on, then the
-    # others, one a line)
-    m = re.search(rb'\(?Alphabetical\n([^\x00-\x09]*)', before)
-    if not m:
-        raise AssertionError('the Handler List menu was not found before %s' % PREF)
-    return ['Alphabetical'] + m.group(1).decode('latin-1').split('\n')
+    """The value that each item of the menu saves."""
+    with open(PREFS, encoding='utf-8') as f:
+        text = f.read()
+    row = re.search(r'^ *psRow "(\w+)", "menu", "cScriptEditor,%s",' % re.escape(PREF), text, re.M | re.I)
+    if not row:
+        raise AssertionError('no menu of Preferences saves %s' % PREF)
+    items = re.search(r'^ *psItems "%s", "([^"]*)"$' % row.group(1), text, re.M)
+    if not items:
+        raise AssertionError('the menu %s has no items' % row.group(1))
+    return [item.split('|')[0] for item in items.group(1).split(';')]
 
 
 def branches():

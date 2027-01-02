@@ -2,9 +2,8 @@ script "revReleaseNotes"
 -- OXT-Beyond: the Release Notes window, in the look of Home, Learn and the
 -- About window.
 --
--- Help > Release Notes and the About windows' Release Notes buttons send
--- tOpenReleaseNotes to the Preferences' Automatic Updates card, which
--- opens it (tools/oxt/ide-stack-patches/revpreferencesgui-release-notes.txt):
+-- Help > Release Notes, Preferences > Updates and the About windows'
+-- Release Notes buttons open it (oxtIDEShowReleaseNotes in revIDELibrary):
 -- a dark sidebar with a search box and every release, newest first; and a
 -- page for the release in front, with what it adds in words, from the
 -- README's notes for it, and every change it brought, from CHANGELOG.md.

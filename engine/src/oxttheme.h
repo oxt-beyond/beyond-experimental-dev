@@ -210,6 +210,15 @@ typedef struct _OXTWidgetTabPaneInfo
 }
 OXTWidgetTabPaneInfo;
 
+// The colours of its own that a menu is hilited in (OXTButton::getmenuhilite):
+// what is behind what the pointer is on, and the words on that. nil is the
+// system's
+struct OXTThemeMenuHilite
+{
+	OXTColor back;
+	OXTColor words;
+};
+
 class OXTTheme //base class for all widgets
 {
 public:
@@ -237,8 +246,8 @@ public:
 	
 	virtual bool drawmenubackground(OXTContext *context, const OXTRectangle& dirty, const OXTRectangle& rect, bool with_gutter);
 	virtual bool drawmenubarbackground(OXTContext *context, const OXTRectangle& dirty, const OXTRectangle& rect, bool is_active);
-	virtual bool drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button);
-	virtual bool drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button);
+	virtual bool drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite);
+	virtual bool drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite);
 	// Of a menu, as text. It is empty where the theme says nothing of it
 	virtual void getmenucolor(Widget_Color p_which, OXTStringRef& r_color);
 

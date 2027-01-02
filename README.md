@@ -717,8 +717,8 @@ What it needs:
   the well of an MP4 file goes to the key frame before that time when
   mplayer plays it, as mplayer seeks.
 
-Either one can be turned on or off in Preferences > Compatibility ("Disable
-the Browser widget", "Disable the Player tool"); the IDE sets them when it
+Either one can be turned on or off in Preferences > Compatibility (under
+"Leave out": "The Browser widget", "The Player tool"); the IDE sets them when it
 first starts, from what it finds, and a change takes effect when it starts
 again. The browser widget is in the Widgets section of the Tools palette,
 which is hidden at first on every platform: the arrow at the palette's top
@@ -953,7 +953,7 @@ notes and a button that opens the release page in your browser; you
 download and install the new version yourself. OXT-Beyond never
 downloads or installs anything by itself and never asks for
 administrator rights to update. An automatic check (at most once a day)
-can be turned on in *Preferences > Automatic Updates*; it is off by
+can be turned on in *Preferences > Updates*; it is off by
 default. See [SECURITY.md](SECURITY.md#updates).
 
 ## What is in it
@@ -6221,6 +6221,9 @@ What was done to make the engine easier to test and change is in the
 [engine stabilization and modernization plan](docs/development/engine-modernization-plan.md).
 Whoever goes on with that work begins with [the handoff page](docs/development/engine-handoff.md):
 the goal, what is open and what comes next.
+
+Working on a window of the IDE? [The color of the IDE](docs/development/ide-colors.md)
+says how it gets its colors, so that it follows the one the user has chosen.
 
 ## Known limitations and plans
 

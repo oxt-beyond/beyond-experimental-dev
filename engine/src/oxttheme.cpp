@@ -121,12 +121,12 @@ bool OXTTheme::drawmenubarbackground(OXTContext *context, const OXTRectangle& di
 	return false;
 }
 
-bool OXTTheme::drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button)
+bool OXTTheme::drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite)
 {
 	return false;
 }
 
-bool OXTTheme::drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button)
+bool OXTTheme::drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite)
 {
 	return false;
 }

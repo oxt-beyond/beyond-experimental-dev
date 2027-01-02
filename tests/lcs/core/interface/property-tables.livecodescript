@@ -22,8 +22,8 @@ would stop there with an error. _property-tables.txt says which kind of
 object each property can be read and set of. It was written by
 _property-tables.livecodescript, whose first lines say what is in it, and
 holds all that LiveCode 9.6.3 has as well: OXT-Beyond's own are the
-frameDurations and the playRate of an image, and the hyperTalkCompatible of
-a stack. A new one makes nothing fail here; it is shown, and gets a line in
+frameDurations and the playRate of an image, the hyperTalkCompatible of
+a stack, and the menuUsesHiliteColor of a button and a group. A new one makes nothing fail here; it is shown, and gets a line in
 the file.
 
 What a property gives is not looked at here.

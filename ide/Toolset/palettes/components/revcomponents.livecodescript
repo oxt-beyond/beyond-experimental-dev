@@ -511,7 +511,7 @@ private command cpBuild
          lkColor("line"), 3, empty) into tObj
    put lkBox("barFill", lkR(kFootLeft, kHeight - kFootHeight + 44, kFootLeft + 6, kHeight - kFootHeight + 50), \
          lkColor("violet"), 3, empty) into tObj
-   lkGradient tObj, "139,92,246|20,184,166", kFootLeft & "," & (kHeight - kFootHeight + 44), \
+   lkGradient tObj, lkAccentRamp("139,92,246|20,184,166", "tile"), kFootLeft & "," & (kHeight - kFootHeight + 44), \
          (kWidth - kPad + 8) & "," & (kHeight - kFootHeight + 44)
    unlock messages
    unlock screen
@@ -521,11 +521,11 @@ end cpBuild
 private command cpBuildSide
    local tObj, tHalf
    put lkBox("sideBg", lkR(0, 0, kSide, kHeight), lkColor("side"), 0, empty) into tObj
-   lkGradient tObj, "15,23,42|20,24,54|36,27,82", "0,0", "0," & kHeight
+   lkGradient tObj, lkSideRamp(), "0,0", "0," & kHeight
    -- The mark
    put lkBox("sideMark", "20,22,56,58", lkColor("violet"), 22, empty) into tObj
-   lkGradient tObj, "139,92,246|20,184,166", "20,22", "56,58"
-   lkGlow tObj, "139,92,246", 16, 110
+   lkGradient tObj, lkAccentRamp("139,92,246|20,184,166", "tile"), "20,22", "56,58"
+   lkGlow tObj, lkAccentFor("139,92,246"), 16, 110
    get lkIcon("sideMarkIcon", "package", "255,255,255", "28,30,48,50", empty)
    get lkLabel("sideTitle", lkR(66, 21, kSide - 8, 45), "Components", 18, "255,255,255", empty)
    put lkLabel("sideSub", lkR(66, 45, kSide - 8, 61), "What this install can add", 11, lkColor("sideMuted"), empty) into tObj
@@ -565,9 +565,15 @@ end cpBuildSide
 -- The boxes the list shows (cpTickHtml), hidden images it shows inline:
 -- one not ticked, one ticked, a check for one this install has, and
 -- nothing (for one the release does not list), all as wide, so the names
--- line up
+-- line up. OXT-Beyond Experimental: a ticked one is purple, or has the
+-- colour chosen for the IDE
 private command cpBuildTicks
-   local tObj, tName, tSvg, tHead
+   local tObj, tName, tSvg, tHead, tFill, tEdge
+   put lkAccentFor("139,92,246") into tFill
+   put "196,181,253" into tEdge
+   if tFill is not "139,92,246" then
+      put lkMix(tFill, "255,255,255", 0.5) into tEdge
+   end if
    put "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'>" into tHead
    repeat for each item tName in "tickOff,tickOn,tickHave,tickNone"
       switch tName
@@ -575,7 +581,7 @@ private command cpBuildTicks
             put tHead & "<rect x='1.75' y='1.75' width='12.5' height='12.5' rx='3.5' stroke='#94a3b8' stroke-width='1.5'/></svg>" into tSvg
             break
          case "tickOn"
-            put tHead & "<rect x='1' y='1' width='14' height='14' rx='4' fill='#8b5cf6' stroke='#c4b5fd' stroke-width='1'/>" & \
+            put tHead & "<rect x='1' y='1' width='14' height='14' rx='4' fill='" & lkHex(tFill) & "' stroke='" & lkHex(tEdge) & "' stroke-width='1'/>" & \
                   "<path d='M4.5 8.2l2.3 2.3 4.7-4.9' stroke='#ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>" into tSvg
             break
          case "tickHave"

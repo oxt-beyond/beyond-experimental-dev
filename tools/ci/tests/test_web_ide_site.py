@@ -198,6 +198,30 @@ class TheCheckoutsExtensionScripts(unittest.TestCase):
             self.assertNotIn('Extensions/org.example.library.native/code/x86_64-linux/Native.livecodescript',
                              files)
 
+    def test_the_dictionarys_pages_come_with_its_window(self):
+        # (a pull request's web IDE had its scripts and the release's pages)
+        pages = 'Documentation/html_viewer/'
+        with tempfile.TemporaryDirectory() as root:
+            install = os.path.join(root, 'install')
+            repo = os.path.join(root, 'repo')
+            for base, rel in ((install, 'Toolset/home.livecodescript'), (install, 'Extensions/readme.txt'),
+                              (install, pages + 'api.html.template'), (install, pages + 'js/gone.js'),
+                              (install, pages + 'resources/data/api/built.js'),
+                              (repo, 'ide/' + pages + 'api.html.template'), (repo, 'ide/' + pages + 'css/new.css'),
+                              (repo, 'ide/' + pages + 'resources/media/new.png'),
+                              (repo, 'ide/' + pages + 'resources/data/api/built.js'),
+                              (repo, 'ide/Documentation/specs/notes.md')):
+                path = os.path.join(base, *rel.split('/'))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'w') as f:
+                    f.write('x')
+            files = build_site.ide_files(install, repo)
+            for rel, base in (('api.html.template', repo), ('css/new.css', repo), ('resources/media/new.png', repo),
+                              ('js/gone.js', install), ('resources/data/api/built.js', install)):
+                got = os.path.relpath(files[pages + rel], base)
+                self.assertFalse(got.startswith('..'), '%s is from %s' % (rel, files[pages + rel]))
+            self.assertNotIn('Documentation/specs/notes.md', files)
+
     def test_the_guides_library_is_among_them(self):
         rel = 'Extensions/community.ferruslogic.plugin.devguides/DevGuides.livecodescript'
         self.assertTrue(os.path.isfile(os.path.join(REPO, 'ide', *rel.split('/'))))

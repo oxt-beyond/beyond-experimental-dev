@@ -182,6 +182,7 @@ OXTObject::OXTObject()
     
     // Objects inherit the theme by default
     m_theme = kOXTInterfaceThemeEmpty;
+    m_menu_uses_hilite_color = false;
     m_theme_type = kOXTPlatformControlTypeGeneric;
     
 	// IM-2016-01-21: Initialize native layer to nil
@@ -274,6 +275,7 @@ OXTObject::OXTObject(const OXTObject &oref)
     
     // Duplicate the theming state
     m_theme = oref.m_theme;
+    m_menu_uses_hilite_color = oref.m_menu_uses_hilite_color;
     m_theme_type = oref.m_theme_type;
     
 	// IM-2016-01-21: Initialize native layer to nil

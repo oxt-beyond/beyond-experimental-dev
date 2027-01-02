@@ -100,9 +100,13 @@ class TheRule(unittest.TestCase):
         self.assertIn('put the platform into pPlatform', self.body)
 
     def test_the_hilites_the_project_browser_draws(self):
-        # the colours the model is checked on are the IDE's
-        self.assertIn('case "dataView_hiliteColor"\n         return "48,160,209"', self.src)
-        self.assertIn('case "dataView_alternateHiliteColor"\n         return "34,154,206"', self.src)
+        # the colours the model is checked on are the IDE's, as long as none
+        # is chosen for it (oxtIDELookColor answers its third parameter then;
+        # ide/tests/core/lookcolors.livecodescript measures the others)
+        self.assertIn('case "dataView_hiliteColor"\n'
+                      '         return oxtIDELookColor("selection", false, "48,160,209")', self.src)
+        self.assertIn('case "dataView_alternateHiliteColor"\n'
+                      '         return oxtIDELookColor("selection", false, "34,154,206")', self.src)
         dataview = read('stack-scripts', 'ide', 'Toolset', 'palettes', 'revCore.8.livecode.bst', 'scripts',
                         'stack_revDataViewControl_button_id_1003.livecodescript')
         self.assertIn('constant kDefaultDimmedHiliteColor = "212,212,212"', dataview)

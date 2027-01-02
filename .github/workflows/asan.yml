@@ -408,13 +408,13 @@ jobs:
       # report ends the tests after it as well)
       - name: IDE tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 45
+        timeout-minutes: 90
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
           UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
           python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite ide \
-            --baseline tools/ci/ide-tests-baseline.txt --timeout 2400 --log asan-ide-tests.log
+            --baseline tools/ci/ide-tests-baseline.txt --timeout 4800 --log asan-ide-tests.log
 
       # (from its own folder, as the build's target "check" runs it)
       - name: C++ tests

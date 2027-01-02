@@ -1677,7 +1677,7 @@ function oxtIDEMessages
          "ideAnswerDialogClosed,ideControlDeleted,ideCardDeleted,ideEditScript,ideExtensionLog,ideExtensionsChanged,ideExtensionStatusChanged,ideFindMoreWidgets," \
          & "ideInspectedObjectsChanged,ideLibraryStack,ideNewCard,ideNewStack,ideNewControl,revIDENameChanged,ideObjectSelectionStarted,ideOpenStack," \
          & "idePluginsChanged,idePreferenceChanged,idePropertyChanged,ideReleaseStack,ideResumeStack,ideSelectedObjectChanged,ideStackDeleted,ideToolChanged," \
-         & "ideTutorialProgressChanged,ideWindowsChanged,ideDesktopChanged,ideSystemAppearanceChanged" \
+         & "ideTutorialProgressChanged,ideWindowsChanged,ideDesktopChanged,ideSystemAppearanceChanged,ideLookColorChanged" \
          )
 end oxtIDEMessages
 
@@ -1788,11 +1788,19 @@ end ideMessageSendWithParameters
 
 -- 0 or 1 param special case
 on ideMessageSend pMessage, pParam
-   local tParam
+   local tParam, tTarget, tError
    if pParam is not empty then
       put pParam into tParam[1]
    end if
-   ideMessageSendWithParameters pMessage, the long id of the target, tParam
+   -- OXT-Beyond: a control can be gone before its handler is done: a window
+   -- that makes its controls anew when it hears of a change does that. There
+   -- was an error then, and nobody was told.
+   try
+      put the long id of the target into tTarget
+   catch tError
+      put empty into tTarget
+   end try
+   ideMessageSendWithParameters pMessage, tTarget, tParam
 end ideMessageSend
 
 on ideMessageSendWithTrigger pMessage, pTriggeringObjects, pParam
@@ -2447,77 +2455,10 @@ on oxtIDESetPreference pPreferenceName, pValue
    end if
 end oxtIDESetPreference
 
--- OXT-Beyond: the colour of Home, Learn, the Release Notes and the other
--- windows in their look, for those who would not have purple
--- (richmond62, openxtalk.org p=27245). Those windows draw their buttons,
--- marks and headings in two purples, the look's "indigo" and "violet"
--- (lkColor in revLearnKit, hmColor in Home); a choice in Preferences >
--- Appearance gives the two another pair. "Default", or no choice, is the
--- purples as they were, so nothing changes until one is picked. A window
--- shows the choice the next time it is drawn.
-constant kIDELookAccents = "Default,Blue,Teal,Green,Orange,Rose,Grey"
-local sLookAccent
-
-function oxtIDELookAccents
-   return kIDELookAccents
-end oxtIDELookAccents
-
-function oxtIDELookAccent
-   if sLookAccent is empty then
-      put oxtIDEGetPreference("cIDELookAccent") into sLookAccent
-      if sLookAccent is empty or sLookAccent is not among the items of kIDELookAccents then
-         put "Default" into sLookAccent
-      end if
-   end if
-   return sLookAccent
-end oxtIDELookAccent
-
--- Returns empty, or why the name was refused
-command oxtIDESetLookAccent pName
-   if pName is empty then put "Default" into pName
-   if pName is not among the items of kIDELookAccents then
-      return "there is no such colour choice:" && pName
-   end if
-   put empty into sLookAccent
-   if pName is "Default" then
-      oxtIDESetPreference "cIDELookAccent", empty
-   else
-      oxtIDESetPreference "cIDELookAccent", pName
-   end if
-   return empty
-end oxtIDESetLookAccent
-
--- The colour to draw the look's "indigo" or "violet" in; empty for the
--- look's own (the default choice, or any other of the look's colours)
-function oxtIDELookAccentColor pName
-   local tPair
-   switch oxtIDELookAccent()
-      case "Blue"
-         put "37,99,235|2,132,199" into tPair
-         break
-      case "Teal"
-         put "13,148,136|8,145,178" into tPair
-         break
-      case "Green"
-         put "22,163,74|5,150,105" into tPair
-         break
-      case "Orange"
-         put "234,88,12|217,119,6" into tPair
-         break
-      case "Rose"
-         put "225,29,72|219,39,119" into tPair
-         break
-      case "Grey"
-         put "71,85,105|100,116,139" into tPair
-         break
-      default
-         return empty
-   end switch
-   set the itemDelimiter to "|"
-   if pName is "indigo" then return item 1 of tPair
-   if pName is "violet" then return item 2 of tPair
-   return empty
-end oxtIDELookAccentColor
+-- OXT-Beyond Experimental: the colour the IDE is drawn in, which was chosen
+-- here for Home, Learn and the windows in their look (oxtIDELookAccent,
+-- oxtIDESetLookAccent, oxtIDELookAccentColor), is the library
+-- oxtIDEColors' now, for the whole IDE.
 
 -- OXT-Beyond: the size of the words of the Answer and Ask dialogs in the
 -- IDE, chosen in Preferences > Appearance (LittleNemo, openxtalk.org
@@ -2586,14 +2527,7 @@ command oxtIDESetScriptEditorTextSize pSize
    if tMain is not empty and exists(tMain) then
       dispatch "oxtSEUpdateEditors" to tMain with true
    end if
-   
-   -- The Preferences window, when it is open, shows the new size
-   if "revPreferencesGUI" is among the lines of the openStacks then
-      try
-         set the cSize of button "Font Size" of card "Script Editor" \
-               of stack "revPreferencesGUI" to pSize
-      end try
-   end if
+   -- (Preferences, when it is open, hears of it: it subscribes to this)
    return empty
 end oxtIDESetScriptEditorTextSize
 
@@ -2924,8 +2858,11 @@ function oxtIDEColor pTag
       end switch
    end if
    
+   -- OXT-Beyond Experimental: a colour that is the IDE's own, and not the
+   -- appearance's, is a shade of the one chosen for it (oxtIDEColors), and
+   -- what it is here when none is
    if pTag is "edition_color" then
-      return oxtEnvironmentEditionProperty("color")
+      return oxtIDELookColor("mark", empty, oxtEnvironmentEditionProperty("color"))
    end if
    
    -- Change by Skids, 7 Dec 2025, added colour switching to text based on systemappearance 
@@ -2992,10 +2929,10 @@ function oxtIDEColor pTag
          end if
          break
       case "dataView_hiliteColor"
-         return "48,160,209"
+         return oxtIDELookColor("selection", false, "48,160,209")
          break
       case "dataView_alternateHiliteColor"
-         return "34,154,206"
+         return oxtIDELookColor("selection", false, "34,154,206")
          break
       case "dataView_TextHiliteColor"
          return the accentColor
@@ -3005,11 +2942,11 @@ function oxtIDEColor pTag
       case "dataView_scriptBadgeTextColor"
          return "255,255,255"
       case "dataView_scriptBadgeBackgroundColor"
-         return "36,83,128"
+         return oxtIDELookColor("badge", false, "36,83,128")
       case "dataView_scriptBadgeErrorBackgroundColor"
          return "160,32,32"
       case "dataView_scriptBackgroundColor"
-         return "34,154,206"
+         return oxtIDELookColor("badge", false, "34,154,206")
          break
       case "dataView_scriptErrorBackgroundColor"
          return "255,0,0"
@@ -3052,20 +2989,22 @@ end oxtIDEColor
 -- (paintText in treeview.lcb draws them in the rows' colour). In the light
 -- appearance the tree has the widget's defaults, as before, and
 -- pLightBorder for its lines when it is given. pDark, true or false,
--- answers for that appearance; empty is the desktop's.
+-- answers for that appearance; empty is the desktop's. OXT-Beyond
+-- Experimental: with a colour chosen for the IDE the chosen row is a tint of
+-- that, which the rows' words can be read on.
 constant kDarkRow = "30,30,30"
 command oxtIDEColorTreeView pTree, pLightBorder, pDark
    if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then
       set the foregroundColor of pTree to "220,220,220"
       set the backgroundColor of pTree to kDarkRow
-      set the hiliteColor of pTree to oxtIDEColor("dataView_hiliteColor")
+      set the hiliteColor of pTree to oxtIDELookColor("row", true, oxtIDEColor("dataView_hiliteColor"))
       set the borderColor of pTree to "120,120,120"
    else
       if pLightBorder is empty then put "109,109,109" into pLightBorder
       set the foregroundColor of pTree to "50,50,50"
       set the backgroundColor of pTree to "244,244,244"
-      set the hiliteColor of pTree to "10,95,244"
+      set the hiliteColor of pTree to oxtIDELookColor("row", false, "10,95,244")
       set the borderColor of pTree to pLightBorder
    end if
 end oxtIDEColorTreeView
@@ -3165,7 +3104,7 @@ end oxtIDELightenPicture
 -- were the arrows of the Menu Builder. Of Replicate's three pictures the
 -- arrow beside the turned square was black.
 constant kIconsForLight = "202696,202697,205493,200888,202662,202663,202667,202668,202669,202670,202672,202706,202707,202708,202709,202710,202711,22781,3729,210116,210117,210118,200705,200708,200709,200711,200712,200713,205000,205001,205002,205006,205007,205132,205138,205141,205144,205150,172079,172080,172081,203281,203282,203283,203284,203285,203286,203287,203288,203289,203290,200721"
-constant kIconStacks = "revIcons,revGeneralIcons,revStandaloneSettings,Message Box"
+constant kIconStacks = "revIcons,revGeneralIcons,Message Box"
 constant kIconsOnWhite = "202696,202697,205493"
 constant kIconsBlue = "205000,205001,205002,205006,205007"
 constant kIconsDisabled = "205132,205138,205141,205144,205150"
@@ -5324,7 +5263,7 @@ Returns a list of all the display names of stacks recognised by the IDE as a pal
 */
 function oxtIDEAvailablePalettes
    return "Menubar,Tools,Inspector,Message Box,Project Browser,Extension Manager,Extension Builder,Start Center,Welcome,Menu Builder,Message Watcher,Plugin Preferences," \
-   & "Standalone Settings,About,Dictionary,Guide,Resource Center,Preferences,Search,Snippet Viewer"
+   & "Standalone Settings,About,Dictionary,Guide,Resource Center,Preferences,Search,Snippet Viewer,Recent Stacks"
 end oxtIDEAvailablePalettes
 
 function oxtIDEPaletteToStackName pPalette
@@ -5376,6 +5315,8 @@ function oxtIDEPaletteToStackName pPalette
          return "revResourceCenter"
       case "snippet viewer"
          return "revIDESnippetViewer"
+      case "recent stacks"
+         return "revRecentStacks"
    end switch
 end oxtIDEPaletteToStackName
 
@@ -5787,6 +5728,7 @@ command oxtIDEOpenPalette pPaletteName, pAsModeless
       case "plugin preferences"
       case "about"
       case "resource center"
+      case "recent stacks"
          modeless stack tStackName
          break
       case "dictionary"
@@ -7827,9 +7769,29 @@ on oxtIDEUpdatePlugins
    put empty into gREVShutdownList
    
    local tPluginsA, tName
+   -- OXT-Beyond: what was in memory before stays there: a stack that is
+   -- closed can have changes that are not saved yet
+   local tLoaded
+   put the mainStacks into tLoaded
    lock messages
    repeat for each line tStack in tFinal
       if there is a stack tStack then
+         -- OXT-Beyond: another stack with the plugin's name is in memory, and
+         -- the engine gives that one for the plugin's file. So nothing can be
+         -- read of the plugin now: what is known of it stays as it is.
+         if not oxtIDEIsStackOfFile(tStack, tStack) then
+            put the short name of stack tStack into tName
+            if sPluginsA[tName]["path"] is tStack then
+               put sPluginsA[tName] into tPluginsA[tName]
+            else if tPluginsA[tName] is empty then
+               put tStack into tPluginsA[tName]["path"]
+               put true into tPluginsA[tName]["menu"]
+            end if
+            if tPluginsA[tName]["path"] is tStack and tPluginsA[tName]["shutdown"] is true then
+               put tStack & return after gREVShutDownList
+            end if
+            next repeat
+         end if
          -- OXT-Beyond: with the settings kept in the user's preferences
          -- when the plugin's stack could not be saved
          oxtIDEApplyPluginSettings tStack
@@ -7842,11 +7804,14 @@ on oxtIDEUpdatePlugins
             put true into tPluginsA[tName]["startup"]
          else if the cREVLoadInfo["load"] of stack tStack is "shutdown" then
             put true into tPluginsA[tName]["shutdown"]
+            -- OXT-Beyond: the list that oxtCheckQuit opens them from. It
+            -- stayed empty, so that none of them opened.
+            put tStack & return after gREVShutDownList
          end if
          # See bug 2031
          # The closeStack handler in the plugin settings dialog calls this handler
          # So only those stacks which weren't already open should be removed from memory
-         if the mode of stack tStack is 0 then
+         if the mode of stack tStack is 0 and tName is not among the lines of tLoaded then
             # See bug 10710
             # cantDelete has been changed and was causing an error
             set the cantDelete of stack tStack to false
@@ -8328,9 +8293,87 @@ function oxtIDEAppBrowserIconSvg pProp
    return empty
 end oxtIDEAppBrowserIconSvg
 
+/**
+The file that a path leads to, as the engine gives it for a stack.
+
+Parameters:
+pPath (string): the path of a file
+
+Returns (string): the file that a symbolic link points to, or the path
+itself when it is no link.
+
+Description:
+On macOS and Linux the <filename> of a stack that was opened through a
+symbolic link is the file that the link points to. So that it is the stack
+of a path has to be asked with <oxtIDEIsStackOfFile>, or with what this
+gives for the path.
+
+References: oxtIDEIsStackOfFile (function), filename (property)
+*/
+function oxtIDELinkedFile pPath
+   local tByte, tBytes, tFile
+   if pPath is empty or the platform is not among the items of "MacOS,Linux" then
+      return pPath
+   end if
+   -- (the aliasReference follows no symbolic link on macOS. The path goes to
+   -- the shell as numbers, whatever characters are in it)
+   repeat for each byte tByte in textEncode(pPath, "UTF-8")
+      put "\0" & format("%03o", byteToNum(tByte)) after tBytes
+   end repeat
+   put "p=$(printf '%b' '" & tBytes & "'); [ -L " & quote & "$p" & quote & " ] || exit 0; n=0;" && \
+         "while [ -L " & quote & "$p" & quote & " ] && [ $n -lt 40 ]; do t=$(readlink " & quote & "$p" & quote & ");" && \
+         "case " & quote & "$t" & quote & " in /*) p=$t;; *) p=${p%/*}/$t;; esac; n=$((n+1)); done;" && \
+         "[ -e " & quote & "$p" & quote & " ] && cd -P " & quote & "${p%/*}/" & quote & " && printf '%s/%s' " & quote & "$(pwd -P)" & quote && quote & "${p##*/}" & quote into tFile
+   put textDecode(textEncode(shell(tFile), "native"), "UTF-8") into tFile
+   if char 1 of tFile is not slash then
+      return pPath
+   end if
+   if char 1 to 2 of tFile is "//" then
+      delete char 1 of tFile
+   end if
+   return tFile
+end oxtIDELinkedFile
+
+/**
+Whether a stack is the one in a file.
+
+Parameters:
+pStack (string): a reference to a stack
+pPath (string): the path of the file, which can be a symbolic link
+
+Returns (boolean): True when the stack came from that file.
+
+References: oxtIDELinkedFile (function)
+*/
+function oxtIDEIsStackOfFile pStack, pPath
+   local tFile
+   put the filename of stack pStack into tFile
+   if tFile is pPath then
+      return true
+   end if
+   return tFile is not empty and tFile is oxtIDELinkedFile(pPath)
+end oxtIDEIsStackOfFile
+
+-- OXT-Beyond: whether a stack is in memory that has this name and is not the
+-- one in this file
+private function stackOfOtherFile pName, pFile
+   return pName is among the lines of the mainStacks and not oxtIDEIsStackOfFile(pName, pFile)
+end stackOfOtherFile
+
 on oxtIDEOpenPlugin pName
    local tStackPath
    put sPluginsA[pName]["path"] into tStackPath
+   
+   -- OXT-Beyond: another stack with the plugin's name is in memory. Then the
+   -- first look at the plugin's file has the IDE ask what to do with that
+   -- one (reloadStack). If it stays, the plugin does not open: each look
+   -- after that would ask the same again.
+   if stackOfOtherFile(pName, tStackPath) then
+      get there is a stack tStackPath
+      if stackOfOtherFile(pName, tStackPath) then
+         exit oxtIDEOpenPlugin
+      end if
+   end if
    
    if there is not a stack tStackPath then
       delete variable sPluginsA[pName]
@@ -8415,15 +8458,16 @@ command oxtIDEApplyPluginSettings pStackPath
    if tSettings is not an array then
       exit oxtIDEApplyPluginSettings
    end if
-   if there is not a stack pStackPath then
-      exit oxtIDEApplyPluginSettings
-   end if
-   if the customProperties["cREVLoadInfo"] of stack pStackPath is tSettings then
-      exit oxtIDEApplyPluginSettings
-   end if
+   -- (while another stack with its name is in memory the engine gives that one
+   -- for the plugin's file, and would have the IDE ask what to do with it)
+   local tLocked
+   put the lockMessages into tLocked
    lock messages
-   set the customProperties["cREVLoadInfo"] of stack pStackPath to tSettings
-   unlock messages
+   if there is a stack pStackPath and oxtIDEIsStackOfFile(pStackPath, pStackPath) \
+         and the customProperties["cREVLoadInfo"] of stack pStackPath is not tSettings then
+      set the customProperties["cREVLoadInfo"] of stack pStackPath to tSettings
+   end if
+   set the lockMessages to tLocked
 end oxtIDEApplyPluginSettings
 
 -- OXT-Beyond: the textSize File > New Stack gives a stack, which its
@@ -8448,18 +8492,23 @@ The plugin's stack is saved in its own file format, as it always was.
 When that fails (the program folder of an install for all users is
 read-only), its cREVLoadInfo is kept in the user's preferences instead,
 and <oxtIDEApplyPluginSettings> puts it back when the IDE loads the
-plugin again.
+plugin again. So are the settings of a plugin that is a script-only stack:
+its file has the script and nothing else.
 */
 command oxtIDESavePluginSettings pStackPath
    local tSavedStackVersion, tResult, tError
-   put the stackFileVersion into tSavedStackVersion
-   set the stackFileVersion to revIDEStackFileVersion(pStackPath)
-   try
-      save stack pStackPath
-      put the result into tResult
-   catch tError
-   end try
-   set the stackFileVersion to tSavedStackVersion
+   if the scriptOnly of stack pStackPath is true then
+      put "script only" into tResult
+   else
+      put the stackFileVersion into tSavedStackVersion
+      set the stackFileVersion to revIDEStackFileVersion(pStackPath)
+      try
+         save stack pStackPath
+         put the result into tResult
+      catch tError
+      end try
+      set the stackFileVersion to tSavedStackVersion
+   end if
    
    if tResult is empty and tError is empty then
       if oxtIDEGetPreferenceOfSet(kPluginSettingsSet, pStackPath) is not empty then
@@ -8473,6 +8522,82 @@ command oxtIDESavePluginSettings pStackPath
    oxtIDESetPreferenceOfSet kPluginSettingsSet, pStackPath, arrayEncode(tSettings)
    return "preferences"
 end oxtIDESavePluginSettings
+
+/**
+Makes a stack a plugin.
+
+Parameters:
+pFile (string): the stack's file
+
+Returns: Empty when it is a plugin now; if not, why, in words for the user.
+
+Description:
+Copies the file into the folder of the user's plugins, in the place of one
+that has its name, so that Development > Plugins lists it. A plugin that it
+takes the place of is closed.
+
+References: oxtIDEPlugins (function), oxtIDEGetAllPlugins (function)
+*/
+command oxtIDEAddPlugin pFile
+   local tFolder, tName, tStack, tIsStack, tLoaded, tLocked, tData, tProblem, tTo, tToFile
+   if there is no file pFile then
+      return "There is no such file:" && pFile
+   end if
+   set the itemDelimiter to slash
+   put the last item of pFile into tName
+   
+   -- a stack at all? (read without a message, and taken out again)
+   put the lockMessages into tLocked
+   lock messages
+   put the mainStacks into tLoaded
+   put there is a stack pFile into tIsStack
+   if tIsStack then
+      put the short name of stack pFile into tStack
+      if tStack is not among the lines of tLoaded then
+         set the cantDelete of stack pFile to false
+         delete stack pFile
+      end if
+   end if
+   set the lockMessages to tLocked
+   if not tIsStack then
+      return tName && "is not a stack that the IDE can open."
+   end if
+   
+   put oxtEnvironmentUserPluginsPath() into tFolder
+   if there is no folder (item 1 to -2 of tFolder) then
+      create folder (item 1 to -2 of tFolder)
+   end if
+   if there is no folder tFolder then
+      create folder tFolder
+   end if
+   put tFolder & slash & tName into tTo
+   -- (the file in the folder can be a link to this one)
+   put oxtIDELinkedFile(tTo) into tToFile
+   if pFile is not tTo and oxtIDELinkedFile(pFile) is not tToFile then
+      put url ("binfile:" & pFile) into tData
+      put the result into tProblem
+      if tProblem is empty then
+         -- (the plugin that had this name goes out of memory: it would be
+         -- saved over the new one with the next setting)
+         repeat for each line tStack in the mainStacks
+            if the filename of stack tStack is among the lines of (tTo & return & tToFile) then
+               close stack tStack
+               if there is a stack tStack then
+                  __ideRemoveFromMemory the long id of stack tStack
+               end if
+               exit repeat
+            end if
+         end repeat
+         put tData into url ("binfile:" & tTo)
+         put the result into tProblem
+      end if
+      if tProblem is not empty then
+         return tName && "could not be copied into" && tFolder & ":" && tProblem
+      end if
+   end if
+   oxtIDEUpdatePlugins
+   return empty
+end oxtIDEAddPlugin
 
 function oxtIDELocalise pString, pSubstitutions
    repeat for each key tKey in pSubstitutions
@@ -8515,7 +8640,7 @@ on oxtIDENewMainstack pWidth, pHeight
    # Setup the template stack
    set the name of the templateStack to "Untitled" && tNumber
    set the visible of the templateStack to false
-   -- OXT-Beyond: 16 unless Preferences > Object Sizes names another size
+   -- OXT-Beyond: 16 unless Preferences > New Objects names another size
    set the textSize of the templateStack to oxtIDENewStackTextSize()  --tl 26-5, new stack textSize 16
    if pWidth > 100 then
       set the width of the templateStack to pWidth
@@ -12949,8 +13074,8 @@ end oxtIDEToggleToolbar
 -- session, loaded revPreferencesGUI, whose opening reset the checkbox
 -- before it was read, so the menu item took several clicks. The Project
 -- Browser and the Message Box subscribe to idePreferenceChanged:
--- cShowRevolutionStacks; the other lists are refreshed as the checkbox
--- does it (oxtToggleShowStacks), and the checkbox follows if it is open.
+-- cShowRevolutionStacks, as Preferences does; the other lists are refreshed
+-- here.
 on oxtIDEToggleShowIDEStacksInLists
    global gREVShowStacks
    local tShow
@@ -12958,9 +13083,6 @@ on oxtIDEToggleShowIDEStacksInLists
    put tShow into gREVShowStacks
    lock screen
    oxtIDESetPreference "cShowRevolutionStacks", tShow
-   if "revPreferencesGUI" is among the lines of the openStacks then
-      set the hilite of button "show revolution stacks" of card "general" of stack "revPreferencesGUI" to tShow
-   end if
    if the mode of stack "revSearch" is not 0 then
       send "oxtFeedBack" to stack "revSearch"
    end if
@@ -12970,6 +13092,78 @@ on oxtIDEToggleShowIDEStacksInLists
    end repeat
    unlock screen
 end oxtIDEToggleShowIDEStacksInLists
+
+-- OXT-Beyond: the IDE's windows that are script-only stacks have their look
+-- and their controls from a kit, which is their behavior: revToolKit for a
+-- tool window, revSettingsKit for one of settings. Each of the kits is the
+-- behavior of the next. They are loaded here, in that order, as the engine
+-- does not look for a behavior that is not in memory; and one that had gone
+-- and is loaded again is set again, as it is not found again by itself.
+command oxtIDEUseKit pStack, pKit
+   local tFolder, tName, tBefore, tFresh
+   put oxtEnvironmentToolsetPath() & "/palettes/" into tFolder
+   put false into tFresh
+   repeat for each item tName in "revLearnKit,revToolKit,revSettingsKit"
+      if tName is not among the lines of the mainStacks then
+         -- (naming a stack's file loads the stack)
+         if tName is "revLearnKit" then
+            get the short name of stack (tFolder & "learn/revlearnkit.livecodescript")
+         else
+            get the short name of stack (tFolder & "toolkit/" & toLower(tName) & ".livecodescript")
+         end if
+         put true into tFresh
+      end if
+      if tFresh and tBefore is not empty then
+         set the behavior of stack tName to the long id of stack tBefore
+      end if
+      if tName is pKit then
+         exit repeat
+      end if
+      put tName into tBefore
+   end repeat
+   if tFresh or the behavior of pStack is empty then
+      set the behavior of pStack to the long id of stack pKit
+   end if
+end oxtIDEUseKit
+
+-- OXT-Beyond: a drawing, in the words of SVG, as the text of an image takes
+-- it. To compile one takes a few milliseconds, and a window has the same
+-- icon on many of its buttons, in the same colour, and again the next time
+-- it opens: each is compiled once. (The M of a path is not its m.)
+local sDrawings
+constant kMostDrawings = 600
+
+function oxtIDEDrawing pSvg
+   set the caseSensitive to true
+   if sDrawings[pSvg] is empty then
+      if the number of elements of sDrawings >= kMostDrawings then
+         put empty into sDrawings
+      end if
+      put drawingSvgCompile(pSvg) into sDrawings[pSvg]
+   end if
+   return sDrawings[pSvg]
+end oxtIDEDrawing
+
+-- OXT-Beyond: the Release Notes, for the Help menu, About and Preferences:
+-- the window with the changelog, or the classic stack with the Option (Alt)
+-- key down or when the window cannot open. (This was on a card of the
+-- classic Preferences, which had to be loaded for it.)
+command oxtIDEShowReleaseNotes
+   local tFolder, tHow, tError
+   put oxtEnvironmentToolsetPath() & "/palettes/updates/" into tFolder
+   if the optionKey is not down and there is a file (tFolder & "revreleasenotes.livecodescript") then
+      try
+         dispatch "oxtReleaseNotesShow" to stack (tFolder & "revreleasenotes.livecodescript")
+         put it into tHow
+      catch tError
+         put empty into tHow
+      end try
+      if tHow is "handled" then
+         exit oxtIDEShowReleaseNotes
+      end if
+   end if
+   open stack (tFolder & "ReleaseNotes.oxtstack")
+end oxtIDEShowReleaseNotes
 
 on oxtIDETogglePalette pPaletteName
    local tChangeWDMode, tFixDistros
@@ -15695,9 +15889,12 @@ end oxtIDEEnsureDictionaryUrl
 
 -- OXT-Beyond: whether the page of the Dictionary in the file pPage takes its
 -- style sheets from this IDE's folder (oxtIDEGenerateDictionaryHTML)
+-- OXT-Beyond Experimental: the last of them, the one with the colour chosen
+-- for the IDE: a page that an earlier version made in this same folder has
+-- the others and not that one
 private function __dictionaryPageIsOurs pPage
    set the caseSensitive to true
-   return (quote & oxtIDESpecialFolderPath("documentation") & "/html_viewer/css/") \
+   return (quote & oxtIDESpecialFolderPath("documentation") & "/html_viewer/css/oxt-accent.css" & quote) \
          is in oxtIDEUTF8FileContents(pPage)
 end __dictionaryPageIsOurs
 

@@ -155,6 +155,7 @@ button	iconGravity	left	topRight	resize	resizeAspect	bottom	center	empty
 button	menuHistory	1	2	3
 button	menuLines	1	9	empty
 button	menuName	empty
+button	menuUsesHiliteColor	true	false
 button	mnemonic	1	3	0
 button	acceleratorText	Ctrl+A	empty
 button	acceleratorKey	a	empty
@@ -309,6 +310,7 @@ group	showPict	true	false
 group	sharedBehavior	true	false
 group	backgroundBehavior	true	false
 group	cantDelete	true	false
+group	menuUsesHiliteColor	true	false
 group	dontSearch	true	false
 group	selectGroupedControls	true	false
 group	lockUpdates	true	false

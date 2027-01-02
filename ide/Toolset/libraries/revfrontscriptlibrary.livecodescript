@@ -244,8 +244,8 @@ on suspendStack
    -- Preferences > Compatibility > "Treat palettes as one layer" had never
    -- been ticked, so after the first switch away from the IDE no palette
    -- (the Tools palette, the Inspector, a stack's own palettes) floated
-   -- above other windows any more. The box is ticked unless it was turned
-   -- off (revpreferencesgui-raise-palettes-default in tools/oxt/ide-stack-patches).
+   -- above other windows any more. Preferences shows it as on unless it was
+   -- turned off.
    if the CRaisePalettes of stack "revPreferences" is true then
       set the raisePalettes to true
    else if the CRaisePalettes of stack "revPreferences" is false then
@@ -827,7 +827,9 @@ on messageHandled t, m
     write "messageHandled" && the long time && t, m, the long id of the target & cr to file "verboseLog.txt"
     add 1 to lEmptyFile
   end if
-  send "recordMessage t, m, the long id of the target, true" to card 1 of stack "revMessageWatcher"
+  -- OXT-Beyond: (as a message of its own, not as a line of script to be read
+  -- each time: the script that is watched waits for this)
+  dispatch "recordMessage" to card 1 of stack "revMessageWatcher" with t, m, the long id of the target, true
 end messageHandled
 
 on messageNotHandled t, m
@@ -836,7 +838,7 @@ on messageNotHandled t, m
     write "messageNotHandled" && the long time && t, m, the long id of the target & cr to file "verboseLog.txt"
     add 1 to lEmptyFile
   end if
-  send "recordMessage t, m, the long id of the target, false" to card 1 of stack "revMessageWatcher"
+  dispatch "recordMessage" to card 1 of stack "revMessageWatcher" with t, m, the long id of the target, false
 end messageNotHandled
 
 on scriptParsingError pWhich

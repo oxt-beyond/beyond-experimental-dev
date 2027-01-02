@@ -510,7 +510,8 @@ end hmReadAppearance
 -- Home follows the desktop between light and dark: the IDE's
 -- ideSystemAppearanceChanged (from the engine's systemAppearanceChanged)
 -- arrives here, and Home draws itself again in the other colours. The IDE
--- forgets a stack that is no longer in memory.
+-- forgets a stack that is no longer in memory. OXT-Beyond Experimental: so
+-- it does when another colour is chosen for the IDE (ideLookColorChanged).
 private command hmFollowAppearance
    local tError
    if there is no stack "revIDELibrary" then
@@ -518,9 +519,16 @@ private command hmFollowAppearance
    end if
    try
       oxtIDESubscribe "ideSystemAppearanceChanged"
+      oxtIDESubscribe "ideLookColorChanged"
    catch tError
    end try
 end hmFollowAppearance
+
+on ideLookColorChanged
+   if the mode of me is not 0 then
+      hmDrawAgain
+   end if
+end ideLookColorChanged
 
 -- On macOS the systemAppearance comes from the user defaults, which can
 -- still hold the old appearance when the switch is announced: it is read
@@ -539,18 +547,12 @@ on ideSystemAppearanceChanged
 end ideSystemAppearanceChanged
 
 on hmRecheckAppearance
-   local tSaved
    put empty into sAppearanceMsg
    if the mode of me is 0 then
       exit hmRecheckAppearance
    end if
    if hmReadAppearance() then
-      put the defaultStack into tSaved
-      set the defaultStack to the short name of me
-      hmAppearanceChanged
-      if tSaved is not empty and there is a stack tSaved then
-         set the defaultStack to tSaved
-      end if
+      hmDrawAgain
       exit hmRecheckAppearance
    end if
    subtract 1 from sAppearanceTries
@@ -559,6 +561,30 @@ on hmRecheckAppearance
       put the result into sAppearanceMsg
    end if
 end hmRecheckAppearance
+
+private command hmDrawAgain
+   local tSaved
+   put the defaultStack into tSaved
+   set the defaultStack to the short name of me
+   hmAppearanceChanged
+   hmEntered
+   if tSaved is not empty and there is a stack tSaved then
+      set the defaultStack to tSaved
+   end if
+end hmDrawAgain
+
+-- What slides in when a page is opened was there already: it is in its
+-- place at once when the page is only drawn again. (Who tries one colour
+-- after the other, Home open, would see it come in each time.)
+private command hmEntered
+   local tName
+   repeat for each line tName in sLiveList[sPage]
+      if sCfg[tName]["enter"] is not empty then
+         put 1 into sEnterAmt[tName]
+         hmApply tName
+      end if
+   end repeat
+end hmEntered
 
 -- Builds Home again in the colours just read, at the window's size, on
 -- the page that was in front. A page's own state starts again, as when
@@ -662,8 +688,8 @@ private function hmColor pName
          return "15,23,42"
       case "codeInk"
          return "226,232,240"
-      -- OXT-Beyond: the two purples are another pair of colours when
-      -- Preferences > Appearance names one (hmAccent)
+      -- OXT-Beyond: the two purples are another pair of colours when one
+      -- is chosen for the IDE (hmAccent)
       case "indigo"
          return hmAccent("indigo", "79,70,229")
       case "violet"
@@ -694,9 +720,9 @@ private function hmColor pName
    return hmColor("ink")
 end hmColor
 
--- OXT-Beyond: the colour chosen in Preferences > Appearance for the
--- look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault, the
--- look's own purple, when none is chosen or the IDE's library is not
+-- OXT-Beyond: the colour chosen for the IDE (oxtIDEColors) in the place of
+-- the look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault,
+-- the look's own purple, when none is chosen or the IDE's library is not
 -- there to ask (richmond62, openxtalk.org p=27245)
 private function hmAccent pName, pDefault
    local tColour
@@ -709,19 +735,60 @@ private function hmAccent pName, pDefault
    return tColour
 end hmAccent
 
+-- OXT-Beyond Experimental: a shade of the colour chosen for the IDE that
+-- is made for pUse, when pAccent is one of its two, as the Learn kit's
+-- lkShade; empty for any other accent, and when none is chosen
+private function hmShade pAccent, pUse
+   local tShade
+   try
+      if pAccent is oxtIDELookAccentColor("indigo") then
+         put oxtIDELookColor("accent" & pUse, sDark is true) into tShade
+      else if pAccent is oxtIDELookAccentColor("violet") then
+         put oxtIDELookColor("accent2" & pUse, sDark is true) into tShade
+      end if
+   catch tShade
+      put empty into tShade
+   end try
+   return tShade
+end hmShade
+
 -- OXT-Beyond: the banner's and the sidebar's colours run through purple;
--- with a colour chosen in Preferences > Appearance they run through it
--- instead (the banner's first two colours, the sidebar's last two). With
--- none chosen they are the colours they were.
+-- with a colour chosen for the IDE they run through it instead
+-- (oxtIDELookRamp). With none chosen they are the colours they were.
 private function hmHeroRamp
-   if hmAccent("indigo", empty) is empty then return "67,56,202|124,58,237|219,39,119|249,115,22"
-   return hmMix(hmColor("indigo"), "0,0,0", 0.15) & "|" & hmColor("violet") & "|219,39,119|249,115,22"
+   return hmRamp("67,56,202|124,58,237|219,39,119|249,115,22", "banner")
 end hmHeroRamp
 
 private function hmSideRamp
-   if hmAccent("indigo", empty) is empty then return "15,23,42|20,24,54|36,27,82"
-   return "15,23,42|" & hmMix("15,23,42", hmColor("indigo"), 0.08) & "|" & hmMix("15,23,42", hmColor("indigo"), 0.28)
+   return hmRamp("15,23,42|20,24,54|36,27,82", "side")
 end hmSideRamp
+
+private function hmRamp pRamp, pUse
+   local tRamp
+   if hmAccent("indigo", empty) is empty then
+      return pRamp
+   end if
+   try
+      put oxtIDELookRamp(pUse) into tRamp
+   catch tRamp
+      put empty into tRamp
+   end try
+   if tRamp is empty then
+      return pRamp
+   end if
+   return tRamp
+end hmRamp
+
+-- OXT-Beyond Experimental: a button's colour with the pointer on it, as
+-- the Learn kit's lkHover
+private function hmHover pAccent
+   local tShade
+   put hmShade(pAccent, "Hover") into tShade
+   if tShade is not empty then
+      return tShade
+   end if
+   return hmMix(pAccent, "255,255,255", 0.16)
+end hmHover
 
 -- Each page's title, tagline, accent and icon
 private function hmPageInfo pPage, pWhat
@@ -819,6 +886,11 @@ end hmTint
 -- An accent as the colour of text on a panel: as it is on white, and
 -- lighter in the dark, where the deep accents are hard to read
 private function hmAccentInk pAccent
+   local tShade
+   put hmShade(pAccent, "Ink") into tShade
+   if tShade is not empty then
+      return tShade
+   end if
    if sDark is true then
       return hmMix(pAccent, "255,255,255", 0.4)
    end if
@@ -829,8 +901,14 @@ end hmAccentInk
 -- panel tinted with it; in the dark, where the ink is white, lightened by
 -- enough to read
 private function hmAccentText pAccent, pAmount
+   local tText
    if sDark is true then
-      return hmMix(pAccent, "255,255,255", max(0.45, pAmount))
+      put hmMix(pAccent, "255,255,255", max(0.45, pAmount)) into tText
+      if hmShade(pAccent, empty) is not empty then
+         -- (a deep colour of one's own needs more)
+         put oxtIDEColorReadable(tText, hmTint(pAccent, 0.14), 4.5) into tText
+      end if
+      return tText
    end if
    return hmMix(pAccent, hmColor("ink"), pAmount)
 end hmAccentText
@@ -1761,7 +1839,7 @@ private function hmButton pName, pLeft, pTop, pHeight, pLabel, pIcon, pStyle, pA
    switch pStyle
       case "primary"
          put pAccent into tLook["bg0"]
-         put hmMix(pAccent, "255,255,255", 0.16) into tLook["bg1"]
+         put hmHover(pAccent) into tLook["bg1"]
          put "255,255,255" into tInk
          put tInk into tIconInk
          break
@@ -2423,6 +2501,18 @@ private command hmBuildHome
    put hmBox("heroBg", "220,16,1004,296", hmColor("indigo"), 0, "hero") into tObj
    hmGradient tObj, hmHeroRamp(), "224,20", "1000,292"
    put "255,255,255|251,146,60|56,189,248|244,114,182" into tColors
+   if hmAccent("indigo", empty) is not empty then
+      -- (lights of the chosen colours: a blue one on an orange banner was
+      -- a grey spot)
+      put "255,255,255" into tColors
+      set the itemDelimiter to "|"
+      repeat with tIndex = 3 down to 1
+         put item tIndex + 1 of hmHeroRamp() into tColor
+         set the itemDelimiter to comma
+         put "|" & hmMix(tColor, "255,255,255", 0.35) after tColors
+         set the itemDelimiter to "|"
+      end repeat
+   end if
    set the itemDelimiter to "|"
    repeat with tIndex = 1 to 4
       put item tIndex of tColors into tColor
@@ -2443,8 +2533,14 @@ private command hmBuildHome
    -- times a second, the banner stays as it was)
    if not hmOnWeb() then
       put hmBox("heroShade", "220,16,780,296", "15,23,42", 0, "hero") into tObj
+      -- (a dark pink, between the banner's purple and its orange; with a
+      -- colour chosen for the IDE, a dark shade of that)
+      put "80,10,64" into tColor
+      if hmAccent("indigo", empty) is not empty then
+         put hmMix(hmColor("indigo"), "0,0,0", 0.7) into tColor
+      end if
       set the fillGradient["type"] of tObj to "linear"
-      set the fillGradient["ramp"] of tObj to "0.000,80,10,64,118" & return & "0.700,80,10,64,106" & return & "1.000,80,10,64,0"
+      set the fillGradient["ramp"] of tObj to "0.000," & tColor & ",118" & return & "0.700," & tColor & ",106" & return & "1.000," & tColor & ",0"
       hmGradientPoints tObj, "224,156", "780,156"
    end if
 
@@ -2484,10 +2580,16 @@ private command hmBuildHome
    set the dontWrap of tObj to true
    get hmBox("heroCaret", "262,230,264,250", hmColor("flame"), 0, "hero")
 
-   -- A stack of cards, HyperCard's own picture of a stack
+   -- A stack of cards, HyperCard's own picture of a stack. (Its button and
+   -- a bar are purple, or in the colour chosen for the IDE)
+   put "#6366f1|#8b5cf6" into tColors
+   if hmAccent("indigo", empty) is not empty then
+      put hmHex(hmMix(hmColor("indigo"), "255,255,255", 0.15)) & "|" & hmHex(hmMix(hmColor("violet"), "255,255,255", 0.25)) into tColors
+   end if
+   set the itemDelimiter to "|"
    put "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 210'><defs>" & \
          "<linearGradient id='orb' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#fb923c'/><stop offset='1' stop-color='#ec4899'/></linearGradient>" & \
-         "<linearGradient id='bar' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#6366f1'/><stop offset='1' stop-color='#8b5cf6'/></linearGradient>" & \
+         "<linearGradient id='bar' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='" & item 1 of tColors & "'/><stop offset='1' stop-color='" & item 2 of tColors & "'/></linearGradient>" & \
          "</defs>" & \
          "<rect x='46' y='20' width='164' height='124' rx='16' fill='#ffffff' fill-opacity='0.16' transform='rotate(-11 128 82)'/>" & \
          "<rect x='38' y='32' width='170' height='128' rx='16' fill='#ffffff' fill-opacity='0.32' transform='rotate(-5 123 96)'/>" & \
@@ -2502,10 +2604,11 @@ private command hmBuildHome
          "<rect x='44' y='154' width='76' height='7' rx='3.5' fill='#e2e8f0'/>" & \
          "<rect x='150' y='146' width='8' height='18' rx='2' fill='#14b8a6'/>" & \
          "<rect x='162' y='138' width='8' height='26' rx='2' fill='#0ea5e9'/>" & \
-         "<rect x='174' y='130' width='8' height='34' rx='2' fill='#6366f1'/>" & \
+         "<rect x='174' y='130' width='8' height='34' rx='2' fill='" & item 1 of tColors & "'/>" & \
          "<rect x='186' y='142' width='8' height='22' rx='2' fill='#ec4899'/>" & \
          "<path d='M112 100l0 22l6-6l5 11l4-2l-5-10l8 0z' fill='#0f172a' stroke='#ffffff' stroke-width='1.5' stroke-linejoin='round'/>" & \
          "</svg>" into tSvg
+   set the itemDelimiter to comma
    get hmDrawing("heroArt", tSvg, "748,44,988,254", "hero")
    hmCorners "heroCorner", "224,20,1000,292", 24, hmColor("bg"), "hero"
 

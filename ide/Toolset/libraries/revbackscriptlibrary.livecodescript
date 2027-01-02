@@ -134,9 +134,25 @@ on oxtCheckQuit
    
    local tMode
    repeat for each line l in gREVShutdownlist
+      -- OXT-Beyond: one that is gone, or that does not say how it opens, does
+      -- not keep the IDE from quitting. Nor does another stack with its name,
+      -- which the engine gives for the plugin's file: that one was saved
+      -- above, or was not to be, and goes out of memory.
+      lock messages
+      if there is a stack l and not oxtIDEIsStackOfFile(l, l) then
+         delete stack l
+      end if
+      unlock messages
+      if there is not a stack l then
+         next repeat
+      end if
+      oxtIDEApplyPluginSettings l
       lock messages
       put the cREVLoadInfo["mode"] of stack l into tMode
       unlock messages
+      if tMode is empty then
+         put "palette" into tMode
+      end if
       if tMode is "invisible" then go inv stack l
       else do "go stack" && quote & l & quote && "as" && tMode
    end repeat

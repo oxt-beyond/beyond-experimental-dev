@@ -1,7 +1,16 @@
 ﻿script "com.livecode.pi.textstyle.behavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 on editorInitialize
    set the editorMinWidth of me to 210
    set the editorMaxWidth of me to 0
+   -- OXT-Beyond Experimental: with a colour chosen for the IDE, the button
+   -- that is on is drawn in it (oxtIDEColors)
+   if oxtIDELookAccent() is not "Default" then
+      set the hiliteColor of widget 1 of me to oxtIDELookColor("solid")
+   end if
 end editorInitialize
 
 private function commonSettings pConflicts

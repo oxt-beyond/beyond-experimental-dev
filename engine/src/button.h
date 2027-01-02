@@ -275,6 +275,11 @@ public:
 		return ishovering == True;
 	}
 
+	// OXT-Beyond: the colour of its own that a menu bar or a pop-up menu is
+	// hilited in, and the words on it, where the theme draws the menus
+	// (buttondraw.cpp)
+	bool getmenuhilite(OXTColor &r_hilite, OXTColor &r_ink);
+
 	int32_t getmenucontrol(void)
 	{
 		return menucontrol;
@@ -404,6 +409,10 @@ public:
 	// OXT-Beyond: the theme's words for a menu item hilited on its hilite
 	// when the ones it would take cannot be read there (buttondraw.cpp)
 	bool getmenuitemarmedink(OXTDC *dc, OXTColor &r_ink);
+	// OXT-Beyond: with the colour of its own that a menu is hilited in
+	// (getmenuhilite): behind it, and its words
+	bool fillmenuhilite(OXTDC *dc, const OXTRectangle &p_rect);
+	void setmenuhiliteink(OXTDC *dc);
 	void drawstandardbutton(OXTDC *dc, OXTRectangle &srect);
 	void drawmacdefault(OXTDC *dc, const OXTRectangle &srect);
 	void drawmacborder(OXTDC *dc, OXTRectangle &srect);

@@ -339,38 +339,44 @@ This routine will also be activated if you use the throw keyword to throw an err
 
 ## The Message Watcher
 
-The Message Watcher lets you see what messages are sent during a particular operation. it
+The Message Watcher lets you see what messages are sent during a particular operation. It
 can be useful if you want to create a log of the sequences of messages generated during a
-particular operation. It also logs how long each message takes to run. This makes it
-useful when you are looking for bottlenecks in your code. The Message Watcher is located
-in the Development menu,
+particular operation. It also logs how much time there is from each message to the next. This
+makes it useful when you are looking for bottlenecks in your code. The Message Watcher is
+located in the Development menu.
 
 ![](images/image116.png)
 
 Figure 82 – The Message Watcher Window
 
 | &nbsp;| &nbsp;|
-|-----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Message list area** | Lists messages as they happen. The format is *the name* of the message, *the time* the message was sent and the number of *milliseconds* since the last message. Click to select a message, double click to open it in the Code Editor. In the example above we can see that the user was inactive for 4.7 seconds before moving the mouse over an object that triggered a *mouseEnter* message. 599 milliseconds later they clicked the mouse triggering a *mouseUp* message. The *mouseUp* handler called *calculateResult* 0 milliseconds later, then *formatData* was called 147 milliseconds later. Because there were no user-generated messages in the sequence, we know that the *calculateResult* handler took 147 milliseconds to run.  |
-| **Object field**      | Shows the object that the message was sent to. Click on a line in the Message List to update this field.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| **Message type**      | Shows the type for the selected message – *command*, *function*, *getProp* or *setProp*                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Active**            | Check this box to activate the Message Watcher. Deactivate the Message Watcher when you have captured information about the sequence of events you are interested in and want to stop the logging of additional messages.                                                                                                                                                                                                                                                                                |
-| **Clear**             | Clears the message list field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| **Suppress**          | Allows you to set what messages you want displayed and which ones you want to suppress. Use this option to narrow down the messages that are logged so you can see information about the sequence you are interested in. See below for more information.                                                                                                                                                                                                                                                 |
+|-----------------------|------------------------|
+| **Watching**          | Turns the Message Watcher on and off. Turn it off when you have captured information about the sequence of events you are interested in and want to stop the logging of additional messages. |
+| **Clear**             | The eraser. Clears the message list. |
+| **Leave Out**         | The button at the top allows you to set what messages you want displayed and which ones you want to leave out. Use this option to narrow down the messages that are logged so you can see information about the sequence you are interested in. See below for more information. |
+| **Find a message or an object** | Lists only the messages that have these words in their name or in the name of their object. |
+| **Message list area** | Lists messages as they happen: *the name* of the message, *the object* that it was sent to, *the time* the message was sent and the number of *milliseconds* since the last message. A message that a handler sends is indented, and a message that no script handles has an empty dot. Click to select a message, double click to open it in the Code Editor. In the example above we can see that the user moved the mouse over a button, which triggered a *mouseEnter* message. 663 milliseconds later they clicked the mouse, triggering a *mouseUp* message. The *mouseUp* handler called *calculateResult* 0 milliseconds later, then *formatData* was called 147 milliseconds later. Because there were no user-generated messages in the sequence, we know that the *calculateResult* handler took 147 milliseconds to run.  |
+| **Newest**            | While a message is selected, or the list is scrolled back, the list stays where it is. This button goes to the newest message, and the list follows the new ones again. |
+| **The selected message** | Below the list: its name, the type (*message*, *function*, *getProp* or *setProp*), whether a script handled it, and the object that it was sent to. |
+| **Edit Script**       | Opens the script of that object, as a double click on the message does. |
+| **Inspect**           | Opens the Property Inspector on that object. |
+| **Copy**              | Copies the selected message, or all that are listed when none is selected. |
+| **Leave Out**         | The button below the list leaves out all messages of the selected one's name from now on. |
 
 ![](images/image117.png)
 
-Figure 83 – Suppress Messages Option Screen
+Figure 83 – What Is Left Out of the List
 
 | &nbsp;| &nbsp;|
-|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Action – Handled**     | Don't log any message that causes a handler to run when it is sent.                                                                                                                                                        |
-| **Action – Not Handled** | Don't log any message that does not cause a handler to run when it is sent. This is the default option and prevents the log from filling up with messages that do not cause any scripts to run.                            |
-| **IDE Messages**         | Do not log IDE messages. The IDE generates lots of messages as it is written. This is the default option but you may wish to display these messages if you are customizing the IDE. |
-| **Handler Type**         | Do not log the selected type of handler. For example, to prevent displaying all function calls, check the function box.                                                                                                    |
-| **Message list**         | A list of messages not to log. By default *mouseMove* is listed as otherwise *mouseMove* messages may flood the display whenever you move the mouse.                                                                       |
-| **Add**                  | Add a message name to prevent it from being logged.                                                                                                                                                                        |
-| **Delete**               | Delete a message name to cause it to be logged in the future.                                                                                                                                                              |
+|--------------------------|------------------------|
+| **From the IDE's own windows** | Do not log IDE messages. The IDE generates lots of messages as it is written. This is the default option but you may wish to display these messages if you are customizing the IDE. |
+| **Handled by a script**  | Do not log any message that causes a handler to run when it is sent. |
+| **Not handled by a script** | Do not log any message that does not cause a handler to run when it is sent. This prevents the log from filling up with messages that do not cause any scripts to run. |
+| **Messages and commands**, **Function calls**, **getProp calls**, **setProp calls** | Do not log the selected type of handler. For example, to prevent displaying all function calls, check **Function calls**. |
+| **Names**                | A list of messages not to log. By default *mouseMove* is listed as otherwise *mouseMove* messages may flood the display whenever you move the mouse. |
+| **Add**                  | Adds the message name that you typed, to prevent it from being logged. |
+| **List It Again**        | Removes the selected message name from the list, to cause it to be logged in the future. |
+| **Done**                 | Goes back to the messages. |
 
 ## Tracking Down Problems in Standalone Applications
 

@@ -68,9 +68,14 @@ private command _WaitForMouse pName
    if the environment is not "mobile" then
       exit _WaitForMouse
    end if
-   put the milliseconds + 5000 into tEnd
-   repeat until the mouseStack is pName or the milliseconds > tEnd
-      wait 10 milliseconds with messages
+   -- (Twice: when the mouse was in this stack before, the first look finds it there while
+   -- what "go" has put into the queue is still to come, on a slow emulator)
+   repeat 2 times
+      put the milliseconds + 5000 into tEnd
+      repeat until the mouseStack is pName or the milliseconds > tEnd
+         wait 10 milliseconds with messages
+      end repeat
+      _Settle
    end repeat
 end _WaitForMouse
 

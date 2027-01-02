@@ -20,7 +20,6 @@ revAddDialogIcons
 revAddExternal
 revAddMapping
 revAddToField
-revAdjustText
 revAllSameType
 revAllSameType2
 revAnswerDialogOnScreen
@@ -61,7 +60,6 @@ revChangeMenuItemName
 revChangeMenuName
 revCheckandChangeMenuItemName
 revCheckAndChangeMenuName
-revCheckAutoFill
 revCheckClose
 revCheckDelete
 revCheckEdit
@@ -277,7 +275,6 @@ revDownloadEngine
 revEditImage
 revEditMenubar
 revEditScriptInNewWindow
-revEnabler
 revEngineCheck
 revEnumerateIcons
 revEnvironmentBinariesPath
@@ -339,7 +336,6 @@ revGenerateItemsField
 revGenerateTree
 revGetEmscriptenFiles
 revGetOwnerReference
-revGetProfileList
 revGetProperties
 revGetPropertyProfilesList
 revGoScriptEditor
@@ -1001,7 +997,6 @@ revIDEWindowList
 revIDEXfceSession
 revImageType
 revImportImageFile
-revIncludeStackFiles
 revInIcon
 revInitAppBrowser
 revInitialise
@@ -1081,7 +1076,6 @@ revListMenuHandlers
 revListScriptEditors
 revLookUpPackage
 revMainStackChanged
-revMatchScript
 revMenubarAdditionalContextMenu
 revMenubarAppBrowserIsOpen
 revMenubarAutoCheckForUpdates
@@ -1179,18 +1173,15 @@ revRecursiveRemoveStackFiles
 revRedirectMacOSResources
 revRedirectMacOSResourcesIsExecutable
 revRedirectMacOSResourcesRecurse
-revRefreshABprefs
 revRefreshAudio
 revRefreshContentsOfMenu
 revRefreshControls
 revRefreshMenuField
 revRefreshTree
 revRefreshvideo
-revRelativePath
 revReleaseNotesShow
 revReloadBreakpoints
 revRemoveRevOnlineKey
-revRemoveStackFiles
 revReplicateLockIconColours
 revReselectLine
 revReset
@@ -1200,7 +1191,6 @@ revResizeBrowser
 revResizeWidget
 revResourceExists
 revRestoreRate
-revRetainLabel
 revRetainStacks
 revReturnSelectionDescription
 revReturnSpaces
@@ -1373,7 +1363,6 @@ revSelectRenameText
 revSelectTree
 revSelectTyped
 revSelLineID
-revSelObjectType
 revSelvideoClips
 revSelvideoIDs
 revSEMainstackChanged
@@ -1409,7 +1398,6 @@ revSetBlankLeft
 revSetControlCache
 revSetControlsLeft
 revSetDiscreteProperty
-revSetEdit
 revSetEnabled
 revSetHilite
 revSetHtml
@@ -1473,7 +1461,6 @@ revTestEnvironment
 revTextbar
 revTimeMove
 revToggleScreenSharedMemory
-revToggleShowStacks
 revToolsConfigurePaint
 revToolsConfigurePolygon
 revToolsConfigureTemplateGraphic
@@ -1496,7 +1483,6 @@ revUpdateControlsField
 revUpdateDescription
 revUpdateDisabling
 revUpdateField
-revUpdateLanguageNamePref
 revUpdatePalette
 revUpdatePaletteStack
 revUpdateRecentFiles

@@ -17,6 +17,12 @@ on extensionFinalize
 end extensionFinalize
 
 on revNewTool
+   -- OXT-Beyond: one that is sent to a plugin, or to another library, goes on
+   -- to it. It ended here while the pointer tool was the one before. This
+   -- library is sent its own.
+   if the long id of the target is not the long id of me then
+      pass revNewTool
+   end if
    # AL-2015-03-26: [[ Bug 15045 ]] Deal with the newTool message correctly
    if the tool is "browse tool" then
       if the long id of me is in the frontScripts then

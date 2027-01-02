@@ -40,6 +40,14 @@ on TestSetup
       create folder (sFolder & tFolder)
    end repeat
    get the number of cards of stack (revEnvironmentToolsetPath() & "/palettes/learn/revlearnkit.livecodescript")
+   -- (a window that has been open knows its fields by the file it came from.
+   -- Here it gets another, and the IDE would ask, in a window that nobody
+   -- answers, what to do with the stack that has the first one's name)
+   if kWindow is among the lines of the mainStacks then
+      lock messages
+      delete stack kWindow
+      unlock messages
+   end if
 end TestSetup
 
 on TestTeardown

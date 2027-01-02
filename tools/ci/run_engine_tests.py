@@ -1115,10 +1115,11 @@ def run_runner_suite(suite, tools, repo, args):
         cwd = tests_dir
         cmd = [tools['engine'], '-ui', lc_path(os.path.join(tests_dir, script)), 'run']
         names_in = tests_dir
-    # (the ide suite builds and runs standalones: under two minutes on a
-    # four-processor Linux computer, 2026-12-20; a dialog that waits for an
-    # answer with -ui would wait for ever)
-    status, out, err = run_process(cmd, cwd, env, max(args.timeout, 1200 if suite == 'ide' else 600))
+    # (the ide suite opens each window of the IDE many times, and builds and
+    # runs standalones: about 15 minutes on a four-processor Linux computer,
+    # 2027-01-01; a dialog that waits for an answer with -ui would wait for
+    # ever)
+    status, out, err = run_process(cmd, cwd, env, max(args.timeout, 2400 if suite == 'ide' else 600))
     results = []
     current = None
     for line in ANSI.sub('', out).splitlines():

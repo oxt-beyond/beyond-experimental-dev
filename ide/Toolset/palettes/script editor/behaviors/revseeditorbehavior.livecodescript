@@ -1286,6 +1286,8 @@ on mouseDown pButtonNumber
 end mouseDown
 
 private command showContextMenu
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "Context Menu" of me
    popup button "Context Menu" of me
 end showContextMenu
 

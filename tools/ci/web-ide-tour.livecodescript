@@ -28,7 +28,9 @@ script "oxtwebidetour"
 -- entering again (answer-mouse), the IDE's shortcuts with the page's
 -- keyboard on no window (page-keys), a picked stack file kept in the
 -- stacks folder (keep-picked), the Dictionary, Preferences,
--- the File menu, one of each control Object > New Control makes, the
+-- the File menu, the same in a colour chosen for the IDE (look-menus: the
+-- menu's name and the item pointed at), one of each control
+-- Object > New Control makes, the
 -- page made narrow, a cascade of the File menu on a page as narrow as a
 -- phone in portrait, File's items with a submenu tapped on a touch
 -- screen, the ticks of File > Import Stack's HyperCard options, the browser switched between light and dark and back (the
@@ -68,7 +70,7 @@ Screenshots of the web IDE for its CI job (tools/ci/web_ide_tour.py).
 Only CI's copy of the site has it.
 */
 
-constant kSteps = "start,storage-open,keep,kept,sample,inspector,inspector-tabs,inspector-reset-colour,script-editor,script-editor-menu,message-box,project-browser,own-libraries,hidden-window,rotate-by,browse,answer-mouse,page-keys,stack-script-key,keep-picked,dictionary,preferences,file-menu,download-to,download-file,new-controls,narrow,phone-menu,touch-menu,import-stack-marks,appearance,message-box-colours,tooltip,storage"
+constant kSteps = "start,storage-open,keep,kept,sample,inspector,inspector-tabs,inspector-reset-colour,script-editor,script-editor-menu,message-box,project-browser,own-libraries,hidden-window,rotate-by,browse,answer-mouse,page-keys,stack-script-key,keep-picked,dictionary,preferences,file-menu,look-menus,download-to,download-file,new-controls,narrow,phone-menu,touch-menu,import-stack-marks,appearance,message-box-colours,tooltip,storage"
 constant kSample = "Web Tour Sample"
 -- Steps that run only when web_ide_tour.py --only names them: keep, on
 -- the released web IDE, saves a stack and a preference in the home
@@ -1129,7 +1131,7 @@ end tourPageDialog
 
 -- As Help > Dictionary does
 on tour_dictionary
-   local tBefore, tNew, tStart, tOther
+   local tBefore, tNew, tStart, tOther, tChosen, tStock, tError
    put the openStacks into tBefore
    send "mbNewDictionaryDisplay" to stack "revMenuBar"
    repeat 40 times
@@ -1165,8 +1167,66 @@ on tour_dictionary
    tourAct "scheme" && tStart
    tourCheckAppearance tStart, 5000
    tourCheckDictionaryPage tStart, 5000
+   -- (OXT-Beyond Experimental: its links are in the colour chosen for the
+   -- IDE, at once when one is chosen and in a page that opens after that,
+   -- which cannot read it in its address either; and as they were again by
+   -- default)
+   put oxtIDELookAccent() into tChosen
+   try
+      oxtIDESetLookAccent "Default"
+      tourWait 1000
+      put tourDictionaryLinkColour() into tStock
+      oxtIDESetLookAccent "Teal"
+      if tStock is empty or tStock is oxtIDELookColor("accentInk") then
+         throw "the Dictionary's links are" && quote & tStock & quote && "by default"
+      end if
+      tourCheckDictionaryLinks oxtIDELookColor("accentInk"), 5000, "with Teal chosen"
+      tourShot "08-dictionary-teal"
+      dispatch "showGuides" to stack tNew
+      tourWait 3000
+      dispatch "showAPIs" to stack tNew
+      tourWait 3000
+      tourCheckDictionaryLinks oxtIDELookColor("accentInk"), 10000, "opened with Teal chosen"
+      oxtIDESetLookAccent "Default"
+      tourCheckDictionaryLinks tStock, 5000, "with Default chosen again"
+   catch tError
+   end try
+   oxtIDESetLookAccent tChosen
    close stack tNew
+   if tError is not empty then
+      throw tError
+   end if
 end tour_dictionary
+
+-- The colour of the links of the Dictionary's page as "r,g,b", read as
+-- tourDictionaryPageColours reads the page's own, and empty while there are
+-- none
+function tourDictionaryLinkColour
+   local tColour
+   put tourJS("(function () { var f = document.querySelectorAll('iframe');" && \
+         "for (var i = 0; i < f.length; i++) { try { var d = f[i].contentDocument;" && \
+         "var a = d && d.title === 'Dictionary' && d.querySelector('#filters_container a');" && \
+         "if (a) { return f[i].contentWindow.getComputedStyle(a).color; }" && \
+         "} catch (e) {} } return ''; })()") into tColour
+   return replaceText(tColour, "[^0-9,]", empty)
+end tourDictionaryLinkColour
+
+-- The links of the Dictionary's page are in pColour within pMilliseconds
+command tourCheckDictionaryLinks pColour, pMilliseconds, pWhen
+   local tDeadline, tColour
+   put the milliseconds + pMilliseconds into tDeadline
+   repeat
+      put tourDictionaryLinkColour() into tColour
+      if tColour is pColour then
+         exit repeat
+      end if
+      if the milliseconds > tDeadline then
+         throw pWhen & ", the links of the Dictionary's page are" && quote & tColour & quote & ", not" && quote & pColour & quote
+      end if
+      wait 100 milliseconds with messages
+   end repeat
+   tourRecord "INFO dictionary page" && pWhen & ": links" && tColour
+end tourCheckDictionaryLinks
 
 -- The colours the Dictionary's page is drawn in: its text's and its
 -- body's background ("rgb(r, g, b)" each), with a bar between, and empty
@@ -1259,6 +1319,88 @@ on tour_file_menu
    tourAct "key Escape"
    tourWait 800
 end tour_file_menu
+
+-- What the mouse chooses in the toolbar's menus is in the colour that is
+-- chosen for the IDE (OXT-Beyond Experimental): the name of the open menu and
+-- the item pointed at, with white words on it. With none chosen it is the
+-- web engine's own colour, as before. The item is the third of File, which
+-- opens no submenu
+on tour_look_menus
+   local tChosen, tLook, tColour, tMenu, tDefault, tPlace, tName, tRects, tSeen, tFails, tError
+   put tourMenuButton("File") into tMenu
+   if tMenu is empty then
+      throw "no File menu in revMenuBar"
+   end if
+   -- (the globalLoc is that of a point of the defaultStack)
+   put the defaultStack into tDefault
+   set the defaultStack to "revMenuBar"
+   put the globalLoc of the loc of tMenu into tPlace
+   put the globalLoc of the topLeft of tMenu & "," & the globalLoc of the bottomRight of tMenu into tName
+   set the defaultStack to tDefault
+   put oxtIDELookAccent() into tChosen
+   try
+      repeat for each item tLook in "Teal,Default"
+         oxtIDESetLookAccent tLook
+         if tLook is "Teal" then
+            put oxtIDELookColor("selection") into tColour
+         end if
+         -- (from another place: where the step before this one has closed the
+         -- same menu with Escape and the mouse is still on its name, the web
+         -- engine opens it at the second click only)
+         tourAct "move" && item 1 of tPlace + 600 && item 2 of tPlace
+         tourWait 500
+         tourAct "click" && item 1 of tPlace && item 2 of tPlace
+         tourWait 1000
+         put tourMenuRects() into tRects
+         if tRects is empty then
+            throw "with" && tLook && "chosen, the File menu did not open"
+         end if
+         tourAct "move" && (item 1 of line 1 of tRects + 60) && (item 2 of line 1 of tRects + 52)
+         tourWait 500
+         tourShot "10c-menus-" & toLower(tLook)
+         put tourLookMenusSeen(tColour, tName) into tSeen
+         tourRecord "INFO look-menus:" && tLook & ", the item pointed at:" && item 1 of tSeen && "points in Teal," && item 2 of tSeen && \
+               "white ones beside them; the menu's name:" && item 3 of tSeen && "and" && item 4 of tSeen
+         if tLook is "Teal" and (item 1 of tSeen < 1000 or item 2 of tSeen < 20 or item 3 of tSeen < 150 or item 4 of tSeen < 10) then
+            put "in Teal, the item pointed at has" && item 1 of tSeen && "points of it and" && item 2 of tSeen && \
+                  "white ones, the menu's name" && item 3 of tSeen && "and" && item 4 of tSeen & "; " after tFails
+         else if tLook is "Default" and (item 1 of tSeen > 0 or item 3 of tSeen > 0) then
+            put "with no colour chosen, the item pointed at has" && item 1 of tSeen && "points of Teal and the menu's name" && item 3 of tSeen & "; " after tFails
+         end if
+         tourAct "key Escape"
+         tourWait 800
+      end repeat
+   catch tError
+   end try
+   oxtIDESetLookAccent tChosen
+   if tError is not empty then
+      throw tError
+   end if
+   if tFails is not empty then
+      throw tFails
+   end if
+end tour_look_menus
+
+-- How many points of the page are pColour ("r,g,b") in the open menu, how many
+-- of those beside them on their lines are white, and the same two for what the
+-- toolbar has in pRect: "<menu>,<white>,<toolbar>,<white>"
+function tourLookMenusSeen pColour, pRect
+   return tourJS("(function () { var want = [" & pColour & "], name = [" & pRect & "];" & \
+         " function seen(e, r) { var c = e && e.querySelector('canvas'); if (!c) { return '0,0'; }" & \
+         "  var b = c.getBoundingClientRect(), s = c.width / b.width; r = r || [b.left, b.top, b.right, b.bottom];" & \
+         "  var w = Math.round((r[2] - r[0]) * s), h = Math.round((r[3] - r[1]) * s), n = 0, m = 0;" & \
+         "  var d = c.getContext('2d').getImageData(Math.round((r[0] - b.left) * s), Math.round((r[1] - b.top) * s), w, h).data;" & \
+         "  for (var y = 0; y < h; y++) { var own = 0, white = 0;" & \
+         "   for (var x = 0; x < w; x++) { var i = (y * w + x) * 4;" & \
+         "    if (d[i] === want[0] && d[i + 1] === want[1] && d[i + 2] === want[2]) { own++; }" & \
+         "    else if (Math.min(d[i], d[i + 1], d[i + 2]) > 200) { white++; } }" & \
+         "   if (own) { n += own; m += white; } }" & \
+         "  return Math.round(n / s / s) + ',' + Math.round(m / s / s); }" & \
+         " var all = Array.from(document.querySelectorAll('.oxt-window')).filter(function (e) { return e.getBoundingClientRect().width > 0; });" & \
+         " return seen(all.filter(function (e) { return e.oxtLayer === 3; })[0]) + ',' +" & \
+         "  seen(all.filter(function (e) { var b = e.getBoundingClientRect();" & \
+         "   return e.oxtLayer !== 3 && b.left <= name[0] && b.top <= name[1] && b.right >= name[2] && b.bottom >= name[3]; })[0], name); })()")
+end tourLookMenusSeen
 
 -- Object > Stack Script's key, Ctrl+Shift+G, opens the script of the
 -- stack in front, not its card's (jacque, openxtalk.org p=27442: Edit

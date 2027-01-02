@@ -27,6 +27,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 -- the lists of the user's stacks built on revFilterStacksList (the App
 -- Browser's, Standalone Settings') showed them. A user's stack of the same
 -- name is still the user's.
+--
+-- So are its libraries and its shared behaviors. The IDE tour's ide-stacks
+-- step asks for every stack in memory after nearly every window was open; a
+-- new library or behavior whose name does not begin with "rev" is found here
+-- first.
 
 constant kNavigator = "Card Navigator"
 constant kGuides = "userguides,allguides"
@@ -103,3 +108,30 @@ on TestGuidesAreIDEStacks
             tStack is not among the lines of revFilterStacksList(the mainStacks)
    end repeat
 end TestGuidesAreIDEStacks
+
+-- each script file of the Toolset's libraries and of the palettes' shared
+-- behaviors. Naming its file loads one that is not in memory yet
+on TestLibrariesAndBehaviorsAreIDEStacks
+   local tFolder, tFile, tStack, tLoaded, tCount, tWrong
+   put 0 into tCount
+   repeat for each item tFolder in "libraries,palettes/behaviors"
+      put revEnvironmentToolsetPath() & slash & tFolder into tFolder
+      repeat for each line tFile in files(tFolder)
+         if not (tFile ends with ".livecodescript") then
+            next repeat
+         end if
+         put the mainStacks into tLoaded
+         put the short name of stack (tFolder & slash & tFile) into tStack
+         add 1 to tCount
+         if not revStackNameIsIDEStack(tStack) or tStack is among the lines of revFilterStacksList(the mainStacks) then
+            put tStack & space after tWrong
+         end if
+         if tStack is not among the lines of tLoaded then
+            delete stack tStack
+         end if
+      end repeat
+   end repeat
+   TestDiagnostic tCount && "stacks looked at; taken for the user's:" && tWrong
+   TestAssert "there are libraries and behaviors", tCount > 20
+   TestAssert "no library and no behavior of the IDE's is taken for a stack of the user's", tWrong is empty
+end TestLibrariesAndBehaviorsAreIDEStacks

@@ -1231,8 +1231,8 @@ property with the value the file has and the new one, for example a colour
 saved into a dialog by mistake:
 
 ```
-file: Toolset/palettes/revsearch.rev
-object: button "Search In" of card 1
+file: Toolset/palettes/reviconchooser.rev
+object: button "library chooser" of card 1
 property: foregroundColor
 from: black
 to:
@@ -1257,8 +1257,9 @@ from-sha1: 0f68ea29bec282ccb97aa734914244242d1561c6
 A clone patch file adds a control: a copy of one the stack has, in the same
 card or group, with its own name, a unique id (`cREVGeneral["revUniqueID"]`,
 13 digits: the milliseconds when the patch was written, as the IDE gives a
-new object) and the properties it gets its own value of. The Android card's
-"Post Notifications" box is one:
+new object) and the properties it gets its own value of. The "Post
+Notifications" box of the Standalone Settings, before that window was
+written anew as a script, was one:
 
 ```
 file: Toolset/palettes/standalone settings/revstandalonesettings.8.rev

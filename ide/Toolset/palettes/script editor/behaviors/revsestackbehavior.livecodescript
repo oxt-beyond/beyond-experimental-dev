@@ -2714,6 +2714,10 @@ command oxtSEInitialize pDontCheckTarget
    dispatch "ideSubscribe" to me with "idePreferenceChanged:cREVScriptDebugMode"
    -- OXT-Beyond: recolor every open editor when the system theme changes.
    dispatch "ideSubscribe" to me with "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and its list of handlers and its menus when
+   -- another colour is chosen for the IDE
+   dispatch "ideSubscribe" to me with "ideLookColorChanged"
+   ideLookColorChanged
    
    # Initialize the preferences
    sePrefInit
@@ -2773,7 +2777,27 @@ end oxtSEInitialize
 
 on ideSystemAppearanceChanged
    oxtSEUpdate true
+   ideLookColorChanged
 end ideSystemAppearanceChanged
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   local tUse
+   if there is a field "handlers" of group "Left Bar" of me then
+      set the hiliteColor of field "handlers" of group "Left Bar" of me to seHandlerListHilite()
+   end if
+   -- (the list of them that drops down has the system's colour until one is
+   -- chosen. The words of its chosen line are white, as on the system's, but
+   -- on a Mac they stay as they are: dark in the light appearance)
+   if there is a field "Handlers" of group "Handler List" of me then
+      put "selection" into tUse
+      if the platform is "MacOS" and not oxtIDEAppearanceIsDark() then put "row" into tUse
+      set the hiliteColor of field "Handlers" of group "Handler List" of me to oxtIDELookColor(tUse)
+   end if
+   if the menubar of me is not empty and there is a group (the menubar of me) of me then
+      oxtIDELookMenu the long id of group (the menubar of me) of me
+   end if
+end ideLookColorChanged
 
 on idePreferenceChanged pPreference, pValue
    switch pPreference

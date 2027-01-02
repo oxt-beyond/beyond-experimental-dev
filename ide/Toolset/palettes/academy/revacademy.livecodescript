@@ -1202,7 +1202,9 @@ private command acBuildSide
       acBuildHostedSide
       exit acBuildSide
    end if
-   lkGradient tObj, "15,23,42|17,32,52|19,46,62", "0,0", "0," & kHeight
+   -- OXT-Beyond Experimental: (as every sidebar, when a colour is chosen
+   -- for the IDE)
+   lkGradient tObj, lkAccentRamp("15,23,42|17,32,52|19,46,62", "side"), "0,0", "0," & kHeight
    -- The mark
    put lkBox("sideMark", "20,22,56,58", lkColor("emerald"), 22, empty) into tObj
    lkGradient tObj, "16,185,129|2,132,199", "20,22", "56,58"
@@ -1277,7 +1279,7 @@ private command acBuildPlayground
    put kWidth - kPlay into tX
    get lkGroup("play", lkR(tX, 0, kWidth, kHeight), empty)
    put lkBox("playBg", lkR(tX, 0, kWidth, kHeight), lkColor("code"), 0, "play") into tObj
-   lkGradient tObj, "15,23,42|23,26,58|30,27,75", tX & ",0", tX & "," & kHeight
+   lkGradient tObj, lkAccentRamp("15,23,42|23,26,58|30,27,75", "side"), tX & ",0", tX & "," & kHeight
    put lkBox("playEdge", lkR(tX, 0, tX + 1, kHeight), lkColor("sideLine"), 0, "play") into tObj
 
    -- Its title, and what is in it
@@ -2248,6 +2250,11 @@ private command acRenderLanding
       default
          put "5,150,105|13,148,136|2,132,199" into tColors
    end switch
+   -- OXT-Beyond Experimental: with a colour chosen for the IDE the banner
+   -- runs through the course's own colour, and not through purple
+   if tColors contains "124,58,237" then
+      put lkAccentRamp(tColors, "banner", tAccent) into tColors
+   end if
    acHero toUpper(sCourses[tCourse]["eyebrow"]), sCourses[tCourse]["title"], sCourses[tCourse]["blurb"], \
          tStats & ".", tColors, tButton1, tButton2
    repeat with tIndex = 1 to sCourses[tCourse]["units"]

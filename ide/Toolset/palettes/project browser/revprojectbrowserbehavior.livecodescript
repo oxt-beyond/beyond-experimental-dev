@@ -140,6 +140,8 @@ on preOpenStack
    oxtIDESubscribe "ideShowInProjectBrowser"
    -- OXT-Beyond: the rows' colours follow a switch between light and dark
    oxtIDESubscribe "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and another colour chosen for the IDE
+   oxtIDESubscribe "ideLookColorChanged"
    
    local tTextSize
    put oxtIDEGetPreference("pb_textSize") into tTextSize
@@ -305,6 +307,13 @@ on ideResumeStack pTarget
 end ideResumeStack
 
 on ideNameChanged pOldName, pNewName, pTarget
+   -- OXT-Beyond: a closed Project Browser keeps listening, and builds itself
+   -- from what is in memory when it opens. It built the whole of its list
+   -- anew here for each name all the same: for five hundred names the IDE was
+   -- busy for more than a minute
+   if the mode of me is 0 then
+      exit ideNameChanged
+   end if
    # if the target is a stack, we need to deal with the name change
    # separately, as the long id is changed.
    if word 1 of pTarget is "stack" then
@@ -474,11 +483,19 @@ end idePreferenceChanged
 -- both are done again (as for a change of text size); before, the rows
 -- kept the other appearance's colours until the browser was reopened.
 on ideSystemAppearanceChanged
+   -- OXT-Beyond Experimental: a closed one still hears this, and is set up
+   -- and drawn when it opens (preOpenStack)
+   if the mode of me is 0 then exit ideSystemAppearanceChanged
    lock screen
    setUpProjectView
    buildProjectView true
    unlock screen
 end ideSystemAppearanceChanged
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   ideSystemAppearanceChanged
+end ideLookColorChanged
 
 on ideShowInProjectBrowser pTarget
    lock screen

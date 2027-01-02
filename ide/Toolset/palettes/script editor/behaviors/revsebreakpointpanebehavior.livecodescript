@@ -440,6 +440,8 @@ on mouseDown pButtonNumber
    
    if pButtonNumber = 3 then
       updateContextMenu tItem
+      -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+      oxtIDELookMenu the long id of button "Breakpoint Context Menu" of me
       popup button "Breakpoint Context Menu" of me
    end if
    

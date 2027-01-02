@@ -1,0 +1,66 @@
+Name: menuUsesHiliteColor
+
+Type: property
+
+Syntax: set the menuUsesHiliteColor of {<button> | <group>} to {true | false}
+
+Syntax: get the menuUsesHiliteColor of {<button> | <group>}
+
+Summary:
+Specifies whether a menu bar or a pop-up menu has its own <hiliteColor>
+behind the active choice on Windows and Linux, in place of the system's
+color.
+
+Associations: button, group
+
+Introduced: 9.7.1
+
+OS: windows, linux
+
+Platforms: desktop
+
+Example:
+-- the menus of this stack's menu bar
+set the hiliteColor of group (the menubar of this stack) to "#0F766E"
+set the menuUsesHiliteColor of group (the menubar of this stack) to true
+
+Example:
+set the hiliteColor of button "Options" to "15,118,110"
+set the menuUsesHiliteColor of button "Options" to true
+popup button "Options"
+
+Value:
+The <menuUsesHiliteColor> of a <button(keyword)> or a <group> is true or
+false.
+
+By default, the <menuUsesHiliteColor> is false.
+
+Description:
+Use the <menuUsesHiliteColor> <property> to light the menus of a stack in
+a color of their own.
+
+On Windows and Linux the system's color is behind the name of a menu that
+is open and behind the active choice in it. Set the
+<menuUsesHiliteColor> of the <group> that is the stack's <menubar> to
+true to have the group's <hiliteColor> there, for all of its menus and
+their submenus. A menu's <button(keyword)> in that <group> can have
+another color, when its own <menuUsesHiliteColor> is true. In the same
+way a <button(keyword)> whose <menuMode> is "popup" gives its menu a
+color. The words on it are black or white, whichever can be read.
+
+With an empty <hiliteColor>, and in every other kind of menu, the
+property has no effect. A stack made before there was this property has
+it false everywhere, so its menus look as they did, also when they have a
+<hiliteColor>.
+
+The <menuUsesHiliteColor> is not saved with the stack. Set it when the
+stack opens, for example in a <preOpenStack> handler.
+
+The menu bar at the top of the screen on Mac OS is always in the system's
+color. On the web, menus use the <hiliteColor> whatever this property is.
+
+References: group (glossary), property (glossary), button (keyword),
+preOpenStack (message), hiliteColor (property), menubar (property),
+menuMode (property)
+
+Tags: menus

@@ -171,15 +171,15 @@ titled "Well Known Port Numbers".
 > <SSL & Encryption library>. To ensure that the <command> works in a 
 > standalone application, you must include this 
 > <OpenXTalk custom library|custom library> when you create your 
-> <standalone application|standalone>. In the Inclusions pane of the 
+> <standalone application|standalone>. On the Inclusions page of the 
 > <Standalone Application Settings> window, make sure the
 > "SSL & Encryption" 
-> library checkbox is checked.
+> library is turned on.
 
 >*Important:* 
 On Android, when using remote sockets, internet permissions must be
-enabled. Do this by selecting the "Internet" checkbox of the
-"Application Permissions" section of the Android screen.
+enabled. Do this by turning on "Internet" among the
+Permissions on the Android page of the standalone settings.
 
 (4.5) The open socket command no longer blocks on DNS resolution.
 Instead, if resolution is required the command will return immediately

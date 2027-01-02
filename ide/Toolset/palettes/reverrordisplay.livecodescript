@@ -53,7 +53,11 @@ on preOpenStack
    lock messages	
    if tStoredRect is not empty then
       
-      if tStoredScreenRect is not empty then
+      -- OXT-Beyond: (without a display the screen is 0 by 0. Dividing by that
+      -- stopped this handler, and the window opened with nothing in it)
+      if tStoredScreenRect is not empty \
+            and item 3 of tStoredScreenRect is not 0 and item 4 of tStoredScreenRect is not 0 \
+            and item 3 of tScreenRect is not 0 and item 4 of tScreenRect is not 0 then
          local tLeft, tTop
          put item 1 of tStoredRect into tLeft
          put item 2 of tStoredRect into tTop

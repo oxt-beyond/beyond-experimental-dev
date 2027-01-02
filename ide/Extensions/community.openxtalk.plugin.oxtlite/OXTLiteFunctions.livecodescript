@@ -128,8 +128,9 @@ on ideCheckExternalEditors
          if tExternalEditorCommand is "" then
             -- need to choose an editor
             Answer "You need to choose an external script editor." with "Okay"
-            open stack "revPreferencesGUI"
-            go cd "Script Editor" of stack "revPreferencesGUI"
+            -- OXT-Beyond: Preferences opens where the program is chosen
+            oxtIDEOpenPalette "preferences"
+            send "oxtPrefsGoSection editorProgram" to stack "revPreferencesGUI"
          else
             -- chosen an editor
             -- mac allowance
@@ -170,8 +171,9 @@ on ideCheckExternalEditors
             if tExternalEditorCommand is "" then
                -- need to choose an editor
                Answer "You need to choose an external script editor." with "Okay"
-               open stack "revPreferencesGUI"
-               go cd "Script Editor" of stack "revPreferencesGUI"
+               -- OXT-Beyond: Preferences opens where the program is chosen
+               oxtIDEOpenPalette "preferences"
+               send "oxtPrefsGoSection editorProgram" to stack "revPreferencesGUI"
                exit ideCheckExternalEditors
             else
                -- chosen an editor

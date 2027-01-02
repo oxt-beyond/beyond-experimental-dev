@@ -153,6 +153,8 @@ on popupMenu
    end if
    put tab & "Create stack using existing control script/|create behavior from script" after tMenu
    set the text of button "Menu" of me to tMenu
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "Menu" of me
    popup button "Menu" of me at the mouseLoc
 end popupMenu
 

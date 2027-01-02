@@ -316,7 +316,13 @@ end textChanged
 -- The prompt's line is the accent while the prompt has the focus
 on openField
    if the short name of the target is "Prompt" then
-      set the foregroundColor of graphic "PromptBg" of me to kAccent
+      -- (the main stack keeps the accent here, which is the colour chosen
+      -- for the IDE when one is)
+      if the cAccent of me is not empty then
+         set the foregroundColor of graphic "PromptBg" of me to the cAccent of me
+      else
+         set the foregroundColor of graphic "PromptBg" of me to kAccent
+      end if
    end if
    pass openField
 end openField

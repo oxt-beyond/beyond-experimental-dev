@@ -97,7 +97,6 @@ _TEMPLATE = ('the note on a data grid\'s row template card, read only by someone
              'the Data Grid library\'s is copied into the user\'s stack with every new data grid, so its '
              'colour is part of what users\' stacks hold')
 _MARKS = 'no script opens this substack (a chooser of menu marks that the Menu Builder does not use)'
-_STANDALONE = 'ide/Toolset/palettes/standalone settings/revstandalonesettings.8.rev'
 _MENUS = 'ide/Toolset/palettes/revmenumanager.rev'
 
 # (stack file, object as the dump names it, without the main stack, or
@@ -113,15 +112,6 @@ EXCEPTIONS = {
     ('ide/Toolset/palettes/splash/revSplash.livecode', 'card "Main" (id 1008)'):
         'the splash\'s script sets the card\'s colour as it opens (white in the dark appearance, black in the '
         'light one) and each shown field\'s own, over the splash picture (revsplashstackbehavior.livecodescript)',
-    (_STANDALONE, 'card "General" (id 1002) > group "generalCommercialTip" (id 3125) > field "tip_close" (id 3127)'): _TIP,
-    (_STANDALONE, 'card "General" (id 1002) > group "generalCommercialTip" (id 3125) > field "tip_message" (id 3128)'): _TIP,
-    (_STANDALONE, 'card "iOS" (id 1641) > group "iOSCommercialTip" (id 3135) > field "tip_close" (id 3137)'): _TIP,
-    (_STANDALONE, 'card "iOS" (id 1641) > group "iOSCommercialTip" (id 3135) > field "tip_message" (id 3138)'): _TIP,
-    (_STANDALONE, 'card "Emscripten" (id 3757) > group "emscriptenLicenseTip" (id 3821) > '
-                  'field "emscriptenNoLicenseLabel" (id 3819)'): _TIP,
-    (_STANDALONE, 'substack "Data Grid Templates 1496227828115" > card (id 1002) > '
-                  'group "_DataGridTemplateInstructions_" (id 1003) > '
-                  'field "_DataGridTemplateInstructions_" (id 1004)'): _TEMPLATE,
     ('ide/Plugins/Quick Dictionary.livecode',
      'substack "Data Grid Templates 1713287896563" > card (id 1002) > '
      'group "_DataGridTemplateInstructions_" (id 1003) > field "_DataGridTemplateInstructions_" (id 1004)'): _TEMPLATE,

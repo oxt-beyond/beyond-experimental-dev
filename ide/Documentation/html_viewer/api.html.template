@@ -11,6 +11,7 @@
 	<link href="[[tDocsCSSFolder]]/lcdoc.css" rel="stylesheet">
 	<link href="[[tDocsCSSFolder]]/codestyle.css" rel="stylesheet">
 	<link href="[[tDocsCSSFolder]]/oxt-dark.css" rel="stylesheet">
+	<link href="[[tDocsCSSFolder]]/oxt-accent.css" rel="stylesheet">
 	<!-- OXT-Beyond: the Dictionary palette asks for the dark appearance with
 	?appearance=dark, and switches it later with the class oxt-dark -->
 	<script>if (/[?&]appearance=dark\b/.test(window.location.search)) document.documentElement.className += " oxt-dark";</script>
@@ -18,6 +19,12 @@
 	carries no query. There the palette says the appearance on the IDE's own
 	page, which holds this one in a frame, and it is read from there -->
 	<script>(function () { try { if (window.parent !== window && window.parent.document.documentElement.getAttribute("data-oxt-dictionary-appearance") === "dark") document.documentElement.className += " oxt-dark"; } catch (e) {} })();</script>
+	<!-- OXT-Beyond Experimental: with a colour chosen for the IDE the palette asks
+	for it with ?accent=0f766e-0f766e, the colour of words and the one behind white
+	words (css/oxt-accent.css), and gives another one later with oxtAccent. In the
+	web IDE it is read from the IDE's own page, as the appearance is -->
+	<script>function oxtAccent(pair) { var page = document.documentElement, is = /^([0-9a-f]{6})-([0-9a-f]{6})$/.exec(pair || ""); page.classList.toggle("oxt-accent", is !== null); page.style.setProperty("--oxt-ink", is ? "#" + is[1] : ""); page.style.setProperty("--oxt-solid", is ? "#" + is[2] : ""); }
+	(function () { var asked = /[?&]accent=([0-9a-f-]+)/.exec(window.location.search), pair = asked ? asked[1] : ""; try { if (window.parent !== window) pair = window.parent.document.documentElement.getAttribute("data-oxt-dictionary-accent") || pair; } catch (e) {} if (pair) oxtAccent(pair); })();</script>
 
 	<!--block the enterKey -->
 	<script type="text/javascript">

@@ -1,0 +1,9 @@
+# The release notes were opened by a card of the classic Preferences. The
+# IDE's library opens them now (oxtIDEShowReleaseNotes), as Preferences is
+# made anew and has no such card.
+file: Toolset/palettes/userguides/allguides.oxtstack
+object: card id 1620
+replace:
+|   send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"|
+with:
+|   oxtIDEShowReleaseNotes|

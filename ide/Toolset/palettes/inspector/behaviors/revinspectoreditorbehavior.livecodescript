@@ -187,6 +187,8 @@ on editorPopupMenu pMenuText, pLoc
    unlock messages
    unlock screen
    
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "inspectMenu" of me
    popup button "inspectMenu" of me at pLoc
    
    return it

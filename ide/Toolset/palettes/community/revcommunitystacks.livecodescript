@@ -1912,8 +1912,8 @@ private command csBuildSide
    lkGradient tObj, lkSideRamp(), "0,0", "0," & kHeight
    -- The mark
    put lkBox("sideMark", "20,22,56,58", lkColor("violet"), 22, empty) into tObj
-   lkGradient tObj, "139,92,246|219,39,119", "20,22", "56,58"
-   lkGlow tObj, "139,92,246", 16, 110
+   lkGradient tObj, lkAccentRamp("139,92,246|219,39,119", "tile"), "20,22", "56,58"
+   lkGlow tObj, lkAccentFor("139,92,246"), 16, 110
    get lkIcon("sideMarkIcon", "users", "255,255,255", "28,30,48,50", empty)
    get lkLabel("sideTitle", lkR(66, 21, kSide - 8, 45), "Community Stacks", 18, "255,255,255", empty)
    put lkLabel("sideSub", lkR(66, 45, kSide - 8, 61), "Made and shared by people like you", 11, lkColor("sideMuted"), empty) into tObj

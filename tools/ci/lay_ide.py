@@ -25,10 +25,11 @@ Mac and on Windows too, when its files are put where an installed release
 has them. This does that, for pictures of the change
 (.github/workflows/ui-tour.yml, "ide"): the files of ide/ and ide-support/
 that the installed Toolset, Plugins, Extensions and Resources are made of
-(tools/oxt/layout.py says where each goes), with the line ends that a
-package has. The engine, the extensions that a build makes and the
-dictionary's data stay the release's, and what the checkout no longer has
-stays too: it is a look at a change, not the version it will be.
+(tools/oxt/layout.py says where each goes), and the Dictionary's pages,
+which its window's scripts work with, with the line ends that a package
+has. The engine, the extensions that a build makes and the dictionary's
+data stay the release's, and what the checkout no longer has stays too: it
+is a look at a change, not the version it will be.
 
 A package is extracted first, into a folder of its own in the runner's
 temporary folder. The folder to run is printed, and written to --github-env
@@ -37,6 +38,7 @@ as LAYOUT, the option that ui_tour.py and ui_tour_more.py take.
 
 import argparse
 import os
+import re
 import shutil
 import sys
 
@@ -48,7 +50,9 @@ import layout  # noqa: E402
 import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
 
-PARTS = ('Toolset', 'Plugins', 'Extensions', 'Resources')
+# The Dictionary's pages are the one part of Documentation that is the IDE's
+# own; resources/data has what a build makes for them
+PARTS = re.compile(r'(Toolset|Plugins|Extensions|Resources)/|Documentation/html_viewer/(?!resources/data/)')
 
 
 def content(path, target):
@@ -64,7 +68,7 @@ def lay(checkout, tools):
     pairs, problems = layout.plan_assemble(checkout)
     if problems:
         raise rlc.CheckError('layout.py: ' + '; '.join(problems[:5]))
-    pairs = [(target, path) for target, path in pairs if target.split('/')[0] in PARTS]
+    pairs = [(target, path) for target, path in pairs if PARTS.match(target)]
     changed = []
     for target, path in pairs:
         data = content(layout.native(checkout, path), target)

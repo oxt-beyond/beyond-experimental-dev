@@ -34,6 +34,8 @@ on preOpenCard
    oxtIDESubscribe "idePreferenceChanged:ideExtensionManager_showInactiveExtensions"
    -- OXT-Beyond: the rows' colours follow a switch between light and dark
    oxtIDESubscribe "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and another colour chosen for the IDE
+   oxtIDESubscribe "ideLookColorChanged"
 
    lock screen
    setSection
@@ -90,6 +92,11 @@ on ideSystemAppearanceChanged
    if there is a stack tOldDefault then set the defaultStack to tOldDefault
 end ideSystemAppearanceChanged
 
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   ideSystemAppearanceChanged
+end ideLookColorChanged
+
 on setUpExtensionList
    local theStylesA
 
@@ -113,9 +120,11 @@ on setUpExtensionList
    -- OXT-Beyond: the selected row too: the edition's light selection
    -- colour under the dark appearance's white name left it unreadable
    -- (bwmilby, forum, 2026-11-07, on the Mac); there it is darkened
-   -- (extensionsHiliteColor). The light appearance is unchanged
+   -- (extensionsHiliteColor). The light appearance is unchanged.
+   -- OXT-Beyond Experimental: with a colour chosen for the IDE it is a tint
+   -- of that, as light and as dark as these
    set the viewProp["hilite color"] of group "extensionList" of card "list" of this stack to \
-         extensionsHiliteColor(ideColorGet("pb_line_selected"), oxtIDEAppearanceIsDark())
+         oxtIDELookColor("row", oxtIDEAppearanceIsDark(), extensionsHiliteColor(ideColorGet("pb_line_selected"), oxtIDEAppearanceIsDark()))
    set the viewProp["background color"] of group "extensionList" of card "list" of this stack to \
          oxtIDEListGround(the long id of this stack)
    if oxtIDEAppearanceIsDark() then

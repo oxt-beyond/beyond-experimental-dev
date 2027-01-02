@@ -175,7 +175,10 @@ class ExtensionManagerHiliteTest(unittest.TestCase):
 
     def test_list_uses_it(self):
         body = code(handler(self.text, 'setUpExtensionList'))
-        self.assertRegex(body, r'viewProp\["hilite color"\][^\n]*to \\\s*extensionsHiliteColor\(ideColorGet\("pb_line_selected"\), oxtIDEAppearanceIsDark\(\)\)')
+        # (as long as no colour is chosen for the IDE: oxtIDELookColor answers
+        # its third parameter then)
+        self.assertRegex(body, r'viewProp\["hilite color"\][^\n]*to \\\s*oxtIDELookColor\("row", oxtIDEAppearanceIsDark\(\), '
+                               r'extensionsHiliteColor\(ideColorGet\("pb_line_selected"\), oxtIDEAppearanceIsDark\(\)\)\)')
         self.assertNotRegex(body, r'viewProp\["hilite color"\][^\n]*to ideColorGet')
 
     def mirror(self, color, dark):

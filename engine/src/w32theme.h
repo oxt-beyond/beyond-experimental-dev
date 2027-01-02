@@ -89,8 +89,8 @@ public:
 
 	virtual bool drawmenubackground(OXTContext *context, const OXTRectangle& dirty, const OXTRectangle& rect, bool with_gutter);
 	virtual bool drawmenubarbackground(OXTContext *context, const OXTRectangle& dirty, const OXTRectangle& rect, bool is_active);
-	virtual bool drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button);
-	virtual bool drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button);
+	virtual bool drawmenuheaderbackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite);
+	virtual bool drawmenuitembackground(OXTContext *context, const OXTRectangle& dirty, OXTButton *button, const OXTThemeMenuHilite *hilite);
 	virtual void getmenucolor(Widget_Color p_which, OXTStringRef& r_color);
 
 protected:

@@ -109,9 +109,12 @@ class ExtensionManagerIcon(unittest.TestCase):
         self.assertIn('the foregroundColor of widget "svgicon" of group "extensionRow" of card "templates" of this stack into tIconColor', body)
         dark, light = body.split('if oxtIDEAppearanceIsDark() then', 1)[1].split('\n   else\n', 1)
         light = light.split('\n   end if', 1)[0]
-        self.assertIn('set the foregroundColor of widget "svgicon" of me to extensionsIconColor(tIconColor, true)', dark)
+        # (the last parameter of oxtIDELookColor is the colour when none is
+        # chosen for the IDE)
+        self.assertIn('set the foregroundColor of widget "svgicon" of me to \\\n'
+                      '            oxtIDELookColor("softInk", true, extensionsIconColor(tIconColor, true))', dark)
         # the light appearance: the template's, as before
-        self.assertIn('set the foregroundColor of widget "svgicon" of me to tIconColor', light)
+        self.assertIn('set the foregroundColor of widget "svgicon" of me to oxtIDELookColor("softInk", false, tIconColor)', light)
         self.assertNotIn('extensionsIconColor', light)
 
     def test_the_tests(self):

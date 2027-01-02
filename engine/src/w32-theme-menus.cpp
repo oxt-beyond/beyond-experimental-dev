@@ -139,18 +139,19 @@ bool OXTNativeTheme::drawmenubarbackground(OXTDC *dc, const OXTRectangle& dirty,
 	return true;
 }
 
-// Fills the rect of a menu, or of an item, that the mouse is on or that is open
-static void OXTWin32ThemeFillHilite(OXTContext *p_context, OXTButton *p_button)
+// Fills the rect of a menu, or of an item, that the mouse is on or that is open:
+// with the menu's own colour for it, or the system's
+static void OXTWin32ThemeFillHilite(OXTContext *p_context, OXTButton *p_button, const OXTThemeMenuHilite *p_hilite)
 {
-	p_context -> setforeground(OXTInterfaceSystemColorSettings() . hilite_color);
+	p_context -> setforeground(p_hilite != nil ? p_hilite -> back : OXTInterfaceSystemColorSettings() . hilite_color);
 	p_context -> setfillstyle(FillSolid, nil, 0, 0);
 	p_context -> fillrect(p_button -> getrect());
 }
 
-bool OXTNativeTheme::drawmenuheaderbackground(OXTContext *p_context, const OXTRectangle& p_dirty, OXTButton *p_button)
+bool OXTNativeTheme::drawmenuheaderbackground(OXTContext *p_context, const OXTRectangle& p_dirty, OXTButton *p_button, const OXTThemeMenuHilite *p_hilite)
 {
 	if (p_button -> getstate(CS_ARMED) || p_button -> gethovering())
-		OXTWin32ThemeFillHilite(p_context, p_button);
+		OXTWin32ThemeFillHilite(p_context, p_button, p_hilite);
 	return true;
 }
 
@@ -183,7 +184,7 @@ static void OXTWin32ThemeDrawSubmenuArrow(OXTContext *p_context, const OXTRectan
 	p_context -> fillpolygon(t_points, 3);
 }
 
-bool OXTNativeTheme::drawmenuitembackground(OXTContext *p_context, const OXTRectangle& p_dirty, OXTButton *p_button)
+bool OXTNativeTheme::drawmenuitembackground(OXTContext *p_context, const OXTRectangle& p_dirty, OXTButton *p_button, const OXTThemeMenuHilite *p_hilite)
 {
 	OXTRectangle t_rect;
 	t_rect = p_button -> getrect();
@@ -198,14 +199,17 @@ bool OXTNativeTheme::drawmenuitembackground(OXTContext *p_context, const OXTRect
 	}
 
 	if (p_button -> getstate(CS_ARMED))
-		OXTWin32ThemeFillHilite(p_context, p_button);
+		OXTWin32ThemeFillHilite(p_context, p_button, p_hilite);
 
 	bool t_is_checked, t_has_submenu;
 	t_is_checked = p_button -> getstate(CS_HILITED);
 	t_has_submenu = p_button -> getmenumode() == WM_CASCADE;
 	if (t_is_checked || t_has_submenu)
 	{
-		p_context -> setforeground(OXTWin32ThemeIsDark() ? p_context -> getwhite() : p_context -> getblack());
+		if (p_button -> getstate(CS_ARMED) && p_hilite != nil)
+			p_context -> setforeground(p_hilite -> words);
+		else
+			p_context -> setforeground(OXTWin32ThemeIsDark() ? p_context -> getwhite() : p_context -> getblack());
 		p_context -> setfillstyle(FillSolid, nil, 0, 0);
 		if (t_is_checked)
 			OXTWin32ThemeDrawMenuCheckmark(p_context, t_rect);

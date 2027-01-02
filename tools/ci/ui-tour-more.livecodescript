@@ -20,7 +20,7 @@
 -- Tools palette, g11 the Inspector, g12 answer and ask, g13 the engine's
 -- own dialogs, g14 the system's, g15 plugins and questions, g16 the tools
 -- put away, g17 what was left, g18 the xTalk Assistant's menus.
-constant kMoreSteps = "more-menu-file,more-menu-edit,more-menu-tools,more-menu-object,more-menu-text,more-menu-development,more-menu-view,more-menu-window,more-menu-help,more-submenu-import-stack,more-submenu-import-control,more-submenu-new-control,more-submenu-new-widget,more-submenu-plugins,more-menu-window-two,more-menu-object-selected,more-menu-text-selected,more-context-card,more-context-push,more-context-text,more-context-list,more-context-box,more-context-scroll,more-context-image,more-context-group,more-context-polygon,more-context-widget,more-context-several,more-se-menu-file,more-se-menu-edit,more-se-menu-debug,more-se-menu-handler,more-se-menu-window,more-se-menu-help,more-se-context,more-se-gutter,more-se-tab-menu,more-se-pane-errors,more-se-pane-variables,more-se-pane-breakpoints,more-se-goto,more-se-entry,more-se-breakpoint,more-se-watch,more-se-unapplied,more-se-modified,more-se-ambiguity,more-se-clear-breakpoints,more-mb-multiple-lines,more-mb-global-properties,more-mb-global-variables,more-mb-pending-messages,more-mb-front-scripts,more-mb-back-scripts,more-mb-stacks-in-use,more-mb-add-library,more-prefs-colours,more-recent-gallery,more-standalone-progress,more-standalone-inclusion,more-standalone-error,more-menu-builder-new,more-menu-builder-edit,more-suppress,more-plugin-settings,more-rotate,more-rulers,more-backdrop,more-saving,more-snippet,more-image-library,more-tools-options,more-tools-paint,more-tools-brush,more-inspector-stack,more-inspector-card,more-inspector-field,more-inspector-graphic,more-inspector-scrollbar,more-inspector-option-menu,more-inspector-image,more-inspector-group,more-inspector-slider,more-inspector-combo-box,more-inspector-polygon,more-inspector-w-browser,more-inspector-w-calendar,more-inspector-w-clock,more-inspector-w-headerbar,more-inspector-w-linegraph,more-inspector-w-piechart,more-inspector-w-segmented,more-inspector-w-spinner,more-inspector-w-svgdrawing,more-inspector-w-svgpath,more-inspector-w-switchbutton,more-inspector-w-treeview,more-inspector-data-grid,more-inspector-data-grid-form,more-answer-plain,more-answer-information,more-answer-question,more-answer-error,more-answer-program,more-answer-long,more-answer-many,more-answer-titled,more-ask-password,more-ask-plain,more-ask-long,more-own-file,more-own-colour,more-own-print,more-own-page,more-plugin-dictionary,more-plugin-report,more-mcp-bridge,more-caution,more-caution-classic,more-splash,more-se-completions,more-se-variables,more-magnify,more-assistant-menus,more-suspend,more-system-open,more-system-open-several,more-system-save,more-system-folder,more-system-colour,more-system-printer,more-system-page-setup"
+constant kMoreSteps = "more-menu-file,more-menu-edit,more-menu-tools,more-menu-object,more-menu-text,more-menu-development,more-menu-view,more-menu-window,more-menu-help,more-submenu-import-stack,more-submenu-import-control,more-submenu-new-control,more-submenu-new-widget,more-submenu-plugins,more-submenu-ide-color,more-menu-window-two,more-menu-object-selected,more-menu-text-selected,more-context-card,more-context-push,more-context-text,more-context-list,more-context-box,more-context-scroll,more-context-image,more-context-group,more-context-polygon,more-context-widget,more-context-several,more-se-menu-file,more-se-menu-edit,more-se-menu-debug,more-se-menu-handler,more-se-menu-window,more-se-menu-help,more-se-context,more-se-gutter,more-se-tab-menu,more-se-pane-errors,more-se-pane-variables,more-se-pane-breakpoints,more-se-goto,more-se-entry,more-se-breakpoint,more-se-watch,more-se-unapplied,more-se-modified,more-se-ambiguity,more-se-clear-breakpoints,more-mb-multiple-lines,more-mb-global-properties,more-mb-global-variables,more-mb-pending-messages,more-mb-front-scripts,more-mb-back-scripts,more-mb-stacks-in-use,more-mb-add-library,more-prefs-colours,more-recent-gallery,more-standalone-progress,more-standalone-inclusion,more-standalone-error,more-menu-builder-new,more-menu-builder-edit,more-suppress,more-plugin-settings,more-rotate,more-rulers,more-backdrop,more-saving,more-snippet,more-image-library,more-tools-options,more-tools-paint,more-tools-brush,more-inspector-stack,more-inspector-card,more-inspector-field,more-inspector-graphic,more-inspector-scrollbar,more-inspector-option-menu,more-inspector-image,more-inspector-group,more-inspector-slider,more-inspector-combo-box,more-inspector-polygon,more-inspector-w-browser,more-inspector-w-calendar,more-inspector-w-clock,more-inspector-w-headerbar,more-inspector-w-linegraph,more-inspector-w-piechart,more-inspector-w-segmented,more-inspector-w-spinner,more-inspector-w-svgdrawing,more-inspector-w-svgpath,more-inspector-w-switchbutton,more-inspector-w-treeview,more-inspector-data-grid,more-inspector-data-grid-form,more-answer-plain,more-answer-information,more-answer-question,more-answer-error,more-answer-program,more-answer-long,more-answer-many,more-answer-titled,more-ask-password,more-ask-plain,more-ask-long,more-own-file,more-own-colour,more-own-print,more-own-page,more-plugin-dictionary,more-plugin-report,more-mcp-bridge,more-caution,more-caution-classic,more-splash,more-se-completions,more-se-variables,more-magnify,more-assistant-menus,more-suspend,more-system-open,more-system-open-several,more-system-save,more-system-folder,more-system-colour,more-system-printer,more-system-page-setup"
 
 -- a second stack of the tour's, with the kinds of objects the sample has
 -- not; one with a data grid; and one whose button stops in the debugger
@@ -598,6 +598,10 @@ on tour_more_submenu_plugins
    moreMenubar "Development", "g01-submenu-development-plugins", "Plugins"
 end tour_more_submenu_plugins
 
+on tour_more_submenu_ide_color
+   moreMenubar "View", "g01-submenu-view-ide-color", "IDE Color"
+end tour_more_submenu_ide_color
+
 -- the Window menu with two of the user's stacks open
 on tour_more_menu_window_two
    get tourSampleStack()
@@ -1141,35 +1145,43 @@ on tour_more_mb_add_library
 end tour_more_mb_add_library
 
 ----------------------------------------------------------------
--- g07: the windows Preferences have, and File > Browse Recent Files...,
--- an item of the menu's when Preferences ask for it
+-- g07: the Script Editor's colors in Preferences, and File > Browse Recent
+-- Files..., an item of the menu's when Preferences ask for it
 
 on tour_more_prefs_colours
-   local tError, tStack, tMenu
+   local tError, tStack, tMenu, tOwn
    put revIDEPaletteToStackName("preferences") into tStack
    revIDEOpenPalette "preferences"
    tourWait 1200
-   dispatch "revPrefsGoSection" to stack tStack with "Script Editor"
-   tourWait 600
+   tourPrefsRow tStack, "editor", "editorTheme"
+   tourWait 300
    try
       tourOnScreen tStack
-      put the long id of button "Colorization Scheme" of card "Script Editor" of stack tStack into tMenu
+      put the long id of button "editorTheme" of stack tStack into tMenu
       moreMenuAt moreOnScreen(tStack, item 1 of the loc of tMenu, item 2 of the loc of tMenu), "g07-script-colours-menu"
-      -- its last item, Custom, opens a window, which colours its sample a
-      -- moment later, when it is idle: once it has the keyboard, that is
-      send "menuPick" && quote & "Custom" & quote to tMenu in 0 milliseconds
-      if not tourWaitOpen("CustomScriptCol", 4000) then throw "CustomScriptCol did not open"
-      moreRaise "CustomScriptCol"
-      repeat 20 times
-         if the hasFired of card 1 of stack "CustomScriptCol" is true then exit repeat
-         tourWait 200
-      end repeat
-      moreShotAndClose "CustomScriptCol", "g07-script-colours"
+      -- its last item brings the colors of the user's own, each with its
+      -- button, and a piece of a script that is drawn in them
+      put lineOffset("Your own colors", tourMenuWords(tMenu)) into tOwn
+      if tOwn is 0 then throw "the menu has no colors of the user's own"
+      set the menuHistory of tMenu to tOwn
+      tourWait 300
+      dispatch "skReveal" to stack tStack with "editorColors"
+      tourWait 300
+      if not the visible of group "editorColors_own" of stack tStack then throw "the colors of the user's own are not shown"
+      moreShotStack tStack, "g07-script-colours"
    catch tError
    end try
-   -- (choosing Custom is choosing its colours, for every script after it)
-   if tMenu is not empty then send "menuPick" && quote & "Follow System Appearance" & quote to tMenu
-   moreClose "CustomScriptCol" & return & tStack
+   -- (to choose them is to have them in every script after it)
+   if tMenu is not empty then
+      try
+         put the long id of button "editorTheme" of stack tStack into tMenu
+         set the menuHistory of tMenu to 1
+         tourWait 100
+      catch tOwn
+         put return & "the colors were not put back:" && tourJoin(tOwn) after tError
+      end try
+   end if
+   moreClose tStack
    if tError is not empty then throw tError
 end tour_more_prefs_colours
 
@@ -1179,11 +1191,11 @@ on tour_more_recent_gallery
    set the cRecentstacksAsGallery of stack "revPreferences" to true
    send "menuPick" && quote & "Browse Recent Files..." & quote to button "File" of group "revMenuBar" of stack "revMenuBar" in 0 milliseconds
    try
-      moreShotAndClose "RecentStacksAsGallery", "g07-recent-files"
+      moreShotAndClose "revRecentStacks", "g07-recent-files"
    catch tError
    end try
    set the cRecentstacksAsGallery of stack "revPreferences" to tWas
-   moreClose "RecentStacksAsGallery"
+   moreClose "revRecentStacks"
    if tError is not empty then throw tError
 end tour_more_recent_gallery
 
@@ -1232,12 +1244,13 @@ on tour_more_standalone_inclusion
 end tour_more_standalone_inclusion
 
 -- the window a built application shows for a script error: the builder
--- puts a copy of the settings' substack into the application
+-- puts a copy of this stack into the application, once its controls are made
 on tour_more_standalone_error
    local tName, tError
    moreStandaloneSettings
    put "copy of revErrorReport" into tName
    try
+      dispatch "oxtBuildErrorReport" to stack "revErrorReport"
       lock messages
       clone invisible stack "revErrorReport"
       set the name of it to tName
@@ -1290,13 +1303,14 @@ on tour_more_suppress
    put revIDEPaletteToStackName("message watcher") into tMW
    revIDEOpenPalette "message watcher"
    tourWait 1200
-   moreModalNext "g09-message-watcher-suppress", 1500
    try
+      -- (the list of what is left out, in the window's own place for it)
       send "mouseUp" to button "Suppress..." of stack tMW
-      moreModalEnd
+      tourWait 600
+      if not the visible of field "Suppressed Messages" of stack tMW then throw "what is left out is not shown"
+      tourShotStack tMW, "g09-message-watcher-suppress"
    catch tError
    end try
-   moreClose "revSuppressMessages"
    -- the Message Watcher with the messages that moreClose holds back: it
    -- ends the watching in one of them. A function of the IDE's that is
    -- called while the engine reports every message can answer for another

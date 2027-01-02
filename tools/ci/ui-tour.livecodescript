@@ -90,7 +90,7 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-place,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,result-kept,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-place,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,look-menus,look-dictionary,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,result-kept,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
 constant kMenuButtons = "OXT Tour Menu Buttons"
@@ -7449,16 +7449,16 @@ end tour_tooltip_inspector
 
 -- A player made with the IDE, as the Tools palette makes one, and the
 -- Property Inspector on it, with its Source (the filename): as the IDE
--- started, then with the Player tool turned off and on again by the check
--- box in Preferences > Compatibility, which takes it out of the Tools
+-- started, then with the Player tool turned off and on again by its switch
+-- in Preferences > Compatibility, which takes it out of the Tools
 -- palette and Object > New Control at once and back again; a player can be
 -- made either way. In rc.6.3 an IDE started with the tool off, as a first
--- start on Linux without mplayer leaves it, knew no player
+-- start on Linux without mplayer left it, knew no player
 -- (revIDECreateObject: "Invalid classic control type ID", and no Source
--- in the Inspector), and the check box changed the palette only at the
+-- in the Inspector), and its setting changed the palette only at the
 -- next start (forum, rc.6.3 on Linux Mint)
 on tour_player
-   local tName, tStart, tOff, tBefore, tPrefs, tFails, tError, i
+   local tName, tStart, tOff, tBefore, tPrefs, tDefault, tFails, tError, i
    put "OXT Tour Player" into tName
    put revIDEGetPreference("cDisablePlayerTool") is true into tStart
    tourRecord "INFO player: the Player tool was turned off as the IDE started:" && tStart
@@ -7472,40 +7472,36 @@ on tour_player
    go stack tName
    tourWait 500
    put tourPlayerCheck(tName, "as the IDE started", tStart, "09b-player-inspector") after tFails
-   -- the check box's card shown, as its script expects. On Linux the card
-   -- looks for what the player needs, and turns the tool off when
-   -- something is missing; the check box then only says so (a dialog), so
-   -- the setting is set as the check box sets it
+   -- its switch in Preferences, clicked
    revIDEOpenPalette "preferences"
    tourWait 1000
    put revIDEPaletteToStackName("preferences") into tPrefs
-   if tPrefs is not empty and there is a card "Compatibility" of stack tPrefs then
-      go card "Compatibility" of stack tPrefs
-      tourWait 1000
+   put the defaultStack into tDefault
+   tourPrefsRow tPrefs, "compatibility", "noPlayer"
+   if there is not a button "noPlayer" of stack tPrefs then
+      put "Preferences has no switch for the Player tool" & return after tFails
    end if
    put revIDEGetPreference("cDisablePlayerTool") is true into tOff
    put tOff into tBefore
    repeat with i = 1 to 2
       try
-         if tPrefs is not empty and there is a button "disPlayerLin" of card "Compatibility" of stack tPrefs \
-               and the hilite of button "Success" of card "Compatibility" of stack tPrefs then
-            send "mouseUp" to button "disPlayerLin" of card "Compatibility" of stack tPrefs
-         else
-            tourRecord "INFO player: Preferences finds something the player needs missing; the setting is set"
-            revIDESetPreference "cDisablePlayerTool", not tOff
-         end if
+         tourInFront tPrefs
+         set the defaultStack to tPrefs
+         click at the loc of button "noPlayer" of stack tPrefs
       catch tError
-         put "click" && i && "on the check box stopped:" && tourJoin(tError) & return after tFails
+         put "click" && i && "on the switch stopped:" && tourJoin(tError) & return after tFails
          exit repeat
       end try
+      set the defaultStack to tDefault
       tourWait 1000
       put not tOff into tOff
       if (revIDEGetPreference("cDisablePlayerTool") is true) is not tOff then
-         put "click" && i && "on the check box left the setting at" && \
+         put "click" && i && "on the switch left the setting at" && \
                quote & revIDEGetPreference("cDisablePlayerTool") & quote & return after tFails
       end if
-      put tourPlayerCheck(tName, "after click" && i && "on the check box", tOff, empty) after tFails
+      put tourPlayerCheck(tName, "after click" && i && "on the switch", tOff, empty) after tFails
    end repeat
+   set the defaultStack to tDefault
    tourUnlockScreen "player"
    if tPrefs is not empty and there is a stack tPrefs then close stack tPrefs
    if (revIDEGetPreference("cDisablePlayerTool") is true) is not tBefore then
@@ -7701,100 +7697,6 @@ function tourHeroSparklesClear pStack, pWhat
    if tFails is empty then tourRecord "INFO" && pWhat & "'s banner: no sparkle on its words"
    return tFails
 end tourHeroSparklesClear
-
--- The selected line of the sidebar's index (field "idx") of the window
--- pStack is readable on its hilite: the brightest point of its words (from
--- its first tab stop to the next, or to the field's right) against the
--- hilite. On Linux and Windows the engine draws selected text in the
--- field's background colour, and the index, with none, took the dark
--- window's in the dark appearance (dark words on violet). Empty, or why
--- not; pWhat names the window.
--- The Inclusions card of the Standalone Settings: each row's icon is seen
--- on its row. Its icon took the engine's colour, which on Linux is the GTK
--- theme's: white with a dark theme, on the light rows of the IDE's light
--- appearance (revstandalonesettingsinclusionsrowbehavior). For each icon
--- on the screen, the most a point of it differs from its row, a point
--- left of it: 64 or more. Empty, or what failed
-function tourInclusionIcons pStack
-   local tDefault, tRects, tTop, tRect, tData, tW, tH, tBack, tMax, tAt, tLum, tX, tY, tCount, tFails, i
-   put the defaultStack into tDefault
-   set the defaultStack to pStack
-   put the bottom of group "cards" of this card into tTop
-   repeat with i = 1 to the number of controls of this card
-      if the name of control i is not ("widget" && quote & "icon" & quote) then next repeat
-      if not the visible of control i then next repeat
-      put the rect of control i into tRect
-      -- the rows the list shows (the list keeps a row of its own off to
-      -- the right)
-      if item 2 of tRect < tTop + 2 or item 4 of tRect > the height of this stack - 2 then next repeat
-      if item 1 of tRect < 0 or item 3 of tRect > the width of this stack then next repeat
-      put item 1 of the rect of stack pStack + item 1 of tRect - 8, item 2 of the rect of stack pStack + item 2 of tRect, \
-            item 1 of the rect of stack pStack + item 3 of tRect, item 2 of the rect of stack pStack + item 4 of tRect \
-            & return after tRects
-   end repeat
-   set the defaultStack to tDefault
-   if tRects is empty then return "the Inclusions card shows no icons"
-   tourUnlockScreen "the Inclusions card's icons"
-   put 0 into tCount
-   repeat for each line tRect in tRects
-      add 1 to tCount
-      try
-         export snapshot from rect tRect to tData as PNG
-      catch tData
-         put "icon" && tCount && "at" && tRect && "(no snapshot:" && tourJoin(tData) & ")" & return after tFails
-         next repeat
-      end try
-      lock messages
-      create invisible image "oxt_tour_probe" in card 1 of stack "oxt_ui_tour"
-      set the text of image "oxt_tour_probe" of stack "oxt_ui_tour" to tData
-      put the width of image "oxt_tour_probe" of stack "oxt_ui_tour" into tW
-      put the height of image "oxt_tour_probe" of stack "oxt_ui_tour" into tH
-      put the imageData of image "oxt_tour_probe" of stack "oxt_ui_tour" into tData
-      delete image "oxt_tour_probe" of stack "oxt_ui_tour"
-      unlock messages
-      -- the row, left of the icon; the icon, from 8 points in (on a Mac's
-      -- Retina screen the snapshot has two pixels a point)
-      put ((tH div 2) * tW + 2) * 4 into tAt
-      put (byteToNum(byte tAt + 2 of tData) + byteToNum(byte tAt + 3 of tData) + byteToNum(byte tAt + 4 of tData)) / 3 into tBack
-      put 0 into tMax
-      repeat with tY = 0 to tH - 1
-         repeat with tX = (8 * tW) div (item 3 of tRect - item 1 of tRect) to tW - 1
-            put (tY * tW + tX) * 4 into tAt
-            put (byteToNum(byte tAt + 2 of tData) + byteToNum(byte tAt + 3 of tData) + byteToNum(byte tAt + 4 of tData)) / 3 into tLum
-            put max(tMax, abs(tLum - tBack)) into tMax
-         end repeat
-      end repeat
-      tourRecord "INFO Inclusions: icon" && tCount && "differs from its row (" & round(tBack) & ") by" && round(tMax)
-      if tMax < 64 then put "icon" && tCount && "(" & round(tMax) && "on" && round(tBack) & ")" & return after tFails
-   end repeat
-   if tFails is not empty then return "an icon on the Inclusions card cannot be seen on its row:" && tourJoin(line 1 to -1 of tFails)
-   return empty
-end tourInclusionIcons
-
--- The Inclusions card of the Standalone Settings lists its rows in the
--- order of their titles. They followed the order the extensions were
--- loaded in, which changed from run to run (Palette Actions first in one
--- run, Clock in another). Empty, or what failed
-function tourInclusionOrder pStack
-   local tCard, tCount, tData, tStyle, tTitles, tSorted, i
-   put the long id of card "Inclusions" of stack pStack into tCard
-   dispatch function "NumberOfRows" to tCard
-   put the result into tCount
-   if tCount is not an integer or tCount < 1 then return "the Inclusions card lists no rows"
-   repeat with i = 1 to tCount
-      put empty into tData
-      dispatch "DataForRow" to tCard with i, tData, tStyle
-      put tData["title"] & return after tTitles
-   end repeat
-   delete the last char of tTitles
-   put tTitles into tSorted
-   sort lines of tSorted
-   tourRecord "INFO Inclusions: first rows" && tourJoin(line 1 to 3 of tTitles)
-   if tTitles is not tSorted then
-      return "the Inclusions card's rows are not in the order of their titles:" && tourJoin(line 1 to 5 of tTitles)
-   end if
-   return empty
-end tourInclusionOrder
 
 function tourSelectedLineInk pStack, pWhat
    local tDefault, tLine, tTabs, tLeft, tRight, tRect, tHilite, tData, tW, tH, tAt, tBest, tBestRGB, tRGB, tLum, i, tRatio
@@ -9065,46 +8967,76 @@ command tourDictionaryEntry pStack, pFile
    tourRecord "INFO dictionary entry" && pFile
 end tourDictionaryEntry
 
--- The Object Sizes pane's "Text size of a new stack" (micmac,
--- openxtalk.org p=27029): with none chosen the field shows 16 and a new
+-- Preferences' "Text size of a new stack" (micmac, openxtalk.org p=27029),
+-- on the page New Objects: with none chosen its field shows 16, and a new
 -- stack has a textSize of 16, as every new stack had before; a size typed
--- there is the next new stack's; what is no size is 16 again; and Reset
--- Object Sizes goes back to none chosen. The preference is left as found.
+-- there is the next new stack's; what is no size is refused, with a line
+-- under the field that says so; and its button that puts it back goes to
+-- none chosen. The setting is left as found.
 function tourNewStackTextSize pStack
    local tFails, tWas, tField, tSeen
    put revIDEGetPreference("cNewStackTextSize") into tWas
-   if there is not a field "cNewStackTextSize" of group "Object Sizes" of card "Object Sizes" of stack pStack then
-      return "the Object Sizes pane has no field for the text size of a new stack" & return
-   end if
-   put the long id of field "cNewStackTextSize" of group "Object Sizes" of card "Object Sizes" of stack pStack into tField
    -- none chosen
    revIDESetPreference "cNewStackTextSize", empty
-   dispatch "updateDefaultSizeFields" to card "Object Sizes" of stack pStack
-   if the text of tField is not 16 then put "with no size chosen the pane shows" && quote & the text of tField & quote & ", not 16" & return after tFails
+   tourPrefsRow pStack, "objects", "newStackText"
+   if there is not a field "newStackText" of stack pStack then
+      revIDESetPreference "cNewStackTextSize", tWas
+      return "Preferences has no field for the text size of a new stack" & return
+   end if
+   put the long id of field "newStackText" of stack pStack into tField
+   if the text of tField is not 16 then put "with no size chosen Preferences shows" && quote & the text of tField & quote & ", not 16" & return after tFails
    put tourNewStackTextSizeMade() into tSeen
    if tSeen is not 16 then put "with no size chosen a new stack's textSize is" && quote & tSeen & quote & ", not 16" & return after tFails
-   -- a size typed in the pane
-   set the text of tField to 13
-   send "closeField" to tField
+   -- a size typed there
+   tourPrefsType pStack, "newStackText", "13"
    put tourNewStackTextSizeMade() into tSeen
-   if tSeen is not 13 then put "with 13 typed in the pane a new stack's textSize is" && quote & tSeen & quote & return after tFails
+   if tSeen is not 13 then put "with 13 typed in Preferences a new stack's textSize is" && quote & tSeen & quote & return after tFails
    -- what is no size
-   set the text of tField to "huge"
-   send "closeField" to tField
-   put tourNewStackTextSizeMade() into tSeen
-   if tSeen is not 16 then put "with a word typed in the pane a new stack's textSize is" && quote & tSeen & quote & ", not 16" & return after tFails
-   -- Reset Object Sizes
-   set the text of tField to 20
-   send "closeField" to tField
-   send "mouseUp" to button "Reset Object Sizes" of card "Object Sizes" of stack pStack
-   if revIDEGetPreference("cNewStackTextSize") is not empty or the text of tField is not 16 then
-      put "after Reset Object Sizes the size is" && quote & revIDEGetPreference("cNewStackTextSize") & quote && "and the pane shows" && quote & the text of tField & quote & return after tFails
+   tourPrefsType pStack, "newStackText", "huge"
+   if revIDEGetPreference("cNewStackTextSize") is not 13 then put "with a word typed in Preferences the size is" && quote & revIDEGetPreference("cNewStackTextSize") & quote & ", not 13 as before" & return after tFails
+   dispatch function "skWrong" to stack pStack with "newStackText"
+   put the result into tSeen
+   if tSeen is empty then put "with a word typed in Preferences nothing says that it is no size" & return after tFails
+   tourPrefsType pStack, "newStackText", "20"
+   -- its button that puts it back
+   if there is a button "newStackText_back" of stack pStack and the visible of group "tk_newStackText_back" of stack pStack then
+      click at the loc of button "newStackText_back" of stack pStack
+      tourWait 300
+      if revIDEGetPreference("cNewStackTextSize") is not among the items of ",16" or the text of tField is not 16 then
+         put "put back, the size is" && quote & revIDEGetPreference("cNewStackTextSize") & quote && "and Preferences shows" && quote & the text of tField & quote & return after tFails
+      end if
+   else
+      put "with 20 typed in Preferences there is no button that puts the size back" & return after tFails
    end if
    revIDESetPreference "cNewStackTextSize", tWas
-   dispatch "updateDefaultSizeFields" to card "Object Sizes" of stack pStack
-   tourRecord "INFO new stack text size: checked in the Object Sizes pane"
+   tourRecord "INFO new stack text size: checked in Preferences"
    return tFails
 end tourNewStackTextSize
+
+-- Brings a setting of Preferences into view
+command tourPrefsRow pStack, pSection, pKey
+   dispatch "oxtPrefsGoSection" to stack pStack with pSection
+   tourWait 300
+   dispatch "skReveal" to stack pStack with pKey
+   tourWait 300
+   tourInFront pStack
+   set the defaultStack to pStack
+end tourPrefsRow
+
+-- The words of a menu in such a window, a line each: without the mark before
+-- them and the number after them, which is what the item sends
+function tourMenuWords pMenu
+   return replaceText(replaceText(the text of pMenu, "(?m)^![cn]", empty), "(?m)/[|][0-9]+$", empty)
+end tourMenuWords
+
+-- Types into the field of one, over what is there, with Return at its end
+command tourPrefsType pStack, pKey, pText
+   tourInFront pStack
+   set the defaultStack to pStack
+   select text of field pKey of stack pStack
+   type pText & return
+   tourWait 300
+end tourPrefsType
 
 -- the textSize of a stack that File > New Stack makes, which is closed again
 function tourNewStackTextSizeMade
@@ -9128,977 +9060,285 @@ function tourNewStackTextSizeMade
    return tSize
 end tourNewStackTextSizeMade
 
+-- Preferences: each of its pages, as a click on its name in the sidebar
+-- brings it, the whole length of it, with every name, explanation and button
+-- whole in this computer's font and clear of the next; then a setting that is
+-- changed with a click and another that is typed, and the search. Every
+-- setting is left as found.
 on tour_preferences
-   local tStack, tPane, tIndex, tMenu, tItem, tNeed, tFails, tPath, tShown, tSeen
+   local tStack, tDefault, tSections, tSection, tIndex, tName, tPage, tPart, tFails, tWas, tRows, i
    put revIDEPaletteToStackName("preferences") into tStack
-   tourLabelInksReset
    revIDEOpenPalette "preferences"
    tourWait 1500
    if there is not a stack tStack or not the visible of stack tStack then throw "Preferences did not open"
-   -- each pane, as a click on its name in the list on the left does
+   if there is not a field "sk_search" of stack tStack then
+      -- (up to 0.2.10: the window LiveCode had)
+      tourShotStack tStack, "14-preferences"
+      close stack tStack
+      exit tour_preferences
+   end if
+   put the defaultStack into tDefault
+   set the defaultStack to tStack
+   repeat with i = 1 to the number of buttons of this card
+      if the short name of button i of this card begins with "nav_" then
+         put char 5 to -1 of the short name of button i of this card & return after tSections
+      end if
+   end repeat
+   if the number of lines of tSections < 10 then
+      put "Preferences has only" && the number of lines of tSections && "sections" & return after tFails
+   end if
    put 0 into tIndex
-   repeat for each line tPane in the text of field "Menu" of stack tStack
-      if tPane is empty then next repeat
+   repeat for each line tSection in tSections
       add 1 to tIndex
-      dispatch "revPrefsGoSection" to stack tStack with tPane
-      tourWait 700
-      tourShotStack tStack, "14-preferences-" & format("%02d", tIndex) & "-" & tourFileName(tPane)
-      -- two panes' words that the pictures of 0.2.7 showed wrong
-      -- (a pane by its name as the picture's file has it: the list's lines
-      -- are indented)
-      if tourFileName(tPane) is "debug-properties" then
-         put tourDebugPropertyNames(tStack) after tFails
-         put true into tSeen["debug-properties"]
+      tourInFront tStack
+      set the defaultStack to tStack
+      click at the loc of button ("nav_" & tSection) of stack tStack
+      tourWait 500
+      if tourPrefsSection(tStack) is not tSection then
+         put "a click on" && the label of button ("nav_" & tSection) of stack tStack && "in the sidebar brought" && tourPrefsSection(tStack) & return after tFails
+         dispatch "skGo" to stack tStack with tSection
+         tourWait 300
       end if
-      if tourFileName(tPane) is "mobile-support" then
-         put tourJDKTip(tStack) after tFails
-         put true into tSeen["mobile-support"]
-      end if
-      if tourFileName(tPane) is "object-sizes" then
-         put tourNewStackTextSize(tStack) after tFails
-         put true into tSeen["object-sizes"]
-      end if
-      tourLabelInks tStack
-      put tourButtonsWhole(tStack) after tFails
+      put "14-preferences-" & format("%02d", tIndex) & "-" & tourFileName(the label of button ("nav_" & tSection) of stack tStack) into tName
+      tourShotStack tStack, tName
+      put tourKitWords(tStack) after tFails
       put tourFieldsWhole(tStack) after tFails
-   end repeat
-   if tSeen["object-sizes"] is not true then put "Preferences has no object-sizes pane to look at" & return after tFails
-   repeat for each item tPane in "debug-properties,mobile-support"
-      if tSeen[tPane] is not true then put "Preferences has no" && tPane && "pane to look at" & return after tFails
-   end repeat
-   -- each disabled check box's and radio button's words fainter than an
-   -- enabled one's, and seen (tourDisabledLabels)
-   put tourDisabledLabels("Preferences") after tFails
-   -- The Automatic Updates pane shows no "Summary of last update": the one
-   -- it showed, from Toolset/palettes/updates/whatsnew.txt, was OpenXTalk
-   -- Lite's notes of its own update ("respring implemented for updater"),
-   -- which the package no longer carries. Release Notes, below it, has
-   -- what each release changes
-   if the visible of field "updNote" of card "Automatic Updates" of stack tStack and \
-         field "updNote" of card "Automatic Updates" of stack tStack is not empty then
-      put line 1 to 4 of field "updNote" of card "Automatic Updates" of stack tStack into tItem
-      put "the Automatic Updates pane shows a summary of an update that is not this release's:" && tourJoin(tItem) & \
-            return after tFails
-   end if
-   -- The Script Editor pane's colour scheme menu shows its longest choice,
-   -- "Follow System Appearance", whole (bwmilby, openxtalk.org p=25582: it
-   -- was cut off in 146 pixels): the text, measured in the button's own
-   -- font, and what the engine adds for the menu's margins and its arrow
-   -- (its formattedWidth less its label's text; on Linux the arrow takes
-   -- more than the 16 pixels this step allowed before, and it ran over the
-   -- last letter)
-   -- (the formatted properties are of a control that is open: on the
-   -- pane that shows)
-   dispatch "revPrefsGoSection" to stack tStack with "Script Editor"
-   tourWait 300
-   put the long id of button "Colorization Scheme" of card "Script Editor" of stack tStack into tMenu
-   put the formattedWidth of tMenu - measureText(the label of tMenu, tMenu) into tItem
-   put 0 into tNeed
-   repeat for each line tPane in the text of tMenu
-      put max(tNeed, measureText(tPane, tMenu) + tItem) into tNeed
-   end repeat
-   tourRecord "INFO preferences colour scheme menu: width" && the width of tMenu & ", needs" && tNeed && \
-         "(margins and arrow" && tItem & ")"
-   if the width of tMenu < tNeed then
-      put "the Script Editor pane's colour scheme menu is" && the width of tMenu && \
-            "pixels wide; its longest choice needs" && tNeed & return after tFails
-   end if
-   -- and on Linux each choice ends clear of the menu's arrow, as it shows
-   if the platform is "Linux" then
-      repeat for each line tPane in the text of tMenu
-         if tPane is empty or tPane begins with "-" then next repeat
-         get tourMenuWordsClear(tMenu, tPane)
-         if it is not empty then put "the Script Editor pane's colour scheme menu" && it & return after tFails
+      -- what of the page is below the window's edge
+      put the long id of group "sk_page" of stack tStack into tPage
+      put 1 into tPart
+      repeat while the vScroll of tPage + the height of tPage < the formattedHeight of tPage - 2 and tPart < 6
+         add 1 to tPart
+         set the vScroll of tPage to min(the formattedHeight of tPage - the height of tPage, the vScroll of tPage + the height of tPage - 60)
+         dispatch "tkScrollSync" to stack tStack with "sk_page"
+         tourWait 200
+         tourShotStack tStack, tName & "-" & tPart
       end repeat
+   end repeat
+
+   -- (the Script Editor's sample is a piece of a script, whose lines may go
+   -- on past its edge, as a script's do)
+   filter lines of tFails without "*own_sample*"
+   if tFails is not empty then put return after tFails
+
+   -- a click on a switch changes its setting, and a second one puts it back
+   tourStartWatchdog
+   tourPrefsRow tStack, "appearance", "grid"
+   put the grid into tWas
+   repeat with i = 1 to 2
+      click at the loc of button "grid" of stack tStack
+      tourWait 300
+      if (the grid is tWas) is (i is 1) then
+         put "after" && i && "clicks on the switch Grid the grid is" && the grid & ", and was" && tWas && "before" & return after tFails
+      end if
+   end repeat
+   put tourNewStackTextSize(tStack) after tFails
+
+   -- the search, over every page
+   tourInFront tStack
+   set the defaultStack to tStack
+   focus on field "sk_search" of stack tStack
+   type "player"
+   tourWait 600
+   dispatch function "skRows" to stack tStack
+   put the result into tRows
+   tourRecord "INFO preferences: a search for player finds" && tourJoin(tRows)
+   if "noPlayer" is not among the lines of tRows then
+      put "a search for player does not find the switch for the Player tool, but" && tourJoin(tRows) & return after tFails
    end if
-   -- The line under every pane that says where the preferences are saved
-   -- (field "prefloc", filled by updPrefPath in field "Menu") shows a path
-   -- too long for it with "..." for folders in its middle, and the whole
-   -- path in its tooltip. On Windows, where the user's name is part of
-   -- the path, it ran off the window's edge (the build of adc572e45 on
-   -- GitHub's Windows machine: its words needed 473 pixels of 423). A
-   -- long path is tried on every platform (prefPathFit), then updPrefPath
-   -- puts the real one back
-   put "/a-folder-with-a-long-name/another-folder-with-a-long-name/a-third-folder/preferences/oxt-beyond7.rev" \
-         into tPath
-   dispatch "prefPathFit" to field "Menu" of group "Navigation" of stack tStack with tPath
-   put line 2 of field "prefloc" of group "Navigation" of stack tStack into tShown
-   put the formattedWidth of line 2 of field "prefloc" of group "Navigation" of stack tStack into tNeed
-   tourRecord "INFO preferences path: a long one is shown as" && tShown & "," && tNeed && "wide in" && \
-         the width of field "prefloc" of group "Navigation" of stack tStack & ", tooltip" && \
-         the tooltip of field "prefloc" of group "Navigation" of stack tStack
-   if the tooltip of field "prefloc" of group "Navigation" of stack tStack is not tPath or \
-         "/.../" is not in tShown or not (tShown ends with "/preferences/oxt-beyond7.rev") or \
-         tNeed + 2 * item 1 of the margins of field "prefloc" of group "Navigation" of stack tStack > \
-         the width of field "prefloc" of group "Navigation" of stack tStack then
-      put "the line that says where the preferences are saved does not fit a long path:" && tShown && \
-            "is" && tNeed && "pixels wide in" && the width of field "prefloc" of group "Navigation" of stack tStack & \
-            ", its tooltip is" && quote & the tooltip of field "prefloc" of group "Navigation" of stack tStack & \
-            quote & return after tFails
-   end if
-   dispatch "updPrefPath" to field "Menu" of group "Navigation" of stack tStack
+   tourShotStack tStack, "14-preferences-search"
+   put tourKitWords(tStack) after tFails
+   dispatch "skSearch" to stack tStack with empty
+   set the defaultStack to tDefault
    close stack tStack
-   -- each that failed, the words of each pane's buttons and labels among
-   -- them, together
+   -- each that failed, together
    if tFails is not empty then throw line 1 to -1 of tFails
 end tour_preferences
 
--- The Debug Properties pane's list draws each property's name, the part in
--- square brackets, on the IDE's selection blue, and the name's words stand
--- out from that blue. They were the accentColor on it: blue on blue, in the
--- light and the dark appearance (the IDE screenshots of 0.2.7, seen in the
--- review for 0.2.8-dp.1). They are the colour the IDE gives a selected
--- row's words now (revIDEHilitedTextColor: white on it on macOS and
--- Windows, 3 to 1, and black on Linux). Read from the first name of the
--- list, as the pane's script left it. Empty, or why not
-function tourDebugPropertyNames pStack
-   local tField, tText, tIndex, tLine, tFrom, tInk, tBack, tRatio
-   put the long id of field "fPREFFS" of card "Debug Properties" of stack pStack into tField
-   put 0 into tIndex
-   repeat for each line tText in the text of tField
-      add 1 to tIndex
-      if offset("[", tText) > 0 and offset("]", tText) > offset("[", tText) then
-         put tIndex into tLine
-         put offset("[", tText) + 1 into tFrom
-         exit repeat
+-- The section that Preferences shows
+function tourPrefsSection pStack
+   local tSection
+   dispatch function "skSection" to stack pStack
+   put the result into tSection
+   return tSection
+end tourPrefsSection
+
+-- What has no room for its words in a window that is made with the IDE's kit
+-- for tool windows (revToolKit): a line for each label and each button that
+-- is seen or is on its page outside the window's edges, and for each menu
+-- whose choice is cut short. The kit gives each the room that this
+-- computer's font needs, so that a line is a fault of the kit, or a name
+-- that is too long for its place. (tourButtonsWhole does not know its
+-- buttons: boxes, with words of the engine's over them.)
+function tourKitWords pStack
+   local tObj, tWhat, tNeed, tHas, tFails, tDefault, i
+   put the defaultStack into tDefault
+   set the defaultStack to pStack
+   repeat with i = 1 to the number of controls of this card
+      if not the visible of control i of this card then next repeat
+      put the long id of control i of this card into tObj
+      if word 1 of tObj is not among the items of "field,button" or not tourGroupsShown(tObj) then next repeat
+      put word 1 of tObj && quote & the short name of tObj & quote into tWhat
+      if word 1 of tObj is "button" then
+         if not the showName of tObj or the label of tObj is empty then next repeat
+         if the style of tObj is "menu" and the last char of the label of tObj is numToCodepoint(8230) and \
+               the label of tObj is not among the lines of the text of tObj then
+            put tWhat && "of" && pStack && "says only" && quote & the label of tObj & quote & return after tFails
+         end if
+         put item 1 of measureText(the label of tObj, tObj, "size") into tNeed
+         if the textAlign of tObj is "left" then
+            add the leftMargin of tObj to tNeed
+         else
+            add 4 to tNeed
+         end if
+         put the width of tObj into tHas
+      else
+         if not the lockText of tObj or the listBehavior of tObj or the text of tObj is empty then next repeat
+         if the dontWrap of tObj then
+            put the formattedWidth of tObj into tNeed
+            put the width of tObj + 1 into tHas
+         else
+            put the formattedHeight of tObj into tNeed
+            put the height of tObj into tHas
+         end if
+      end if
+      if tNeed > tHas then
+         put tWhat && "of" && pStack && "has room for" && tHas && "points, and its words need" && tNeed & return after tFails
       end if
    end repeat
-   if tLine is empty then return "the Debug Properties pane lists no property with its name in brackets" & return
-   put tourRGB(the foregroundColor of char tFrom of line tLine of tField) into tInk
-   put tourRGB(the backgroundColor of char tFrom of line tLine of tField) into tBack
-   if the number of items of tInk is not 3 or the number of items of tBack is not 3 then
-      return "the Debug Properties pane's first property name (line" && tLine & ") has the text colour" && \
-            quote & tInk & quote && "on the background" && quote & tBack & quote & ": not the colours of a name" & return
-   end if
-   put tourContrast(tInk, tBack) into tRatio
-   tourRecord "INFO preferences debug properties: a name in" && tInk && "on" && tBack && "(contrast" && tRatio & ")"
-   if tRatio < 2.5 then
-      return "the Debug Properties pane's property names are" && tInk && "on" && tBack & ", contrast" && tRatio & return
-   end if
-   return empty
-end tourDebugPropertyNames
+   set the defaultStack to tDefault
+   return tFails
+end tourKitWords
 
--- The Mobile Support pane's note for a machine where the IDE finds no JDK
--- names the one the builder's Android tools need, JDK 17, on the one line
--- its field has room for. It named Java 8's installers (jdk-8u202), which
--- those tools do not run on (d8 of build-tools 35 refuses Java 8). Looked
--- at where the note shows; tools/ci/tests/test_dp1_review_fixes.py reads
--- the card's script for the others. Empty, or why not
-function tourJDKTip pStack
-   local tField, tText, tTop, tNeed
-   put the long id of field "fmobtip" of card "Mobile Support" of stack pStack into tField
-   put the text of tField into tText
-   put the margins of tField into tTop
-   if the number of items of tTop > 1 then put item 2 of tTop into tTop
-   put 0 into tNeed
-   if tText is not empty then put tTop + the formattedHeight of char 1 to -1 of tField into tNeed
-   tourRecord "INFO preferences mobile support: the note for no JDK shows" && the visible of tField & "," && \
-         quote & tourJoin(tText) & quote & ", its words end" && tNeed && "down a field" && the height of tField && "high"
-   if not the visible of tField then return empty
-   if "JDK 17" is not in tText or "8u" is in tText then
-      return "the Mobile Support pane's note for no JDK does not name JDK 17:" && tourJoin(tText) & return
-   end if
-   if tNeed > the height of tField then
-      return "the Mobile Support pane's note for no JDK ends" && tNeed && "pixels down a field" && \
-            the height of tField && "high:" && tourJoin(tText) & return
-   end if
-   return empty
-end tourJDKTip
+-- Whether no group that a control is in is hidden
+function tourGroupsShown pControl
+   local tOwner
+   put the long owner of pControl into tOwner
+   repeat while word 1 of tOwner is "group"
+      if not the visible of tOwner then return false
+      put the long owner of tOwner into tOwner
+   end repeat
+   return true
+end tourGroupsShown
 
+-- Standalone Settings: every page of it, as its name in the sidebar shows it,
+-- for a stack that is built for all there is, and some settings that are made
+-- with it as people make them. What each of the others stores, and under which
+-- name, is tested in ide/tests/standalonesettings. The sample's settings are
+-- put back as they were
 on tour_standalone_settings
-   local tStack, tFile, tCards, tCard, tIndex, tDefault, i, tMacWas, tMacNow, tFails
-   tourLabelInksReset
+   local tStack, tFile, tDefault, tSections, tSection, tIndex, tName, tPage, tPart, tWas, tOn, tMacNow, tFails, i
    -- the settings are for a saved stack
    go stack kSample
+   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
+   put tWas into tOn
+   put false into tOn["MacOSX x86-32"]
    -- set up on a Mac to build for Apple Silicon and Intel, the stack keeps
-   -- those targets when its OS X card is looked at on Linux or Windows,
-   -- where they cannot be changed (it turned them all off)
-   put tourMacTargets() into tMacWas
-   set the cRevStandaloneSettings["MacOSX x86-32"] of stack kSample to false
-   set the cRevStandaloneSettings["MacOSX x86-64"] of stack kSample to true
-   set the cRevStandaloneSettings["MacOSX x64-ARM64"] of stack kSample to true
+   -- those targets when they are looked at on Linux or Windows
+   put true into tOn["MacOSX x86-64"]
+   put true into tOn["MacOSX x64-ARM64"]
+   put true into tOn["Windows x86-64"]
+   put true into tOn["Linux x64"]
+   put true into tOn["Android"]
+   put true into tOn["Android,arm64"]
+   put true into tOn["Emscripten"]
+   put "select" into tOn["inclusions"]
+   set the customProperties["cRevStandaloneSettings"] of stack kSample to tOn
    put specialFolderPath("temporary") & "/oxt_tour_sample.oxtstack" into tFile
    save stack kSample as tFile
    revIDEStandaloneSettingsForStack the long id of stack kSample
    put "revStandaloneSettings" into tStack
    tourWait 2000
    if there is not a stack tStack or not the visible of stack tStack then throw "the Standalone Settings did not open"
-   -- the HTML5 option shows when the IDE finds the web runtime
+   -- a page can be built when the IDE finds the web runtime
    -- (revEngineCheck in revsblibrary): what it looked at, for the log
    tourRecord "INFO web runtime check" && revEngineCheck("Emscripten") && \
          "installed" && revEnvironmentIsInstalled() && "runtime" && revEnvironmentRuntimePath() && \
          "user runtime" && revEnvironmentUserRuntimePath() && "folder" && \
          (there is a folder (revEnvironmentRuntimePath() & "/Emscripten/js"))
    if not revEngineCheck("Emscripten") then
-      throw "the web runtime is not found (revEngineCheck), so the Web card has no HTML5 option; runtime" && \
+      throw "the web runtime is not found (revEngineCheck), so there is no Web page to build; runtime" && \
             revEnvironmentRuntimePath() & ", user runtime" && revEnvironmentUserRuntimePath()
    end if
-   -- each card, as a click on its button at the top does
-   repeat with i = 1 to the number of buttons of group "cards" of stack tStack
-      if the visible of button i of group "cards" of stack tStack then
-         put the short name of button i of group "cards" of stack tStack & return after tCards
+   put the defaultStack into tDefault
+   set the defaultStack to tStack
+   repeat with i = 1 to the number of buttons of this card
+      if the short name of button i of this card begins with "nav_" then
+         put char 5 to -1 of the short name of button i of this card & return after tSections
       end if
    end repeat
+   if the number of lines of tSections is not 10 then
+      put "Standalone Settings has" && the number of lines of tSections && "sections and not 10" & return after tFails
+   end if
    put 0 into tIndex
-   repeat for each line tCard in tCards
+   repeat for each line tSection in tSections
       add 1 to tIndex
-      put the defaultStack into tDefault
+      tourInFront tStack
       set the defaultStack to tStack
-      dispatch "navigateToCard" to stack tStack with tCard
-      set the defaultStack to tDefault
-      tourWait 700
-      tourShotStack tStack, "15-standalone-" & format("%02d", tIndex) & "-" & tourFileName(tCard)
-      -- every label, check box, radio button, push button and option
-      -- menu of the card shows whole (in Linux's DejaVu Sans, "the
-      -- profile librar", "Write External Storag", "save report to fil")
-      tourLabelInks tStack
-      put tourButtonsWhole(tStack) after tFails
+      click at the loc of button ("nav_" & tSection) of stack tStack
+      tourWait 500
+      if tourPrefsSection(tStack) is not tSection then
+         put "a click on" && the label of button ("nav_" & tSection) of stack tStack && "in the sidebar brought" && tourPrefsSection(tStack) & return after tFails
+         dispatch "skGo" to stack tStack with tSection
+         tourWait 300
+      end if
+      put "15-standalone-" & format("%02d", tIndex) & "-" & tourFileName(the label of button ("nav_" & tSection) of stack tStack) into tName
+      tourShotStack tStack, tName
+      put tourKitWords(tStack) after tFails
       put tourFieldsWhole(tStack) after tFails
-      -- each row's icon is seen on its row
-      if tCard is "Inclusions" then
-         get tourInclusionIcons(tStack)
-         if it is not empty then put it & return after tFails
-         -- and the rows are in the order of their titles, the same every run
-         get tourInclusionOrder(tStack)
-         if it is not empty then put it & return after tFails
-      end if
-      -- the Android card's App Bundle, engine, edge to edge and large
-      -- screens boxes: where each is, what it shows and what a click on it
-      -- stores
-      if tCard is "Android" then
-         put tourAndroidAppBundle(tStack) after tFails
-         put tourAndroidEngine(tStack) after tFails
-         put tourAndroidEdgeToEdge(tStack) after tFails
-         put tourAndroidLargeScreens(tStack) after tFails
-         put tourAndroidTargetAPI(tStack) after tFails
-      end if
-      -- the Web card makes its page's settings when it first opens: the
-      -- HTML5 option and those settings are there
-      if tCard is "Emscripten" then
-         if not the visible of button "Emscripten" of group "platforms" of card "Emscripten" of stack tStack then
-            throw "the Web card shows no HTML5 option"
-         end if
-         if there is not a field "emscriptenTitle" of card "Emscripten" of stack tStack then
-            throw "the Web card has no settings for its page"
-         end if
-         -- the Splash setting (bwmilby's request, openxtalk.org p=26115):
-         -- its field and buttons in their row, above the pane's text, and
-         -- empty for a stack that has none
-         if there is not a field "emscriptenSplash" of card "Emscripten" of stack tStack or \
-               there is not a button "emscriptenSplashNone" of card "Emscripten" of stack tStack or \
-               there is not a button "emscriptenSplashChoose" of card "Emscripten" of stack tStack then
-            throw "the Web card has no Splash setting"
-         end if
-         if not the visible of field "emscriptenSplash" of card "Emscripten" of stack tStack or \
-               item 4 of the rect of button "emscriptenSplashChoose" of card "Emscripten" of stack tStack > \
-               item 2 of the rect of field "emscriptenDeploymentInfoLabel" of card "Emscripten" of stack tStack then
-            throw "the Splash setting is hidden or under the pane's text:" && \
-                  the rect of button "emscriptenSplashChoose" of card "Emscripten" of stack tStack
-         end if
-         if the text of field "emscriptenSplash" of card "Emscripten" of stack tStack is not empty or \
-               the cRevStandaloneSettings["emscripten,splash"] of stack kSample is not empty then
-            throw "the Splash setting of a stack that has none is not empty:" && \
-                  the text of field "emscriptenSplash" of card "Emscripten" of stack tStack
-         end if
-         -- the Fields setting (seth's choice 9A): white, or the card's grey
-         if there is not a button "emscriptenFields" of card "Emscripten" of stack tStack then
-            throw "the Web card has no Fields setting"
-         end if
-         if the text of button "emscriptenFields" of card "Emscripten" of stack tStack is not \
-               ("White" & return & "The card's grey") then
-            throw "the Fields setting offers" && tourJoin(the text of button "emscriptenFields" of card "Emscripten" of stack tStack)
-         end if
-         if not the visible of button "emscriptenFields" of card "Emscripten" of stack tStack or \
-               item 4 of the rect of button "emscriptenFields" of card "Emscripten" of stack tStack > \
-               item 2 of the rect of field "emscriptenDeploymentInfoLabel" of card "Emscripten" of stack tStack then
-            throw "the Fields setting is hidden or under the pane's text:" && \
-                  the rect of button "emscriptenFields" of card "Emscripten" of stack tStack
-         end if
-         -- a pick is the setting that the web builder reads: as a click
-         -- on the menu does, its choice changes and it gets menuPick (sent
-         -- here, since the pane's settings are disabled while the stack is
-         -- not built for HTML5, and a disabled menu sends none)
-         if the label of button "emscriptenFields" of card "Emscripten" of stack tStack is not "White" or \
-               the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample is not empty then
-            throw "the Fields setting of a stack that has none is not White:" && \
-                  the label of button "emscriptenFields" of card "Emscripten" of stack tStack
-         end if
-         lock messages
-         set the menuHistory of button "emscriptenFields" of card "Emscripten" of stack tStack to 2
-         unlock messages
-         dispatch "menuPick" to button "emscriptenFields" of card "Emscripten" of stack tStack with "The card's grey"
-         if the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample is not "card" then
-            throw "picking The card's grey set the Fields setting to" && \
-                  quote & the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample & quote
-         end if
-         lock messages
-         set the menuHistory of button "emscriptenFields" of card "Emscripten" of stack tStack to 1
-         unlock messages
-         dispatch "menuPick" to button "emscriptenFields" of card "Emscripten" of stack tStack with "White"
-         if the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample is not empty then
-            throw "picking White left the Fields setting at" && \
-                  quote & the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample & quote
-         end if
-         -- the Fonts setting: Droid Sans for every font, as before, or the
-         -- desktop fonts; below Fields, above the pane's text
-         if there is not a button "emscriptenFonts" of card "Emscripten" of stack tStack then
-            throw "the Web card has no Fonts setting"
-         end if
-         if line 1 of the text of button "emscriptenFonts" of card "Emscripten" of stack tStack is not "Droid Sans for every font" or \
-               the number of lines of the text of button "emscriptenFonts" of card "Emscripten" of stack tStack is not 2 or \
-               not (line 2 of the text of button "emscriptenFonts" of card "Emscripten" of stack tStack begins with "Desktop fonts") then
-            throw "the Fonts setting offers" && tourJoin(the text of button "emscriptenFonts" of card "Emscripten" of stack tStack)
-         end if
-         if not the visible of button "emscriptenFonts" of card "Emscripten" of stack tStack or \
-               item 2 of the rect of button "emscriptenFonts" of card "Emscripten" of stack tStack < \
-               item 4 of the rect of button "emscriptenFields" of card "Emscripten" of stack tStack or \
-               item 4 of the rect of button "emscriptenFonts" of card "Emscripten" of stack tStack > \
-               item 2 of the rect of field "emscriptenDeploymentInfoLabel" of card "Emscripten" of stack tStack then
-            throw "the Fonts setting is hidden, over Fields or under the pane's text:" && \
-                  the rect of button "emscriptenFonts" of card "Emscripten" of stack tStack
-         end if
-         if the label of button "emscriptenFonts" of card "Emscripten" of stack tStack is not "Droid Sans for every font" or \
-               the cRevStandaloneSettings["emscripten,fonts"] of stack kSample is not empty then
-            throw "the Fonts setting of a stack that has none is not Droid Sans:" && \
-                  the label of button "emscriptenFonts" of card "Emscripten" of stack tStack
-         end if
-         lock messages
-         set the menuHistory of button "emscriptenFonts" of card "Emscripten" of stack tStack to 2
-         unlock messages
-         dispatch "menuPick" to button "emscriptenFonts" of card "Emscripten" of stack tStack with \
-               line 2 of the text of button "emscriptenFonts" of card "Emscripten" of stack tStack
-         if the cRevStandaloneSettings["emscripten,fonts"] of stack kSample is not "desktop" then
-            throw "picking Desktop fonts set the Fonts setting to" && \
-                  quote & the cRevStandaloneSettings["emscripten,fonts"] of stack kSample & quote
-         end if
-         lock messages
-         set the menuHistory of button "emscriptenFonts" of card "Emscripten" of stack tStack to 1
-         unlock messages
-         dispatch "menuPick" to button "emscriptenFonts" of card "Emscripten" of stack tStack with "Droid Sans for every font"
-         if the cRevStandaloneSettings["emscripten,fonts"] of stack kSample is not empty then
-            throw "picking Droid Sans left the Fonts setting at" && \
-                  quote & the cRevStandaloneSettings["emscripten,fonts"] of stack kSample & quote
-         end if
-      end if
+      -- what of the page is below the window's edge
+      put the long id of group "sk_page" of stack tStack into tPage
+      put 1 into tPart
+      repeat while the vScroll of tPage + the height of tPage < the formattedHeight of tPage - 2 and tPart < 6
+         add 1 to tPart
+         set the vScroll of tPage to min(the formattedHeight of tPage - the height of tPage, the vScroll of tPage + the height of tPage - 60)
+         dispatch "tkScrollSync" to stack tStack with "sk_page"
+         tourWait 200
+         tourShotStack tStack, tName & "-" & tPart
+      end repeat
    end repeat
-   -- each disabled check box's and radio button's words fainter than an
-   -- enabled one's, and seen (tourDisabledLabels)
-   put tourDisabledLabels("Standalone Settings") after tFails
-   close stack tStack
+
+   -- looking at the pages changed no target
    put tourMacTargets() into tMacNow
-   tourRecord "INFO standalone settings: Mac targets (x86-32, x86-64, ARM64) after the cards:" && tMacNow
-   tourSetMacTargets tMacWas
-   if "Android" is not among the lines of tCards then
-      throw "the Android card is not shown, so its App Bundle, engine, edge to edge and large screens boxes were not checked"
+   tourRecord "INFO standalone settings: Mac targets (x86-32, x86-64, ARM64) after the pages:" && tMacNow
+   if tMacNow is not "false,true,true" then
+      put "the pages changed the stack's Mac targets (x86-32, x86-64, ARM64) from false,true,true to" && tMacNow & return after tFails
    end if
-   if the platform is not "MacOS" then
-      if "OS X" is not among the lines of tCards then
-         throw "the OS X card is not shown, so its keeping the Mac targets was not checked"
-      end if
-      if tMacNow is not "false,true,true" then
-         throw "the OS X card changed the stack's Mac targets (x86-32, x86-64, ARM64) from false,true,true to" && tMacNow
-      end if
-   end if
+
+   -- a click on a switch is kept in the stack, and a second one puts it back
+   tourStartWatchdog
+   put tourStandaloneSwitch(tStack, "android", "android_edge", "android,edge to edge") after tFails
+   put tourStandaloneSwitch(tStack, "android", "android_large", "android,fill large screens") after tFails
+   put tourStandaloneSwitch(tStack, "android", "android_bundle", "android,app bundle") after tFails
+   put tourStandaloneSwitch(tStack, "windows", "target_Windows", "Windows") after tFails
+
+   close stack tStack
+   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
+   set the defaultStack to tDefault
+   -- each that failed, together
    if tFails is not empty then throw line 1 to -1 of tFails
 end tour_standalone_settings
 
--- The Android card's "App Bundle" box (tools/oxt/ide-stack-patches/
--- android-card-app-bundle-*.txt), with which the Android builder makes an
--- Android App Bundle (.aab) beside the package: at the end of the build
--- targets' row, right of "Android x86_64" and inside the window; enabled
--- exactly when the card's settings are (the stack is built for Android);
--- ticked exactly when the stack's "android,app bundle" setting is true, so
--- not for a stack without it; and a click on it, as the box's group gets
--- one, stores the setting, true or false. The sample's settings are put
--- back as they were. Empty, or what is not so
-private function tourAndroidAppBundle pStack
-   local tCard, tBox, tTargets, tWas, tArch, tFails
-   put the long id of card "Android" of stack pStack into tCard
-   if there is not a group "Android Targets" of tCard then
-      return "the Android card has no build targets' row" & return
-   end if
-   put the long id of group "Android Targets" of tCard into tTargets
-   if there is not a button "App Bundle" of tTargets then
-      return "the Android card has no App Bundle box" & return
-   end if
-   put the long id of button "App Bundle" of tTargets into tBox
-   tourRecord "INFO standalone settings: the App Bundle box" && the rect of tBox && "enabled" && the enabled of tBox && \
-         "ticked" && the hilited of tBox && "label" && the label of tBox && "needs" && the formattedWidth of tBox
-   if the style of tBox is not "checkbox" or not the visible of tBox or the label of tBox is not "App Bundle" then
-      put "the App Bundle box is not a check box labelled App Bundle that shows:" && the style of tBox && \
-            the visible of tBox && the label of tBox & return after tFails
-   end if
-   if item 1 of the rect of tBox < item 3 of the rect of button "Android x86_64" of tTargets or \
-         item 2 of the rect of tBox is not item 2 of the rect of button "Android x86_64" of tTargets then
-      put "the App Bundle box is not right of Android x86_64 on its row:" && the rect of tBox && "beside" && \
-            the rect of button "Android x86_64" of tTargets & return after tFails
-   end if
-   if item 3 of the rect of tBox > the width of stack pStack then
-      put "the App Bundle box ends past the window:" && the rect of tBox && "in a window" && \
-            the width of stack pStack && "wide" & return after tFails
-   end if
-   if the enabled of tBox is not the enabled of group "Android Settings" of tCard then
-      put "the App Bundle box is" && tourEnabledWord(the enabled of tBox) && "while the Android settings are" && \
-            tourEnabledWord(the enabled of group "Android Settings" of tCard) & return after tFails
-   end if
-   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
-   if (the hilited of tBox) is not (tWas["android,app bundle"] is true) then
-      put "the App Bundle box is" && the hilited of tBox && "for a stack whose setting is" && \
-            quote & tWas["android,app bundle"] & quote & return after tFails
-   end if
-   -- the card shows the setting
-   set the cRevStandaloneSettings["android,app bundle"] of stack kSample to true
-   dispatch "updateSettings" to tCard
-   if not the hilited of tBox then put "the App Bundle box is not ticked for a stack whose setting is true" & return after tFails
-   set the cRevStandaloneSettings["android,app bundle"] of stack kSample to false
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the App Bundle box is ticked for a stack whose setting is false" & return after tFails
-   -- a click stores it (sent, since a disabled box gets no click: the
-   -- sample is not built for Android)
-   set the hilited of tBox to true
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,app bundle"] of stack kSample is not true then
-      put "ticking the App Bundle box stored" && quote & \
-            the cRevStandaloneSettings["android,app bundle"] of stack kSample & quote & return after tFails
-   end if
-   set the hilited of tBox to false
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,app bundle"] of stack kSample is not false then
-      put "unticking the App Bundle box stored" && quote & \
-            the cRevStandaloneSettings["android,app bundle"] of stack kSample & quote & return after tFails
-   end if
-   -- and no architecture: the targets are the stack's as before
-   repeat for each item tArch in "armv7,arm64,x86,x86_64"
-      if the cRevStandaloneSettings["Android," & tArch] of stack kSample is not tWas["Android," & tArch] then
-         put "a click on the App Bundle box changed the Android" && tArch && "target from" && \
-               quote & tWas["Android," & tArch] & quote && "to" && \
-               quote & the cRevStandaloneSettings["Android," & tArch] of stack kSample & quote & return after tFails
+-- Clicks a switch of Standalone Settings twice, and reads the setting that it
+-- is for from the sample stack after each. Empty, or what is not so
+private function tourStandaloneSwitch pStack, pSection, pRow, pSetting
+   local tWas, tNow, tFails, i
+   dispatch "skGo" to stack pStack with pSection
+   tourWait 300
+   dispatch "skReveal" to stack pStack with pRow
+   tourWait 300
+   put the cRevStandaloneSettings[pSetting] of stack kSample is true into tWas
+   repeat with i = 1 to 2
+      tourInFront pStack
+      set the defaultStack to pStack
+      click at the loc of button pRow of stack pStack
+      tourWait 300
+      put the cRevStandaloneSettings[pSetting] of stack kSample is true into tNow
+      if (tNow is tWas) is (i is 1) then
+         put "after" && i && "clicks on the switch" && pRow && "the setting" && pSetting && "is" && tNow & ", and was" && tWas && "before" & return after tFails
       end if
    end repeat
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
-   dispatch "updateSettings" to tCard
    return tFails
-end tourAndroidAppBundle
-
--- The Android card's "OXT-Beyond engine" box ("Beyond Engine",
--- tools/oxt/ide-stack-patches/android-card-engine-*.txt; "OXT-Beyond engine
--- (preview)" until 0.2.8), with which the Android builder takes OXT-Beyond's
--- own engine instead of LiveCode 9.6.3's: in the build targets' group, as
--- "App Bundle" is, but in the
--- right-hand column's free row, under the device table and above
--- "Application Permissions", lined up with "NFC Tag Reading" and inside
--- the window; enabled exactly when the card's settings are; ticked
--- exactly when the stack's "android,engine" setting is beyond, so not for
--- a stack without it or with 9.6.3; a click on it, as the box's group gets
--- one, stores beyond or empty, and nothing else; and the first
--- architecture a stack set up for Android now ticks ticks the box too when
--- the runtimes carry that engine (tourAndroidFirstTargetEngine). The
--- targets group grew
--- down to hold it, over the card's left-hand column and the device table:
--- the check boxes, radio buttons and menus of the Android settings it
--- covers still get their clicks (controlAtLoc names each at its middle,
--- with the settings and the box enabled for the look, as for a stack built
--- for Android: a disabled control takes no click, so a disabled box over
--- one would not show). The sample's settings, and the enabled state of the
--- settings and of the box, are put back as they were. Empty, or what is
--- not so
-private function tourAndroidEngine pStack
-   local tCard, tBox, tTargets, tSettings, tWas, tArch, tFails, tDefault, tEnabledWas
-   local tLowest, tRow, tPermissions, tNfc, tHit, tCovered, tBoxEnabledWas
-   put the long id of card "Android" of stack pStack into tCard
-   if there is not a group "Android Targets" of tCard then
-      return "the Android card has no build targets' row" & return
-   end if
-   put the long id of group "Android Targets" of tCard into tTargets
-   if there is not a button "Beyond Engine" of tTargets then
-      return "the Android card has no OXT-Beyond engine box" & return
-   end if
-   put the long id of button "Beyond Engine" of tTargets into tBox
-   put the long id of group "Android Settings" of tCard into tSettings
-   put 0 into tCovered
-   tourRecord "INFO standalone settings: the OXT-Beyond engine box" && the rect of tBox && "enabled" && \
-         the enabled of tBox && "ticked" && the hilited of tBox && "label" && the label of tBox && "needs" && \
-         the formattedWidth of tBox
-   if the style of tBox is not "checkbox" or not the visible of tBox or the label of tBox is not "OXT-Beyond engine" then
-      put "the OXT-Beyond engine box is not a check box labelled OXT-Beyond engine that shows:" && \
-            the style of tBox && the visible of tBox && the label of tBox & return after tFails
-   end if
-   -- under the device table's last row, above the permissions' title and
-   -- in line with their boxes
-   put 0 into tLowest
-   repeat with tRow = 1 to the number of groups of group "Device Capabilities" of tSettings
-      if the visible of group tRow of group "Device Capabilities" of tSettings then
-         put max(tLowest, item 4 of the rect of group tRow of group "Device Capabilities" of tSettings) into tLowest
-      end if
-   end repeat
-   put the long id of group "Application Permissions" of tSettings into tPermissions
-   put the long id of button "NFC Tag Reading" of tPermissions into tNfc
-   if item 2 of the rect of tBox < tLowest or item 1 of the rect of tBox is not item 1 of the rect of tNfc then
-      put "the OXT-Beyond engine box is not under the device table (its last row ends at" && tLowest & \
-            ") in line with NFC Tag Reading (" & the rect of tNfc & "):" && the rect of tBox & return after tFails
-   end if
-   repeat with tRow = 1 to the number of fields of tPermissions
-      if the visible of field tRow of tPermissions and item 4 of the rect of tBox > item 2 of the rect of field tRow of tPermissions then
-         put "the OXT-Beyond engine box reaches into the permissions' title" && the short name of field tRow of tPermissions && \
-               "(" & the rect of field tRow of tPermissions & "):" && the rect of tBox & return after tFails
-      end if
-   end repeat
-   if item 3 of the rect of tBox > the width of stack pStack then
-      put "the OXT-Beyond engine box ends past the window:" && the rect of tBox && "in a window" && \
-            the width of stack pStack && "wide" & return after tFails
-   end if
-   if the enabled of tBox is not the enabled of tSettings then
-      put "the OXT-Beyond engine box is" && tourEnabledWord(the enabled of tBox) && "while the Android settings are" && \
-            tourEnabledWord(the enabled of tSettings) & return after tFails
-   end if
-   -- what the targets group covers still gets its clicks
-   put the defaultStack into tDefault
-   set the defaultStack to pStack
-   put the enabled of tSettings into tEnabledWas
-   put the enabled of tBox into tBoxEnabledWas
-   set the enabled of tSettings to true
-   set the enabled of tBox to true
-   repeat with tRow = 1 to the number of buttons of tSettings
-      if not tourControlShown(the long id of button tRow of tSettings) then next repeat
-      if the style of button tRow of tSettings is not among the items of "checkbox,radioButton,menu" then next repeat
-      if not (the loc of button tRow of tSettings is within the rect of tTargets) then next repeat
-      add 1 to tCovered
-      put controlAtLoc(the loc of button tRow of tSettings) into tHit
-      if word 1 of tHit is not "control" or the long id of control (word 2 of tHit) of this card is not the long id of button tRow of tSettings then
-         if word 1 of tHit is "control" then put the name of control (word 2 of tHit) of this card into tHit
-         put "the targets group, grown to hold the OXT-Beyond engine box, takes the clicks of" && \
-               the short name of button tRow of tSettings && "(at" && the loc of button tRow of tSettings & \
-               "), which go to" && quote & tHit & quote & return after tFails
-      end if
-   end repeat
-   set the enabled of tBox to tBoxEnabledWas
-   set the enabled of tSettings to tEnabledWas
-   set the defaultStack to tDefault
-   tourRecord "INFO standalone settings: the targets group covers" && tCovered && \
-         "check boxes, radio buttons and menus of the Android settings, each looked at for its clicks"
-   if tCovered < 2 then
-      put "the targets group covers" && tCovered && \
-            "check boxes, radio buttons and menus of the Android settings: the check of their clicks did not run" & return after tFails
-   end if
-   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
-   if (the hilited of tBox) is not (tWas["android,engine"] is "beyond") then
-      put "the OXT-Beyond engine box is" && the hilited of tBox && "for a stack whose setting is" && \
-            quote & tWas["android,engine"] & quote & return after tFails
-   end if
-   -- the card shows the setting
-   set the cRevStandaloneSettings["android,engine"] of stack kSample to "beyond"
-   dispatch "updateSettings" to tCard
-   if not the hilited of tBox then put "the OXT-Beyond engine box is not ticked for a stack whose setting is beyond" & return after tFails
-   set the cRevStandaloneSettings["android,engine"] of stack kSample to "9.6.3"
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the OXT-Beyond engine box is ticked for a stack whose setting is 9.6.3" & return after tFails
-   set the cRevStandaloneSettings["android,engine"] of stack kSample to empty
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the OXT-Beyond engine box is ticked for a stack without the setting" & return after tFails
-   -- a click stores it (sent, since a disabled box gets no click: the
-   -- sample is not built for Android)
-   set the hilited of tBox to true
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,engine"] of stack kSample is not "beyond" then
-      put "ticking the OXT-Beyond engine box stored" && quote & \
-            the cRevStandaloneSettings["android,engine"] of stack kSample & quote & return after tFails
-   end if
-   set the hilited of tBox to false
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,engine"] of stack kSample is not empty then
-      put "unticking the OXT-Beyond engine box stored" && quote & \
-            the cRevStandaloneSettings["android,engine"] of stack kSample & quote & return after tFails
-   end if
-   -- and no architecture, nor the App Bundle: those are the stack's as before
-   repeat for each item tArch in "armv7,arm64,x86,x86_64"
-      if the cRevStandaloneSettings["Android," & tArch] of stack kSample is not tWas["Android," & tArch] then
-         put "a click on the OXT-Beyond engine box changed the Android" && tArch && "target from" && \
-               quote & tWas["Android," & tArch] & quote && "to" && \
-               quote & the cRevStandaloneSettings["Android," & tArch] of stack kSample & quote & return after tFails
-      end if
-   end repeat
-   if the cRevStandaloneSettings["android,app bundle"] of stack kSample is not tWas["android,app bundle"] then
-      put "a click on the OXT-Beyond engine box changed the App Bundle setting from" && \
-            quote & tWas["android,app bundle"] & quote && "to" && \
-            quote & the cRevStandaloneSettings["android,app bundle"] of stack kSample & quote & return after tFails
-   end if
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
-   dispatch "updateSettings" to tCard
-   put tourAndroidFirstTargetEngine(tCard, tTargets, tBox, tWas) after tFails
-   return tFails
-end tourAndroidEngine
-
--- What the first architecture a stack ticks on the Android card does to
--- its engine (updateAndroidArch, androidEngineOnFirstTarget in the Android
--- builder): for a stack set up for Android now, it ticks the OXT-Beyond
--- engine box and stores beyond when the runtimes carry that engine
--- (Runtime/Android/Beyond), and leaves both alone when they do not; a
--- stack set up for Android before (an architecture saved, here armv7 off)
--- or that names 9.6.3 keeps its engine, and its box stays as it was. Each
--- tick is a click on the "Android arm64" box, as its group gets one (sent,
--- since a disabled box gets no click). The sample's settings, the
--- architectures' boxes, the engine box and the card's enabled settings
--- are put back as they were. Empty, or what is not so
-private function tourAndroidFirstTargetEngine pCard, pTargets, pBox, pWas
-   local tFails, tRuntime, tBeyond, tCase, tSettings, tWant, tArch, tKey
-   try
-      put revMobileRuntimeFolder("build") into tRuntime
-   catch tRuntime
-      return "the Android builder's revMobileRuntimeFolder cannot be called from the IDE:" && tRuntime & return
-   end try
-   put there is a folder (tRuntime & "/Beyond") into tBeyond
-   tourRecord "INFO standalone settings: the runtimes" && tRuntime && "carry OXT-Beyond's Android engine:" && tBeyond
-   repeat for each item tCase in "new,set up before,names 9.6.3"
-      put pWas into tSettings
-      repeat for each key tKey in tSettings
-         if tKey is "android" or tKey begins with "android," then
-            delete variable tSettings[tKey]
-         end if
-      end repeat
-      switch tCase
-         case "new"
-            if tBeyond then
-               put "beyond" into tWant
-            else
-               put empty into tWant
-            end if
-            break
-         case "set up before"
-            put false into tSettings["Android,armv7"]
-            put empty into tWant
-            break
-         case "names 9.6.3"
-            put "9.6.3" into tSettings["android,engine"]
-            put "9.6.3" into tWant
-            break
-      end switch
-      set the customProperties["cRevStandaloneSettings"] of stack kSample to tSettings
-      dispatch "updateSettings" to pCard
-      set the hilited of button "Android arm64" of pTargets to true
-      dispatch "mouseUp" to button "Android arm64" of pTargets with 1
-      if the cRevStandaloneSettings["Android,arm64"] of stack kSample is not true then
-         put "ticking Android arm64 for a stack" && tCase && "stored" && \
-               quote & the cRevStandaloneSettings["Android,arm64"] of stack kSample & quote & return after tFails
-      end if
-      if the cRevStandaloneSettings["android,engine"] of stack kSample is not tWant then
-         put "the first architecture a stack" && tCase && "ticks gave it the engine" && \
-               quote & the cRevStandaloneSettings["android,engine"] of stack kSample & quote & ", not" && \
-               quote & tWant & quote && "(the runtimes carry OXT-Beyond's:" && tBeyond & ")" & return after tFails
-      end if
-      if the hilited of pBox is not (tWant is "beyond") then
-         put "after the first architecture a stack" && tCase && "ticks, the OXT-Beyond engine box is" && \
-               the hilited of pBox && "for the engine" && quote & tWant & quote & return after tFails
-      end if
-   end repeat
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to pWas
-   repeat for each item tArch in "armv7,arm64,x86,x86_64"
-      set the hilited of button ("Android" && tArch) of pTargets to (pWas["Android," & tArch] is true)
-   end repeat
-   dispatch "updateSettings" to pCard
-   dispatch "updateAndroidSettingState" to pCard
-   dispatch "buildForEnabled" to pCard with "android"
-   return tFails
-end tourAndroidFirstTargetEngine
-
--- The Android card's "Edge to edge" box ("Edge To Edge",
--- tools/oxt/ide-stack-patches/android-card-status-bar-edge-*.txt), with
--- which an app is drawn edge to edge on Android 11 and newer: in the build
--- targets' group, as "App Bundle" is, but at the end of the Status Bar row
--- of the User Interface Options, right of its radio buttons and in their
--- middle, before the "Application Permissions" group and inside the
--- window; enabled exactly when the card's settings are; ticked exactly when
--- the stack's "android,edge to edge" setting is true, so not for a stack
--- without it; and a click on it, as the box's group gets one, stores the
--- setting, true or false, and nothing else (no architecture, nor the App
--- Bundle or the engine). Its words show whole and the clicks of what the
--- targets group covers are looked at by tourButtonsWhole and
--- tourAndroidEngine. The sample's settings are put back as they were.
--- Empty, or what is not so
-private function tourAndroidEdgeToEdge pStack
-   local tCard, tBox, tTargets, tSettings, tStatus, tWas, tArch, tFails, tMiddle
-   put the long id of card "Android" of stack pStack into tCard
-   if there is not a group "Android Targets" of tCard then
-      return "the Android card has no build targets' row" & return
-   end if
-   put the long id of group "Android Targets" of tCard into tTargets
-   if there is not a button "Edge To Edge" of tTargets then
-      return "the Android card has no Edge to edge box" & return
-   end if
-   put the long id of button "Edge To Edge" of tTargets into tBox
-   put the long id of group "Android Settings" of tCard into tSettings
-   put the long id of group "Status Bar" of group "User Interface Options" of tSettings into tStatus
-   tourRecord "INFO standalone settings: the Edge to edge box" && the rect of tBox && "enabled" && the enabled of tBox && \
-         "ticked" && the hilited of tBox && "label" && the label of tBox && "needs" && the formattedWidth of tBox
-   if the style of tBox is not "checkbox" or not the visible of tBox or the label of tBox is not "Edge to edge" then
-      put "the Edge to edge box is not a check box labelled Edge to edge that shows:" && the style of tBox && \
-            the visible of tBox && the label of tBox & return after tFails
-   end if
-   -- right of the Status Bar row's radio buttons, in their middle
-   put (item 2 of the rect of tBox + item 4 of the rect of tBox) / 2 into tMiddle
-   if item 1 of the rect of tBox < item 3 of the rect of tStatus or \
-         tMiddle < item 2 of the rect of button "true" of tStatus or tMiddle > item 4 of the rect of button "true" of tStatus then
-      put "the Edge to edge box is not right of the Status Bar radio buttons on their row:" && the rect of tBox && \
-            "beside" && the rect of tStatus & return after tFails
-   end if
-   if item 3 of the rect of tBox > item 1 of the rect of group "Application Permissions" of tSettings then
-      put "the Edge to edge box reaches into the Application Permissions:" && the rect of tBox && "and" && \
-            the rect of group "Application Permissions" of tSettings & return after tFails
-   end if
-   if item 3 of the rect of tBox > the width of stack pStack then
-      put "the Edge to edge box ends past the window:" && the rect of tBox && "in a window" && \
-            the width of stack pStack && "wide" & return after tFails
-   end if
-   if the enabled of tBox is not the enabled of tSettings then
-      put "the Edge to edge box is" && tourEnabledWord(the enabled of tBox) && "while the Android settings are" && \
-            tourEnabledWord(the enabled of tSettings) & return after tFails
-   end if
-   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
-   if (the hilited of tBox) is not (tWas["android,edge to edge"] is true) then
-      put "the Edge to edge box is" && the hilited of tBox && "for a stack whose setting is" && \
-            quote & tWas["android,edge to edge"] & quote & return after tFails
-   end if
-   -- the card shows the setting
-   set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to true
-   dispatch "updateSettings" to tCard
-   if not the hilited of tBox then put "the Edge to edge box is not ticked for a stack whose setting is true" & return after tFails
-   set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to false
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the Edge to edge box is ticked for a stack whose setting is false" & return after tFails
-   set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to empty
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the Edge to edge box is ticked for a stack without the setting" & return after tFails
-   -- a click stores it (sent, since a disabled box gets no click: the
-   -- sample is not built for Android)
-   set the hilited of tBox to true
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,edge to edge"] of stack kSample is not true then
-      put "ticking the Edge to edge box stored" && quote & \
-            the cRevStandaloneSettings["android,edge to edge"] of stack kSample & quote & return after tFails
-   end if
-   set the hilited of tBox to false
-   dispatch "mouseUp" to tBox with 1
-   if the cRevStandaloneSettings["android,edge to edge"] of stack kSample is not false then
-      put "unticking the Edge to edge box stored" && quote & \
-            the cRevStandaloneSettings["android,edge to edge"] of stack kSample & quote & return after tFails
-   end if
-   -- and no architecture, nor the App Bundle or the engine: those are the
-   -- stack's as before
-   repeat for each item tArch in "armv7,arm64,x86,x86_64"
-      if the cRevStandaloneSettings["Android," & tArch] of stack kSample is not tWas["Android," & tArch] then
-         put "a click on the Edge to edge box changed the Android" && tArch && "target from" && \
-               quote & tWas["Android," & tArch] & quote && "to" && \
-               quote & the cRevStandaloneSettings["Android," & tArch] of stack kSample & quote & return after tFails
-      end if
-   end repeat
-   repeat for each item tArch in "app bundle,engine"
-      if the cRevStandaloneSettings["android," & tArch] of stack kSample is not tWas["android," & tArch] then
-         put "a click on the Edge to edge box changed the" && tArch && "setting from" && \
-               quote & tWas["android," & tArch] & quote && "to" && \
-               quote & the cRevStandaloneSettings["android," & tArch] of stack kSample & quote & return after tFails
-      end if
-   end repeat
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
-   dispatch "updateSettings" to tCard
-   return tFails
-end tourAndroidEdgeToEdge
-
--- The Android card's "Fill large screens" box ("Fill Large Screens",
--- tools/oxt/ide-stack-patches/android-card-large-screens-1.txt), with which
--- an app fills tablets and open foldables in every position: in the build
--- targets' group, as the boxes above are, but right of the words "User
--- Interface Options", in their middle, above the line below them and not
--- past its end;
--- enabled exactly when the card's settings are; ticked exactly when the
--- stack's "android,fill large screens" setting is true, so not for a stack
--- without it; and a click on it, as the box's group gets one, stores the
--- setting, true or false, and no other. Its words show whole, which
--- tourButtonsWhole looks at. The sample's settings are put back as they
--- were. Empty, or what is not so
-private function tourAndroidLargeScreens pStack
-   local tCard, tBox, tTargets, tSettings, tTitle, tLine, tOver, tMiddle, tWas, tNow, tKey, tTick, tFails
-   put the long id of card "Android" of stack pStack into tCard
-   if there is not a button "Fill Large Screens" of group "Android Targets" of tCard then
-      return "the Android card has no Fill large screens box" & return
-   end if
-   put the long id of group "Android Targets" of tCard into tTargets
-   put the long id of button "Fill Large Screens" of tTargets into tBox
-   put the long id of group "Android Settings" of tCard into tSettings
-   put the long id of field "Icon Label" of group "User Interface Options" of tSettings into tTitle
-   put the long id of graphic "New Graphic 1" of group "User Interface Options" of tSettings into tLine
-   tourRecord "INFO standalone settings: the Fill large screens box" && the rect of tBox && "enabled" && the enabled of tBox && \
-         "ticked" && the hilited of tBox && "label" && the label of tBox && "needs" && the formattedWidth of tBox
-   if the style of tBox is not "checkbox" or not the visible of tBox or the label of tBox is not "Fill large screens" then
-      put "the Fill large screens box is not a check box labelled Fill large screens that shows:" && the style of tBox && \
-            the visible of tBox && the label of tBox & return after tFails
-   end if
-   -- right of the title's words, in their middle
-   put item 1 of the rect of tTitle + the formattedWidth of tTitle into tOver
-   put (item 2 of the rect of tBox + item 4 of the rect of tBox) / 2 into tMiddle
-   if item 1 of the rect of tBox < tOver or \
-         tMiddle < item 2 of the rect of tTitle or tMiddle > item 4 of the rect of tTitle then
-      put "the Fill large screens box is not right of the words User Interface Options, which end at" && tOver & ":" && \
-            the rect of tBox && "beside" && the rect of tTitle & return after tFails
-   end if
-   -- above the title's line, and its words (which may be narrower than the
-   -- box) not past the line's end
-   if item 4 of the rect of tBox > item 2 of the rect of tLine or \
-         item 1 of the rect of tBox + the formattedWidth of tBox > item 3 of the rect of tLine then
-      put "the Fill large screens box is not above the line of its title:" && the rect of tBox && "which needs" && \
-            the formattedWidth of tBox && "and" && the rect of tLine & return after tFails
-   end if
-   if the enabled of tBox is not the enabled of tSettings then
-      put "the Fill large screens box is" && tourEnabledWord(the enabled of tBox) && "while the Android settings are" && \
-            tourEnabledWord(the enabled of tSettings) & return after tFails
-   end if
-   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
-   -- the card shows the setting: true, false and none
-   repeat for each item tTick in "true,false,"
-      set the cRevStandaloneSettings["android,fill large screens"] of stack kSample to tTick
-      dispatch "updateSettings" to tCard
-      if the hilited of tBox is not (tTick is true) then
-         put "the Fill large screens box is" && the hilited of tBox && "for a stack whose setting is" && \
-               quote & tTick & quote & return after tFails
-      end if
-   end repeat
-   set the cRevStandaloneSettings["android,fill large screens"] of stack kSample to empty
-   dispatch "updateSettings" to tCard
-   if the hilited of tBox then put "the Fill large screens box is ticked for a stack without the setting" & return after tFails
-   -- a click stores it (sent, since a disabled box gets no click: the
-   -- sample is not built for Android), and nothing else: each other
-   -- setting is the stack's as before
-   repeat for each item tTick in "true,false"
-      set the hilited of tBox to tTick
-      dispatch "mouseUp" to tBox with 1
-      put the customProperties["cRevStandaloneSettings"] of stack kSample into tNow
-      if tNow["android,fill large screens"] is not tTick then
-         put "setting the Fill large screens box to" && tTick && "stored" && \
-               quote & tNow["android,fill large screens"] & quote & return after tFails
-      end if
-      repeat for each key tKey in tNow
-         if tKey is not "android,fill large screens" and tNow[tKey] is not tWas[tKey] then
-            put "a click on the Fill large screens box changed" && quote & tKey & quote && "from" && \
-                  quote & tWas[tKey] & quote && "to" && quote & tNow[tKey] & quote & return after tFails
-         end if
-      end repeat
-   end repeat
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
-   dispatch "updateSettings" to tCard
-   return tFails
-end tourAndroidLargeScreens
-
--- The Android card's "Target" menu ("Target Android Version",
--- tools/oxt/ide-stack-patches/android-card-target-api-1.txt): where it is
--- (on the minimum Android version's row, after it, inside the window), what
--- it lists (Default and an API from the builder's first target to its
--- newest), what it shows for the stack's "android,target sdk" setting, and
--- what a pick stores (empty for Default, else the API), changing nothing
--- else of the stack's settings
-private function tourAndroidTargetAPI pStack
-   local tCard, tMenu, tRequirements, tMinimum, tWas, tFails, tMiddle, tFirst, tNewest, tExpected, tKey, tMinimumWas
-   put the long id of card "Android" of stack pStack into tCard
-   if there is not a group "Requirements and Restrictions" of group "Android Settings" of tCard then
-      return "the Android card has no Requirements and Restrictions" & return
-   end if
-   put the long id of group "Requirements and Restrictions" of group "Android Settings" of tCard into tRequirements
-   if there is not a button "Target Android Version" of tRequirements then
-      return "the Android card has no Target menu" & return
-   end if
-   put the long id of button "Target Android Version" of tRequirements into tMenu
-   put the long id of button "Minimum Android Version" of tRequirements into tMinimum
-   tourRecord "INFO standalone settings: the Target menu" && the rect of tMenu && "label" && the label of tMenu && \
-         "items" && the number of lines of the text of tMenu && "needs" && the formattedWidth of tMenu && \
-         "label field" && the rect of field "Target Android Version Label" of tRequirements && \
-         "minimum" && the rect of tMinimum
-   if the style of tMenu is not "menu" or the menuMode of tMenu is not "option" or not the visible of tMenu then
-      put "the Target menu is not an option menu that shows:" && the style of tMenu && the menuMode of tMenu && \
-            the visible of tMenu & return after tFails
-   end if
-   -- after the minimum version's menu, on its row, inside the window
-   put (item 2 of the rect of tMenu + item 4 of the rect of tMenu) / 2 into tMiddle
-   if item 1 of the rect of tMenu < item 3 of the rect of tMinimum or \
-         tMiddle < item 2 of the rect of tMinimum or tMiddle > item 4 of the rect of tMinimum then
-      put "the Target menu is not after the minimum version's menu on its row:" && the rect of tMenu && \
-            "beside" && the rect of tMinimum & return after tFails
-   end if
-   if item 3 of the rect of tMenu > the width of stack pStack then
-      put "the Target menu ends past the window:" && the rect of tMenu && "in a window" && \
-            the width of stack pStack && "wide" & return after tFails
-   end if
-   -- its words at the left of the menu, and the minimum version's beside it
-   -- alike, as in the card's other menus: centred, "Default" lay against the
-   -- menu's arrow on Linux, in a menu wide enough for its formattedWidth
-   -- (tools/oxt/ide-stack-patches/android-card-target-api-6.txt)
-   repeat for each item tKey in "Target Android Version,Minimum Android Version"
-      if the textAlign of button tKey of tRequirements is not "left" then
-         put "the words of the menu" && quote & tKey & quote && "are not at its left, as in the card's other menus, but" && \
-               the textAlign of button tKey of tRequirements & return after tFails
-      end if
-   end repeat
-   if the width of tMenu < the formattedWidth of tMenu then
-      put "the Target menu is" && the width of tMenu && "wide and its label and arrow need" && \
-            the formattedWidth of tMenu & return after tFails
-   end if
-   -- Default and each API the builder can target
-   dispatch function "deployTargetSdkVersion" to stack "revDeployLibraryAndroid"
-   put the result into tFirst
-   dispatch function "deployNewestTargetSdkVersion" to stack "revDeployLibraryAndroid"
-   put the result into tNewest
-   put "Default" into tExpected
-   repeat with tKey = tFirst to tNewest
-      put return & "API" && tKey after tExpected
-   end repeat
-   put the customProperties["cRevStandaloneSettings"] of stack kSample into tWas
-   set the cRevStandaloneSettings["android,target sdk"] of stack kSample to empty
-   dispatch "updateSettings" to tCard
-   if the text of tMenu is not tExpected then
-      put "the Target menu lists" && quote & the text of tMenu & quote && "not" && quote & tExpected & quote & return after tFails
-   end if
-   if the label of tMenu is not "Default" then
-      put "the Target menu shows" && the label of tMenu && "for a stack without the setting" & return after tFails
-   end if
-   -- showing the setting stores nothing (menuHistory sends menuPick)
-   if the cRevStandaloneSettings["android,target sdk"] of stack kSample is not empty then
-      put "showing the Target menu stored" && quote & the cRevStandaloneSettings["android,target sdk"] of stack kSample & \
-            quote & return after tFails
-   end if
-   set the cRevStandaloneSettings["android,target sdk"] of stack kSample to tFirst
-   dispatch "updateSettings" to tCard
-   if the label of tMenu is not ("API" && tFirst) then
-      put "the Target menu shows" && the label of tMenu && "for a stack pinned to" && tFirst & return after tFails
-   end if
-   -- a pin outside the range, which only a script sets, is shown, not hidden
-   set the cRevStandaloneSettings["android,target sdk"] of stack kSample to 20
-   dispatch "updateSettings" to tCard
-   if the label of tMenu is not "API 20" then
-      put "the Target menu shows" && the label of tMenu && "for a stack pinned to 20" & return after tFails
-   end if
-   -- a pick stores it (and nothing else: the card's update may store the
-   -- minimum version, as it always has, so what it is now is compared)
-   put the cRevStandaloneSettings["android,minimum version"] of stack kSample into tMinimumWas
-   dispatch "menuPick" to tMenu with "API" && tNewest
-   if the cRevStandaloneSettings["android,target sdk"] of stack kSample is not tNewest then
-      put "picking API" && tNewest && "stored" && quote & the cRevStandaloneSettings["android,target sdk"] of stack kSample & \
-            quote & return after tFails
-   end if
-   dispatch "menuPick" to tMenu with "Default"
-   if the cRevStandaloneSettings["android,target sdk"] of stack kSample is not empty then
-      put "picking Default stored" && quote & the cRevStandaloneSettings["android,target sdk"] of stack kSample & \
-            quote & return after tFails
-   end if
-   if the cRevStandaloneSettings["android,minimum version"] of stack kSample is not tMinimumWas then
-      put "the Target menu changed the minimum version from" && quote & tMinimumWas & quote && \
-            "to" && quote & the cRevStandaloneSettings["android,minimum version"] of stack kSample & quote & return after tFails
-   end if
-   set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas
-   dispatch "updateSettings" to tCard
-   return tFails
-end tourAndroidTargetAPI
-
--- "enabled" or "disabled"
-private function tourEnabledWord pEnabled
-   if pEnabled then return "enabled"
-   return "disabled"
-end tourEnabledWord
+end tourStandaloneSwitch
 
 -- The sample stack's three Mac targets, x86-32, x86-64 and ARM64, as one
 -- line of what each setting holds
@@ -10110,16 +9350,6 @@ private function tourMacTargets
    delete char -1 of tLine
    return tLine
 end tourMacTargets
-
--- Put back what tourMacTargets read
-private command tourSetMacTargets pLine
-   local i, tKey
-   put 0 into i
-   repeat for each item tKey in "MacOSX x86-32,MacOSX x86-64,MacOSX x64-ARM64"
-      add 1 to i
-      set the cRevStandaloneSettings[tKey] of stack kSample to item i of pLine
-   end repeat
-end tourSetMacTargets
 
 -- mergJSON, built from its source into Ext/mergJSON (tools/oxt/package.py
 -- EXT_FILES), as LiveCode's installer put its mergExt collection there:
@@ -10685,41 +9915,107 @@ on tour_error_display
    end if
 end tour_error_display
 
--- Search and Replace. Each check box shows its words whole, inside its
--- own rect and its group's: the "Search [Marked] cards only" row's words
--- after the menu lay beyond its group "Options", which cut them off on
--- Linux and the Mac ("card", "cards o"; ide-stack-patches,
--- revsearch-cards-only-width.txt)
+-- Find and Replace, used as a user does: what is looked for is typed, Return
+-- finds it, and the mouse ticks a box and chooses in the lists. (What it
+-- finds and replaces is tested in ide/tests/search.)
 on tour_search
-   local tStack, tFails, tWas, tNow, tDefault
+   local tStack, tFails, tWas, tNow, tDefault, tSaid, tTerm
    put revIDEPaletteToStackName("search") into tStack
    revIDEOpenPalette "search"
    tourWait 1500
    if tStack is empty or there is not a stack tStack then throw "no stack for the palette search"
    if not the visible of stack tStack then throw "the palette search (" & tStack & ") is not visible"
    tourShotStack tStack, "20-search"
+   if there is no button "Keep Capitals" of stack tStack then
+      -- (up to 0.2.10: the window LiveCode had)
+      close stack tStack
+      exit tour_search
+   end if
    put tourButtonsWhole(tStack) into tFails
    put tourFieldsWhole(tStack) after tFails
-   -- the group "Options" now reaches over the right of the group
-   -- "Properties": a click on one of its check boxes there still ticks it
-   -- (and a second one unticks it)
-   put the hilite of button "Custom Properties" of group "Properties" of card 1 of stack tStack into tWas
+
    put the defaultStack into tDefault
    set the defaultStack to tStack
-   click at the loc of button "Custom Properties" of group "Properties" of card 1 of stack tStack
+   -- a click on a check box ticks it, and a second one unticks it
+   put the hilite of button "Custom Properties" of stack tStack into tWas
+   click at the loc of button "Custom Properties" of stack tStack
    tourWait 300
-   put the hilite of button "Custom Properties" of group "Properties" of card 1 of stack tStack into tNow
-   click at the loc of button "Custom Properties" of group "Properties" of card 1 of stack tStack
+   put the hilite of button "Custom Properties" of stack tStack into tNow
+   click at the loc of button "Custom Properties" of stack tStack
    tourWait 300
-   tourRecord "INFO search: Custom was" && tWas & ", clicked" && tNow & ", clicked again" && \
-         the hilite of button "Custom Properties" of group "Properties" of card 1 of stack tStack
-   if tNow is tWas or the hilite of button "Custom Properties" of group "Properties" of card 1 of stack tStack is not tWas then
-      put "a click on the check box Custom, under the group Options, did not tick and untick it" & return after tFails
+   tourRecord "INFO search: Custom was" && tWas & ", clicked" && tNow & ", clicked again" && the hilite of button "Custom Properties" of stack tStack
+   if tNow is tWas or the hilite of button "Custom Properties" of stack tStack is not tWas then
+      put "a click on the check box Custom did not tick and untick it" & return after tFails
    end if
+
+   put tourSearchMenu(tStack) after tFails
+
+   -- what is typed is looked for with Return (words that this script, which
+   -- is in the front stack, does not have in one piece)
+   put "nowhere" && "to be found" into tTerm
+   dispatch "tkSetText" to stack tStack with "Search Term", empty
+   focus on field "Search Term" of stack tStack
+   type tTerm & return
+   tourWait 800
+   put the text of field "Feedback" of stack tStack into tSaid
+   tourRecord "INFO search: it says" && quote & tSaid & quote
+   if tTerm is not in tSaid then put "Return did not search for" && quote & tTerm & quote & ": it says" && quote & tSaid & quote & return after tFails
    set the defaultStack to tDefault
    close stack tStack
    if tFails is not empty then throw line 1 to -1 of tFails
 end tour_search
+
+-- What is wrong with the menu "In" of Find and Replace, whose stack is
+-- pStack, for the mouse and the keyboard, a line for each fault, or empty.
+-- A click opens it and a second one chooses; Space opens it, Down goes on in
+-- it, Return chooses, and Escape closes the menu and not the window. (On
+-- Linux, where xdotool clicks and types. With no window manager, as in CI, a
+-- key goes to the window that the pointer is on.)
+function tourSearchMenu pStack
+   local tMenu, tBox, tKey, tFails
+   if the platform is not "Linux" then return empty
+   set the defaultStack to pStack
+   put the long id of button "Search In" of stack pStack into tMenu
+   put globalLoc(item 1 of the loc of tMenu & comma & the bottom of tMenu) into tBox
+
+   -- (its first item is about 13 pixels under the box, and each is 21 high)
+   tourMoveMouse item 1 of tBox & comma & item 2 of tBox - 14
+   tourWait 200
+   get shell("xdotool click 1")
+   tourWait 500
+   if the long id of the menuButton is not tMenu then put "a click did not open the menu In" & return after tFails
+   tourMoveMouse item 1 of tBox & comma & item 2 of tBox + 32
+   tourWait 200
+   tourMoveMouse item 1 of tBox & comma & item 2 of tBox + 34
+   tourWait 200
+   get shell("xdotool click 1")
+   tourWait 500
+   tourRecord "INFO search: with the mouse the menu In says" && the label of tMenu
+   if the label of tMenu is not "This card" then put "a click on This card, the second item of the menu In, chose" && the label of tMenu & return after tFails
+
+   tourMoveMouse globalLoc(the loc of field "Results" of stack pStack)
+   focus on tMenu
+   tourWait 200
+   repeat for each item tKey in "space,Down,Down,Return"
+      get shell("xdotool key" && tKey)
+      tourWait 400
+   end repeat
+   tourRecord "INFO search: with the keyboard the menu In says" && the label of tMenu
+   if the label of tMenu is not "This stack" then put "Space, Down, Down and Return in the menu In chose" && the label of tMenu & return after tFails
+
+   get shell("xdotool key space")
+   tourWait 400
+   if the menuButton is empty then put "Space did not open the menu In" & return after tFails
+   get shell("xdotool key Escape")
+   tourWait 400
+   if the menuButton is not empty then put "Escape did not close the menu In" & return after tFails
+   if the mode of stack pStack is 0 then
+      put "Escape in the menu In closed the window" & return after tFails
+      revIDEOpenPalette "search"
+      tourWait 500
+   end if
+   return tFails
+end tourSearchMenu
 
 -- What the window that shows an error (revErrorDisplay) says, and closes it;
 -- empty when it is not open. The IDE tells of a script that does not compile
@@ -10734,70 +10030,69 @@ function tourErrorClosed
    return tourJoin(tSaid)
 end tourErrorClosed
 
--- Find and Replace made wider (#793; tools/oxt/ide-stack-patches/
--- revsearch-wider-window-scripts.txt): what it finds in a stack with long
--- names, which its 450 pixels cut off, is whole at 900, as are its buttons'
--- words and its labels, and as narrow again as it was it looks as it did
--- (ide/tests/search/widerwindow.livecodescript compares every control)
+-- Find and Replace with something to show: what it finds in a stack with
+-- long names, one of its places and what it would be; then wider (#793),
+-- where the names that 720 pixels cut off are whole; and the same again in
+-- a low window, where everything still has its room
 on tour_search_wide
-   local tStack, tCard, tFound, tFails, tDefault, tColumn, tNeed, tSaid, i
+   local tStack, tFails, tDefault, tError, tSaid, tSize, tList, tLine, tCut, i
    put revIDEPaletteToStackName("search") into tStack
    revIDEOpenPalette "search"
    tourWait 1000
    if tStack is empty or there is not a stack tStack then throw "no stack for the palette search"
-   put the long id of card 1 of stack tStack into tCard
-   if the maxWidth of stack tStack <= 450 then
+   if there is no button "Keep Capitals" of stack tStack then
+      -- (up to 0.2.10: the window LiveCode had)
       close stack tStack
-      throw "it cannot be made wider"
+      exit tour_search_wide
    end if
 
    put the defaultStack into tDefault
-   -- (hidden, so that it covers nothing; the search finds it all the same)
-   create invisible stack kSearched
+   create stack kSearched
    set the defaultStack to kSearched
-   set the name of this card to "Invoices and their payments"
+   set the name of this card to "Invoices that were not paid, and their payments"
    create field "Invoice address: street, town"
    repeat with i = 1 to 9
       create button ("Show the invoice of customer" && i)
    end repeat
+   set the script of button 9 of stack kSearched to "on mouseUp" & return & "   answer invoiceOf(the short name of me)" & return & "end mouseUp"
    set the defaultStack to tDefault
 
    try
-      dispatch "menuPick" to button "Search In" of tCard with "Specific open stack file"
-      put kSearched into field "Specific Stack" of tCard
-      put "invoice" into field "Search Term" of tCard
-      enable button "Search" of tCard
-      dispatch "mouseUp" to button "Search" of tCard
+      -- (the stack in front is "this stack")
+      go stack kSearched
+      revIDEOpenPalette "search"
+      -- ("This stack")
+      send "menuPick 3" to button "Search In" of stack tStack
+      dispatch "tkSetText" to stack tStack with "Search Term", "invoice"
+      dispatch "tkSetText" to stack tStack with "Replace", "receipt"
+      send "mouseUp" to button "Search" of stack tStack
       tourWait 500
-      put the number of lines of field "Type" of tCard into tFound
-      if tFound is not 11 then put "it found" && tFound && "objects, not 11" & return after tFails
-
-      repeat for each item i in "450,900,450"
-         set the width of stack tStack to i
+      put the text of field "Results" of stack tStack into tList
+      if the number of lines of tList is not 11 then put "it found" && the number of lines of tList && "objects, not 11" & return after tFails
+      repeat for each item tSize in "720 660,1100 760,640 540,720 660"
+         set the rect of stack tStack to 60, 60, 60 + word 1 of tSize, 60 + word 2 of tSize
          tourWait 500
-         if i is 900 then
-            put tourErrorClosed() into tSaid
-            if tSaid is not empty then
-               tourRecord "INFO search-wide: the error window was in front of it, and was closed:" && tSaid
-               if "org.openxtalk.tour.brokenlib" is not in tSaid then put "an error was shown:" && tSaid & return after tFails
-               tourWait 300
-            end if
-            tourShotStack tStack, "20b-search-wide"
-            put tourButtonsWhole(tStack) after tFails
-            put tourFieldsWhole(tStack) after tFails
+         put tourErrorClosed() into tSaid
+         if tSaid is not empty then
+            tourRecord "INFO search-wide: the error window was in front of it, and was closed:" && tSaid
+            if "org.openxtalk.tour.brokenlib" is not in tSaid then put "an error was shown:" && tSaid & return after tFails
+            tourWait 300
          end if
-         repeat for each item tColumn in "Name,Card,Stack"
-            put the formattedWidth of field tColumn of tCard into tNeed
-            -- (its lines go on, out of sight, with the objects' long ids)
-            if tColumn is "Stack" then
-               put the formattedWidth of word 1 to (the number of words of kSearched) of line 1 of field tColumn of tCard into tNeed
-            end if
-            tourRecord "INFO search-wide:" && i && "wide, the column" && tColumn && "needs" && tNeed & ", is" && the width of field tColumn of tCard
-            if i is 900 and tNeed > the width of field tColumn of tCard then
-               put "at 900 pixels the column" && tColumn && "cuts its names off: it is" && the width of field tColumn of tCard && \
-                     "wide, they need" && tNeed & return after tFails
-            end if
+         put tourButtonsWhole(tStack) after tFails
+         put tourFieldsWhole(tStack) after tFails
+         put 0 into tCut
+         repeat for each line tLine in the text of field "Results" of stack tStack
+            if numToCodepoint(8230) is in tLine then add 1 to tCut
          end repeat
+         tourRecord "INFO search-wide:" && tSize & ":" && tCut && "lines have words cut off"
+         if word 1 of tSize is 1100 then
+            tourShotStack tStack, "20b-search-wide"
+            if tCut > 0 then
+               put "1100 pixels wide, it still cuts off the words of" && tCut && "lines" & return after tFails
+            end if
+         else if word 1 of tSize is 720 and tCut is 0 then
+            put "nothing is cut off at 720 pixels: this looks at nothing" & return after tFails
+         end if
       end repeat
    catch tError
       put tError & return after tFails
@@ -10984,141 +10279,6 @@ function tourControlShown pControl
    end repeat
    return true
 end tourControlShown
-
--- A disabled check box's or radio button's words are fainter than an
--- enabled one's on the same window, and still seen. Preferences' "Show
--- classic Start Center" and "Load Start Center when last user stack is
--- closed", and Standalone Settings' "Rename stackfiles generically", were
--- drawn on Windows' dark mode as if enabled, bold and white, beside
--- disabled ones drawn grey (the screenshots of the rc.6.12 release pull
--- request): each had a background colour or pattern saved on it, never
--- painted as it is not opaque, which made the engine keep the etched label
--- of the Windows look (engine/src/buttondraw.cpp,
--- OXTButtonDisabledInkOnDarkTheme). tourLabelInks measures the words of the
--- check boxes and radio buttons that show on the card of the stack pStack
--- (those that are not opaque, so that what is behind them is the window's,
--- with words, whole in the window, in each group they are in and in the
--- screen's working area), and keeps them in sLabelInks until
--- tourDisabledLabels compares them
-local sLabelInks
-
--- A step that measures starts with none kept (one that stopped on an
--- error may have left some)
-command tourLabelInksReset
-   put empty into sLabelInks
-end tourLabelInksReset
-
-command tourLabelInks pStack
-   local tDefault, tControl, tWords, tOwner, tRect, tTopLeft, tImage, tBack, tRight, i, tAside, tArea
-   put the defaultStack into tDefault
-   set the defaultStack to pStack
-   put tourToolsAside(the rect of stack pStack) into tAside
-   put line 1 of the working screenRects into tArea
-   repeat with i = 1 to the number of buttons of this card
-      if the style of button i of this card is not among the items of "checkbox,radioButton" then next repeat
-      put the long id of button i of this card into tControl
-      if the opaque of tControl or not the showName of tControl then next repeat
-      if not tourControlShown(tControl) then next repeat
-      put the label of tControl into tWords
-      if tWords is empty then put the short name of tControl into tWords
-      if the number of chars of tWords < 3 then next repeat
-      -- whole in the window and in each group it is in (a scrolling
-      -- group's controls may be partly out of it)
-      put the rect of tControl into tRect
-      if item 1 of tRect < 0 or item 2 of tRect < 0 or item 3 of tRect > the width of this stack or \
-            item 4 of tRect > the height of this stack then next repeat
-      put the long owner of tControl into tOwner
-      repeat while word 1 of tOwner is "group"
-         if item 1 of tRect < item 1 of the rect of tOwner or item 2 of tRect < item 2 of the rect of tOwner or \
-               item 3 of tRect > item 3 of the rect of tOwner or item 4 of tRect > item 4 of the rect of tOwner then
-            put empty into tRect
-            exit repeat
-         end if
-         put the long owner of tOwner into tOwner
-      end repeat
-      if tRect is empty or item 4 of tRect - item 2 of tRect < 12 then next repeat
-      put globalLoc(item 1 to 2 of tRect) into tTopLeft
-      put item 1 of tTopLeft, item 2 of tTopLeft, item 1 of tTopLeft + item 3 of tRect - item 1 of tRect, \
-            item 2 of tTopLeft + item 4 of tRect - item 2 of tRect into tRect
-      -- whole in the screen's working area: the snapshot is of the screen,
-      -- and on the Mac runners' 1024 x 768 screen the Dock covers the
-      -- bottom of a window as tall as Standalone Settings' Android card,
-      -- whose last check box ("NFC Tag Reading") then measured the Dock's
-      -- icons, as bright as enabled words
-      if item 1 of tRect < item 1 of tArea or item 2 of tRect < item 2 of tArea or \
-            item 3 of tRect > item 3 of tArea or item 4 of tRect > item 4 of tArea then
-         tourRecord "INFO labels:" && the short name of tControl && "on" && the short name of this card && \
-               "at" && tRect && "is not whole in the working screenRect" && tArea & ", not measured"
-         next repeat
-      end if
-      tourUnlockScreen "labels"
-      set the defaultStack to "oxt_ui_tour"
-      lock messages
-      import snapshot from rect tRect
-      put the long id of last image of card 1 of stack "oxt_ui_tour" into tImage
-      put the width of tImage into sPixWidth
-      put the height of tImage into sPixHeight
-      put the imageData of tImage into sPixData
-      delete tImage
-      unlock messages
-      set the defaultStack to pStack
-      if sPixWidth < 1 or the number of bytes of sPixData < sPixWidth * sPixHeight * 4 then next repeat
-      -- the window behind it at its top left corner; its words from 26
-      -- points in (clear of the box), as far as they reach, 3 points in
-      -- from its top and bottom
-      put tourLum(1, 1) into tBack
-      put min(sPixWidth, 26 + measureText(tWords, tControl) - 6) into tRight
-      if tRight < 36 then next repeat
-      put (not the enabled of tControl) & tab & tourMaxDiff(26, 3, tRight, sPixHeight - 3, tBack) & tab & \
-            the short name of this card & tab & the short name of tControl & return after sLabelInks
-   end repeat
-   if tAside then tourToolsBack
-   set the defaultStack to tDefault
-end tourLabelInks
-
--- The disabled check boxes and radio buttons that tourLabelInks measured
--- whose words are not fainter than the enabled ones' (no more than 0.7 of
--- their median), or are hardly seen (less than 24 from the window behind
--- them), one line for each, and empties sLabelInks. Each measured is in
--- the log. Windows' dark: 223 to 223 (etched), grey ones half; its light,
--- etched, 51 or so to 225
-function tourDisabledLabels pWhat
-   local tOn, tCount, tMedian, tFails, tLine, tState
-   set the itemDelimiter to tab
-   repeat for each line tLine in sLabelInks
-      if item 1 of tLine is true then
-         put "disabled" into tState
-      else
-         put "enabled" into tState
-         put item 2 of tLine & comma after tOn
-      end if
-      tourRecord "INFO" && pWhat & ": the words of" && item 4 of tLine && "on" && item 3 of tLine && \
-            "(" & tState & ") differ from the window by" && item 2 of tLine
-   end repeat
-   set the itemDelimiter to comma
-   delete the last char of tOn
-   put the number of items of tOn into tCount
-   if tCount > 0 then
-      sort items of tOn numeric
-      put item (tCount + 1) div 2 of tOn into tMedian
-   end if
-   tourRecord "INFO" && pWhat & ": the median of" && tCount && "enabled check boxes' and radio buttons' words" && tMedian
-   set the itemDelimiter to tab
-   repeat for each line tLine in sLabelInks
-      if item 1 of tLine is not true then next repeat
-      if tMedian is not empty and item 2 of tLine > tMedian * 0.7 then
-         put "the disabled" && item 4 of tLine && "on" && item 3 of tLine && "of" && pWhat && \
-               "is drawn as if enabled: its words differ from the window by" && item 2 of tLine & \
-               ", the enabled ones' by" && tMedian & return after tFails
-      else if item 2 of tLine < 24 then
-         put "the disabled" && item 4 of tLine && "on" && item 3 of tLine && "of" && pWhat && \
-               "is hardly seen: its words differ from the window by" && item 2 of tLine & return after tFails
-      end if
-   end repeat
-   set the itemDelimiter to comma
-   put empty into sLabelInks
-   return tFails
-end tourDisabledLabels
 
 -- The rect and the name of the nearest button or field that shows to the
 -- right of the control pControl on its card, on the same line (they share
@@ -11635,7 +10795,7 @@ on tour_release_notes
    local tBefore, tNew
    put the openStacks into tBefore
    -- as Help > Release Notes does
-   send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"
+   oxtIDEShowReleaseNotes
    tourWait 2000
    put tourNewStack(tBefore) into tNew
    if tNew is empty then throw "no Release Notes window opened"
@@ -11697,17 +10857,15 @@ command tourReleaseNotesSearch pStack
    end if
 end tourReleaseNotesSearch
 
--- Home on the desktop, as Help > Welcome to OXT-Beyond opens it, at the
--- size it opens at and made bigger, where its pages stay in the middle
--- The colour of Home and Learn (richmond62, openxtalk.org p=27245):
--- with none chosen the look's two purples are asked for and not replaced,
--- and Home draws in purple, as before; "Teal" picked in Preferences >
--- Appearance is kept, and Home opened after it has next to nothing drawn
--- in the purple of its buttons, and a banner that does not run through it;
--- a name that is no choice is refused; and "Default" is the purple again.
--- The choice is left as found.
+-- The colour of the IDE (richmond62, openxtalk.org p=27245): with none
+-- chosen the look's two purples are asked for and not replaced, and Home
+-- draws in purple, as before; the swatch for "Teal" clicked in Preferences
+-- > Appearance is the choice, and Home opened after it has next to nothing
+-- drawn in the purple of its buttons, and a banner that does not run
+-- through it; a name that is no choice is refused; and "Default" is the
+-- purple again. The choice is left as found.
 on tour_look_accent
-   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack, tBanner
+   local tWas, tPrefs, tChooser, tChoice, tProblems, tPurple, tTeal, tBack, tBanner
    put revIDELookAccent() into tWas
    revIDESetLookAccent "Default"
    if revIDELookAccentColor("indigo") is not empty or revIDELookAccentColor("violet") is not empty then
@@ -11719,21 +10877,22 @@ on tour_look_accent
    put revIDEPaletteToStackName("preferences") into tPrefs
    revIDEOpenPalette "preferences"
    tourWait 1200
-   dispatch "revPrefsGoSection" to stack tPrefs with "Appearance"
-   tourWait 500
-   if there is not a button "lookAccent" of card "Appearance" of stack tPrefs then
+   tourPrefsRow tPrefs, "appearance", "accent"
+   if there is not a group "lookChooser" of stack tPrefs then
       close stack tPrefs
-      throw "the Appearance pane has no menu for the colour of Home and Learn"
+      throw "the page Appearance has no swatches for the colour of the IDE"
    end if
-   put the long id of button "lookAccent" of card "Appearance" of stack tPrefs into tMenu
-   if the label of tMenu is not "Default" then put "the menu shows" && quote & the label of tMenu & quote && "with no colour chosen; " after tProblems
-   if the text of tMenu is not replaceText(revIDELookAccents(), comma, return) then
-      put "the menu's choices are not the library's: " & tourJoin(the text of tMenu) & "; " after tProblems
-   end if
-   set the menuHistory of tMenu to lineOffset("Teal", the text of tMenu)
+   put the long id of group "lookChooser" of stack tPrefs into tChooser
+   repeat for each item tChoice in revIDELookAccents() & ",Own"
+      if there is not a button ("pick_" & tChoice) of tChooser then put "no swatch for" && tChoice & "; " after tProblems
+   end repeat
+   if there is a button "accent" of stack tPrefs then put "the menu of before is there too; " after tProblems
+   tourInFront tPrefs
+   set the defaultStack to tPrefs
+   click at the loc of button "pick_Teal" of tChooser
    tourWait 300
    if revIDEGetPreference("cIDELookAccent") is not "Teal" or revIDELookAccentColor("indigo") is not a color then
-      put "Teal picked in the menu: the choice is" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
+      put "the swatch for Teal clicked: the choice is" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
    end if
    tourShotStack tPrefs, "24b-preferences-accent"
    close stack tPrefs
@@ -11796,6 +10955,301 @@ function tourLookAccentPurple pFile, @rBanner
    return tCount
 end tourLookAccentPurple
 
+-- The menus of the IDE in its colour (oxtIDEColors): with Teal chosen, the
+-- item pointed at in a pop-up menu and the name of a menu of the toolbar
+-- have Teal behind them and white words on it; with no colour chosen there
+-- is none of it in them, as before. The menu pops up as the IDE's do, right
+-- after oxtIDELookMenu. On Windows a name in the toolbar is lit as soon as
+-- the pointer is on it, on Linux once its menu is open, which a click does
+-- here. macOS's menus are the system's
+local sLookMenu
+
+on tour_look_menus
+   local tWas, tDefault, tName, tChoice, tButton, tAt, tRect, tFile, tBefore, tSeen, tError, tFails
+   if the platform is "MacOS" then
+      tourRecord "INFO look-menus: macOS's menus are the system's"
+      exit tour_look_menus
+   end if
+   if the platform is "Linux" and shell("command -v xdotool") is empty then
+      tourRecord "INFO look-menus: there is no xdotool to open and close a menu with"
+      exit tour_look_menus
+   end if
+   put "OXT Tour Look Menu" into tName
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the rect of stack tName to "300,200,700,500"
+   set the defaultStack to tName
+   create button "Look menu"
+   set the style of it to "menu"
+   set the menuMode of it to "popup"
+   set the rect of it to "20,20,140,46"
+   set the text of it to "A line to point at" & return & "Another line of it" & return & "The last line of it"
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   put the long id of button "View" of group "revMenuBar" of stack "revMenuBar" into tButton
+   -- (in an install without the xTalk Suite the IDE says that this tour's own
+   -- stack uses SodiumXT, and while that is open no click reaches the toolbar)
+   if there is a stack "revKitDialog" and the mode of stack "revKitDialog" is not 0 then
+      close stack "revKitDialog"
+      tourWait 300
+   end if
+   put oxtIDELookAccent() into tWas
+   repeat for each item tChoice in "Teal,Default"
+      oxtIDESetLookAccent tChoice
+      go stack tName
+      tourWait 800
+      -- (the error that tourErrorClosed tells of can come with this step's own
+      -- stack: its window was over the menu then)
+      put tourErrorClosed() into tError
+      if tError is not empty then
+         tourRecord "INFO look-menus: the error window was in front of it, and was closed:" && tError
+         if "org.openxtalk.tour.brokenlib" is not in tError then put "an error was shown:" && tError & return after tFails
+         tourWait 300
+      end if
+      -- the item of a pop-up menu
+      tourMoveMouse "620,440"
+      tourWait 300
+      put "24c-menu-item-" & toLower(tChoice) into sLookMenu
+      send "tourLookMenuPoint 690,452" to me in 700 milliseconds
+      oxtIDELookMenu the long id of button "Look menu" of stack tName
+      popup button "Look menu" of stack tName at 340,240
+      tourLookMenuWait
+      put tourLookMenuSeen("24c-menu-item-" & toLower(tChoice)) into tSeen
+      tourRecord "INFO look-menus:" && tChoice & ", the item pointed at:" && item 1 of tSeen && "points in Teal," && item 2 of tSeen && "white ones beside them"
+      if tChoice is "Teal" and (item 1 of tSeen < 400 or item 2 of tSeen < 20) then
+         put "in Teal, the item pointed at has" && item 1 of tSeen && "points of it and" && item 2 of tSeen && "white ones" & return after tFails
+      else if tChoice is "Default" and item 1 of tSeen > 0 then
+         put "with no colour chosen, the item pointed at has" && item 1 of tSeen && "points of Teal" & return after tFails
+      end if
+      -- a name in the toolbar: its own points, without the line under it
+      close stack tName
+      tourInFront "revMenuBar"
+      tourMouseAway
+      put the rect of tButton into tRect
+      put (item 1 of tRect + the left of stack "revMenuBar") & comma & (item 2 of tRect + the top of stack "revMenuBar") & comma & \
+            (item 3 of tRect + the left of stack "revMenuBar") & comma & (item 4 of tRect + the top of stack "revMenuBar" - 3) into tRect
+      put "24c-menu-name-" & toLower(tChoice) into tFile
+      tourShotRect tRect, tFile
+      put tourLookMenuPoints(tFile) into tBefore
+      put tourScreenLoc(tButton, "revMenuBar") into tAt
+      -- (the toolbar can miss the first time)
+      repeat 4 times
+         tourMoveMouse (item 1 of tAt - 3) & "," & (item 2 of tAt - 3)
+         tourWait 200
+         tourMoveMouse tAt
+         tourWait 500
+         if the platform is "Linux" then
+            get shell("xdotool click 1")
+            tourWait 500
+         end if
+         tourShotRect tRect, tFile
+         if tourLookMenuPoints(tFile) is not tBefore then exit repeat
+      end repeat
+      if tourLookMenuPoints(tFile) is tBefore then
+         put "with" && tChoice && "chosen, View in the toolbar was not lit" & return after tFails
+      else if the platform is "Linux" then
+         tourPressEscape
+         tourWait 500
+      end if
+      put tourLookMenuSeen(tFile) into tSeen
+      tourRecord "INFO look-menus:" && tChoice & ", the name in the toolbar:" && item 1 of tSeen && "points in Teal," && item 2 of tSeen && "white ones beside them"
+      if tChoice is "Teal" and (item 1 of tSeen < 200 or item 2 of tSeen < 10) then
+         put "in Teal, the name of the menu has" && item 1 of tSeen && "points of it and" && item 2 of tSeen && "white ones" & return after tFails
+      else if tChoice is "Default" and item 1 of tSeen > 0 then
+         put "with no colour chosen, the name of the menu has" && item 1 of tSeen && "points of Teal" & return after tFails
+      end if
+      tourMouseAway
+   end repeat
+   oxtIDESetLookAccent tWas
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_look_menus
+
+-- LiveCode's Dictionary in the colour of the IDE (oxtIDEColors): its two
+-- pages themselves say which colour a link, the line of a menu that is
+-- chosen, and the guide that is read have. With no colour chosen they are as
+-- they always were; with Teal chosen while a page is open it is in Teal at
+-- once, and so is the page opened next; and Default brings back what was
+on tour_look_dictionary
+   local tWas, tBefore, tNew, tStock, tWant, tSaid, tFails, tError
+   if the cDictionaryDisplayMethod of stack "revPreferences" is true or revIDEBrowserWidgetUnavailable() then
+      tourRecord "INFO look-dictionary: no browser widget shows LiveCode's Dictionary"
+      exit tour_look_dictionary
+   end if
+   put oxtIDELookAccent() into tWas
+   try
+      oxtIDESetLookAccent "Default"
+      put the openStacks into tBefore
+      send "mbNewDictionaryDisplay" to stack "revMenuBar"
+      repeat 40 times
+         put tourNewStack(tBefore) into tNew
+         if tNew is not empty then exit repeat
+         tourWait 500
+      end repeat
+      if tNew is empty then throw "no dictionary window opened"
+      tourLookDictionaryPage tNew, "showGuides"
+      put tourLookDictionarySaid(tNew) into tStock["guides"]
+      tourLookDictionaryPage tNew, "showAPIs"
+      put tourLookDictionarySaid(tNew) into tStock["entries"]
+      -- Teal, chosen while the entries are open
+      oxtIDESetLookAccent "Teal"
+      put oxtIDELookColor("accentInk") && oxtIDELookColor("accent") && oxtIDELookColor("accentInk") into tWant
+      tourWait 500
+      put tourLookDictionarySaid(tNew) into tSaid
+      tourRecord "INFO look-dictionary: a link, a chosen line, a guide that is read: by default" && tStock["entries"] & \
+            ", of the guides" && tStock["guides"] & "; in Teal" && tSaid
+      if tSaid is not tWant then put "with Teal chosen while it is open the page has" && tSaid & ", not" && tWant & return after tFails
+      if tStock["entries"] is tWant or tStock["guides"] is tWant then put "the pages have the same colours with Teal and without" & return after tFails
+      tourShotStack tNew, "24d-dictionary-teal"
+      -- the page opened next
+      tourLookDictionaryPage tNew, "showGuides"
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tWant then put "the guides opened in Teal have" && tSaid & ", not" && tWant & return after tFails
+      -- the default again
+      oxtIDESetLookAccent "Default"
+      tourWait 500
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tStock["guides"] then put "with Default chosen again the guides have" && tSaid & ", not" && tStock["guides"] & return after tFails
+      tourLookDictionaryPage tNew, "showAPIs"
+      put tourLookDictionarySaid(tNew) into tSaid
+      if tSaid is not tStock["entries"] then put "opened with Default chosen again the entries have" && tSaid & ", not" && tStock["entries"] & return after tFails
+   catch tError
+   end try
+   if tNew is not empty and there is a stack tNew and the mode of stack tNew is not 0 then close stack tNew
+   oxtIDESetLookAccent tWas
+   if tError is not empty then throw "LiveCode's Dictionary in the colour of the IDE:" && tourJoin(tError)
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_look_dictionary
+
+-- The page of LiveCode's Dictionary that pMessage ("showAPIs", "showGuides")
+-- brings, once the widget shows it
+command tourLookDictionaryPage pStack, pMessage
+   local tMark, tHtml
+   if pMessage is "showGuides" then
+      put "documentation" into tMark
+   else
+      put "filters_container" into tMark
+   end if
+   dispatch pMessage to stack pStack
+   repeat 60 times
+      tourWait 500
+      try
+         put the htmlText of widget "Dictionary" of stack pStack into tHtml
+      catch tHtml
+         put empty into tHtml
+      end try
+      if tHtml contains "id=" & quote & tMark & quote then exit tourLookDictionaryPage
+   end repeat
+   throw "no page with" && tMark && "after" && pMessage
+end tourLookDictionaryPage
+
+-- The colours that the page of the Dictionary's widget draws in, as the page
+-- works them out: a link, what is behind the line of a menu that is chosen,
+-- and a guide that is read, each "r,g,b", with a space between them. Things
+-- of those kinds are put into the page for it, and taken out again
+function tourLookDictionarySaid pStack
+   local tSaid
+   put tourPageReport(pStack, "(function(){var d=document.createElement('div');d.className='bs-docs-container';" & \
+         "d.innerHTML='<div id=" & quote & "lcdoc_body" & quote & "><a href=" & quote & "#" & quote & ">a</a></div><ul class=" & quote & "dropdown-menu" & quote & "><li class=" & quote & "active" & quote & "><a href=" & quote & "#" & quote & ">b</a></li></ul>" & \
+         "<div class=" & quote & "bs-docs-sidebar" & quote & "><ul class=" & quote & "nav" & quote & "><li class=" & quote & "active" & quote & "><a href=" & quote & "#" & quote & ">c</a></li></ul></div>';" & \
+         "document.body.appendChild(d);var a=d.querySelectorAll('a'),s=function(e,p){return window.getComputedStyle(e)[p].replace(/[^0-9,]/g,'');};" & \
+         "var r=s(a[0],'color')+' '+s(a[1],'backgroundColor')+' '+s(a[2],'color');document.body.removeChild(d);liveCode.oxtTourReport(r);})();") into tSaid
+   return tSaid
+end tourLookDictionarySaid
+
+-- With a menu open: the pointer goes to this place on the screen, in two
+-- moves, so that the engine sees it arrive, a picture is taken of what is
+-- round it, and Escape closes the menu. A message of its own, for the menu
+-- is open meanwhile
+on tourLookMenuPoint pX, pY
+   tourMoveMouse (pX - 6) & comma & (pY - 2)
+   tourWait 60
+   tourMoveMouse pX & comma & pY
+   send ("tourLookMenuShot" && pX & comma & pY) to me in 400 milliseconds
+end tourLookMenuPoint
+
+on tourLookMenuShot pX, pY
+   local tError
+   try
+      tourShotRect (pX - 60) & comma & (pY - 16) & comma & (pX + 200) & comma & (pY + 60), sLookMenu
+   catch tError
+      tourRecord "INFO" && sLookMenu && "FAILED" && tourJoin(tError)
+   end try
+   tourPressEscape
+   put "done" into sLookMenu
+end tourLookMenuShot
+
+-- Until the picture is taken and the menu has gone (on Windows the key
+-- comes when PowerShell has started)
+command tourLookMenuWait
+   repeat 150 times
+      if sLookMenu is "done" and the menuObject is empty then exit repeat
+      tourWait 100
+   end repeat
+   if sLookMenu is not "done" then throw "the picture" && sLookMenu && "was not taken"
+   if the menuObject is not empty then tourRecord "INFO look-menus: Escape has not closed the menu in 15 seconds"
+   tourWait 300
+end tourLookMenuWait
+
+-- The picture pFile's own points: its width and height on the first line,
+-- then its imageData
+function tourLookMenuPoints pFile
+   local tDefault, tData, tWidth, tHeight, tError
+   put the defaultStack into tDefault
+   lock messages
+   try
+      if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+      create invisible stack "oxt_ui_tour_pixels"
+      set the defaultStack to "oxt_ui_tour_pixels"
+      import paint from file (sOut & slash & pFile & ".png")
+      put the imageData of the last image into tData
+      put the width of the last image into tWidth
+      put the height of the last image into tHeight
+   catch tError
+   end try
+   if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+   set the defaultStack to tDefault
+   unlock messages
+   if tError is not empty then throw "the picture" && pFile && "cannot be read:" && tourJoin(tError)
+   return tWidth & comma & tHeight & return & tData
+end tourLookMenuPoints
+
+-- How many points of the picture pFile are Teal (its first colour, which is
+-- behind what is lit), and how many between those of a row are much lighter:
+-- white words. (A thin line of a letter is not quite white where the system
+-- smooths it, and on Windows not in each of its three colours alike)
+function tourLookMenuSeen pFile
+   local tData, tWidth, tHeight, tX, tY, tAt, tTeal, tWhite, tRowTeal, tSince
+   put tourLookMenuPoints(pFile) into tData
+   put item 1 of line 1 of tData into tWidth
+   put item 2 of line 1 of tData into tHeight
+   delete line 1 of tData
+   put 0 into tTeal
+   put 0 into tWhite
+   repeat with tY = 0 to tHeight - 1
+      put 0 into tRowTeal
+      -- (light ones since the last in Teal)
+      put 0 into tSince
+      repeat with tX = 0 to tWidth - 1
+         put (tY * tWidth + tX) * 4 into tAt
+         if abs(byteToNum(byte tAt + 2 of tData) - 15) <= 3 and abs(byteToNum(byte tAt + 3 of tData) - 118) <= 3 \
+               and abs(byteToNum(byte tAt + 4 of tData) - 110) <= 3 then
+            if tRowTeal > 0 then add tSince to tWhite
+            put 0 into tSince
+            add 1 to tRowTeal
+         else if byteToNum(byte tAt + 2 of tData) > 115 and byteToNum(byte tAt + 3 of tData) > 175 and byteToNum(byte tAt + 4 of tData) > 170 then
+            add 1 to tSince
+         end if
+      end repeat
+      add tRowTeal to tTeal
+   end repeat
+   return tTeal & comma & tWhite
+end tourLookMenuSeen
+
+-- Home on the desktop, as Help > Welcome to OXT-Beyond opens it, at the
+-- size it opens at and made bigger, where its pages stay in the middle
 on tour_home
    local tBefore, tNew, tRect
    put the openStacks into tBefore

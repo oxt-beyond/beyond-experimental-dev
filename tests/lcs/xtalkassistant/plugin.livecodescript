@@ -34,6 +34,7 @@ constant kCore = "org.openxtalk.plugin.xtalkassistant-core"
 constant kErrorHook = "org.openxtalk.plugin.xtalkassistant-errors"
 constant kStream = "org.openxtalk.plugin.xtalkassistant-stream"
 constant kSettings = "revXTalkAssistantSettings"
+constant kLook = "TestAssistantLook"
 
 -- The test server's answers (keys 1 to N, one for each request, the last
 -- for any after it), how many requests it has read, the latest request, and
@@ -142,6 +143,10 @@ on TestTeardown
    -- does for the provider's own address, or its dialogs caught)
    TestAsAtABaseUrlAgain
    TestCatchNoMoreDialogs
+   if there is a stack kLook then
+      remove the script of stack kLook from back
+      delete stack kLook
+   end if
    if there is a file (sPrefsFolder & "/xTalk Assistant Memory.txt") then
       delete file (sPrefsFolder & "/xTalk Assistant Memory.txt")
    end if
@@ -562,6 +567,22 @@ on TestAnAnswerIsLaidOut
    TestAssert "with Copy and Insert", word -2 of line tHeader of tText is "Copy" and word -1 of line tHeader of tText is "Insert" \
          and the linkText of word -2 of line tHeader of field "Conversation" of stack kWindow is "copy,2,1" \
          and the linkText of word -1 of line tHeader of field "Conversation" of stack kWindow is "insert,2,1"
+   TestAssert "in Learn's lighter violet, which reads on the dark header", the foregroundColor of word -2 of line tHeader of field "Conversation" of stack kWindow is "196,181,253" \
+         and the foregroundColor of word -1 of line tHeader of field "Conversation" of stack kWindow is "196,181,253"
+   -- or in the colour chosen for the IDE (oxtIDEColors, which is stood in
+   -- for here), in the shade that it has in the dark
+   create invisible stack kLook
+   set the script of stack kLook to "function oxtIDELookColor pUse, pDark, pStock" & return & \
+         "if pUse is" && quote & "accent2Ink" & quote && "and pDark is true then return" && quote & "1,222,3" & quote & return & \
+         "return pStock" & return & "end oxtIDELookColor"
+   insert the script of stack kLook into back
+   dispatch "ideLookColorChanged" to stack kMain
+   TestAssert "or in the colour chosen for the IDE", the foregroundColor of word -2 of line tHeader of field "Conversation" of stack kWindow is "1,222,3" \
+         and the foregroundColor of word -1 of line tHeader of field "Conversation" of stack kWindow is "1,222,3"
+   remove the script of stack kLook from back
+   delete stack kLook
+   dispatch "ideLookColorChanged" to stack kMain
+   TestAssert "and in the violet again", the foregroundColor of word -1 of line tHeader of field "Conversation" of stack kWindow is "196,181,253"
    TestAssert "its lines in the code's face", the textFont of line tHeader + 1 of field "Conversation" of stack kWindow is not empty
    TestAssert "xTalk in Learn's colours", the foregroundColor of word 1 of line tHeader + 1 of field "Conversation" of stack kWindow is "196,181,253" \
          and the foregroundColor of word 2 of line tHeader + 1 of field "Conversation" of stack kWindow is "226,232,240"

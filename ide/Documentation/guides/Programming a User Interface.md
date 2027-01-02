@@ -1843,7 +1843,7 @@ used, so you don't have to specify all properties of an object when you create a
 only the ones you want to change.
 
 By default, the master profile is named "Master". You can change the master profile's name
-in the *Property Profiles* pane of the *Preferences* window.
+in **Preferences**, under *Property Profiles*.
 
 ### Switching between profiles
 
@@ -1906,8 +1906,8 @@ object is left untouched.
 In addition to creating property profiles in the property inspector, you can create a
 profile in a handler.
 
-To enable creating profiles, check the "Create profiles automatically" box in the
-"Property Profiles" pane of the Preferences window. If this box is checked, setting the
+To enable creating profiles, turn on "Make a profile when its name is used" in
+**Preferences**, under *Property Profiles*. While it is on, setting the
 **oxtProfile** property of an object automatically creates the profile.
 
 This ability is particularly useful if you want to create a number of profiles, as shown
@@ -1925,10 +1925,10 @@ end mouseUp
 The handler above creates a profile called "myNewProfile" for all the cards in the current
 stack.
 
-In order for this handler to work, the "Create profiles automatically" option in the
-"Property Profiles" pane of the Preferences window must be turned on.
+In order for this handler to work, "Make a profile when its name is used" must be turned
+on in **Preferences**.
 
-You can control this behavior either in Preferences window or using the
+You can control this behavior either in **Preferences** or using the
 **gRevProfileReadOnly** keyword. If you don't want to save property changes when switching
 profiles, do one of the following:
 
@@ -1939,8 +1939,8 @@ global gRevProfileReadOnly
 put true into gRevProfileReadOnly
 ```
 
-In the "Property Profiles" pane of the Preferences window, uncheck the box labeled "Don't
-save changes in profile".
+In **Preferences**, under *Property Profiles*, turn off "Save changes when the profile
+changes".
 
 The two methods of changing this setting are equivalent: changing the
 **gRevProfileReadOnly** variable also changes the preference setting, and vice versa.
@@ -2103,7 +2103,7 @@ set the backdrop to 1943 *-- an image ID*
 ```
 
 In the development environment, you can create a backdrop by choosing
-**View -\> Backdrop**. Use the Preferences dialog box to specify a backdrop color to use.
+**View -\> Backdrop**. Its color is in **Preferences**, under *Appearance*.
 
 ### Open, Closed, and Hidden Windows
 

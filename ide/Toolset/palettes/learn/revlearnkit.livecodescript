@@ -344,10 +344,13 @@ function lkColor pName
          return "15,23,42"
       case "codeInk"
          return "226,232,240"
-      -- OXT-Beyond: the two purples are another pair of colours when
-      -- Preferences > Appearance names one (lkAccent)
+      -- OXT-Beyond: the two purples are another pair of colours when one
+      -- is chosen for the IDE (lkAccent). A window that means the IDE's
+      -- colour, whatever it is, names it "accent" and "accent2"
+      case "accent"
       case "indigo"
          return lkAccent("indigo", "79,70,229")
+      case "accent2"
       case "violet"
          return lkAccent("violet", "124,58,237")
       case "teal"
@@ -376,9 +379,9 @@ function lkColor pName
    return lkColor("ink")
 end lkColor
 
--- OXT-Beyond: the colour chosen in Preferences > Appearance for the
--- look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault, the
--- look's own purple, when none is chosen or the IDE's library is not
+-- OXT-Beyond: the colour chosen for the IDE (oxtIDEColors) in the place of
+-- the look's "indigo" or "violet" (oxtIDELookAccentColor), or pDefault,
+-- the look's own purple, when none is chosen or the IDE's library is not
 -- there to ask (richmond62, openxtalk.org p=27245)
 private function lkAccent pName, pDefault
    local tColour
@@ -391,14 +394,73 @@ private function lkAccent pName, pDefault
    return tColour
 end lkAccent
 
+-- OXT-Beyond Experimental: a purple of a window's own, which is neither of
+-- the look's two: as it is, and with a colour chosen for the IDE that
+-- colour's second, so that no window stays purple beside the others
+function lkAccentFor pPurple
+   return lkAccent("violet", pPurple)
+end lkAccentFor
+
+-- OXT-Beyond Experimental: a shade of the colour chosen for the IDE that
+-- is made for pUse ("Ink", "Hover": oxtIDELookColor), when pAccent is one
+-- of its two; empty for any other accent, and when none is chosen. The
+-- kit's own rules for an accent are right for the purples and the other
+-- colours here, and not for every colour that can be chosen: one that is
+-- just light enough for white words is too light for words on a tint.
+private function lkShade pAccent, pUse
+   local tShade
+   try
+      if pAccent is oxtIDELookAccentColor("indigo") then
+         put oxtIDELookColor("accent" & pUse, sDark is true) into tShade
+      else if pAccent is oxtIDELookAccentColor("violet") then
+         put oxtIDELookColor("accent2" & pUse, sDark is true) into tShade
+      end if
+   catch tShade
+      put empty into tShade
+   end try
+   return tShade
+end lkShade
+
 -- OXT-Beyond: the dark ramp of a sidebar or a header, which ends in a
--- dark purple; with a colour chosen in Preferences > Appearance it ends
--- in a dark shade of that. With none chosen it is the ramp every window
--- in this look drew before.
+-- dark purple; with a colour chosen for the IDE it ends in a dark shade of
+-- that (oxtIDELookRamp). With none chosen it is the ramp every window in
+-- this look drew before.
 function lkSideRamp
-   if lkAccent("indigo", empty) is empty then return "15,23,42|20,24,54|36,27,82"
-   return "15,23,42|" & lkMix("15,23,42", lkColor("indigo"), 0.08) & "|" & lkMix("15,23,42", lkColor("indigo"), 0.28)
+   return lkAccentRamp("15,23,42|20,24,54|36,27,82", "side")
 end lkSideRamp
+
+-- OXT-Beyond Experimental: the colours of a gradient that runs through the
+-- look's purples: pRamp as it is, and with a colour chosen for the IDE the
+-- colours that it has for pUse: "banner" for what white words stand on,
+-- "tile" for a small thing, "side" for a sidebar. What has an accent of its
+-- own (a course, a section) gives it as pAccent, and keeps to that
+function lkAccentRamp pRamp, pUse, pAccent
+   local tRamp
+   if lkAccent("indigo", empty) is empty then
+      return pRamp
+   end if
+   try
+      put oxtIDELookRamp(pUse, pAccent) into tRamp
+   catch tRamp
+      put empty into tRamp
+   end try
+   if tRamp is empty then
+      return pRamp
+   end if
+   return tRamp
+end lkAccentRamp
+
+-- OXT-Beyond Experimental: a button's colour with the pointer on it: a
+-- little lighter. A colour chosen for the IDE gets darker where its white
+-- words would not be read on that (lkShade)
+function lkHover pAccent
+   local tShade
+   put lkShade(pAccent, "Hover") into tShade
+   if tShade is not empty then
+      return tShade
+   end if
+   return lkMix(pAccent, "255,255,255", 0.16)
+end lkHover
 
 -- A panel tinted with an accent: pAmount of pAccent over the panel's
 -- colour (a little more in the dark, where a faint tint does not show)
@@ -412,6 +474,11 @@ end lkTint
 -- An accent as the colour of text on a panel: as it is on white, and
 -- lighter in the dark, where the deep accents are hard to read
 function lkAccentInk pAccent
+   local tShade
+   put lkShade(pAccent, "Ink") into tShade
+   if tShade is not empty then
+      return tShade
+   end if
    if sDark is true then
       return lkMix(pAccent, "255,255,255", 0.4)
    end if
@@ -422,8 +489,14 @@ end lkAccentInk
 -- panel tinted with it; in the dark, where the ink is white, lightened by
 -- enough to read
 function lkAccentText pAccent, pAmount
+   local tText
    if sDark is true then
-      return lkMix(pAccent, "255,255,255", max(0.45, pAmount))
+      put lkMix(pAccent, "255,255,255", max(0.45, pAmount)) into tText
+      if lkShade(pAccent, empty) is not empty then
+         -- (a deep colour of one's own needs more)
+         put oxtIDEColorReadable(tText, lkTint(pAccent, 0.14), 4.5) into tText
+      end if
+      return tText
    end if
    return lkMix(pAccent, lkColor("ink"), pAmount)
 end lkAccentText
@@ -529,7 +602,9 @@ end lkDarkLiteral
 -- arrives here, and when the appearance has changed the kit sends
 -- lkAppearanceChanged to the stack, which draws itself again in the
 -- other colours. A stack calls this when it opens; the IDE forgets a
--- stack that is no longer in memory.
+-- stack that is no longer in memory. OXT-Beyond Experimental: another
+-- colour chosen for the IDE (ideLookColorChanged) is sent on in the same
+-- way: every window here builds itself again for lkAppearanceChanged.
 command lkFollowAppearance
    local tError
    if there is no stack "revIDELibrary" then
@@ -537,9 +612,16 @@ command lkFollowAppearance
    end if
    try
       oxtIDESubscribe "ideSystemAppearanceChanged"
+      oxtIDESubscribe "ideLookColorChanged"
    catch tError
    end try
 end lkFollowAppearance
+
+on ideLookColorChanged
+   if the mode of me is not 0 then
+      lkDrawAgain
+   end if
+end ideLookColorChanged
 
 -- On macOS the systemAppearance comes from the user defaults, which can
 -- still hold the old appearance when the switch is announced: it is read
@@ -558,20 +640,12 @@ on ideSystemAppearanceChanged
 end ideSystemAppearanceChanged
 
 on lkRecheckAppearance
-   local tSaved
    put empty into sAppearanceMsg
    if the mode of me is 0 then
       exit lkRecheckAppearance
    end if
    if lkReadAppearance() then
-      -- (this arrives with another stack perhaps the defaultStack, and the
-      -- stacks name their controls plainly)
-      put the defaultStack into tSaved
-      set the defaultStack to the short name of me
-      dispatch "lkAppearanceChanged" to me
-      if tSaved is not empty and there is a stack tSaved then
-         set the defaultStack to tSaved
-      end if
+      lkDrawAgain
       exit lkRecheckAppearance
    end if
    subtract 1 from sAppearanceTries
@@ -580,6 +654,31 @@ on lkRecheckAppearance
       put the result into sAppearanceMsg
    end if
 end lkRecheckAppearance
+
+-- Tells the stack to draw itself again. (This arrives with another stack
+-- perhaps the defaultStack, and the stacks name their controls plainly)
+private command lkDrawAgain
+   local tSaved
+   put the defaultStack into tSaved
+   set the defaultStack to the short name of me
+   dispatch "lkAppearanceChanged" to me
+   lkEntered
+   if tSaved is not empty and there is a stack tSaved then
+      set the defaultStack to tSaved
+   end if
+end lkDrawAgain
+
+-- What slides in when a page is opened (lkEnter) was there already: it is
+-- in its place at once when the window is only drawn again
+private command lkEntered
+   local tName
+   repeat for each line tName in sLiveList["side"] & return & sLiveList[sScope]
+      if tName is not empty and sCfg[tName]["enter"] is not empty then
+         put 1 into sEnterAmt[tName]
+         lkApply tName
+      end if
+   end repeat
+end lkEntered
 
 -- Deletes every control of the stack's card and forgets the lit things
 -- and thumbs that were made of them, so that the stack can be built again
@@ -1431,10 +1530,15 @@ command lkEnter pScope
    end repeat
 end lkEnter
 
--- Forgets the lit things of scope pScope, before its controls are deleted
-command lkForget pScope
-   local tName
+-- Forgets the lit things of scope pScope, or pOnly alone of them, before
+-- its controls are deleted
+command lkForget pScope, pOnly
+   local tName, tLeft
    repeat for each line tName in sLiveList[pScope]
+      if pOnly is not empty and tName is not pOnly then
+         put tName & return after tLeft
+         next repeat
+      end if
       delete variable sCfg[tName]
       delete variable sHoverAmt[tName]
       delete variable sEnterAmt[tName]
@@ -1442,7 +1546,8 @@ command lkForget pScope
          lkHoverOn empty
       end if
    end repeat
-   delete variable sLiveList[pScope]
+   delete the last char of tLeft
+   put tLeft into sLiveList[pScope]
 end lkForget
 
 -- Changes one part of a lit thing's look (its "ink0" when it is chosen,
@@ -1621,30 +1726,77 @@ on rawKeyDown pKey
    if pKey is not 65308 and pKey is not 65309 then
       pass rawKeyDown
    end if
+   put lkScrollerAt(the mouseLoc, pKey is 65308) into tName
+   if tName is empty then
+      pass rawKeyDown
+   end if
+   put sScroll[tName]["target"] into tTarget
+   put lkScrollGoal(tName) into tGoal
+   if pKey is 65308 then
+      add 40 to tGoal
+   else
+      subtract 40 from tGoal
+   end if
+   put max(0, min(lkScrollRoom(tTarget), tGoal)) into sScroll[tName]["goal"]
+   put the vScroll of tTarget into sScroll[tName]["at"]
+   lkWake kWake
+end rawKeyDown
+
+-- Where a target is, or is gliding to
+private function lkScrollGoal pName
+   if sScroll[pName]["goal"] is not empty then
+      return sScroll[pName]["goal"]
+   end if
+   return the vScroll of sScroll[pName]["target"]
+end lkScrollGoal
+
+-- The thumb whose target the wheel scrolls with the pointer at pPoint, and
+-- empty when there is none. A list may be on a page that scrolls too: the
+-- list does first, and when it is at its end that way, or has no more lines
+-- than are seen, the page does.
+function lkScrollerAt pPoint, pDown
+   local tName, tTarget, tSize, tCan, tFound, tLeast, tFoundCan
+   put false into tFoundCan
    repeat for each key tName in sScroll
       put sScroll[tName]["target"] into tTarget
-      if tTarget is empty or there is no tTarget or not the visible of tTarget then
+      if tTarget is empty or there is no tTarget or not lkIsUnder(pPoint, tTarget) then
          next repeat
       end if
-      if the mouseLoc is not within the rect of tTarget then
-         next repeat
-      end if
-      put sScroll[tName]["goal"] into tGoal
-      if tGoal is empty then
-         put the vScroll of tTarget into tGoal
-      end if
-      if pKey is 65308 then
-         add 40 to tGoal
+      if pDown is true then
+         put lkScrollGoal(tName) < lkScrollEnd(tTarget) into tCan
       else
-         subtract 40 from tGoal
+         put lkScrollGoal(tName) > 0 into tCan
       end if
-      put max(0, min(lkScrollRoom(tTarget), tGoal)) into sScroll[tName]["goal"]
-      put the vScroll of tTarget into sScroll[tName]["at"]
-      lkWake kWake
-      exit rawKeyDown
+      put the width of tTarget * the height of tTarget into tSize
+      if tFound is empty or (tCan and not tFoundCan) or (tCan is tFoundCan and tSize < tLeast) then
+         put tName into tFound
+         put tSize into tLeast
+         put tCan into tFoundCan
+      end if
    end repeat
-   pass rawKeyDown
-end rawKeyDown
+   return tFound
+end lkScrollerAt
+
+-- Where a target's scroll is at its end. The engine stops a field's before
+-- its room is used up: 13 to 18 points, as its lines are set (lkListLines)
+private function lkScrollEnd pTarget
+   if word 1 of pTarget is "field" then
+      return max(0, lkScrollRoom(pTarget) - 24)
+   end if
+   return lkScrollRoom(pTarget)
+end lkScrollEnd
+
+-- Whether a control is seen at pPoint: what is on a page that is scrolled
+-- can be above or below what the page shows
+private function lkIsUnder pPoint, pObj
+   repeat while word 1 of pObj is among the items of "field,group"
+      if not the visible of pObj or pPoint is not within the rect of pObj then
+         return false
+      end if
+      put the long owner of pObj into pObj
+   end repeat
+   return true
+end lkIsUnder
 
 -- Dragging a thumb
 on mouseDown pButton
@@ -1735,7 +1887,7 @@ function lkButton pName, pLeft, pTop, pHeight, pLabel, pIcon, pStyle, pAccent, p
    switch pStyle
       case "primary"
          put pAccent into tLook["bg0"]
-         put lkMix(pAccent, "255,255,255", 0.16) into tLook["bg1"]
+         put lkHover(pAccent) into tLook["bg1"]
          put "255,255,255" into tInk
          put tInk into tIconInk
          break

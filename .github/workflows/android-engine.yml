@@ -948,7 +948,9 @@ jobs:
           JNI_CHECK: ${{ inputs.jni_check }}
           APP_LANGUAGE: ${{ inputs.language }}
         run: |
-          flag=(--timeout 60)
+          # (A slow emulator takes ten times as long as a quick one: a test of
+          # 5 seconds took 53 on one and was stopped at 60 on the next)
+          flag=(--timeout 120)
           [ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)
           [ "$JNI_CHECK" = true ] && flag+=(--check-jni)
           [ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")

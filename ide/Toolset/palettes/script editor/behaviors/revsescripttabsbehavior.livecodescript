@@ -852,12 +852,16 @@ end menuPick
 on mouseDown pButtonNumber
    if the long id of the target is the long id of button "History" of me then
       updateHistoryMenu
+      -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+      oxtIDELookMenu the long id of button "History Menu" of me
       popup button "History Menu" of me
       exit mouseDown
    end if
    
    if the long id of the target is the long id of button "Active Tabs" of me then
       updateActiveTabsMenu
+      -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+      oxtIDELookMenu the long id of button "Active Tabs Menu" of me
       popup button "Active Tabs Menu" of me
       exit mouseDown
    end if
@@ -869,6 +873,8 @@ on mouseDown pButtonNumber
       repeat for each key tTabNumber in sTabMap
          if sTabButtonMap[tTabNumber] is the long id of tTarget then
             updateContextMenu tTabNumber
+            -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+            oxtIDELookMenu the long id of button "Tab Context Menu" of me
             popup button "Tab Context Menu" of me
             exit repeat
          end if

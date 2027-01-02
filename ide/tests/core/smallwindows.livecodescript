@@ -16,10 +16,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
--- OXT-Beyond: the IDE's small windows. Words were cut off in Rotate By, in
--- the Menu Builder's "Create a New Menu Bar" and in Plugin Settings, and in
+-- OXT-Beyond: the IDE's small windows. Words were cut off in Rotate By and
+-- in the Menu Builder's "Create a New Menu Bar", and in
 -- Ubuntu's font in Replicate and the icon chooser; buttons and menus were
--- lower than a Mac's, which were cut off; and the groups of three
+-- lower than a Mac's, which were cut off; and the groups of two
 -- windows had no frame on a Mac. The Tools palette's options cut "Vector
 -- Shapes" off, and the Quick Dictionary "Expression"; the words of Restore
 -- Development Tools touched the edges of their button. Three windows had no
@@ -28,13 +28,13 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- pictures could hardly be seen.
 
 -- Each window's file in Toolset/palettes, and its stack
-constant kWindows = "revrotate.livecode:revRotate,revmenumanager.rev:revMenuManager,revmenumanager.rev:revNewMenu,revmenumanager.rev:revMenuDialog,revplugineditor.rev:revPlugInEditor,revaddlibrarystack.livecode:revAddLibraryStack,revmessagewatcher.rev:revSuppressMessages,replicate.oxtstack:revReplicate,reviconchooser.rev:revIconChooser,tools/toolsPopupOptions.oxtstack:toolsPopupOptions,revrestore.livecode:revRestore,../../Plugins/Quick Dictionary.livecode:Quick Dictionary"
+constant kWindows = "revrotate.livecode:revRotate,revmenumanager.rev:revMenuManager,revmenumanager.rev:revNewMenu,revmenumanager.rev:revMenuDialog,revaddlibrarystack.livecode:revAddLibraryStack,replicate.oxtstack:revReplicate,reviconchooser.rev:revIconChooser,tools/toolsPopupOptions.oxtstack:toolsPopupOptions,revrestore.livecode:revRestore,../../Plugins/Quick Dictionary.livecode:Quick Dictionary"
 
 -- The windows that had no title
 constant kTitled = "tools/revBrushpopup.livecode:revBrushpopup,snippet viewer/revidesnippetviewer.livecode:revIDESnippetViewer,inspector/editors/com.livecode.pi.svgiconfilter.livecode:com.livecode.pi.svgiconfilter"
 
 -- The windows whose groups have the system's frame, and how many
-constant kFramed = "revRotate:1,revSuppressMessages:2,revMenuManager:3"
+constant kFramed = "revRotate:1,revMenuManager:3"
 
 local sWords, sMac, sLoaded
 

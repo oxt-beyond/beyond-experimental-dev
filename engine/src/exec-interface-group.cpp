@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 OXTPropertyInfo OXTGroup::kProperties[] =
 {
 	DEFINE_RW_OBJ_PROPERTY(P_CANT_DELETE, Bool, OXTGroup, CantDelete)
+	DEFINE_RW_OBJ_PROPERTY(P_MENU_USES_HILITE_COLOR, Bool, OXTObject, MenuUsesHiliteColor)
 	DEFINE_RW_OBJ_PROPERTY(P_DONT_SEARCH, Bool, OXTGroup, DontSearch)
 	DEFINE_RW_OBJ_PROPERTY(P_SHOW_PICT, Bool, OXTGroup, ShowPict)
 	DEFINE_RW_OBJ_PART_PROPERTY(P_RADIO_BEHAVIOR, Bool, OXTGroup, RadioBehavior)
