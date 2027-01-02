@@ -537,7 +537,7 @@ class Compare(unittest.TestCase):
             **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
         made = 'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V'
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E4_CLASSES], dict(
-            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
+            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES, **aj.LOCAL_NETWORK_WORDS,
             **{made: 'it has a FrameLayout, as m_view_layout'}))
         java = os.path.join(REPO, 'engine', 'src', 'java', 'com', 'runrev', 'android')
         with open(os.path.join(java, 'nativecontrol', 'BrowserControl.java')) as f:

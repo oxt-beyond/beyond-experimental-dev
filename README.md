@@ -3485,7 +3485,7 @@ rc.6.17. Here is each change, listed as the bug it squashes:
 - **Notifications that never showed on Android 12 and newer.**
   mobileCreateLocalNotification schedules the notification and answers
   its id there, where it answered nothing. A new "Post Notifications"
-  box among the Application Permissions makes the app ask the user, the
+  box among the Permissions makes the app ask the user, the
   first time it schedules one, so that Android 13 and newer show it
   (#393, #394).
 - **Pictures that wouldn't save on Android 10 and newer.**
