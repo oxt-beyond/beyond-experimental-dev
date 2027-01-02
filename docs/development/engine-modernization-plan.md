@@ -344,7 +344,7 @@ port on macOS and Linux and in the number of a handle on Windows; and a listener
 secures no connection on Windows.
 
 **The server engine** has sockets again
-([#109](https://github.com/oxt-beyond/beyond-experimental-dev/pull/109) of the
+([#111](https://github.com/oxt-beyond/beyond-experimental-dev/pull/111) of the
 development repository). LiveCode 8 took away what watches them in every engine without
 a screen: a script's connection was there, but each `write to socket` and `read from
 socket` ended with "timeout", and no message came. On Linux, a script without an input,
