@@ -1244,12 +1244,13 @@ on tour_more_standalone_inclusion
 end tour_more_standalone_inclusion
 
 -- the window a built application shows for a script error: the builder
--- puts a copy of the settings' substack into the application
+-- puts a copy of this stack into the application, once its controls are made
 on tour_more_standalone_error
    local tName, tError
    moreStandaloneSettings
    put "copy of revErrorReport" into tName
    try
+      dispatch "oxtBuildErrorReport" to stack "revErrorReport"
       lock messages
       clone invisible stack "revErrorReport"
       set the name of it to tName

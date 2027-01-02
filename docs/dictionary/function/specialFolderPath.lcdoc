@@ -194,9 +194,9 @@ The following <folderIdentifier> values are supported:
 * "external temporary": same as "external cache"
 
 >*Note:* If using any external <folderIdentifier> values, ensure you 
-> have the 'Write External Storage' permission checked in the
-> application standalone settings. Android 13 and newer no longer grant
-> that permission; for an application that has it checked it counts as
+> have the 'External storage' permission turned on in the
+> standalone application settings. Android 13 and newer no longer grant
+> that permission; for an application that has it turned on it counts as
 > granted there, so the external folders are found (OXT-Beyond
 > 0.2.7-rc.6.18 and later).
 

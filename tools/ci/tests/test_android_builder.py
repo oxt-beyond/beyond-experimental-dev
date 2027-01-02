@@ -65,7 +65,7 @@ import unittest
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 BUILDER = ('ide-support', 'revsaveasandroidstandalone.livecodescript')
 DEPLOY = ('ide-support', 'revdeploylibraryandroid.livecodescript')
-CARD = ('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsandroidbehavior.livecodescript')
+CARD = ('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsrows.livecodescript')
 
 
 def read(parts):
@@ -234,12 +234,11 @@ class Compatibility(unittest.TestCase):
             self.assertNotIn('throw', body)
             self.assertNotRegex(body, r'put .* into (?:p|x)[A-Z]', name + ' changes nothing it is given')
 
-    def test_card_ticks_arm64_with_armv7_only_when_nothing_is_saved(self):
-        card = code(read(CARD))
-        m = re.search(r'if not tEnabled and tSettings\["android"\] is true then(.*?)end if', card, re.S)
-        self.assertTrue(m)
-        self.assertIn('put true into tSettings["Android,armv7"]', m.group(1))
-        self.assertIn('put true into tSettings["Android,arm64"]', m.group(1))
+    def test_the_settings_show_what_an_old_stack_is_built_for(self):
+        # a stack set up for Android with no architecture saved is built for
+        # armv7 alone (above), and Standalone Settings says so
+        kinds = handler(code(read(CARD)), 'saAndroidKinds')
+        self.assertRegex(kinds, r'if tKinds is empty and sSaNow\["Android"\] is true then\s+return "armv7"\s+end if')
 
     def test_target_and_minimum_apis_unchanged(self):
         deploy = code(read(DEPLOY))
@@ -612,296 +611,22 @@ class AppBundle(unittest.TestCase):
                                                     r'end if\s+return "file:///" & pPath')
 
 
-PATCHES = ('tools', 'oxt', 'ide-stack-patches')
-SCRIPTS = ('stack-scripts', 'ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettings.8.rev.bst',
-           'scripts')
 TOUR = ('tools', 'ci', 'ui-tour.livecodescript')
 
 
-def patch_lines(name):
-    """A patch file's lines, without its comments"""
-    return [line for line in read(PATCHES + (name,)).split('\n') if line and not line.startswith('#')]
-
-
-def targets_group_rects():
-    """The build targets' group's rectangle in the stack file and as the
-    patches leave it ([left, top, right, bottom] each): one patch declares
-    it, android-card-targets-group.txt, as the patch tool takes a patch of a
-    property as applied only at its from: or to: value"""
-    declaring = []
-    for name in sorted(os.listdir(os.path.join(REPO, *PATCHES))):
-        if not name.endswith('.txt'):
-            continue
-        lines = patch_lines(name)
-        if 'object: group "Android Targets" of card "Android"' in lines and 'property: rect' in lines:
-            declaring.append(name)
-    if declaring != ['android-card-targets-group.txt']:
-        raise AssertionError('the targets group\'s rect is declared by %s' % declaring)
-    lines = patch_lines('android-card-targets-group.txt')
-    at = lines.index('property: rect')
-    return ([int(x) for x in lines[at + 1][len('from:'):].split(',')],
-            [int(x) for x in lines[at + 2][len('to:'):].split(',')])
-
-
-class AppBundleBox(unittest.TestCase):
-    """The Android card's "App Bundle" box, made by the IDE stack patches
-    android-card-app-bundle-*.txt (a copy of "Android x86_64" at the end of
-    the build targets' row, and the row's script storing it; the row grown
-    to hold it, which android-card-targets-group.txt declares) and shown by the
-    card's behaviour. Its setting must be the
-    one the builder reads, a click on it must not be taken for an
-    architecture, and a stack that never ticks it must build as before. The
-    UI tour clicks it in the IDE (tourAndroidAppBundle); the patch tool
-    checks the stack (tools/oxt/ide-stack-patch.sh --check)."""
-
-    def test_the_box_is_a_copy_of_a_box_without_a_script(self):
-        lines = patch_lines('android-card-app-bundle-1.txt')
-        self.assertIn('object: button "Android x86_64" of group "Android Targets" of card "Android"', lines)
-        self.assertIn('clone: App Bundle', lines)
-        self.assertEqual(lines[lines.index('property: label') + 1], 'to: App Bundle')
-        self.assertIn('.aab', lines[lines.index('property: toolTip') + 1])
-        # its source's script is empty, so a click goes to the row's group
-        # as the architectures' do, and the copy (whose script the patch
-        # tool holds to its source's) has none either
-        source = read(SCRIPTS + ('stack_revStandaloneSettings_button_id_31520.livecodescript',))
-        self.assertIn('> button "Android x86_64" (id 31520)', source)
-        self.assertEqual(code(source).split('script "', 1)[1].split('\n', 1)[1].strip(), '')
-        names = [n for n in os.listdir(os.path.join(REPO, *SCRIPTS))
-                 if '> button "App Bundle" (id ' in read(SCRIPTS + (n,))]
-        self.assertEqual(len(names), 1, names)
-        self.assertEqual(code(read(SCRIPTS + (names[0],))).split('\n', 1)[1].strip(), '')
-
-    def test_the_box_is_right_of_x86_64_inside_the_row(self):
-        box = [int(x) for x in patch_lines('android-card-app-bundle-1.txt')[-1][3:].split(',')]
-        before, after = targets_group_rects()
-        # x86_64 ends at 625 (the stack's dump); the box after it on its row
-        self.assertEqual(before, [111, 70, 629, 99])
-        self.assertGreater(box[0], 625)
-        self.assertEqual((box[1], box[3]), (75, 95))
-        # the row grows to the right by the engine's margins of 4, and
-        # stays inside the window (754 wide)
-        self.assertEqual(after[:3], before[:2] + [box[2] + 4])
-        self.assertLessEqual(after[2], 754)
-
-    def test_a_click_stores_the_setting_the_builder_reads(self):
-        lines = patch_lines('android-card-app-bundle-2.txt')
-        self.assertIn('object: group "Android Targets" of card "Android"', lines)
-        new = '\n'.join(line[1:-1] for line in lines[lines.index('with:') + 1:])
-        box = new.index('if tTarget is "App Bundle" then')
-        self.assertIn('storeSetting "app bundle", the hilite of the target', new)
-        self.assertLess(box, new.index('exit mouseUp'))
-        # before the architectures' line, which would take "Bundle" for one
-        self.assertLess(new.index('exit mouseUp'), new.index('updateAndroidArch word 2 of tTarget'))
-        # the card stores a setting under "android," and its name, and the
-        # builder makes a bundle when that one is true
-        self.assertIn('setSetting "android," & pName, pValue', handler(code(read(CARD)), 'storeSetting'))
-        self.assertIn('pSettings["android,app bundle"] is true', code(read(BUILDER)))
-        # the row's script in the stack is the patched one
-        row = read(SCRIPTS + ('stack_revStandaloneSettings_group_id_31523.livecodescript',))
-        self.assertIn(new, row)
-
-    def test_the_card_shows_the_setting_and_enables_the_box_with_android(self):
-        card = code(read(CARD))
-        settings = handler(card, 'updateSettings')
-        self.assertRegex(settings, r'set the hilited of button "App Bundle" of group "Android targets" of me to\s+'
-                                   r'\(tSettings\["android,app bundle"\] is true\)')
-        state = handler(card, 'updateAndroidSettingState')
-        self.assertIn('set the enabled of button "App Bundle" of group "Android targets" of me to tEnabled', state)
-        self.assertLess(state.index('put true into tEnabled'), state.index('"App Bundle"'))
-        # an IDE whose stack has no such box opens the card as before
-        for body in (settings, state):
-            self.assertIn('if there is a button "App Bundle" of group "Android targets" of me then', body)
-
-    def test_the_tour_clicks_it(self):
-        tour = read(TOUR)
-        step = handler(tour, 'tour_standalone_settings')
-        self.assertRegex(step, r'if tCard is "Android" then\s+put tourAndroidAppBundle\(tStack\) after tFails')
-        self.assertIn('throw "the Android card is not shown, so its App Bundle, engine, edge to edge and large screens boxes were not '
-                      'checked"', step)
-        check = handler(tour, 'tourAndroidAppBundle')
-        for part in ('dispatch "mouseUp" to tBox with 1', 'dispatch "updateSettings" to tCard',
-                     'the cRevStandaloneSettings["android,app bundle"] of stack kSample is not true',
-                     'the cRevStandaloneSettings["android,app bundle"] of stack kSample is not false',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas',
-                     'the enabled of tBox is not the enabled of group "Android Settings" of tCard'):
-            self.assertIn(part, check)
-
-
-class EngineBox(unittest.TestCase):
-    """The Android card's "OXT-Beyond engine" box ("OXT-Beyond engine
-    (preview)" until 0.2.8), made by the IDE
-    stack patches android-card-engine-*.txt (a copy of "Android x86_64" in
-    the build targets' group, put in the right-hand column's free row under
-    the device table; the group grown to hold it; the group's script
-    storing it) and shown by the card's behaviour. Ticked, the stack's
-    "android,engine" setting is beyond, with which the builder takes
-    OXT-Beyond's own engine; unticked it is empty, LiveCode 9.6.3's, as
-    for a stack that never had the box. The UI tour clicks it in the IDE
-    and checks that the group, grown over the card, takes no click from
-    the controls under it (tourAndroidEngine); the patch tool checks the
-    stack (tools/oxt/ide-stack-patch.sh --check)."""
-
-    def box(self):
-        lines = patch_lines('android-card-engine-1.txt')
-        return [int(x) for x in lines[lines.index('property: rect') + 1][len('to:'):].split(',')]
-
-    def test_the_box_is_a_copy_of_a_box_without_a_script(self):
-        lines = patch_lines('android-card-engine-1.txt')
-        self.assertIn('object: button "Android x86_64" of group "Android Targets" of card "Android"', lines)
-        self.assertIn('clone: Beyond Engine', lines)
-        self.assertEqual(lines[lines.index('property: label') + 1], 'to: OXT-Beyond engine')
-        tip = lines[lines.index('property: toolTip') + 1]
-        self.assertIn("OXT-Beyond's own Android engine", tip)
-        self.assertIn("LiveCode 9.6.3's", tip)
-        # a unique id of its own, as the IDE gives a new object
-        ids = {}
-        for name in os.listdir(os.path.join(REPO, *PATCHES)):
-            if name.endswith('.txt'):
-                for line in patch_lines(name):
-                    if line.startswith('unique-id:'):
-                        ids.setdefault(line, []).append(name)
-        unique = [line for line in patch_lines('android-card-engine-1.txt') if line.startswith('unique-id:')]
-        self.assertEqual(len(unique), 1)
-        self.assertRegex(unique[0], r'^unique-id: \d{13}$')
-        self.assertEqual(ids[unique[0]], ['android-card-engine-1.txt'])
-        # its source's script is empty, so a click goes to the targets
-        # group's script, and the copy (whose script the patch tool holds
-        # to its source's) has none either
-        names = [n for n in os.listdir(os.path.join(REPO, *SCRIPTS))
-                 if '> button "Beyond Engine" (id ' in read(SCRIPTS + (n,))]
-        self.assertEqual(len(names), 1, names)
-        self.assertIn('> group "Android Targets" (id 31523) > button "Beyond Engine"', read(SCRIPTS + (names[0],)))
-        self.assertEqual(code(read(SCRIPTS + (names[0],))).split('\n', 1)[1].strip(), '')
-
-    def test_the_box_is_in_the_free_row_of_the_right_column(self):
-        left, top, right, bottom = self.box()
-        # the stack's dump: the device table's last row (Multitouch
-        # Jazzhand) ends at 490, the permissions' boxes start at 418 and
-        # the "Application Permissions" group, whose title is its first
-        # line, at 516 (android-card-post-notifications-2.txt's from:)
-        self.assertGreaterEqual(top, 490)
-        self.assertEqual(left, 418)
-        grown = patch_lines('android-card-post-notifications-2.txt')
-        at = grown.index('object: group "Application Permissions" of group "Android Settings" of card "Android"')
-        permissions = [int(x) for x in grown[at + 2][len('from:'):].split(',')]
-        self.assertEqual(permissions[1], 516)
-        self.assertLessEqual(bottom, permissions[1])
-        # as tall as the other boxes of the card (20), and inside the
-        # permissions' column and the window (754 wide); 240 wide for its
-        # words, which need 190 to 211 in Linux's fonts
-        self.assertEqual(bottom - top, 20)
-        self.assertLessEqual(right, permissions[2])
-        self.assertGreaterEqual(right - left, 230)
-
-    def test_the_group_grows_to_hold_the_boxes(self):
-        before, after = targets_group_rects()
-        bundle = [int(x) for x in patch_lines('android-card-app-bundle-1.txt')[-1][3:].split(',')]
-        box = self.box()
-        edge = EdgeToEdgeBox.box()
-        # as the engine makes it: margins of 4 past the boxes (the App
-        # Bundle's right, the lowest box's bottom: the Edge to edge box's),
-        # nothing else
-        self.assertEqual(before, [111, 70, 629, 99])
-        self.assertGreater(edge[3], box[3])
-        self.assertEqual(after, [before[0], before[1], bundle[2] + 4, edge[3] + 4])
-        self.assertLessEqual(after[2], 754)
-        # the patch files around it in their order: the copies first, so
-        # that the group has grown when its rect is declared; and the copies
-        # in the order they were made, so that each gets the id it has
-        names = sorted(n for n in os.listdir(os.path.join(REPO, *PATCHES)) if n.startswith('android-card-'))
-        for copy in ('android-card-app-bundle-1.txt', 'android-card-engine-1.txt', 'android-card-status-bar-edge-1.txt'):
-            self.assertLess(names.index(copy), names.index('android-card-targets-group.txt'))
-        self.assertLess(names.index('android-card-app-bundle-1.txt'), names.index('android-card-engine-1.txt'))
-        self.assertLess(names.index('android-card-engine-1.txt'), names.index('android-card-status-bar-edge-1.txt'))
-        self.assertEqual(names[-1], 'android-card-targets-group.txt')
-        self.assertNotIn('android-card-app-bundle-3.txt', names)
-        self.assertNotIn('android-card-engine-3.txt', names)
-
-    def test_a_click_stores_the_setting_the_builder_reads(self):
-        lines = patch_lines('android-card-engine-2.txt')
-        self.assertIn('object: group "Android Targets" of card "Android"', lines)
-        old = '\n'.join(line[1:-1] for line in lines[lines.index('replace:') + 1:lines.index('with:')])
-        new = '\n'.join(line[1:-1] for line in lines[lines.index('with:') + 1:])
-        self.assertEqual(old, 'on mouseUp\n   if word 1 of the target is not "button" then')
-        self.assertTrue(new.startswith('on mouseUp\n'))
-        self.assertTrue(new.endswith('\n   if word 1 of the target is not "button" then'))
-        # the text it replaces is not in what replaces it, so that a second
-        # run finds the patch applied
-        self.assertNotIn(old, new)
-        self.assertRegex(code(new), r'if word 1 of the target is "button" and the short name of the target is '
-                                    r'"Beyond Engine" then\s+if the hilite of the target then\s+'
-                                    r'storeSetting "engine", "beyond"\s+else\s+storeSetting "engine", empty\s+'
-                                    r'end if\s+exit mouseUp\s+end if')
-        # the row's script in the stack is patched by both, the box's
-        # branch before the architectures' line, which would take its
-        # second word ("Engine") for one, and before "App Bundle"'s
-        row = read(SCRIPTS + ('stack_revStandaloneSettings_group_id_31523.livecodescript',))
-        self.assertIn(new, row)
-        bundle = patch_lines('android-card-app-bundle-2.txt')
-        self.assertIn('\n'.join(line[1:-1] for line in bundle[bundle.index('with:') + 1:]), row)
-        body = code(row)
-        self.assertLess(body.index('"Beyond Engine"'), body.index('if tTarget is "App Bundle" then'))
-        self.assertLess(body.index('"Beyond Engine"'), body.index('updateAndroidArch word 2 of tTarget'))
-        # the card stores a setting under "android," and its name; the
-        # builder takes OXT-Beyond's engine for beyond and 9.6.3's for empty
-        self.assertIn('setSetting "android," & pName, pValue', handler(code(read(CARD)), 'storeSetting'))
-        choose = handler(code(read(BUILDER)), 'androidRuntimeFolder')
-        self.assertRegex(choose, r'case empty\s+case "9.6.3"\s+return tRuntime')
-        self.assertRegex(choose, r'case "beyond"\s+if there is not a folder \(tRuntime & slash & "Beyond"\) then')
-
-    def test_the_card_shows_the_setting_and_enables_the_box_with_android(self):
-        card = code(read(CARD))
-        settings = handler(card, 'updateSettings')
-        self.assertRegex(settings, r'set the hilited of button "Beyond Engine" of group "Android targets" of me to\s+'
-                                   r'\(tSettings\["android,engine"\] is "beyond"\)')
-        state = handler(card, 'updateAndroidSettingState')
-        self.assertIn('set the enabled of button "Beyond Engine" of group "Android targets" of me to tEnabled', state)
-        self.assertLess(state.index('put true into tEnabled'), state.index('"Beyond Engine"'))
-        # an IDE whose stack has no such box opens the card as before
-        for body in (settings, state):
-            self.assertIn('if there is a button "Beyond Engine" of group "Android targets" of me then', body)
-
-    def test_the_tour_clicks_it(self):
-        tour = read(TOUR)
-        step = handler(tour, 'tour_standalone_settings')
-        self.assertRegex(step, r'if tCard is "Android" then\s+put tourAndroidAppBundle\(tStack\) after tFails\s+'
-                               r'put tourAndroidEngine\(tStack\) after tFails')
-        self.assertIn('throw "the Android card is not shown, so its App Bundle, engine, edge to edge and large screens boxes were not '
-                      'checked"', step)
-        check = handler(tour, 'tourAndroidEngine')
-        for part in ('dispatch "mouseUp" to tBox with 1', 'dispatch "updateSettings" to tCard',
-                     'set the cRevStandaloneSettings["android,engine"] of stack kSample to "beyond"',
-                     'set the cRevStandaloneSettings["android,engine"] of stack kSample to "9.6.3"',
-                     'set the cRevStandaloneSettings["android,engine"] of stack kSample to empty',
-                     'the cRevStandaloneSettings["android,engine"] of stack kSample is not "beyond"',
-                     'the cRevStandaloneSettings["android,engine"] of stack kSample is not empty',
-                     'the cRevStandaloneSettings["android,app bundle"] of stack kSample is not tWas["android,app bundle"]',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas',
-                     'the enabled of tBox is not the enabled of tSettings',
-                     'put controlAtLoc(the loc of button tRow of tSettings) into tHit',
-                     'set the enabled of tBox to tBoxEnabledWas',
-                     'set the enabled of tSettings to tEnabledWas'):
-            self.assertIn(part, check)
-        # the clicks are looked at with the box enabled, as for a stack
-        # built for Android (a disabled control takes none)
-        self.assertLess(check.index('set the enabled of tBox to true'), check.index('controlAtLoc('))
-
-
 class FirstTargetEngine(unittest.TestCase):
-    """The engine a stack has once the Android card ticks its first
-    architecture: OXT-Beyond's own for a stack set up for Android now, when
-    the runtimes carry it, and the box ticked to show it; every stack set up
-    for Android before, or that names an engine, keeps what it has, so it is
-    built as before (androidEngineOnFirstTarget in the builder, from the
-    settings as they were before the tick; updateAndroidArch on the card).
-    The Android check's units run the handler (unitFirstTargetEngine), and
-    the UI tour ticks a first architecture in the IDE for a new stack, one
-    set up before and one that names 9.6.3
-    (tourAndroidFirstTargetEngine)."""
+    """The engine a stack has once Standalone Settings turns its first
+    architecture on: OXT-Beyond's own for a stack set up for Android now, when
+    the runtimes carry it; every stack set up for Android before, or that
+    names an engine, keeps what it has, so it is built as before
+    (androidEngineOnFirstTarget in the builder, from the settings as they
+    were before; saSetAndroidKind in the settings). The Android check's units
+    run the handler (unitFirstTargetEngine), and the tests of the window turn
+    a first architecture on in the IDE (ide/tests/standalonesettings)."""
 
     def setUp(self):
         self.builder = handler(code(read(BUILDER)), 'androidEngineOnFirstTarget')
-        self.card = handler(code(read(CARD)), 'updateAndroidArch')
+        self.card = handler(code(read(CARD)), 'saSetAndroidKind')
 
     def test_a_stack_set_up_before_keeps_its_engine(self):
         # an engine named, or the "android" setting (on or off), or any
@@ -931,31 +656,17 @@ class FirstTargetEngine(unittest.TestCase):
         self.assertIn('put revMobileRuntimeFolder(pTarget) into tRuntime', choose)
         self.assertEqual(self.builder.count('return "beyond"'), 1)
 
-    def test_the_card_asks_before_it_saves_the_tick(self):
-        # from the settings before the architecture is saved, only for a
-        # tick, and with the builder's answer only when it can be had
-        self.assertRegex(self.card, r'put getSettings\(\) into tSettingsA\s+'
-                                    r'put tSettingsA\["android,engine"\] into tEngine\s+'
-                                    r'if pBuild is true then\s+try\s+'
-                                    r'put androidEngineOnFirstTarget\(tSettingsA\) into tEngine\s+'
-                                    r'catch tError\s+put tSettingsA\["android,engine"\] into tEngine\s+end try\s+end if\s+'
-                                    r'if tEngine is not tSettingsA\["android,engine"\] then\s+'
-                                    r'put tEngine into tSettingsA\["android,engine"\]\s+end if\s+'
-                                    r'put pBuild into tSettingsA\["Android",pArch\]')
-        self.assertIn('local tSettingsA, tEngine, tError', self.card)
-        # the box shows it once the settings are saved
-        saved = self.card.index('setSettings tSettingsA')
-        shown = self.card.index('set the hilited of button "Beyond Engine" of group "Android targets" of me to')
-        self.assertLess(saved, shown)
-        self.assertRegex(self.card[saved:], r'if there is a button "Beyond Engine" of group "Android targets" of me then\s+'
-                                            r'set the hilited of button "Beyond Engine" of group "Android targets" of me to\s+'
-                                            r'\(tSettingsA\["android,engine"\] is "beyond"\)\s+end if')
-        # the card's first pick for a stack with Android on and no
-        # architecture (initialize) saves architectures, not an engine
-        self.assertNotIn('android,engine', handler(code(read(CARD)), 'initialize'))
-        # the builder is in the IDE's back scripts, so the card reaches it
-        home = read(('ide', 'Toolset', 'home.livecodescript'))
-        self.assertIn('put return & "revsaveasandroidstandalone" after tBackList', home)
+    def test_the_settings_ask_before_they_keep_it(self):
+        # from the settings before the architecture is kept, only for the
+        # first one that is turned on, and with the builder's answer only when
+        # it can be had
+        self.assertRegex(self.card, r'put saAndroidKinds\(\) into tKinds\s+if pOn and tKinds is empty then\s+try\s+'
+                                    r'dispatch function "androidEngineOnFirstTarget" to stack '
+                                    r'"revSaveAsAndroidStandalone" with sSaHas\s+'
+                                    r'if it is "handled" then\s+put the result into tEngine\s+'
+                                    r'if tEngine is not empty then\s+put tEngine into tChanges\["android,engine"\]\s+'
+                                    r'end if\s+end if\s+catch tError\s+end try\s+end if')
+        self.assertLess(self.card.index('androidEngineOnFirstTarget'), self.card.index('saKeep tChanges'))
 
     def test_the_units_run_it(self):
         units = read(UNITS)
@@ -973,262 +684,62 @@ class FirstTargetEngine(unittest.TestCase):
         self.assertRegex(unit, r'if tMade then\s+removeTree tBeyond\s+end if\s+end unitFirstTargetEngine')
         self.assertEqual(unit.count('removeTree'), 1)
 
-    def test_the_tour_ticks_a_first_architecture(self):
-        tour = read(TOUR)
-        engine = handler(tour, 'tourAndroidEngine')
-        self.assertRegex(engine, r'put tourAndroidFirstTargetEngine\(tCard, tTargets, tBox, tWas\) after tFails\s+'
-                                 r'return tFails\s+end tourAndroidEngine')
-        check = handler(tour, 'tourAndroidFirstTargetEngine')
-        self.assertIn('repeat for each item tCase in "new,set up before,names 9.6.3"', check)
-        self.assertIn('put there is a folder (tRuntime & "/Beyond") into tBeyond', check)
-        for part in ('put false into tSettings["Android,armv7"]',
-                     'put "9.6.3" into tSettings["android,engine"]',
-                     'dispatch "mouseUp" to button "Android arm64" of pTargets with 1',
-                     'if the hilited of pBox is not (tWant is "beyond") then',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to pWas',
-                     'dispatch "updateAndroidSettingState" to pCard'):
-            self.assertIn(part, check)
-        # each case starts from the sample without any Android setting
-        self.assertRegex(check, r'if tKey is "android" or tKey begins with "android," then\s+'
-                                r'delete variable tSettings\[tKey\]')
 
+class AndroidRows(unittest.TestCase):
+    """What the Android page of Standalone Settings stores is what the
+    builder reads: the name of each setting (tests/standalonesettings in
+    ide/tests changes each and reads it back; the UI tour clicks some)."""
 
-class EdgeToEdgeBox(unittest.TestCase):
-    """The Android card's "Edge to edge" box, made by the IDE stack patches
-    android-card-status-bar-edge-*.txt (a copy of "Android x86_64" in the
-    build targets' group, put at the end of the User Interface Options'
-    Status Bar row; the group grown to hold it, which
-    android-card-targets-group.txt declares; the group's script storing it)
-    and shown by the card's behaviour. Ticked, the stack's "android,edge to
-    edge" setting is true, with which the builder asks the Java layer to
-    draw the app edge to edge (EdgeToEdge above); unticked it is false, and
-    a stack that never had the box is laid out as before. The UI tour clicks
-    it in the IDE (tourAndroidEdgeToEdge, and tourAndroidEngine for the
-    clicks of what the grown group covers); the patch tool checks the stack
-    (tools/oxt/ide-stack-patch.sh --check)."""
+    def setUp(self):
+        self.rows = code(read(CARD))
+        self.builder = code(read(BUILDER))
 
-    @staticmethod
-    def box():
-        lines = patch_lines('android-card-status-bar-edge-1.txt')
-        return [int(x) for x in lines[lines.index('property: rect') + 1][len('to:'):].split(',')]
+    def row(self, kind, setting):
+        self.assertEqual(len(re.findall(r'saRow "android_\w+", "%s", "%s", ' % (kind, re.escape(setting)), self.rows)), 1,
+                         setting)
 
-    def test_the_box_is_a_copy_of_a_box_without_a_script(self):
-        lines = patch_lines('android-card-status-bar-edge-1.txt')
-        self.assertIn('object: button "Android x86_64" of group "Android Targets" of card "Android"', lines)
-        self.assertIn('clone: Edge To Edge', lines)
-        self.assertEqual(lines[lines.index('property: label') + 1], 'to: Edge to edge')
-        tip = lines[lines.index('property: toolTip') + 1]
-        for words in ('Android 11 and newer', 'status and navigation bars', 'effective working screenRect'):
-            self.assertIn(words, tip)
-        # a unique id of its own, as the IDE gives a new object
-        ids = {}
-        for name in os.listdir(os.path.join(REPO, *PATCHES)):
-            if name.endswith('.txt'):
-                for line in patch_lines(name):
-                    if line.startswith('unique-id:'):
-                        ids.setdefault(line, []).append(name)
-        unique = [line for line in lines if line.startswith('unique-id:')]
-        self.assertEqual(len(unique), 1)
-        self.assertRegex(unique[0], r'^unique-id: \d{13}$')
-        self.assertEqual(ids[unique[0]], ['android-card-status-bar-edge-1.txt'])
-        # its source's script is empty, so a click goes to the targets
-        # group's script, and the copy has none either
-        names = [n for n in os.listdir(os.path.join(REPO, *SCRIPTS))
-                 if '> button "Edge To Edge" (id ' in read(SCRIPTS + (n,))]
-        self.assertEqual(len(names), 1, names)
-        self.assertIn('> group "Android Targets" (id 31523) > button "Edge To Edge"', read(SCRIPTS + (names[0],)))
-        self.assertEqual(code(read(SCRIPTS + (names[0],))).split('\n', 1)[1].strip(), '')
+    def test_the_app_bundle(self):
+        self.row('switch', 'android,app bundle')
+        self.assertIn('pSettings["android,app bundle"] is true', self.builder)
 
-    def test_the_box_is_at_the_end_of_the_status_bar_row(self):
-        left, top, right, bottom = self.box()
-        # the stack's dump, as standalone-settings-fit-linux.txt leaves the
-        # row: the Status Bar group ends at 270, its radio buttons run from
-        # 561 to 584; the box comes after them, in their middle
-        fit = patch_lines('standalone-settings-fit-linux.txt')
-        at = fit.index('object: group id 2246 of card "Android"')
-        status = [int(x) for x in fit[at + 3][len('to:'):].split(',')]
-        at = fit.index('object: button id 2248 of card "Android"')
-        hidden = [int(x) for x in fit[at + 3][len('to:'):].split(',')]
-        self.assertEqual((status[2], hidden[1], hidden[3]), (270, 561, 584))
-        self.assertGreater(left, status[2])
-        self.assertLessEqual(hidden[1], (top + bottom) / 2)
-        self.assertLessEqual((top + bottom) / 2, hidden[3])
-        # as tall as the other boxes of the card (20), 120 wide for its
-        # words (they need 105 in Linux's DejaVu Sans, the UI tour's
-        # tourButtonsWhole), before the "Application Permissions" group
-        # (398, android-card-post-notifications-2.txt's from:), whose
-        # boxes start at 418, and inside the window (754 wide)
-        self.assertEqual(bottom - top, 20)
-        self.assertEqual(right - left, 120)
-        grown = patch_lines('android-card-post-notifications-2.txt')
-        at = grown.index('object: group "Application Permissions" of group "Android Settings" of card "Android"')
-        permissions = [int(x) for x in grown[at + 2][len('from:'):].split(',')]
-        self.assertEqual(permissions[0], 398)
-        self.assertLess(right, permissions[0])
+    def test_the_engine(self):
+        self.row('switch', 'android,engine')
+        self.assertRegex(self.rows, r'saKeepOne "android,engine", "beyond"\s+else\s+saKeepOne "android,engine", empty')
+        self.assertIn('return sSaNow["android,engine"] is "beyond"', self.rows)
+        choose = handler(self.builder, 'androidRuntimeFolder')
+        self.assertRegex(choose, r'case empty\s+case "9.6.3"\s+return tRuntime')
+        self.assertRegex(choose, r'case "beyond"\s+if there is not a folder \(tRuntime & slash & "Beyond"\) then')
 
-    def test_a_click_stores_the_setting_the_builder_reads(self):
-        lines = patch_lines('android-card-status-bar-edge-2.txt')
-        self.assertIn('object: group "Android Targets" of card "Android"', lines)
-        old = '\n'.join(line[1:-1] for line in lines[lines.index('replace:') + 1:lines.index('with:')])
-        new = '\n'.join(line[1:-1] for line in lines[lines.index('with:') + 1:])
-        self.assertEqual(old, '   \n   local tTarget')
-        self.assertTrue(new.endswith('\n   local tTarget'))
-        # the text it replaces is not in what replaces it, so that a second
-        # run finds the patch applied
-        self.assertNotIn(old, new)
-        self.assertRegex(code(new), r'if the short name of the target is "Edge To Edge" then\s+'
-                                    r'storeSetting "edge to edge", the hilite of the target\s+exit mouseUp\s+end if')
-        # the row's script in the stack is patched by all three, the box's
-        # branch after the engine box's and the check that the target is a
-        # button, before the architectures' line, which would take its
-        # second word ("To") for one, and before "App Bundle"'s
-        row = read(SCRIPTS + ('stack_revStandaloneSettings_group_id_31523.livecodescript',))
-        self.assertIn(new, row)
-        for name in ('android-card-engine-2.txt', 'android-card-app-bundle-2.txt'):
-            other = patch_lines(name)
-            self.assertIn('\n'.join(line[1:-1] for line in other[other.index('with:') + 1:]), row)
-        body = code(row)
-        self.assertLess(body.index('"Beyond Engine"'), body.index('"Edge To Edge"'))
-        self.assertLess(body.index('if word 1 of the target is not "button" then'), body.index('"Edge To Edge"'))
-        self.assertLess(body.index('"Edge To Edge"'), body.index('if tTarget is "App Bundle" then'))
-        self.assertLess(body.index('"Edge To Edge"'), body.index('updateAndroidArch word 2 of tTarget'))
-        # the card stores a setting under "android," and its name; the
-        # builder asks the Java layer for edge to edge when it is true
-        self.assertIn('setSetting "android," & pName, pValue', handler(code(read(CARD)), 'storeSetting'))
+    def test_edge_to_edge(self):
+        self.row('switch', 'android,edge to edge')
         self.assertIn('if pSettings["android,edge to edge"] is not true then',
-                      handler(code(read(BUILDER)), 'androidAskForEdgeToEdge'))
+                      handler(self.builder, 'androidAskForEdgeToEdge'))
 
-    def test_the_card_shows_the_setting_and_enables_the_box_with_android(self):
-        card = code(read(CARD))
-        settings = handler(card, 'updateSettings')
-        self.assertRegex(settings, r'set the hilited of button "Edge To Edge" of group "Android targets" of me to\s+'
-                                   r'\(tSettings\["android,edge to edge"\] is true\)')
-        state = handler(card, 'updateAndroidSettingState')
-        self.assertIn('set the enabled of button "Edge To Edge" of group "Android targets" of me to tEnabled', state)
-        self.assertLess(state.index('put true into tEnabled'), state.index('"Edge To Edge"'))
-        # an IDE whose stack has no such box opens the card as before
-        for body in (settings, state):
-            self.assertIn('if there is a button "Edge To Edge" of group "Android targets" of me then', body)
+    def test_large_screens(self):
+        self.row('switch', 'android,fill large screens')
+        self.assertIn('pSettings["android,fill large screens"] is true',
+                      handler(self.builder, 'androidKeepLargeScreenLayout'))
 
-    def test_the_tour_clicks_it(self):
+    def test_the_target(self):
+        self.row('menu', 'android,target sdk')
+        self.assertIn('put pSettings["android,target sdk"] into tPin', handler(self.builder, 'androidTargetAPI'))
+
+    def test_the_tour_clicks_some(self):
         tour = read(TOUR)
         step = handler(tour, 'tour_standalone_settings')
-        self.assertRegex(step, r'if tCard is "Android" then\s+put tourAndroidAppBundle\(tStack\) after tFails\s+'
-                               r'put tourAndroidEngine\(tStack\) after tFails\s+'
-                               r'put tourAndroidEdgeToEdge\(tStack\) after tFails')
-        check = handler(tour, 'tourAndroidEdgeToEdge')
-        for part in ('dispatch "mouseUp" to tBox with 1', 'dispatch "updateSettings" to tCard',
-                     'set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to true',
-                     'set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to false',
-                     'set the cRevStandaloneSettings["android,edge to edge"] of stack kSample to empty',
-                     'the cRevStandaloneSettings["android,edge to edge"] of stack kSample is not true',
-                     'the cRevStandaloneSettings["android,edge to edge"] of stack kSample is not false',
-                     'repeat for each item tArch in "app bundle,engine"',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas',
-                     'the enabled of tBox is not the enabled of tSettings',
-                     'item 1 of the rect of tBox < item 3 of the rect of tStatus',
-                     'item 3 of the rect of tBox > item 1 of the rect of group "Application Permissions" of tSettings'):
-            self.assertIn(part, check)
+        for row, setting in (('android_edge', 'android,edge to edge'), ('android_large', 'android,fill large screens'),
+                             ('android_bundle', 'android,app bundle')):
+            self.assertIn('put tourStandaloneSwitch(tStack, "android", "%s", "%s") after tFails' % (row, setting), step)
+        self.assertIn('set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas', step)
+        switch = handler(tour, 'tourStandaloneSwitch')
+        self.assertIn('click at the loc of button pRow of stack pStack', switch)
+        self.assertIn('put the cRevStandaloneSettings[pSetting] of stack kSample is true into tNow', switch)
 
-
-class LargeScreensBox(unittest.TestCase):
-    """The Android card's "Fill large screens" box, made by the IDE stack
-    patches android-card-large-screens-*.txt as EdgeToEdgeBox's is, right of
-    the title of the User Interface Options. Ticked, the stack's
-    "android,fill large screens" setting is true, with which the builder
-    leaves out the property that keeps an app's orientation on large
-    screens; a stack that never had the box keeps it. The UI tour clicks it
-    in the IDE (tourAndroidLargeScreens)."""
-
-    def test_the_box_is_a_copy_of_a_box_without_a_script(self):
-        lines = patch_lines('android-card-large-screens-1.txt')
-        self.assertIn('object: button "Android x86_64" of group "Android Targets" of card "Android"', lines)
-        self.assertIn('clone: Fill Large Screens', lines)
-        self.assertEqual(lines[lines.index('property: label') + 1], 'to: Fill large screens')
-        tip = lines[lines.index('property: toolTip') + 1]
-        for words in ('Android 16 and newer', 'tablets and open foldables', 'resizeStack'):
-            self.assertIn(words, tip)
-        # a unique id of its own, as the IDE gives a new object
-        unique = [line for line in lines if line.startswith('unique-id:')]
-        self.assertEqual(len(unique), 1)
-        self.assertRegex(unique[0], r'^unique-id: \d{13}$')
-        with_it = [name for name in os.listdir(os.path.join(REPO, *PATCHES))
-                   if name.endswith('.txt') and unique[0] in patch_lines(name)]
-        self.assertEqual(with_it, ['android-card-large-screens-1.txt'])
-        # it has no script, so a click goes to the targets group's
-        names = [n for n in os.listdir(os.path.join(REPO, *SCRIPTS))
-                 if '> button "Fill Large Screens" (id ' in read(SCRIPTS + (n,))]
-        self.assertEqual(len(names), 1, names)
-        self.assertEqual(code(read(SCRIPTS + (names[0],))).split('\n', 1)[1].strip(), '')
-
-    def test_the_box_is_inside_the_group_that_holds_it(self):
-        # so the group need not grow for it
-        lines = patch_lines('android-card-large-screens-1.txt')
-        box = [int(x) for x in lines[lines.index('property: rect') + 1][len('to:'):].split(',')]
-        lines = patch_lines('android-card-targets-group.txt')
-        group = [int(x) for x in lines[lines.index('property: rect') + 2][len('to:'):].split(',')]
-        self.assertGreaterEqual(box[0], group[0])
-        self.assertGreaterEqual(box[1], group[1])
-        self.assertLessEqual(box[2], group[2])
-        self.assertLessEqual(box[3], group[3])
-        # as tall as the card's other boxes, and wide enough for its words
-        # (131 in Linux's font, the UI tour's tourButtonsWhole)
-        self.assertEqual(box[3] - box[1], 20)
-        self.assertGreaterEqual(box[2] - box[0], 131)
-
-    def test_a_click_stores_the_setting_the_builder_reads(self):
-        lines = patch_lines('android-card-large-screens-2.txt')
-        self.assertIn('object: group "Android Targets" of card "Android"', lines)
-        old = '\n'.join(line[1:-1] for line in lines[lines.index('replace:') + 1:lines.index('with:')])
-        new = '\n'.join(line[1:-1] for line in lines[lines.index('with:') + 1:])
-        # the text it replaces is not in what replaces it, so that a second
-        # run finds the patch applied
-        self.assertNotIn(old, new)
-        self.assertRegex(code(new), r'if the short name of the target is "Fill Large Screens" then\s+'
-                                    r'storeSetting "fill large screens", the hilite of the target\s+'
-                                    r'exit mouseUp\s+end if')
-        # it and the group's other patches are all in the stack's script,
-        # its branch before the line that would take it for an architecture
-        row = read(SCRIPTS + ('stack_revStandaloneSettings_group_id_31523.livecodescript',))
-        self.assertIn(new, row)
-        for name in ('android-card-engine-2.txt', 'android-card-app-bundle-2.txt', 'android-card-status-bar-edge-2.txt'):
-            other = patch_lines(name)
-            self.assertIn('\n'.join(line[1:-1] for line in other[other.index('with:') + 1:]), row)
-        body = code(row)
-        self.assertLess(body.index('if word 1 of the target is not "button" then'), body.index('"Fill Large Screens"'))
-        self.assertLess(body.index('"Fill Large Screens"'), body.index('updateAndroidArch word 2 of tTarget'))
-        # the card stores a setting under "android," and its name
-        self.assertIn('setSetting "android," & pName, pValue', handler(code(read(CARD)), 'storeSetting'))
-        self.assertIn('pSettings["android,fill large screens"] is true',
-                      handler(code(read(BUILDER)), 'androidKeepLargeScreenLayout'))
-
-    def test_the_card_shows_the_setting_and_enables_the_box_with_android(self):
-        card = code(read(CARD))
-        settings = handler(card, 'updateSettings')
-        self.assertRegex(settings, r'set the hilited of button "Fill Large Screens" of group "Android targets" of me to\s+'
-                                   r'\(tSettings\["android,fill large screens"\] is true\)')
-        state = handler(card, 'updateAndroidSettingState')
-        self.assertIn('set the enabled of button "Fill Large Screens" of group "Android targets" of me to tEnabled', state)
-        self.assertLess(state.index('put true into tEnabled'), state.index('"Fill Large Screens"'))
-        # an IDE whose stack has no such box opens the card as before
-        for body in (settings, state):
-            self.assertIn('if there is a button "Fill Large Screens" of group "Android targets" of me then', body)
-
-    def test_the_tour_clicks_it(self):
-        tour = read(TOUR)
-        self.assertIn('put tourAndroidLargeScreens(tStack) after tFails', handler(tour, 'tour_standalone_settings'))
-        check = handler(tour, 'tourAndroidLargeScreens')
-        for part in ('dispatch "mouseUp" to tBox with 1', 'dispatch "updateSettings" to tCard',
-                     'set the cRevStandaloneSettings["android,fill large screens"] of stack kSample to tTick',
-                     'tNow["android,fill large screens"] is not tTick', 'tNow[tKey] is not tWas[tKey]',
-                     'the enabled of tBox is not the enabled of tSettings',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas'):
-            self.assertIn(part, check)
-
-    def test_the_guide_names_the_box(self):
+    def test_the_guide_names_them(self):
         guide = ' '.join(read(('ide', 'Documentation', 'guides', 'Deploying Your Application.md')).split())
-        self.assertIn('| **Fill large screens** | Fill tablets and open foldables in every position', guide)
-        self.assertIn('Tick **Fill large screens** beside User Interface Options on the Android card', guide)
+        for label in re.findall(r'saRow "android_(?:bundle|engine|edge|large|target|least)", "\w+", "[^"]+", "([^"]+)"',
+                                self.rows):
+            self.assertIn('**%s**' % label, guide)
 
 
 class TargetAPI(unittest.TestCase):
@@ -1396,158 +907,19 @@ class TargetAPI(unittest.TestCase):
 
 
 class TargetAPIMenu(unittest.TestCase):
-    """The Android card's "Target" menu, made by the IDE stack patches
-    android-card-target-api-*.txt (a copy of the "Minimum Android Version"
-    menu, with a script of its own, and a copy of its label, on the minimum
-    version's row, which makes room for them; the groups around it grown to
-    hold it) and filled by the card's behaviour (updateTargetAPIMenu). A
-    pick stores the stack's "android,target sdk" setting, which the builder
-    reads (androidTargetAPI, TargetAPI above): empty for "Default", else the
-    API. The UI tour picks in it in the IDE (tourAndroidTargetAPI); the patch
-    tool checks the stack (tools/oxt/ide-stack-patch.sh --check)."""
+    """The menu "Made for" on the Android page of Standalone Settings: the
+    newest that the engine can, or an API the builder can target. A pick
+    stores the stack's "android,target sdk" setting, which the builder reads
+    (androidTargetAPI, TargetAPI above): empty for the first, else the API."""
 
-    REQUIREMENTS = 'of group "Requirements and Restrictions" of group "Android Settings" of card "Android"'
-
-    @staticmethod
-    def rect(name, prop='rect'):
-        lines = patch_lines(name)
-        at = len(lines) - 1 - lines[::-1].index('property: ' + prop)
-        return [int(x) for x in lines[at + 1].split(':', 1)[1].split(',')]
-
-    def test_the_menu_is_a_copy_of_the_minimum_versions_menu(self):
-        lines = patch_lines('android-card-target-api-1.txt')
-        self.assertIn('object: button "Minimum Android Version" ' + self.REQUIREMENTS, lines)
-        self.assertIn('clone: Target Android Version', lines)
-        self.assertEqual(lines[lines.index('property: text') + 1], 'to: Default\\nAPI 33\\nAPI 34\\nAPI 35\\nAPI 36')
-        self.assertEqual(lines[lines.index('property: label') + 1], 'to: Default')
-        tip = lines[lines.index('property: toolTip') + 1]
-        for words in ('Android API the app targets', 'Default', 'Google Play'):
-            self.assertIn(words, tip)
-        label = patch_lines('android-card-target-api-3.txt')
-        self.assertIn('object: field "Minimum Android Version Label" ' + self.REQUIREMENTS, label)
-        self.assertIn('clone: Target Android Version Label', label)
-        self.assertEqual(label[label.index('property: htmlText') + 1], 'to: <p>Target</p>')
-        # unique ids of their own, as the IDE gives new objects
-        ids = {}
-        for name in os.listdir(os.path.join(REPO, *PATCHES)):
-            if name.endswith('.txt'):
-                for line in patch_lines(name):
-                    if line.startswith('unique-id:'):
-                        ids.setdefault(line, []).append(name)
-        for name in ('android-card-target-api-1.txt', 'android-card-target-api-3.txt'):
-            unique = [line for line in patch_lines(name) if line.startswith('unique-id:')]
-            self.assertEqual(len(unique), 1)
-            self.assertRegex(unique[0], r'^unique-id: \d{13}$')
-            self.assertEqual(ids[unique[0]], [name])
-
-    def test_the_row_holds_both_menus_inside_the_window(self):
-        lines = patch_lines('android-card-target-api-4.txt')
-        at = lines.index('object: field "Minimum Android Version Label" ' + self.REQUIREMENTS)
-        self.assertEqual(lines[at + 4:at + 6], ['property: rect', 'from: 390,138,566,159'])
-        minimum_label = [int(x) for x in lines[at + 6][len('to:'):].split(',')]
-        at = lines.index('object: button "Minimum Android Version" ' + self.REQUIREMENTS)
-        minimum = [int(x) for x in lines[at + 3][len('to:'):].split(',')]
-        self.assertEqual(lines[at + 1:at + 3], ['property: rect', 'from: 564,139,714,161'])
-        at = lines.index('object: field "Minimum Android Version Label" ' + self.REQUIREMENTS)
-        self.assertEqual(lines[at + 1:at + 3], ['property: htmlText', 'from: <p>Minimum Android Version</p>'])
-        self.assertEqual(lines[at + 3], 'to: <p>Minimum</p>')
-        label = self.rect('android-card-target-api-3.txt')
-        menu = self.rect('android-card-target-api-1.txt')
-        # left to right, each after the one before, on the minimum version's
-        # row (139 to 161), the minimum version's menu as wide as before
-        # (150, for "6.0 - Marshmallow")
-        row = [minimum_label, minimum, label, menu]
-        for before, after in zip(row, row[1:]):
-            self.assertLess(before[2], after[0])
-        for r in row:
-            self.assertLessEqual(138, (r[1] + r[3]) / 2)
-            self.assertLessEqual((r[1] + r[3]) / 2, 161)
-        self.assertEqual(minimum[2] - minimum[0], 150)
-        self.assertEqual((menu[1], menu[3]), (139, 161))
-        # 90 wide, so that "Default" clears the arrow (it needs 70 in Linux's
-        # DejaVu Sans, the UI tour's measure), and inside the window (754)
-        self.assertGreaterEqual(menu[2] - menu[0], 90)
-        self.assertLessEqual(menu[2], 754 - 8)
-        # the groups grow to hold it, 4 pixels past it each
-        groups = patch_lines('android-card-target-api-5.txt')
-        at = groups.index('object: group "Requirements and Restrictions" of group "Android Settings" of card "Android"')
-        self.assertEqual(groups[at + 2:at + 4], ['from: 378,103,718,503', 'to: 378,103,%d,503' % (menu[2] + 4)])
-        # "Android Settings" in the patch that grew it before
-        # (android-card-post-notifications-2.txt): one patch per property
-        self.assertNotIn('object: group "Android Settings" of card "Android"', groups)
-        grown = patch_lines('android-card-post-notifications-2.txt')
-        at = grown.index('object: group "Android Settings" of card "Android"')
-        self.assertEqual(grown[at + 2:at + 4], ['from: -43,99,740,674', 'to: -43,99,%d,697' % (menu[2] + 8)])
-
-    def test_the_rows_menus_have_their_words_at_the_left(self):
-        # Centred, as the minimum version's menu had its words (a button's
-        # default) and its copy took them, "Default" lay against the arrow
-        # of the Target menu on Linux, in a menu wide enough for its
-        # formattedWidth. The card's other menus have theirs at the left:
-        # one patch gives both menus of the row that, and nothing else
-        lines = patch_lines('android-card-target-api-6.txt')
-        for name in ('Minimum Android Version', 'Target Android Version'):
-            at = lines.index('object: button "%s" ' % name + self.REQUIREMENTS)
-            self.assertEqual(lines[at + 1:at + 4], ['property: textAlign', 'from: center', 'to: left'])
-        self.assertEqual([line for line in lines if line.startswith(('property:', 'clone:', 'replace:'))],
-                         ['property: textAlign'] * 2)
-        # after the patches that make the menu and its row, before the one
-        # that must stay last (TargetsGroup above)
-        names = sorted(n for n in os.listdir(os.path.join(REPO, *PATCHES)) if n.startswith('android-card-'))
-        self.assertEqual(names.index('android-card-target-api-6.txt'), names.index('android-card-target-api-5.txt') + 1)
-        self.assertLess(names.index('android-card-target-api-6.txt'), names.index('android-card-targets-group.txt'))
-        # the tour holds the IDE's own card to it, on every platform, and to
-        # a menu no narrower than its label and arrow ask
-        check = handler(read(TOUR), 'tourAndroidTargetAPI')
-        self.assertIn('repeat for each item tKey in "Target Android Version,Minimum Android Version"', check)
-        self.assertIn('if the textAlign of button tKey of tRequirements is not "left" then', check)
-        self.assertIn('if the width of tMenu < the formattedWidth of tMenu then', check)
-
-    def test_a_pick_stores_the_setting_the_builder_reads(self):
-        lines = patch_lines('android-card-target-api-2.txt')
-        self.assertIn('object: button "Target Android Version" ' + self.REQUIREMENTS, lines)
-        old = '\n'.join(line[1:-1] for line in lines[lines.index('replace:') + 1:lines.index('with:')])
-        new = '\n'.join(line[1:-1] for line in lines[lines.index('with:') + 1:])
-        # the copy's script, which was the minimum version's, but for its
-        # last line
-        source = read(SCRIPTS + ('stack_revStandaloneSettings_button_id_2263.livecodescript',))
-        self.assertTrue(source.rstrip('\n').endswith(old + '\nend updateSettings'))
-        self.assertNotIn(old, new)
-        self.assertRegex(code(new), r'if pItemName is "Default" then\s+storeSetting "target sdk", empty\s+'
-                                    r'else\s+storeSetting "target sdk", word 2 of pItemName\s+end if')
-        self.assertNotIn('minimum version', code(new))
-        # the stack's copy has that script, and its updateSettings does
-        # nothing (the card fills the menu)
-        names = [n for n in os.listdir(os.path.join(REPO, *SCRIPTS))
-                 if '> button "Target Android Version" (id ' in read(SCRIPTS + (n,))]
-        self.assertEqual(len(names), 1, names)
-        script = read(SCRIPTS + (names[0],))
-        self.assertIn('> group "Requirements and Restrictions" (id 2255) > button "Target Android Version"', script)
-        self.assertIn(new + '\nend updateSettings', script)
-        self.assertRegex(code(script), r'on updateSettings pAPI\s+end updateSettings')
-        # the card stores a setting under "android," and its name; the
-        # builder takes it as the target
-        self.assertIn('setSetting "android," & pName, pValue', handler(code(read(CARD)), 'storeSetting'))
-        self.assertIn('put pSettings["android,target sdk"] into tPin', handler(code(read(BUILDER)), 'androidTargetAPI'))
-
-    def test_the_card_fills_the_menu_from_the_builders_range(self):
-        card = code(read(CARD))
-        settings = handler(card, 'updateSettings')
-        self.assertIn('updateTargetAPIMenu tSettings["android,target sdk"]', settings)
-        fill = handler(card, 'updateTargetAPIMenu')
-        # an IDE whose stack has no such menu opens the card as before
-        self.assertLess(fill.index('if there is not a button "Target Android Version" of me then'),
-                        fill.index('set the text of button "Target Android Version" of me to tItems'))
-        for words in ('dispatch function "deployTargetSdkVersion" to stack "revDeployLibraryAndroid"',
-                      'dispatch function "deployNewestTargetSdkVersion" to stack "revDeployLibraryAndroid"',
-                      'put "Default" into tItems', 'put return & "API" && tAPI after tItems',
-                      'if pPin is not empty and tChoice is 1 then'):
-            self.assertIn(words, fill)
-        # the choice is shown with messages locked: a menuHistory sends
-        # menuPick, which would store the setting
-        self.assertRegex(fill, r'lock messages\s+set the text of button "Target Android Version" of me to tItems\s+'
-                               r'set the menuHistory of button "Target Android Version" of me to tChoice\s+'
-                               r'unlock messages')
+    def test_the_menu_has_the_builders_range(self):
+        rows = handler(code(read(CARD)), 'saAndroid')
+        self.assertRegex(rows, r'dispatch function "deployTargetSdkVersion" to stack "revDeployLibraryAndroid"\s+'
+                               r'put the result into tFirst\s+'
+                               r'dispatch function "deployNewestTargetSdkVersion" to stack "revDeployLibraryAndroid"\s+'
+                               r'put the result into tNewest')
+        self.assertRegex(rows, r'put "\|The newest that the engine can" into tItems')
+        self.assertRegex(rows, r'repeat with tApi = tFirst to tNewest\s+put return & tApi & "\|API" && tApi after tItems')
         # the builder library's range is the one androidTargetAPI checks
         builder = handler(code(read(BUILDER)), 'androidTargetAPI')
         self.assertIn('tPin < targetSDKVersion() or tPin > newestTargetSDKVersion()', builder)
@@ -1559,29 +931,6 @@ class TargetAPIMenu(unittest.TestCase):
         guide = ' '.join(read(('ide', 'Documentation', 'guides', 'Deploying Your Application.md')).split())
         self.assertIn('To build for a target of your choice, from 33 to 37,', guide)
         self.assertIn('choose **API 37**', guide)
-
-    def test_the_tour_picks_in_it(self):
-        tour = read(TOUR)
-        step = handler(tour, 'tour_standalone_settings')
-        self.assertRegex(step, r'put tourAndroidLargeScreens\(tStack\) after tFails\s+'
-                               r'put tourAndroidTargetAPI\(tStack\) after tFails')
-        check = handler(tour, 'tourAndroidTargetAPI')
-        for part in ('dispatch "menuPick" to tMenu with "API" && tNewest',
-                     'dispatch "menuPick" to tMenu with "Default"',
-                     'set the cRevStandaloneSettings["android,target sdk"] of stack kSample to 20',
-                     'if the label of tMenu is not "API 20" then',
-                     'if the text of tMenu is not tExpected then',
-                     'showing the Target menu stored',
-                     'set the customProperties["cRevStandaloneSettings"] of stack kSample to tWas',
-                     'item 3 of the rect of tMenu > the width of stack pStack'):
-            self.assertIn(part, check)
-
-    def test_the_guide_names_the_menu(self):
-        guide = read(('ide', 'Documentation', 'guides', 'Deploying Your Application.md'))
-        self.assertIn('| **Target**  ', guide)
-        self.assertIn('| **Minimum**  ', guide)
-        self.assertNotIn('**Minimum Android Version**', guide)
-        self.assertIn('**Target** menu beside **Minimum** on the Android card', guide)
 
 
 class Relaunch(unittest.TestCase):

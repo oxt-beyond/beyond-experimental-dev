@@ -305,6 +305,13 @@ LOCAL_NETWORK_SINCE_PERMISSIONS = {
         LOCAL_NETWORK_ANSWER + '; any other as before',
 }
 
+# compare: a difference from a Classes that has LocalNetwork already, with the reason
+LOCAL_NETWORK_WORDS = {
+    'code com/runrev/android/LocalNetwork.explain:(Ljava/lang/String;)V':
+        'the line in Android\'s log that says where to ask for the permission has the words that the Standalone '
+        'Settings have now',
+}
+
 # compare: the camera app may read the file it writes the picture to, with the
 # reason: a difference from every Classes built here before it alike
 CAMERA_READS = {
@@ -833,6 +840,7 @@ EXPECTED = {
     # oxt-runtimes-0.2.10-experimental.4's Runtime/Android/Classes: this
     # tree's Java layer before the newer calls, so only those differ
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
+        **LOCAL_NETWORK_WORDS,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',

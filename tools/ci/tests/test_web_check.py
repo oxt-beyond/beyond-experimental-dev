@@ -282,14 +282,9 @@ class SplashSeen(unittest.TestCase):
         self.assertIn('lines.append(splash_page_from_ide(site, splash_site))', check)
         self.assertIn('tab.add_init_script(SPLASH_SEEN_JS)', check)
 
-    def test_the_pane_sets_it(self):
-        pane = read('ide', 'Toolset', 'palettes', 'standalone settings',
-                    'revstandalonesettingsemscriptenbehavior.livecodescript')
-        self.assertIn('setSetting "emscripten,splash", tFile', pane)
-        self.assertIn('setSetting "emscripten,splash", empty', pane)
-        controls = re.search(r'^constant kWebSettingsControls = "([^"]+)"', pane, re.M).group(1).split(',')
-        for name in ('emscriptenSplashLabel', 'emscriptenSplash', 'emscriptenSplashNone', 'emscriptenSplashChoose'):
-            self.assertIn(name, controls)
+    def test_the_settings_have_it(self):
+        rows = read('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsrows.livecodescript')
+        self.assertIn('saFile "web_splash", "emscripten,splash", ', rows)
 
 
 class OneNameAndValue(unittest.TestCase):
@@ -332,26 +327,11 @@ class OneNameAndValue(unittest.TestCase):
         menus = theme.split('case kOXTPlatformControlTypeOptionMenu:', 1)[1].split('default:', 1)[0]
         self.assertNotIn('OXTEmscriptenGetFieldsLikeCard', menus)
 
-    def test_the_pane_sets_it(self):
+    def test_the_settings_have_it(self):
         _, value = self.meta_parts()
-        pane = read('ide', 'Toolset', 'palettes', 'standalone settings',
-                    'revstandalonesettingsemscriptenbehavior.livecodescript')
-        self.assertIn('constant kFieldsItems = "White,The card\'s grey"', pane)
-        self.assertIn('constant kFieldsValues = ",%s"' % value, pane)
-        self.assertIn('setSetting "emscripten,fieldBackground", item (the menuHistory of the target) of kFieldsValues',
-                      pane)
-        controls = re.search(r'^constant kWebSettingsControls = "([^"]+)"', pane, re.M).group(1).split(',')
-        self.assertIn('emscriptenFields', controls)
-        self.assertIn('emscriptenFieldsLabel', controls)
-
-    def test_the_tour_picks_it(self):
-        tour = read('tools', 'ci', 'ui-tour.livecodescript')
-        self.assertIn('set the menuHistory of button "emscriptenFields" of card "Emscripten" of stack tStack to 2',
-                      tour)
-        self.assertIn('the cRevStandaloneSettings["emscripten,fieldBackground"] of stack kSample is not "card"',
-                      tour)
-        self.assertIn('set the menuHistory of button "emscriptenFields" of card "Emscripten" of stack tStack to 1',
-                      tour)
+        rows = read('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsrows.livecodescript')
+        self.assertIn('saRow "web_fields", "menu", "emscripten,fieldBackground", ', rows)
+        self.assertIn('saItems "web_fields", "|White;%s|Gray, as the card"' % value, rows)
 
     def test_the_ide_builds_it(self):
         _, value = self.meta_parts()

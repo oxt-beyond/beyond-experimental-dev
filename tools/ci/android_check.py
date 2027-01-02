@@ -189,8 +189,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 CHECK_SCRIPT = os.path.join(HERE, 'android-check.livecodescript')
 # The Android builder's files, which overlay copies into an installed IDE
 OVERLAY = ('ide-support/revsaveasandroidstandalone.livecodescript',
-           'ide-support/revdeploylibraryandroid.livecodescript',
-           'ide/Toolset/palettes/standalone settings/revstandalonesettingsandroidbehavior.livecodescript')
+           'ide-support/revdeploylibraryandroid.livecodescript')
 # The line with which the builder answers to its names from before too
 ALIAS_LINE = 'alias "rev*" for "oxt*"'
 LOG_NAME = 'android-check.txt'

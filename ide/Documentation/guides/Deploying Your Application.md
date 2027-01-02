@@ -23,10 +23,10 @@ exception that you cannot set scripts on objects.
 The builder lets you build standalone applications for most of the platforms it supports
 from any platform it runs on: for example you can build a Windows standalone on a Mac.
 There are two exceptions. Mac standalones can be built only on a Mac, as only the macOS
-package has the Mac runtimes: on Windows and Linux the boxes of the Mac card are greyed
-out. The MacOS ARM 64 native target also needs macOS 14 Sonoma or later on the Mac that
-builds it. And 64-bit ARM Linux standalones (the Linux arm64 box) can be built only with
-the Linux arm64 package, the only one that has their runtime.
+package has the Mac runtimes: on Windows and Linux the switches for Macs say so, and can
+only be turned off. An application for Macs with Apple silicon also needs macOS 14 Sonoma
+or later on the Mac that builds it. And 64-bit ARM Linux standalones can be built only
+with the Linux arm64 package, the only one that has their runtime.
 However, you may wish to check that your application looks and behaves correctly
 on each platform you intend to support. Please note it is inherently harder to debug an
 application that has been built as a standalone, so you should test your application as
@@ -45,21 +45,24 @@ Deploying an app to standalone is straightforward:
 
 2) Select **File → Standalone Application Settings...** from the menu bar
 
-3) Select the settings for your app
+3) Choose the settings for your application: a page for each part of them is in the
+sidebar, and the field above it searches all of them
 
-4) Make sure that checkboxes for each platform you wish to build for are checked
+4) Turn on each system you wish to build for, on the pages **Mac**, **Windows**,
+**Linux**, **Android** and **Web**. A check mark in the sidebar shows those that are on, and
+**Builds for** on the page **General** lists them
 
-5) Close the standalone settings window
-
-6) Select **File → Save as Standalone Application...** from the menu bar
+5) Click **Build...** at the bottom of the window, or close it and select
+**File → Save as Standalone Application...** from the menu bar
 
 Your application will be packaged up and placed in the selected output folder.
 
 ## Standalone Applications Settings
 
-The Standalone Applications Setting dialog allows you to create settings for your
-standalone application. This dialog can be found in the File menu. The settings you enter
-are applied to the current front most editable stack and are saved with the stack. This
+The Standalone Application Settings window has the settings for your standalone
+application. You find it in the File menu. Its title says whose settings it shows: those
+of the front most editable stack. They are kept as you change them, and saved with the
+stack. This
 means you only need to enter the settings once for each application you create. The same
 settings will apply if you do another build in the future.
 
@@ -71,90 +74,87 @@ Related lessons:
 
 ![](images/standalone-settings-general.png)
 
-Figure 1 – Standalone Settings – General Tab
+Figure 1 – Standalone Settings – General
 
 | &nbsp;| &nbsp;|
-|-------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Mode Selector**       | Choose between the different standalone application settings screens.                                                                                                                                                                                                                                               |
-| **Standalone Name**     | Set the name of your standalone application. This should be the name you want your finished application to have. Don’t include a file extension (.exe on Windows or .app on Mac OS X) as the standalone builder can create standalones for multiple platforms and will add the appropriate extension automatically. |
-| **Inclusions Selector** | Choose the components you want to include in a standalone. You may either choose to search for required inclusions automatically, or manually select the components you want to include.                                                                                                                            |
+|--------------------------------|------------------------------------------------------------|
+| **Name**                       | What your finished application is called. Leave out a file extension (.exe on Windows, .app on a Mac): the builder makes applications for several systems and gives each its own. |
+| **Builds for**                 | The systems that are turned on. Each is turned on at the top of its own page. |
+| **Folder**                     | The folder that the builder puts the application in, each system in a folder of its own. |
+| **Build there without asking** | On: each build goes into that folder. Off: each build asks for the folder, and begins at this one. |
+| **Profiles**                   | What becomes of Property Profiles. You only need to change this if you use them (see the section on *Property Profiles* in Chapter 4, Builder a User Interface above). |
 
-**Search for Inclusions**
-
-This is the default option. When selected, the IDE will search your application stack file
-(main stack and sub stacks) to attempt to determine what components your application uses.
-It will then include those items.
-
-**Select Inclusions for the Standalone Applications**
-
-Select this option if you want to specify the components to include manually. You may wish
-to use this option if your application dynamically loads components that cannot be searched
-at this point automatically, or if you know exactly what components your application uses
-and wish to speed up the standalone building process by skipping the automatic search step.
-
-It is important that you choose to include all the components that your application uses
-or it may fail. If you do not include your own custom error reporting or the IDE’s
-standalone error reporting dialog (discussed below) such failure may be silent – i.e. an
-operation in your standalone will simply cease working without displaying anything to the
-user.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+**Profiles** has these choices:
 
 | &nbsp;| &nbsp;|
-|----------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Profiles Settings**                        | Choose between the Property Profile settings options. You only need to alter settings in this area if you have used Property Profiles (see the section on *Property Profiles* in Chapter 4, Builder a User Interface above)                        |
-| **Remove all profiles**                      | Removes all profiles and builds the standalone using the currently active profile on each object. Select this option if you don't need to change profile in the standalone and want to save disk space by removing extraneous profile information. |
-| **Set all objects to profile**               | Set all objects to a specific profile then remove the profile data from objects.                                                                                                                                                                   |
-| **Include profiles and the profile library** | Include the profile library and allow switching between profiles in the standalone application. You can choose whether to include specific profiles or all profiles.                                                                               |
+|-----------------------------|------------------------------------------------------------|
+| **Leave them out**          | Each object is built as it looks now, with its active profile, and the others are left out. |
+| **Set every object to one** | Each object is set to the profile that you choose in **The one**, and the others are left out. |
+| **Keep them all**           | The application has the profiles and the profile library, and can switch between them. |
+| **Keep some of them**       | The same, for the profiles that you turn on below. |
 
 
 #### Including Additional Stacks
 
 ![](images/standalone-settings-stacks.png)
 
-Figure 2 – Standalone Settings – Stacks Tab
+Figure 2 – Standalone Settings – Stacks
 
 | &nbsp;| &nbsp;|
-|------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Stack Files**                          | Use this section to add additional stack files to your application. Any stacks you add to this section will be added to the `stackFiles`property of the main stack of your standalone. This means that any scripts within your standalone application will be able to locate and reference these stacks by name. |
-| **Advanced Options**                     | Use this section to control exactly how multiple stack files are managed in your standalone.                                                                                                                                                                                                                    |
-| **Move substacks into individual files** | If you select this option, each of the sub stacks in the stack files you select will be moved into their own individual file, located in the data folder or within the application bundle of your standalone.                                                                                                   |
-| **Rename stackfiles generically**        | Renames each sub stack file using a number on disk (instead of using the name of the sub stack). Select this option if you do not want the names you have selected for stacks to be visible to the end user in the filing system.                                                                               |
-| **Create folder for stackfiles**         | Creates a folder and places the stack files into that folder, instead of storing them at the same level as the standalone executable. All references in the `stackFiles`property will refer to this folder using a relative path so the stacks can still be located by the standalone application.               |
-| **Individual stack options**             | Select a stack file on the left then an individual stack from within the file to set options on that stack.                                                                                                                                                                                                     |
-| **Set destroyStack to true**             | Set this option if you want the selected stack file to be removed from memory when it is closed. This option is useful if you are loading large stacks into memory and want them to be removed when they are closed.                                                                                            |
-| **Encrypt with password**                | Secures the scripts within the selected stack file with a password. This provides a basic level of encryption that prevents someone from casually reading the scripts in the stack by opening the file in a binary file viewer.                                                                                 |
+|------------------------------------------|------------------------------------------------------------|
+| **Stack files**                          | Other stack files that the application brings with it. They are added to the `stackFiles` property of the main stack of your standalone, so that its scripts find these stacks by name. |
+| **Give each substack a file of its own** | Each substack of the stack files that are selected in the list gets a file of its own in the application. Your stacks stay as they are. |
+| **Number the files**                     | The names of those files are numbers instead of the names of the substacks. Turn this on if the user of the application should not read the names in its folder. |
+| **Folder for the files**                 | Those files go into a folder of this name, and the `stackFiles` property refers to them there. |
+| **When a stack is closed**               | Turn on each stack that should leave memory when it is closed (its `destroyStack`). This is useful for a large stack that is seldom open. |
+
+What is below the list is for the stack files that are selected in it, so select one first.
 
 > **Note:** A stack file directly attached to a standalone application cannot have changes
 saved to it. This stack is bound directly to the executable file that runs. The OS locks
 an executable file while it is running. If you want to save changes in your standalone
 application, split your stack up until multiple files. A common technique is to create a
 "splash screen" stack that contains a welcome screen and then loads the stacks that make
-up the rest of your application. These stacks are referenced as `stackFiles`on this pane
-in the standalone settings screen. It is thus possible to automatically update these
+up the rest of your application. These stacks are referenced as `stackFiles` on this page
+of the standalone settings. It is thus possible to automatically update these
 component stacks, or to save changes to them. You may also want to consider creating
 preference files in the appropriate location on your end user's system (see the
 `specialFolderPath`function and query/setRegistry functions for more information).
 
-> **Note:** Adding additional stacks to the stacks tab is not supported for
-Android or HTML5 standalones. Additional stacks may be included via the Copy
-Files tab.
+> **Note:** Stack files on this page are not supported for Android or HTML5
+standalones. Add them on the page **Files** instead.
 
 #### Including Additional Files
 
 ![](images/standalone-settings-copy-files.png)
 
-Figure 3 – Standalone Settings – Copy Files
+Figure 3 – Standalone Settings – Files
 
 | &nbsp;| &nbsp;|
-|----------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Non-stack files in the application** | List other files to be included in the standalone. Use this feature to include help documents, read me files and other resources that you want to include with your standalone each time you build.                                                                    |
-| **Copy Referenced Files**              | Loops over all image and player objects in stacks and copies any files referenced in the `fileName`property of these objects into the standalone. Then automatically sets the `fileName`property to reference these files in the standalone using referenced file paths. |
-| **Destination folder**                 | Create a subfolder within your standalone to copy the image and movie files to.                                                                                                                                                                                        |
+|-------------------------------------------------|------------------------------------------------------------|
+| **Files and folders**                           | Other files for the application, such as help documents, pictures and fonts. They are copied each time you build. You can also drag them into the list. |
+| **Copy the files that images and players show** | The files that the `fileName` property of an image or a player names are copied too, and the property is changed in the application to find them there. |
+| **Folder for files from elsewhere**             | A folder in the application for those of these files that are not in your stack's folder. |
 
 #### Including Additional Resources
 
 ![](images/standalone-settings-inclusions.png)
 
 Figure 4 – Standalone Settings – Inclusions
+
+**Inclusions** chooses how the builder knows what your application needs:
+
+| &nbsp;| &nbsp;|
+|-----------------------|------------------------------------------------------------|
+| **Found by a search** | The builder searches your stacks at each build and includes what they use. This is what a new stack has. |
+| **Chosen here**       | You turn on what the application includes. Use this if your application loads parts that a search cannot see, such as a command that a script only makes up while it runs, or to skip the search and build faster. |
+
+**Search** shows what a search finds now. When you choose yourself, **Choose It** turns
+what a search finds on, and the rest off.
+
+Include all that your application uses, or it may fail. Without error reporting of your
+own or the error window (see below), such a failure may be silent: something simply stops
+working, and the user is told nothing.
 
 The list of resources available to select for inclusion in a standalone
 application are a combination of currently installed Builder
@@ -207,19 +207,22 @@ The following database drivers are available by default:
 Figure 5 – Standalone Settings – Mac
 
 | &nbsp;| &nbsp;|
-|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **MacOS Intel 64-bit**                                          | Build a standalone for 64-bit Intel Macs. |
-| **MacOS ARM 64 native**                                         | Build a standalone for Apple Silicon Macs only (arm64). It does not run on Intel Macs: for them, build again with **MacOS Intel 64-bit** ticked (ticking one Mac box clears the others). This box can only be ticked on a Mac, and the standalone builder refuses to build with it unless that Mac runs macOS 14 Sonoma or later. |
-| **OSX 32-bit**                                                  | Always disabled: there is no 32-bit Mac engine to build with. A stack still set to it is built for 64-bit Intel Macs instead. |
-| **Application Icon**                                            | Choose an application icon to represent the application in the Finder. The icon should be in icns format.                                                                                                                                                                                                                                                                                                                     |
-| **Document Icon**                                               | Choose a document icon to represent your application's documents in the Finder. The icon should be in icns format.                                                                                                                                                                                                                                                                                                            |
-| **Icons for ask / answer dialogs**                              | Choose an icon to display whenever you use the ask or answer commands to display a dialog. On Mac OS X, the convention is that these dialogs should display your application icon. The icon should be stored in your stack as an image, or selected from built-in icons. If you have used a built-in icon, be sure to select the relevant inclusion on the General tab (if you are selecting inclusions manually). |
-| **PLIST – enter information and have the IDE write the PLIST** | Have the IDE fill out the PLIST for your application automatically. The PLIST is a settings file stored in XML format stored as part of every Mac OS X application. It contains information about the application, including its name, version number, copyright notice and document associations. Having the IDE create this file for you is the recommended option. For more information about PLISTs consult [Apple's developer documentation](http://developer.apple.com/documentation/Darwin/Reference/ManPages/man5/plist.5.html)|
-| **Choose a file to import into the application bundle**         | Choose to import a PLIST file instead of having the IDE create one. Select this option if you have created your own highly customized PLIST that you want to use for your application in each build you create.                                                                                                                                                                                                              |
-| **Short version / long version**                                | The version information to be included with your standalone.                                                                                                                                                                                                                                                                                                                                                                  |
-| **Get info string**                                             | The visible text displayed in your application's Get Info window by the Finder.                                                                                                                                                                                                                                                                                                                                               |
-| **Copyright notice**                                            | The copyright notice for your application.                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Bundle identifier**                                           | A unique identifier for your application used by Mac OS X to identify your application.                                                                                                                                                                                                                                                                                                                                       |
+|--------------------------------------|------------------------------------------------------------|
+| **Intel Macs**                       | Build an application for 64-bit Intel Macs. Macs with Apple silicon run it too, through Rosetta. |
+| **Macs with Apple silicon**          | Build an application for Apple silicon only (arm64). It does not run on Intel Macs: for them, build again with **Intel Macs** (turning one on turns the other off). The builder needs macOS 14 Sonoma or later for it. |
+| **Icons: Application**               | The icon that the Finder shows for your application, a file in icns format. |
+| **Icons: Its documents**             | The icon that the Finder shows for the documents of your application, a file in icns format. |
+| **In answer and ask dialogs**        | The icon in the dialogs of the `answer` and `ask` commands, which on a Mac is usually the application's own: an image in your stack, or one of the built-in icons. If you use a built-in icon and choose the inclusions yourself, include it there. **The small one in them** is in the corner of the dialog's own picture. |
+| **Use an Info.plist file of my own** | The Info.plist is a file in every Mac application that says its name, its version and its documents. Off: the builder writes it from the settings below, which is best for most applications. On: it takes the file that you choose. For more see [Apple's developer documentation](http://developer.apple.com/documentation/Darwin/Reference/ManPages/man5/plist.5.html). |
+| **Name**                             | What the menu bar calls the application. |
+| **Identifier**                       | What macOS knows the application by: begin it with a domain of yours, turned around, and keep it for all versions. |
+| **Version, Name and version**        | The version of your application, alone and with its name. |
+| **Words for Get Info**               | What the Finder shows in the Get Info window. |
+| **Copyright**                        | The copyright notice of your application. |
+| **Its documents**                    | The ends of the names of the files that open in your application, with commas between them. The classic file types and signature are for old files only. |
+
+A stack that is still set to 32-bit Macs is built for 64-bit Intel Macs instead: there is
+no 32-bit Mac engine to build with.
 
 Related lessons:
 
@@ -232,13 +235,15 @@ Related lessons:
 Figure 6 – Standalone Settings – Windows
 
 | &nbsp;| &nbsp;|
-|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Build for Windows x86**      | Build a 32-bit standalone for the Microsoft Windows OS.                                                                                                                                                                                                                                 |
-| **Build for Windows x86_64**   | Build a 64-bit standalone for the Microsoft Windows OS.                                                                                                                                                                                                                                 |
-| **Application icon**           | Choose an application icon to represent the application in Windows. The icon should be in .ico format.                                                                                                                                                                           |
-| **Document icon**              | Choose a document icon to represent your application's documents in Windows. The icon should be in .ico format.                                                                                                                                                                  |
-| **Version information**        | The version information to be stored as part of your application and displayed in the Windows property inspector and dialogs.                                                                                                                                                    |
-| **UAC Execution Level**        | Select the user account control level that applies to your application. For more information, consult [MSDN](https://msdn.microsoft.com/en-us/library/bb384608.aspx)                                                                                                             |
+|-----------------------------------|------------------------------------------------------------|
+| **64-bit Windows**                | Build an application for 64-bit Windows. |
+| **32-bit Windows**                | Build an application for 32-bit Windows. It runs on 64-bit Windows too. |
+| **Icons: Application**            | The icon that Windows shows for your application, a file in ico format. |
+| **Icons: Its documents**          | The icon that Windows shows for the documents of your application, a file in ico format. |
+| **Sharp on screens with a scale** | On: on a screen that is set to 150%, say, the application draws its windows larger, and they are sharp. Off: Windows stretches them, and they are blurred. |
+| **Rights**                        | What the application may do on the user's computer (its UAC execution level): as Windows decides, those it is started with, the most the user can have, or an administrator's, which an installer needs. |
+| **About the application**         | The name, description, versions, company and copyright that Windows shows in the properties of the file. A version is four numbers, as in 1.2.0.0. |
+| **More about the file**           | Trademarks, comments and other details, which can stay empty. |
 
 ## Linux Deployment Settings
 
@@ -247,11 +252,12 @@ Figure 6 – Standalone Settings – Windows
 Figure 7 – Standalone Settings – Linux
 
 | &nbsp;| &nbsp;|
-|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Build for Linux**             | Build a standalone for 32-bit Linux                                                                                                                                                                                                                          |
-| **Build for Linux x64**         | Build a standalone for 64-bit Linux                                                                                                                                                                                                                          |
-| **Linux arm64**                 | Build a standalone for 64-bit ARM Linux, such as a Raspberry Pi on a 64-bit system. Only the Linux arm64 package has this runtime, so only it shows the box. |
-| **Include**                     | Select built-in dialogs to include. These dialogs are useful if your application may be run on a system that does not include these dialogs as part of the OS. You do not need to include these dialogs if you are running a recent version of GTK. |
+|------------------------|------------------------------------------------------------|
+| **64-bit Linux**       | Build an application for 64-bit Linux on Intel and AMD computers. |
+| **32-bit Linux**       | Build an application for 32-bit Linux. It is there when its engine is installed, or when your stack is set to it. |
+| **64-bit ARM Linux**   | Build an application for 64-bit ARM Linux, such as a Raspberry Pi with a 64-bit system. Only the Linux arm64 package has its engine, so only there it is shown, or when your stack is set to it. |
+| **32-bit ARM Linux**   | Build an application for 32-bit ARM Linux, such as a Raspberry Pi with a 32-bit system. It is there when its engine is installed, or when your stack is set to it. |
+| **Dialogs of its own** | Dialogs to choose files, colors and printers and to set up a page, which the application shows where a system has none. Most systems have them all. |
 
 ## Android Deployment Settings
 
@@ -260,58 +266,56 @@ Figure 7 – Standalone Settings – Linux
 Figure 8 – Standalone Settings – Android
 
 | &nbsp;| &nbsp;|
-|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Build for Android armv7**     | Include armv7 binaries in the Android standalone                                                                                                                                                                                      |
-| **Build for Android arm64**     | Include arm64 binaries in the Android standalone                                                                                                                                                                                      |
-| **Build for Android x86**       | Include x86 binaries in the Android standalone                                                                                                                                                                                        |
-| **Build for Android x86_64**    | Include x86_64 binaries in the Android standalone                                                                                                                                                                                     |
-| **Label**                       | The application name                                                                                                                                                                                                                  |
-| **Identifier**                  | The application identifier for your application. This should begin with a reverse domain name of a domain you own.                                                                                                                    |
-| **Version Name**                | The version number of your application                                                                                                                                                                                                |
-| **Version Code**                | The build number of your application                                                                                                                                                                                                  |
-| **Icon**                        | The application icon                                                                                                                                                                                                                  |
-| **Splash**                      | The application splash screen (applicable to the Educational Personal license only)                                                                                                                                                   |
-| **Signing**                     | Choose to sign for development, with your own key or not to sign.                                                                                                                                                                     |
-| **Key**                         | Choose a Java keystore file to sign with.                                                                                                                                                                                             |
-| **Install Location**            | Allow installation onto external storage.                                                                                                                                                                                             |
-| **Custom URL Scheme**           | Add a custom url scheme to the application so that it will launch when a url is opened that uses the scheme.                                                                                                                          |
-| **Push Sender ID**              | The project number from Google's Cloud Messaging API. See the [How do I use Push Notifications with Android?](http://lessons.livecode.com/m/4069/l/59312-how-do-i-use-push-notifications-with-android) lesson.                        |
-| **Status Bar Icon**             | The icon shown in the status bar for a notification                                                                                                                                                                                   |
-| **Hardware Accelerated**        | Enable hardware acceleration of the application                                                                                                                                                                                       |
-| **Fill large screens**          | Fill tablets and open foldables in every position, on Android 16 and newer (see below)                                                                                                                                                |
-| **Initial Orientation**         | The orientation on the device when the application initially launches                                                                                                                                                                 |
-| **Status Bar**                  | Set the visibility of the status bar                                                                                                                                                                                                  |
-| **Edge to edge**                | Draw the application under the see-through status and navigation bars, on Android 11 and newer (see below)                                                                                                                            |
-| **In App Purchasing**           | Specify the store used for the in-app purchasing API                                                                                                                                                                                  |
-| **Minimum**                     | Choose the minimum version of Android the application should run on                                                                                                                                                                   |
-| **Target**                      | Choose the API level the application targets: Default, or one from API 33 to the newest the builder knows (see below)                                                                                                                 |
-| **Camera**                      | Choose whether a camera is required, prohibited or not applicable in order for the application to function                                                                                                                            |
-| **Camera Autofocus**            | Choose whether camera autofocus is required, prohibited or not applicable in order for the application to function                                                                                                                    |
-| **Camera Flash**                | Choose whether a camera flash is required, prohibited or not applicable in order for the application to function                                                                                                                      |
-| **Front Camera**                | Choose whether a front camera is required, prohibited or not applicable in order for the application to function                                                                                                                      |
-| **Accelerometer**               | Choose whether an accelerometer is required, prohibited or not applicable in order for the application to function                                                                                                                    |
-| **Telephony**                   | Choose whether telephony is required, prohibited or not applicable in order for the application to function                                                                                                                           |
-| **Telephony CDMA**              | Choose whether CDMA telephony is required, prohibited or not applicable in order for the application to function                                                                                                                      |
-| **Telephony GSM**               | Choose whether GSM telephony is required, prohibited or not applicable in order for the application to function                                                                                                                       |
-| **Fake Touch**                  | Choose whether fake touch is required, prohibited or not applicable in order for the application to function                                                                                                                          |
-| **Touchscreen**                 | Choose whether a touchscreen is required, prohibited or not applicable in order for the application to function                                                                                                                       |
-| **Multitouch**                  | Choose whether multitouch is required, prohibited or not applicable in order for the application to function                                                                                                                          |
-| **Multitouch Distinct**         | Choose whether multitouch distinct is required, prohibited or not applicable in order for the application to function                                                                                                                 |
-| **Multitouch Jazzhand**         | Choose whether multitouch jazzhand is required, prohibited or not applicable in order for the application to function                                                                                                                 |
-| **Write External Storage**      | Request permission to write to external storage: the external folders and Export to album ask for it; Android 13 and newer no longer grant it, and there it counts as granted                                                         |
-| **Internet**                    | Request permission to for internet access                                                                                                                                                                                             |
-| **Camera**                      | Request permission to access the camera                                                                                                                                                                                               |
-| **Read Contacts**               | Request permission to read the user's contact data                                                                                                                                                                                    |
-| **Write Contacts**              | Request permission to write to the user's contact data                                                                                                                                                                                |
-| **NFC Tag Reading**             | Request permission to read NFC tags                                                                                                                                                                                                   |
-| **Fine Location**               | Request permission to access the device's fine location                                                                                                                                                                               |
-| **Course Location**             | Request permission to access the device's course location                                                                                                                                                                             |
-| **Vibration**                   | Request permission to vibrate the device                                                                                                                                                                                              |
-| **Idle Timer**                  | Request permission for the idle timer                                                                                                                                                                                                 |
-| **Ad Support**                  | Request permission for ad support                                                                                                                                                                                                     |
-| **Post Notifications**          | Request permission to post notifications: Android 13 and newer show an app's notifications only once the user allows it, and ask the first time the app schedules a local notification                                                |
-| **Local Network**               | Request permission to reach the other devices on the local network: Android 17 asks the user for it, for an application that is made for API 37, and for no other application                                                         |
+|------------------------------------|------------------------------------------------------------|
+| **64-bit ARM**                     | Build for the processors of all newer phones and tablets (arm64). Google Play takes no application without it. |
+| **32-bit ARM**                     | Build for the processors of older ones (armv7). |
+| **64-bit Intel, 32-bit Intel**     | Build for emulators on a computer, and for the few devices with such a processor (x86_64 and x86). |
+| **Make an App Bundle too**         | Make an Android App Bundle beside the package, which Google Play takes (see below). |
+| **OXT-Beyond's own engine**        | Build with OXT-Beyond's own Android engine instead of the 9.6.3 engine (see below). |
+| **Name**                           | What the application is called below its icon. |
+| **Identifier**                     | What Android and Google Play know the application by. Begin it with a domain of yours, turned around, and keep it for all versions. |
+| **Version**                        | The version that the user sees. |
+| **Number of the version**          | A whole number. Make it higher for each version that you give out. |
+| **Installed on**                   | Whether the application can be installed on a memory card. |
+| **Sign it**                        | With your own key, to try it only, or not at all. |
+| **Key**                            | The Java keystore file with your key. Keep a copy of it in a safe place: every version needs the same one. |
+| **Icon**                           | The application's icon, a PNG file. |
+| **Icon in the phone's shape**      | The foreground of an adaptive icon, with the **Color behind it** (see below). |
+| **Icon in the wallpaper's colors** | The picture of a themed icon (see below). |
+| **Icon of a notification**         | The icon that the status bar shows for a notification. |
+| **Picture while it starts**        | The splash screen of the application. |
+| **It begins**                      | Upright, or on its side. |
+| **Hide the status bar**            | Whether the status bar is hidden. |
+| **From edge to edge**              | Draw the application under the see-through status and navigation bars, on Android 11 and newer (see below). |
+| **Fill tablets in every position** | Fill tablets and open foldables in every position, on Android 16 and newer (see below). |
+| **Hardware acceleration**          | Draw with the device's graphics hardware. The browser needs it to play videos, and other drawing is slower with it. |
+| **Runs on**                        | The oldest version of Android the application runs on. |
+| **Made for**                       | The API level the application targets: the newest that the engine can, or one from API 33 to the newest the builder knows (see below). |
+| **Addresses without https**        | Let the application load `http://` addresses, which Android refuses otherwise. |
+| **Read NFC tags**                  | Read NFC tags. |
+| **Addresses that begin with**      | A URL scheme of your own: with `myapp`, a link to `myapp://anything` opens the application. |
+| **Kinds of documents**             | The kinds of documents that the application opens (see below). |
+| **What the device needs**          | For each part of a device, such as a camera or a telephone: not needed, used if it is there, or needed. Google Play shows the application only to devices that have what is needed. |
+| **Push sender ID**                 | The number of the project at Google. See the lesson [How do I use Push Notifications with Android?](http://lessons.livecode.com/m/4069/l/59312-how-do-i-use-push-notifications-with-android). |
+| **Sell in the application**        | Use the in-app purchasing commands, with the **Store** that you choose and its key. |
 
+**Permissions** has what the application may do. Turn on only what it uses, as the user
+sees the list:
+
+| &nbsp;| &nbsp;|
+|--------------------------|------------------------------------------------------------|
+| **Internet**             | Load from the internet and send to it. |
+| **Camera**               | Take pictures and videos. |
+| **Exact location**       | Where the device is, by GPS. |
+| **Approximate location** | Where the device is, by the networks around it. |
+| **Read contacts**        | Read the user's contacts. |
+| **Change contacts**      | Change the user's contacts. |
+| **Notifications**        | Show notifications: Android 13 and newer show an application's only once the user allows it, and ask the first time the application schedules a local notification. |
+| **Vibration**            | Vibrate the device. |
+| **Keep the screen on**   | For scripts that turn the idle timer off. |
+| **Local network**        | Reach the other devices on the local network: Android 17 asks the user for it, for an application that is made for API 37, and for no other application. |
+| **External storage** | Write to folders outside of the application, such as the external folders of `specialFolderPath` and an album: Android 13 and newer no longer grant it, and there it counts as granted. |
+| **Advertising** | For scripts that show ads. |
 The API level an Android application targets decides how Android treats
 it, and Google Play takes new applications and updates only when they
 target API 36 (from August 2027, API 37, which is Android 17). The
@@ -324,12 +328,12 @@ and navigation bars, which Android 15 and newer would otherwise draw over
 it, and Android 16 keeps its orientation on tablets and other large
 screens. To build for a target of your choice, from 33 to 37, for
 example for an application that is not for Google Play, choose it in the
-**Target** menu beside **Minimum** on the Android card, or set it on the
+menu **Made for** on the Android page, or set it on the
 stack before you build, which is what the menu does:
 
     set the cRevStandaloneSettings["android,target sdk"] of stack "My App" to 33
 
-**Default**, or empty, leaves it to the runtime; any other value stops the
+**The newest that the engine can**, or empty, leaves it to the runtime; any other value stops the
 build with an error.
 
 To make an application for Android 17, choose **API 37**. The build stops
@@ -340,8 +344,8 @@ although Android 17 itself no longer does that for such an application.
 On Android 17 such an application also reaches the other devices on the
 local network (a printer, a board, another phone) only when its user allows
 it. Without that a connection to one of them ends with a timeout, and
-nothing says why; a datagram is not sent (`error sending datagram`). Tick
-**Local Network** among the Application Permissions, and the application
+nothing says why; a datagram is not sent (`error sending datagram`). Turn on
+**Local network** among the permissions, and the application
 asks its user the first time that it loads a URL from the local network, or
 shows a page or a video from there. Before it does anything else there
 (opens a socket, accepts connections, plays background audio, or shows a
@@ -349,12 +353,12 @@ page of its own that loads something from there), the script asks:
 
     androidRequestPermission "android.permission.ACCESS_LOCAL_NETWORK"
 
-When the application's scripts use sockets and the box is not ticked, the
+When the application's scripts use sockets and the permission is off, the
 standalone builder warns of that, as it cannot know whom they talk to. The
-Internet needs neither the box nor the question.
+Internet needs neither the permission nor the question.
 
 The question asks nothing where no permission is needed, on older versions of
-Android and for an application that is made for API 36 or older. The box
+Android and for an application that is made for API 36 or older. The switch
 changes nothing for such an application, which reaches the local network
 with the **Internet** permission, as before.
 
@@ -376,10 +380,9 @@ one orientation stands in the middle of a screen that has the other, with
 the rest of the screen empty. An application whose stack is laid out for
 every size (`resizeStack`) can fill such a screen in every position, which
 Google Play asks of applications from April 2027, but not of games, which
-may stand in the middle. Tick **Fill large
-screens** beside User Interface Options on the Android card (it can be
-ticked once an architecture is), or set this on the stack before you
-build, which is what the box does:
+may stand in the middle. Turn on **Fill tablets in every position** on the
+Android page, or set this on the stack before you
+build, which is what the switch does:
 
     set the cRevStandaloneSettings["android,fill large screens"] of stack "My App" to true
 
@@ -403,10 +406,9 @@ until its script gives it the new screen's:
 An application can also be drawn edge to edge, as current Android
 applications are: on Android 11 and newer, the stack fills the whole
 screen, under the status and navigation bars, which are see-through, and
-into the display's cutout, whatever API it targets. Tick **Edge to edge**
-at the end of the Android card's Status Bar row (it can be ticked once an
-architecture is), or set this on the stack before you build, which is
-what the box does:
+into the display's cutout, whatever API it targets. Turn on **From edge to
+edge** on the Android page, or set this on the stack before you build, which
+is what the switch does:
 
     set the cRevStandaloneSettings["android,edge to edge"] of stack "My App" to true
 
@@ -423,8 +425,8 @@ ones the build stops and says so. A stack without the setting is laid
 out as before.
 
 An application can open documents that other applications hand to it.
-List the kinds of document, as MIME types, on the stack before you
-build:
+List the kinds of document, as MIME types, in **Kinds of documents** on
+the Android page, or set this on the stack before you build:
 
     set the cRevStandaloneSettings["android,documentTypes"] of stack "My App" to "application/pdf,image/*"
 
@@ -433,8 +435,8 @@ one of those kinds, in a file manager, a mail application or a browser.
 The application gets the document's address in the `urlWakeUp` message,
 and from `mobileGetLaunchUrl()` when it was started for it. The address
 begins with `content://` (or `file://` from an old file manager), and is
-no file path: the Android Documents library (include it on the Inclusions
-card) reads it.
+no file path: the Android Documents library (include it on the page
+**Inclusions**) reads it.
 `androidDocumentName(tAddress)` is the document's name, and
 `androidCopyDocument tAddress, tFile` copies the document into a file of
 the application's own. `androidPickDocument(empty)` shows Android's own
@@ -456,8 +458,10 @@ pixels is sharp on every screen. Give it a monochrome picture too, and
 it is a themed icon on Android 13 and newer: when the user turns on
 themed icons, the launcher draws that picture in colours that match the
 wallpaper (only the picture's alpha counts: a white shape on clear
-space). Set these on the stack before you build, each picture a PNG file
-named by its path, relative to the stack's folder or full:
+space). Choose them under **Pictures** on the Android page (**Icon in the
+phone's shape**, **Color behind it** and **Icon in the wallpaper's
+colors**), or set these on the stack before you build, each picture a PNG
+file named by its path, relative to the stack's folder or full:
 
     set the cRevStandaloneSettings["android,adaptive icon"] of stack "My App" to "icons/foreground.png"
     set the cRevStandaloneSettings["android,adaptive icon background"] of stack "My App" to "#1F9E5A"
@@ -465,7 +469,7 @@ named by its path, relative to the stack's folder or full:
 
 The background colour is `#RRGGBB`, `#AARRGGBB` or `r,g,b`, and white
 when it is empty. Android before 8.0 still shows the **Icon** of the
-Android card, or the foreground when there is none. A picture that is
+Android page, or the foreground when there is none. A picture that is
 not there or is not a PNG, a colour in another form, or a themed icon
 without a foreground stops the build, saying which. A stack without
 these settings has the icon it had before.
@@ -473,34 +477,32 @@ these settings has the icon it had before.
 OXT-Beyond's own Android engine, built from its source with a current
 NDK, sits beside the 9.6.3 engine that the runtimes have always carried.
 A stack you set up for Android in OXT-Beyond 0.2.8 or later is built
-with it: when you tick its first architecture on the Android card, the
-**OXT-Beyond engine** box under the device capabilities is ticked too,
-if the runtimes carry that engine. A stack set up for Android before
-(one that has an architecture saved, ticked or not) keeps the engine it
-had, 9.6.3's unless you chose otherwise. To change the engine, tick or
-untick the box (it can be ticked once an architecture is), or set this
-on the stack before you build, which is what the box does:
+with it: when you turn on its first processor on the Android page,
+**OXT-Beyond's own engine** is turned on too, if the runtimes carry that
+engine. A stack set up for Android before (one that has a processor
+saved, on or off) keeps the engine it had, 9.6.3's unless you chose
+otherwise. To change the engine, turn the switch on or off, or set this
+on the stack before you build, which is what the switch does:
 
     set the cRevStandaloneSettings["android,engine"] of stack "My App" to "beyond"
 
 The builder then takes the engine, the externals and the Java layer from
 the runtimes' `Runtime/Android/Beyond`, which they carry from OXT-Beyond
 0.2.7-rc.6.19 on; with runtimes that do not, the build stops and says
-so. Unticked, the setting is empty and the stack is built with the
-9.6.3 engine, as a stack that never had the box is.
+so. Turned off, the setting is empty and the stack is built with the
+9.6.3 engine, as a stack that never had the setting is.
 
 Google Play takes a new application as an Android App Bundle (`.aab`),
 from which it makes the packages each device installs. To have the
-standalone builder make one beside the `.apk`, with the same name, tick
-**App Bundle** at the end of the Android card's row of architectures
-(it can be ticked once an architecture is), or set this on the stack
-before you build, which is what the box does:
+standalone builder make one beside the `.apk`, with the same name, turn on
+**Make an App Bundle too** on the Android page, or set this on the stack
+before you build, which is what the switch does:
 
     set the cRevStandaloneSettings["android,app bundle"] of stack "My App" to true
 
 The App Bundle holds what the package holds and is signed with the key
 that signs the package: Google Play takes it only signed with your upload
-key (**Sign with my key**), so the builder warns when it is signed with
+key (**Sign it: With my key**), so the builder warns when it is signed with
 the debug key or not at all. The native libraries stay compressed and
 the files you add stay stored, as in the package, so an application
 installed from Google Play loads its externals and reads its files as
@@ -526,16 +528,16 @@ Related lessons:
 Figure 9 – Standalone Settings – Web (HTML5)
 
 | &nbsp;| &nbsp;|
-|---------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Build for HTML5**             | Build a standalone for HTML5                                                                                                                                                                                                                          |
-| **Title**                       | The page's title, which the browser shows in its tab, its history and its bookmarks. Empty: the stack's label or, without one, its name                                                                                                               |
-| **Icon**                        | An image that the browser shows as the page's icon, in its tab and its bookmarks: a PNG, ICO, SVG, GIF, JPEG or WebP file, which the standalone gets a copy of. **Use None** removes it                                                               |
-| **Splash**                      | An image shown in the middle of the browser's window, on the page's **Background**, with what is loading under it, while the engine and the stacks download and the engine starts: a PNG, SVG, GIF, JPEG or WebP file, which the standalone gets a copy of. It shows at its own size, smaller on a window too small for it. Empty, or **Use None**: no splash, and the page says "Loading..." as before |
-| **Background**                  | The colour of the page around the main stack: click the swatch or **Choose...** to change it. **Use White** puts back the page's own white                                                                                                            |
-| **Position**                    | Where the main stack is in the page: **Centered at the top** (the page's own place), **Centered in the window** of the browser, or **At the top left**                                                                                                |
-| **Appearance**                  | **Light**: the stacks keep the light colours whatever the browser's colour scheme, as before. **Follow the browser**: the `systemAppearance` is the browser's scheme, controls without colours of their own are drawn dark in a dark scheme, the card gets `systemAppearanceChanged` when the scheme changes, and so does a page without its own background |
-| **Fields**                      | **White**: fields, list fields and combo boxes without colours of their own are white in the light colours, as before. **The card's grey**: they are the light grey of a card without its own colour, as both are dark grey in the dark colours. The page gets `<meta name="oxt-field-background" content="card">` |
-| **Fonts**                       | **Droid Sans for every font**: text draws in Droid Sans whatever its font, as before. **Desktop fonts**: the standalone also gets Arimo, Tinos and Cousine (1.9 MB more in `standalone.zip`, about 1.2 MB sent compressed), whose letters are as wide as those of Arial, Times New Roman and Courier New, and text in Arial, Helvetica, Times, Courier and the other names listed under *Fonts* below draws in them, so it wraps where it wraps on the desktop |
+|----------------------------|------------------------------------------------------------|
+| **Web page**               | Build a page for a web site, an HTML5 standalone |
+| **Title**                  | The page's title, which the browser shows in its tab, its history and its bookmarks. Empty: the stack's label or, without one, its name |
+| **Icon**                   | An image that the browser shows as the page's icon, in its tab and its bookmarks: a PNG, ICO, SVG, GIF, JPEG or WebP file, which the standalone gets a copy of. **Remove** takes it away again |
+| **Picture while it loads** | An image shown in the middle of the browser's window, on the page's **Color around the stack**, with what is loading under it, while the engine and the stacks download and the engine starts: a PNG, SVG, GIF, JPEG or WebP file, which the standalone gets a copy of. It shows at its own size, smaller on a window too small for it. None: no picture, and the page says "Loading..." as before |
+| **Color around the stack** | The colour of the page around the main stack, the page's own white unless you choose another |
+| **The stack is**           | Where the main stack is in the page: **In the middle, at the top** (the page's own place), **In the middle of the window** of the browser, or **At the top left** |
+| **Appearance**             | **Light**: the stacks keep the light colours whatever the browser's colour scheme, as before. **Light or dark, as the browser is**: the `systemAppearance` is the browser's scheme, controls without colours of their own are drawn dark in a dark scheme, the card gets `systemAppearanceChanged` when the scheme changes, and so does a page without its own background |
+| **Fields without a color** | **White**: fields, list fields and combo boxes without colours of their own are white in the light colours, as before. **Gray, as the card**: they are the light grey of a card without its own colour, as both are dark grey in the dark colours. The page gets `<meta name="oxt-field-background" content="card">` |
+| **Fonts**                  | **One font for all**: text draws in Droid Sans whatever its font, as before. **Like the desktop's**: the standalone also gets Arimo, Tinos and Cousine (1.9 MB more in `standalone.zip`, about 1.2 MB sent compressed), whose letters are as wide as those of Arial, Times New Roman and Courier New, and text in Arial, Helvetica, Times, Courier and the other names listed under *Fonts* below draws in them, so it wraps where it wraps on the desktop |
 
 Almost every Internet-connected device has a web browser.  If your application
 can run in a browser, your app can be used anywhere and by anyone, without any
@@ -543,8 +545,8 @@ need to download or install it.
 
 An HTML5 standalone runs your stacks in a page of a web site, with
 OXT-Beyond's web engine: the engine built as WebAssembly, which browsers
-run. The **Web** pane of the Standalone Application Settings builds one:
-tick **Build for HTML5**, and set the page's title, icon, colour and the
+run. The **Web** page of the Standalone Application Settings builds one:
+turn on **Web page**, and set the page's title, icon, colour and the
 place of the main stack in it if you like. To try the standalone, choose
 **Development → Test Target → _a browser_** from the menu bar, then
 **Development → Test** (or the **Test** button of the toolbar): the IDE
@@ -569,8 +571,8 @@ and one more with a splash image), which
 a web site serves together:
 
 * `<name>.html`, the page, named after the standalone (the **General**
-pane), with the **Title** of the **Web** pane as its title (or, without
-one, the stack's label or name) and the pane's other settings. It says
+pane), with the **Title** of the **Web** page as its title (or, without
+one, the stack's label or name) and that page's other settings. It says
 "Loading..." until the engine starts, then shows the main stack.
 * `icon.<extension>`, the page's icon, a copy of the image that the
 **Icon** setting names.
@@ -581,7 +583,7 @@ window, over everything, until the engine starts.
 `standalone-community-<version>.wasm`, the engine. They are the same for
 every standalone made with the same version of OXT-Beyond.
 * `standalone.zip`, your application: the stacks, the extensions and
-script libraries they use, the files of the **Copy Files** pane, and the
+script libraries they use, the files of the **Files** page, and the
 fonts that the engine draws text with.
 
 A browser runs the page only from a web server (an `http://` or `https://`
@@ -620,10 +622,10 @@ so the engine draws them all itself, as the desktop engines draw a part
 that the system does not: in the `Windows 95` look and feel, in the
 colours of Windows' light theme (light grey stacks and buttons, white
 fields, a blue selection), whatever system the browser runs on. Unless
-the Web pane's **Appearance** is **Follow the browser**, the colours stay
+**Appearance** on the **Web** page is **Light or dark, as the browser is**, the colours stay
 light whatever colour scheme the browser is set to, and
 `the systemAppearance` is `light`; with **Follow the browser**, both
-follow the browser's scheme. With **Fields** set to **The card's grey**,
+follow the browser's scheme. With **Fields without a color** set to **Gray, as the card**,
 fields without colours of their own are the card's light grey instead of
 white.
 Data grids work as they do on the desktop.
@@ -642,7 +644,7 @@ names start with `oxt-dialog`.
 work on the engine's own file system, which is in the page, not on the
 user's disk:
   * `specialFolderPath("resources")` is `/boot/standalone`, where the files
-of the **Copy Files** pane are, and is the `defaultFolder` when the
+of the **Files** page are, and is the `defaultFolder` when the
 standalone starts.
   * `specialFolderPath("home")` is `/openxtalk`, with the `documents`,
 `desktop`, `preferences` and `support` folders in it. The browser keeps
@@ -752,7 +754,7 @@ callbacks. A native library built for a desktop system cannot be loaded.
 * **XML, zip archives and databases.** revXML (with XSLT), revZip and
 revDB with its SQLite driver work as on the desktop, on the files of the
 engine's file system. Include them as on the desktop, on the
-**Inclusions** pane or by letting the builder search for them. A database
+**Inclusions** page or by letting the builder search for them. A database
 in the home folder is kept between visits, as any file there is: it is
 written to the browser's storage moments after it changes, and when the
 page is hidden or closed, so a change committed just before the browser
@@ -816,14 +818,14 @@ what the handler returns. Builder extensions call JavaScript with the
 * **Fonts.** Text is drawn with Droid Sans, plain or bold, which every
 standalone has, with the Chinese, Japanese and Korean characters of Droid
 Sans Fallback (bold text in those draws plain, as it has no bold).
-Font files listed one by one on the **Copy Files** pane (not in a folder)
+Font files listed one by one on the **Files** page (not in a folder)
 are loaded when the standalone starts, and their fonts are used by name.
 `start using font file` loads a font file of the engine's file system
-(one in a folder of the **Copy Files** pane, or one that the stack
+(one in a folder of the **Files** page, or one that the stack
 downloaded or wrote) until `stop using font file`, as on the desktop;
 `globally` makes no difference, because the page is the only place that
 the font is used.
-With the **Fonts** setting of the **Web** pane at **Desktop fonts** (from
+With the **Fonts** setting of the **Web** page at **Like the desktop's** (from
 0.2.8), the standalone also has Arimo, Tinos and Cousine, Google's open
 fonts whose letters are as wide as those of Arial, Times New Roman and
 Courier New, and text in a desktop font draws in one of them, so that it
@@ -836,7 +838,7 @@ font they draw in. (Verdana, Palatino and the Mac names are not as wide as
 their stand-ins; they are there so that a HyperCard stack, imported on the
 web or on the desktop, draws in the nearest face rather than in Droid
 Sans.) A font that the standalone has under the name itself, from the
-**Copy Files** pane or `start using font file`, is used instead. The Stack
+**Files** page or `start using font file`, is used instead. The Stack
 Player has the desktop fonts.
 
 ##### What a stack cannot do in a browser
@@ -871,7 +873,7 @@ When the engine starts, it unpacks `standalone.zip` into its file system,
 from its root:
 
 * `/boot/__startup.data`: the stacks, extensions and startup script.
-* `/boot/standalone/`: the files of the **Copy Files** pane, and the fonts
+* `/boot/standalone/`: the files of the **Files** page, and the fonts
 that text is drawn with (`DroidSansCombined.ttf`, and
 `DroidSansCombined-Bold.ttf` for bold text). Both are the font family
 "Droid Sans"; a font that the standalone has not got draws in it, plain or
@@ -885,7 +887,7 @@ in it; put them outside `boot/`.
 ##### Advanced: Embedding an HTML5 standalone in a web page
 
 The page that the builder writes is a plain one, with the settings of the
-**Web** pane. To put the standalone in a page of your own, the page needs
+**Web** page. To put the standalone in a page of your own, the page needs
 three things: a canvas, a JavaScript `Module` object, and the engine's
 script.
 
@@ -998,20 +1000,20 @@ compress them once with `gzip` and have the server send those files:
 * For the NGINX web server, add [`gzip_static on;`](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html)
 to your configuration.
 
-#### Bug Reports
+#### Error Reports
 
 ![](images/standalone-settings-bug-reports.png)
 
-Figure 10 – Standalone Settings – Bug Reports
+Figure 10 – Standalone Settings – Error Reports
 
 | &nbsp;| &nbsp;|
-|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Include Error Reporting Dialog**    | Include an error reporting stack in your standalone. You should select this option if you are testing your application and want details of any errors in your standalone, or if you have not included your own error reporting routines in your stacks.                                                                                                                                    |
-| **htmlText for dialog**               | The text to display to the user in the dialog that comes up when an error is encountered. This text should be in xTalk-compatible HTML format. Create and format the text in a field then copy the field's HTMLText property.                                                                                                                                                  |
-| **Dialog icon**                       | The icon to display in the error dialog. This should be stored as an image in your stack.                                                                                                                                                                                                                                                                                                  |
-| **Allow user to enter comments**      | Display a box for the user to give you more information. This information will be included in the report.                                                                                                                                                                                                                                                                                  |
-| **Allow user to save report to file** | Allow the user to save the report to a file. Select this option if you want users to save an error report and send it to you.                                                                                                                                                                                                                                                              |
-| **Allow user to email report**        | Allow the user to email the report. Select this option if you want the user to be able to send you or your technical support department details of the error. This option loads up the system default email client and populates the email with the contents of the error report and the user's comments. The To: field is sent to the email address specified in the email address field. |
+|----------------------------------|------------------------------------------------------------|
+| **Show a window with the error** | Include an error window in your application. Turn this on if you are testing it and want details of any error, or if your stacks have no error reporting of their own. It is for computers, not for Android and the web. |
+| **Words above it**               | What the window says to the user. It can have styles, in the form of the `htmlText` of a field: format the text in a field, then copy the field's `htmlText` property. |
+| **Picture beside them**          | An image in your stack. |
+| **Write something about it**     | The user can add words of their own, which are included in the report. |
+| **Save the report in a file**    | The user can save the report, and send it to you. |
+| **Send it by email to**          | The user can send the report to this address: their mail program opens with the report and the user's words in it. Empty: the window has no button for it. |
 
 ## Testing Your Application
 

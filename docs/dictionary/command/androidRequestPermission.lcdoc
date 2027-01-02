@@ -75,15 +75,15 @@ Use the <androidRequestPermission> command to request permission for <permission
 >*Note:* Android 13 and newer refuse "android.permission.WRITE_EXTERNAL_STORAGE"
 > without asking the user, and it gives an application that targets Android 11
 > or newer nothing that it does not have already. For an application that has
-> "Write External Storage" checked in its standalone settings, it counts as
+> "External storage" turned on in its standalone settings, it counts as
 > granted there: <androidRequestPermission> asks the user nothing and
 > <androidHasPermission> returns true (OXT-Beyond 0.2.7-rc.6.18 and later;
 > older versions returned false there).
 
 >*Note:* On Android 17 an application that is made for it (**API 37** in the
-> Target menu of the Android standalone settings) reaches the other devices on
-> the local network only when its user allows it. Tick "Local Network" among
-> the Application Permissions of the Android standalone settings, and use
+> menu "Made for" of the Android standalone settings) reaches the other devices on
+> the local network only when its user allows it. Turn on "Local network" among
+> the Permissions of the Android standalone settings, and use
 > <androidRequestPermission> with "android.permission.ACCESS_LOCAL_NETWORK"
 > before the first socket is opened. The application asks by itself before it
 > loads a URL, or shows a page or a video, from the local network. On older

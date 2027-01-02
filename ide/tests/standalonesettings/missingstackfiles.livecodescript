@@ -69,6 +69,12 @@ private command __MakeStacks
          kLibB & comma & kLibB & ".oxtstack"
 end __MakeStacks
 
+-- Takes the files pFiles, by their whole paths, out of kMain
+private command __Remove pFiles
+   local tChecked
+   dispatch "revRecursiveRemoveStackFiles" to __Rows() with kMain, pFiles, tChecked
+end __Remove
+
 on TestStackFilePath
    TestAssert "a relative path is in the folder of the stack", \
          revSBStackFilePath("/a/b/main.oxtstack", "lib.oxtstack") is "/a/b/lib.oxtstack"
@@ -95,10 +101,10 @@ on TestListsMissingStackFiles
    TestAssert "without pListMissing the list is the builders'", \
          tList["full"] is tBuilder and tList["missing"] is empty
 
-   -- the Stacks card's list has it, last, and says it is missing
+   -- the window's list has it, last, and says it is missing
    revSBRelativeStackFilesList kMain, tList, true
    TestDiagnostic tList["full"]
-   TestAssert "the card's list has the missing stack file too", \
+   TestAssert "the window's list has the missing stack file too", \
          the number of lines of tList["full"] is 3 and line 3 of tList["full"] is tMissing
    TestAssert "it is the one missing", tList["missing"] is tMissing
    TestAssert "its relative path is listed", \
@@ -110,7 +116,7 @@ on TestRemoveKeepsMissingStackFile
    __MakeStacks
    revSBRelativeStackFilesList kMain, tList, true
    -- remove the stack file that is there: the missing one stays
-   dispatch "revRemoveStackFiles" to __StacksCard() with line 2 of tList["full"]
+   __Remove line 2 of tList["full"]
    TestDiagnostic the stackFiles of stack kMain
    TestAssert "the stack file that was removed is gone, the missing one stays", \
          the stackFiles of stack kMain is kLibB & comma & kLibB & ".oxtstack"
@@ -120,7 +126,7 @@ on TestRemoveMissingStackFile
    local tList
    __MakeStacks
    revSBRelativeStackFilesList kMain, tList, true
-   dispatch "revRemoveStackFiles" to __StacksCard() with line 3 of tList["full"]
+   __Remove line 3 of tList["full"]
    TestDiagnostic the stackFiles of stack kMain
    TestAssert "the missing stack file is removed, the other stays", \
          the stackFiles of stack kMain is kLibA & comma & kLibA & ".oxtstack"
@@ -140,7 +146,7 @@ on TestRemoveMissingStackFileWhoseStackIsOpenElsewhere
    TestDiagnostic tList["full"]
    TestAssert "the line is listed as missing by its path", \
          tList["missing"] is (sFolder & slash & kLibB & ".oxtstack")
-   dispatch "revRemoveStackFiles" to __StacksCard() with tList["missing"]
+   __Remove tList["missing"]
    TestDiagnostic the stackFiles of stack kMain
    TestAssert "the missing line is removed, the other stays", \
          the stackFiles of stack kMain is kLibA & comma & kLibA & ".oxtstack"
@@ -164,59 +170,62 @@ on TestMissingStackFileNameWithCommas
    TestDiagnostic tList["missing"]
    TestAssert "two missing stack files, each with its whole name", \
          tList["missing"] is sFolder & "/lib,c.oxtstack" & return & sFolder & "/lib,d.oxtstack"
-   dispatch "revRemoveStackFiles" to __StacksCard() with sFolder & "/lib,c.oxtstack"
+   __Remove sFolder & "/lib,c.oxtstack"
    TestDiagnostic the stackFiles of stack kMain
    TestAssert "removing one keeps the other", \
          the stackFiles of stack kMain is kLibA & comma & kLibA & ".oxtstack" & return & \
          "OXTMissingD,lib,d.oxtstack"
 end TestMissingStackFileNameWithCommas
 
--- Adding a stack file on the card keeps the missing one listed
+-- What the window asks, for kMain
+private function __Rows
+   dispatch function "saTake" to stack "revStandaloneSettingsRows" with kMain
+   dispatch function "saSettings" to stack "revStandaloneSettingsRows"
+   return the long id of stack "revStandaloneSettingsRows"
+end __Rows
+
+-- The page Stacks of the window, for kMain
+private command __StacksPage
+   revIDEStandaloneSettingsForStack the long id of stack kMain
+   wait 200 milliseconds with messages
+   dispatch "navigateToCard" to stack "revStandaloneSettings" with "Stacks"
+   wait 100 milliseconds with messages
+   set the defaultStack to "revStandaloneSettings"
+end __StacksPage
+
+-- Adding a stack file on the page keeps the missing one listed
 on TestAddKeepsMissingStackFileListed
-   local tCard, tField
+   local tList
    __MakeStacks
    set the stackFiles of stack kMain to kLibB & comma & kLibB & ".oxtstack"
-   put __StacksCard() into tCard
-   put the long id of field "stackfiles" of tCard into tField
-   TestAssert "the card lists the missing stack file", \
-         the number of lines of the text of tField is 2
-   dispatch "revIncludeStackFiles" to tCard with sFolder & slash & kLibA & ".oxtstack"
-   TestDiagnostic the text of tField
-   TestAssert "after adding one, the card lists three files", \
-         the number of lines of the text of tField is 3
-   TestAssert "the missing one is still listed, marked", \
-         the text of tField contains "not found"
+   __StacksPage
+   put the text of field "stackFiles" of stack "revStandaloneSettings" into tList
+   TestDiagnostic tList
+   TestAssert "the page lists the missing stack file", the number of lines of tList is 2
+   dispatch "skDropped" to stack "revStandaloneSettings" with "stackFiles", sFolder & slash & kLibA & ".oxtstack"
+   put the text of field "stackFiles" of stack "revStandaloneSettings" into tList
+   TestDiagnostic tList
+   TestAssert "after adding one, it lists three files", the number of lines of tList is 3
+   TestAssert "the missing one is still listed, marked", tList contains "Not found"
 end TestAddKeepsMissingStackFileListed
 
--- The Stacks card itself: lists the missing file, and its Remove button
--- removes it
-on TestStacksCardRemovesMissingStackFile
-   local tCard, tField
+-- The page itself: lists the missing file, and its Remove button removes it
+on TestThePageRemovesMissingStackFile
+   local tList
    __MakeStacks
-   put __StacksCard() into tCard
-   TestAssert "the Standalone Settings are open", there is a stack "revStandaloneSettings"
-   put the long id of field "stackfiles" of tCard into tField
-   TestDiagnostic the text of tField
-   TestAssert "the card lists three files", the number of lines of the text of tField is 3
-   TestAssert "the missing one is marked", line 3 of the text of tField contains "not found"
-
-   set the hilitedLines of tField to 3
-   send "mouseUp" to tField
-   TestAssert "a missing file can be selected without an error", \
-         the enabled of group "Advanced Options" of tCard is false
-   send "mouseUp" to button "Remove Stack File" of tCard
+   __StacksPage
+   put the text of field "stackFiles" of stack "revStandaloneSettings" into tList
+   TestDiagnostic tList
+   TestAssert "the page lists three files", the number of lines of tList is 3
+   TestAssert "the missing one is marked", line 3 of tList contains "Not found"
+   dispatch "skChoose" to stack "revStandaloneSettings" with "stackFiles", 3
+   dispatch "tkAction" to stack "revStandaloneSettings" with "stacksRemove"
    wait 100 milliseconds with messages
    TestDiagnostic the stackFiles of stack kMain
    TestAssert "Remove takes the missing stack file out of the stackFiles", \
          the stackFiles of stack kMain is kLibA & comma & kLibA & ".oxtstack"
-   TestAssert "and out of the list", the number of lines of the text of tField is 2
-end TestStacksCardRemovesMissingStackFile
-
--- The Standalone Settings' Stacks card, for kMain
-private function __StacksCard
-   revIDEStandaloneSettingsForStack the long id of stack kMain
-   wait 500 milliseconds with messages
-   dispatch "navigateToCard" to stack "revStandaloneSettings" with "Stacks"
-   wait 200 milliseconds with messages
-   return the long id of card "Stacks" of stack "revStandaloneSettings"
-end __StacksCard
+   TestAssert "and out of the list", the number of lines of the text of field "stackFiles" of stack "revStandaloneSettings" is 2
+   -- the main stack is not to be removed
+   dispatch "skChoose" to stack "revStandaloneSettings" with "stackFiles", 1
+   TestAssert "the main stack cannot be", not the enabled of button "stacksRemove" of stack "revStandaloneSettings"
+end TestThePageRemovesMissingStackFile
