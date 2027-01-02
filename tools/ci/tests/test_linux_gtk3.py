@@ -344,6 +344,7 @@ void *casts(void *p)
 # A program that writes a line of a .stubs file for each function given to it
 SIGNATURES = r"""
 %s
+#include <stdarg.h>
 #include <stdio.h>
 #include <type_traits>
 
@@ -351,7 +352,8 @@ template <class T, bool V = std::is_void<T>::value> struct Kind
 {
 	static const char *name()
 	{
-		return std::is_pointer<T>::value ? "pointer" : std::is_same<T, float>::value ? "float" :
+		// (a va_list is a struct on 64-bit ARM, larger than what goes in registers: its place is given)
+		return std::is_pointer<T>::value || std::is_same<T, va_list>::value ? "pointer" : std::is_same<T, float>::value ? "float" :
 			std::is_floating_point<T>::value ? "double" : !std::is_integral<T>::value && !std::is_enum<T>::value ? "struct" :
 			sizeof(T) == 8 ? "intsize" : "integer";
 	}
