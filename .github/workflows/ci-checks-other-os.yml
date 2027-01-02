@@ -54,6 +54,7 @@ on:
       - 'engine/src/unixthread.h'
       - 'engine/src/coretextlayout.mm'
       - 'engine/src/textlayout.h'
+      - 'libfoundation/include/foundation-auto.h'
       - 'thirdparty/libcairo/**'
       - 'libexternal/**'
   pull_request:
