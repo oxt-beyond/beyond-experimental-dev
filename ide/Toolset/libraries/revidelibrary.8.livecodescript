@@ -7779,7 +7779,7 @@ on oxtIDEUpdatePlugins
          -- OXT-Beyond: another stack with the plugin's name is in memory, and
          -- the engine gives that one for the plugin's file. So nothing can be
          -- read of the plugin now: what is known of it stays as it is.
-         if the filename of stack tStack is not tStack then
+         if not oxtIDEIsStackOfFile(tStack, tStack) then
             put the short name of stack tStack into tName
             if sPluginsA[tName]["path"] is tStack then
                put sPluginsA[tName] into tPluginsA[tName]
@@ -8293,10 +8293,71 @@ function oxtIDEAppBrowserIconSvg pProp
    return empty
 end oxtIDEAppBrowserIconSvg
 
+/**
+The file that a path leads to, as the engine gives it for a stack.
+
+Parameters:
+pPath (string): the path of a file
+
+Returns (string): the file that a symbolic link points to, or the path
+itself when it is no link.
+
+Description:
+On macOS and Linux the <filename> of a stack that was opened through a
+symbolic link is the file that the link points to. So that it is the stack
+of a path has to be asked with <oxtIDEIsStackOfFile>, or with what this
+gives for the path.
+
+References: oxtIDEIsStackOfFile (function), filename (property)
+*/
+function oxtIDELinkedFile pPath
+   local tByte, tBytes, tFile
+   if pPath is empty or the platform is not among the items of "MacOS,Linux" then
+      return pPath
+   end if
+   -- (the aliasReference follows no symbolic link on macOS. The path goes to
+   -- the shell as numbers, whatever characters are in it)
+   repeat for each byte tByte in textEncode(pPath, "UTF-8")
+      put "\0" & format("%03o", byteToNum(tByte)) after tBytes
+   end repeat
+   put "p=$(printf '%b' '" & tBytes & "'); [ -L " & quote & "$p" & quote & " ] || exit 0; n=0;" && \
+         "while [ -L " & quote & "$p" & quote & " ] && [ $n -lt 40 ]; do t=$(readlink " & quote & "$p" & quote & ");" && \
+         "case " & quote & "$t" & quote & " in /*) p=$t;; *) p=${p%/*}/$t;; esac; n=$((n+1)); done;" && \
+         "[ -e " & quote & "$p" & quote & " ] && cd -P " & quote & "${p%/*}/" & quote & " && printf '%s/%s' " & quote & "$(pwd -P)" & quote && quote & "${p##*/}" & quote into tFile
+   put textDecode(textEncode(shell(tFile), "native"), "UTF-8") into tFile
+   if char 1 of tFile is not slash then
+      return pPath
+   end if
+   if char 1 to 2 of tFile is "//" then
+      delete char 1 of tFile
+   end if
+   return tFile
+end oxtIDELinkedFile
+
+/**
+Whether a stack is the one in a file.
+
+Parameters:
+pStack (string): a reference to a stack
+pPath (string): the path of the file, which can be a symbolic link
+
+Returns (boolean): True when the stack came from that file.
+
+References: oxtIDELinkedFile (function)
+*/
+function oxtIDEIsStackOfFile pStack, pPath
+   local tFile
+   put the filename of stack pStack into tFile
+   if tFile is pPath then
+      return true
+   end if
+   return tFile is not empty and tFile is oxtIDELinkedFile(pPath)
+end oxtIDEIsStackOfFile
+
 -- OXT-Beyond: whether a stack is in memory that has this name and is not the
 -- one in this file
 private function stackOfOtherFile pName, pFile
-   return pName is among the lines of the mainStacks and the filename of stack pName is not pFile
+   return pName is among the lines of the mainStacks and not oxtIDEIsStackOfFile(pName, pFile)
 end stackOfOtherFile
 
 on oxtIDEOpenPlugin pName
@@ -8402,7 +8463,7 @@ command oxtIDEApplyPluginSettings pStackPath
    local tLocked
    put the lockMessages into tLocked
    lock messages
-   if there is a stack pStackPath and the filename of stack pStackPath is pStackPath \
+   if there is a stack pStackPath and oxtIDEIsStackOfFile(pStackPath, pStackPath) \
          and the customProperties["cREVLoadInfo"] of stack pStackPath is not tSettings then
       set the customProperties["cREVLoadInfo"] of stack pStackPath to tSettings
    end if
@@ -8478,7 +8539,7 @@ takes the place of is closed.
 References: oxtIDEPlugins (function), oxtIDEGetAllPlugins (function)
 */
 command oxtIDEAddPlugin pFile
-   local tFolder, tName, tStack, tIsStack, tLoaded, tLocked, tData, tProblem, tTo
+   local tFolder, tName, tStack, tIsStack, tLoaded, tLocked, tData, tProblem, tTo, tToFile
    if there is no file pFile then
       return "There is no such file:" && pFile
    end if
@@ -8510,14 +8571,16 @@ command oxtIDEAddPlugin pFile
       create folder tFolder
    end if
    put tFolder & slash & tName into tTo
-   if pFile is not tTo then
+   -- (the file in the folder can be a link to this one)
+   put oxtIDELinkedFile(tTo) into tToFile
+   if pFile is not tTo and oxtIDELinkedFile(pFile) is not tToFile then
       put url ("binfile:" & pFile) into tData
       put the result into tProblem
       if tProblem is empty then
          -- (the plugin that had this name goes out of memory: it would be
          -- saved over the new one with the next setting)
          repeat for each line tStack in the mainStacks
-            if the filename of stack tStack is tTo then
+            if the filename of stack tStack is among the lines of (tTo & return & tToFile) then
                close stack tStack
                if there is a stack tStack then
                   __ideRemoveFromMemory the long id of stack tStack

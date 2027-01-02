@@ -57,6 +57,10 @@ on TestTeardown
          end if
       end repeat
    end repeat
+   if the platform is among the items of "MacOS,Linux" then
+      -- (links that point nowhere are not among the files)
+      get shell("rm -f '" & sFolder & "'/" & kName & "* '" & sElsewhere & "'/" & kName & "*")
+   end if
    delete folder sElsewhere
    set the customProperties["cOXTPluginSettings"] of stack "revPreferences" to sSettings
    oxtIDEUpdatePlugins
@@ -194,6 +198,106 @@ on TestAnotherStackWithAPluginsName
    oxtIDEUpdatePlugins
    __AssertSame "when it is gone the plugins are read again", __Known("TestPluginA") && __Known("TestPluginC"), "startup startup"
 end TestAnotherStackWithAPluginsName
+
+-- A plugin can be a symbolic link to a stack somewhere else. The filename of
+-- its stack is the file that the link points to, and it was taken for another
+-- stack with the plugin's name: it stayed in memory and never opened.
+on TestPluginsThatAreLinks
+   global gTestPluginsAsked
+   local tKind, tLink, tTarget, tName, tInfo
+   TestSkipIf "platform", "Win32"
+   TestSkipIf "platform", "web"
+   create invisible stack "TestPluginQuestion"
+   set the script of stack "TestPluginQuestion" to "on reloadStack" & return & "global gTestPluginsAsked" & return & \
+         "add 1 to gTestPluginsAsked" & return & "end reloadStack"
+   insert the script of stack "TestPluginQuestion" into front
+   put 0 into gTestPluginsAsked
+   repeat for each item tKind in "whole,relative,chain"
+      put "TestPlugin" & tKind into tName
+      put __Mine(tName) into tLink
+      __Make __Other(tName), tName, "load=startup mode=modeless"
+      put __Other(tName) into tTarget
+      switch tKind
+         case "relative"
+            put "../" & __UpFrom(sFolder) & char 2 to -1 of tTarget into tTarget
+            break
+         case "chain"
+            get shell("ln -s '" & tTarget & "' '" & sElsewhere & "/TestPluginMiddle'")
+            put sElsewhere & "/TestPluginMiddle" into tTarget
+            break
+      end switch
+      get shell("ln -s '" & tTarget & "' '" & tLink & "'")
+      oxtIDEUpdatePlugins
+      __AssertSame tKind & ": its settings are read", __Known(tName), "startup"
+      TestAssert tKind & ": it is not left in memory", tName is not among the lines of the mainStacks
+      oxtIDEOpenPlugin tName
+      __AssertSame tKind & ": it opens as it is set", tName is among the lines of the openStacks and the mode of stack tName is 3, true
+      oxtIDEUpdatePlugins
+      __AssertSame tKind & ": and is known while it is open", __Known(tName), "startup"
+      if tName is not among the lines of the openStacks then
+         next repeat
+      end if
+      close stack tName
+      oxtIDEOpenPlugin tName
+      __AssertSame tKind & ": and again", tName is among the lines of the openStacks, true
+      put "chosen" into tInfo["load"]
+      put "modeless" into tInfo["mode"]
+      set the customProperties["cREVLoadInfo"] of stack tName to tInfo
+      oxtIDESavePluginSettings tLink
+      lock messages
+      delete stack tName
+      unlock messages
+      __AssertSame tKind & ": settings go into the file it points to", __InFile(__Other(tName), "load"), "chosen"
+      __AssertSame tKind & ": and it is still a link", word 1 of shell("test -L '" & tLink & "' && echo link"), "link"
+   end repeat
+   remove the script of stack "TestPluginQuestion" from front
+   __AssertSame "the IDE does not ask about a stack with the same name", gTestPluginsAsked, 0
+   -- another stack with the name is still another one
+   if "TestPluginwhole" is among the lines of the mainStacks then
+      lock messages
+      delete stack "TestPluginwhole"
+      unlock messages
+   end if
+   __Make sElsewhere & "/TestPluginNot.oxtstack", "TestPluginwhole"
+   get the number of cards of stack (sElsewhere & "/TestPluginNot.oxtstack")
+   TestAssert "another stack with its name is not it", not oxtIDEIsStackOfFile("TestPluginwhole", __Mine("TestPluginwhole"))
+   -- the file it points to can be added: nothing is to be copied
+   lock messages
+   delete stack "TestPluginwhole"
+   unlock messages
+   oxtIDEAddPlugin __Other("TestPluginwhole")
+   __AssertSame "adding the file it points to", the result & word 1 of shell("test -L '" & __Mine("TestPluginwhole") & "' && echo link"), "link"
+end TestPluginsThatAreLinks
+
+-- "../" for each folder that a folder is in, but one
+private function __UpFrom pFolder
+   local tUp
+   set the itemDelimiter to slash
+   repeat the number of items of pFolder - 2
+      put "../" after tUp
+   end repeat
+   return tUp
+end __UpFrom
+
+on TestWhatALinkPointsTo
+   local tName, tFile, tLink
+   TestSkipIf "platform", "Win32"
+   TestSkipIf "platform", "web"
+   put "TestPlugin it's $(x) " & quote & numToCodepoint(233) & numToCodepoint(26085) & quote & " \n 100%.txt" into tName
+   put sElsewhere & slash & tName into tFile
+   put "x" into url ("file:" & tFile)
+   put sElsewhere & "/TestPluginLink" into tLink
+   -- (the shell finds the file, so that its name does not go through it here)
+   get shell("cd '" & sElsewhere & "' && for f in *it*100*; do ln -s " & quote & "$PWD/$f" & quote && "TestPluginLink; done")
+   TestAssert "any characters in its name", url ("file:" & oxtIDELinkedFile(tLink)) is "x" and oxtIDELinkedFile(tLink) ends with tName
+   __AssertSame "a file that is no link", oxtIDELinkedFile(tFile), tFile
+   __AssertSame "one that is not there", oxtIDELinkedFile(sElsewhere & "/TestPluginNone"), sElsewhere & "/TestPluginNone"
+   __AssertSame "no file", oxtIDELinkedFile(empty), empty
+   get shell("ln -s nothing '" & sElsewhere & "/TestPluginNowhere'; ln -s TestPluginRound '" & sElsewhere & "/TestPluginRound'")
+   __AssertSame "a link that points nowhere", oxtIDELinkedFile(sElsewhere & "/TestPluginNowhere"), sElsewhere & "/TestPluginNowhere"
+   __AssertSame "a link to itself", oxtIDELinkedFile(sElsewhere & "/TestPluginRound"), sElsewhere & "/TestPluginRound"
+   get shell("rm -f '" & sElsewhere & "'/TestPlugin*")
+end TestWhatALinkPointsTo
 
 -- The settings of a stack that is a script and nothing else are not in its
 -- file: they are kept in the preferences

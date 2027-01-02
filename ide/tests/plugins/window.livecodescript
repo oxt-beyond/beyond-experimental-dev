@@ -70,6 +70,10 @@ on TestTeardown
          end if
       end repeat
    end repeat
+   if the platform is among the items of "MacOS,Linux" then
+      -- (links that point nowhere are not among the files)
+      get shell("rm -f '" & sFolder & "'/" & kName & "*")
+   end if
    delete folder sElsewhere
    answerNoMore
    putPreferencesBack
@@ -336,6 +340,29 @@ on TestWhatIsChangedIsKeptSoon
    TestAssert "the plugin is not left in memory", "TestPluginA" is not among the lines of the mainStacks
 end TestWhatIsChangedIsKeptSoon
 
+-- A plugin that is a symbolic link was taken for another stack with its name:
+-- nothing of it could be changed
+on TestAPluginThatIsALink
+   local tKey
+   TestSkipIf "platform", "Win32"
+   TestSkipIf "platform", "web"
+   close stack kWindow
+   __Make __Other("TestPluginLinked"), "TestPluginLinked", "load=startup mode=modeless"
+   get shell("ln -s '" & __Other("TestPluginLinked") & "' '" & __Mine("TestPluginLinked") & "'")
+   oxtIDEUpdatePlugins
+   __Open
+   put __Key("TestPluginLinked") into tKey
+   __Click "nav_" & tKey
+   __AssertSame "when it opens", __Chosen(tKey & "_when"), "When the IDE starts"
+   TestAssert "it can be changed", __CanBe(tKey & "_when") and __CanBe(tKey & "_as")
+   __Pick tKey & "_when", 1
+   __Settle
+   close stack kWindow
+   __AssertSame "what is changed is in the file that the link points to", __InFile(__Other("TestPluginLinked"), "load"), "chosen"
+   __AssertSame "and the link is still one", word 1 of shell("test -L '" & __Mine("TestPluginLinked") & "' && echo link"), "link"
+   TestAssert "it is not left in memory", "TestPluginLinked" is not among the lines of the mainStacks
+end TestAPluginThatIsALink
+
 on TestWhatIsChangedIsKeptWhenTheWindowCloses
    local tA
    put __Key("TestPluginA") into tA
@@ -471,6 +498,19 @@ on TestAFileThatComesOrGoes
    TestAssert "one that is gone is not", "TestPluginA" is not among the items of __Listed()
    __AssertSame "the first is in front then", __Words("sk_title"), item 1 of __Listed()
 end TestAFileThatComesOrGoes
+
+-- The window stayed as it was when it was closed
+on TestAFileThatComesOrGoesWhileTheWindowIsClosed
+   close stack kWindow
+   __Make __Mine("TestPluginK"), "TestPluginK"
+   __Open
+   TestAssert "one that came is there when the window opens again", __Listed() contains "TestPluginB,TestPluginK,TestPluginS"
+   close stack kWindow
+   delete file __Mine("TestPluginK")
+   __Open
+   TestAssert "one that is gone is not", __Listed() contains "TestPluginB,TestPluginS"
+   __AssertSame "the one that was in front is again", __Words("sk_title"), "TestPluginA"
+end TestAFileThatComesOrGoesWhileTheWindowIsClosed
 
 on TestNoPlugins
    create invisible stack "TestPluginNone"

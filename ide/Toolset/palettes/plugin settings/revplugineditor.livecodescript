@@ -46,11 +46,17 @@ local sChanged, sKeeping
 #
 
 on preOpenStack
+   local tWas
    oxtIDEUseKit the long id of me, "revSettingsKit"
    set the label of me to "Plugin Settings"
    -- (with the stacks that were put into the folders, or taken out)
    plReadFolders
+   put sListed & sHidden into tWas
    plTake oxtIDEGetPreference("cPluginSettingsSection")
+   -- (a window that was closed still has the sidebar of then)
+   if sListed & sHidden is not tWas and there is a graphic "sk_side" of me then
+      tkRebuild true
+   end if
    tkOpen oxtIDEGetPaletteRectPreference(the short name of me), kWidth, kHeight, kMinWidth, max(kMinHeight, skLeastHeight())
    skRefresh
 end preOpenStack
@@ -300,7 +306,7 @@ end plPath
 -- Whether nothing can be read of a plugin, or kept in it: another stack with
 -- its name is in memory, and the engine gives that one for the plugin's file
 private function plHidden pName, pPath
-   return pName is among the lines of the mainStacks and the filename of stack pName is not pPath
+   return pName is among the lines of the mainStacks and not oxtIDEIsStackOfFile(pName, pPath)
 end plHidden
 
 private function plAllHidden
@@ -329,7 +335,7 @@ private function plInfo pNumber
    put the lockMessages into tLocked
    lock messages
    put the mainStacks into tWas
-   if there is a stack tPath and the filename of stack tPath is tPath then
+   if there is a stack tPath and oxtIDEIsStackOfFile(tPath, tPath) then
       oxtIDEApplyPluginSettings tPath
       put the customProperties["cREVLoadInfo"] of stack tPath into sPlugins[pNumber]["info"]
       put the scriptOnly of stack tPath into sPlugins[pNumber]["scriptOnly"]
@@ -530,7 +536,7 @@ private command plKeepThem
       put char 2 to -1 of tLine into tNumber
       put sPlugins[tNumber]["path"] into tPath
       lock messages
-      if there is a stack tPath and the filename of stack tPath is tPath then
+      if there is a stack tPath and oxtIDEIsStackOfFile(tPath, tPath) then
          set the customProperties["cREVLoadInfo"] of stack tPath to sPlugins[tNumber]["info"]
          set the lockMessages to tLocked
          oxtIDESavePluginSettings tPath
