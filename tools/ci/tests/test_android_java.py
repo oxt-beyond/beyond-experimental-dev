@@ -569,7 +569,7 @@ class Compare(unittest.TestCase):
         ends = 'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V'
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E4_CLASSES], dict(
             aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES, **aj.SERVICE_STARTS_AGAIN,
-            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT,
+            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT, **aj.LOCAL_NETWORK_WORDS,
             **{made: 'it has a FrameLayout, as m_view_layout', ends: aj.SERVICE_STARTS_AGAIN_ON_FINISH}))
         java = os.path.join(REPO, 'engine', 'src', 'java', 'com', 'runrev', 'android')
         with open(os.path.join(java, 'nativecontrol', 'BrowserControl.java')) as f:
